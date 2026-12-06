@@ -122,9 +122,7 @@ Each owner has their own Borya and skill profile. The `ownerOnly` setting restri
 
 | Platform | Status |
 |:--|:--|
-| Fabric 1.21.1 | Primary development target |
-| Forge / NeoForge 1.21.1 | Inherited experimental ports; not separately verified by this fork |
-| Minecraft 1.16.5 | Upstream work in progress |
+| Fabric 1.21.1 | Only supported platform |
 
 The internal mod ID remains `mcfriend`. Do not install the fork alongside the original.
 
@@ -203,7 +201,7 @@ See the [original technical documentation](https://github.com/MrGlany/myfriend-B
 
 </details>
 
-[Build documentation](BUILD.md) · [Upstream change history](FIXES.md) · [Contributing](docs/CONTRIBUTING.md) · [Server](SERVER.md)
+[Work audit and checklist (RU)](DOCS%20FOR%20WORK/2026-12-06-AUDIT.md) · [Historical upstream changes](https://github.com/MrGlany/myfriend-Borya-reborn/blob/301bcaf32da00e9522d4585281c7172f808ece27/FIXES.md)
 
 ---
 

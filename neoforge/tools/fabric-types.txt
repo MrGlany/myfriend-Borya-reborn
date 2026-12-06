@@ -1,9 +1,0 @@
-net.fabricmc.api.ClientModInitializer
-net.fabricmc.api.ModInitializer
-net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking$Context
-net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback$RegistrationContext
-net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext
-net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroupEntries
-net.fabricmc.fabric.api.networking.v1.PacketSender
-net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking$Context
-net.fabricmc.loader.api.ModContainer

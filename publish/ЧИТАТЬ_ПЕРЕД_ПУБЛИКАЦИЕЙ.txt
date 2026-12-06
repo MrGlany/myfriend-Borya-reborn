@@ -1,16 +1,2 @@
-Боря 1.5.17 — Minecraft 1.21.1.
-
-В папке три JAR — по одному на загрузчик. Ставить только свой.
-SHA256.txt — хэши всех трёх файлов. Прикрепи его к посту отдельным файлом
-или скопируй нужную строку в текст (моноширинным шрифтом).
-
-Важно: JAR из разных папок/версий не смешивать. Под 1.21.11 отдельные
-сборки пока не собираются — см. PORT_PLAN.md.
-
-Borya 1.5.17 — Minecraft 1.21.1.
-
-The folder has three JARs, one per loader. Install only yours.
-SHA256.txt contains the hashes of all three files.
-Do not mix JARs from different folders or versions.
-English README: README.en.md. English UI and dialogue are selected
-automatically by the game client language.
+McFriend (MyFriend Borya) — Minecraft 1.21.1, Fabric, Java 21.
+Архивная сборка upstream: не является проверенным релизом форка. Актуальные тестовые сборки — в GitHub Actions. Установить Fabric API и поместить JAR в mods/. Перед обновлением сделать резервную копию мира.

@@ -1,8 +1,0 @@
-{
-  "required": true,
-  "package": "net.donila.friend.neoforge.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "mixins": ["RegistryFreezeMixin"],
-  "client": [],
-  "injectors": { "defaultRequire": 1 }
-}
