@@ -40,6 +40,7 @@ jobs:
         run: |
           git fetch --depth=1 origin e973c728c6c68c127592a8e7f00216921b02bc0f
           python3 tools/check_behavior_history.py
+          python3 tools/check_behavior_semantics.py
       - name: Real server behavior GameTests
         run: bash gradlew runGametest --no-daemon --console=plain
       - name: Scan sources
@@ -54,6 +55,7 @@ jobs:
             reports/check-report.txt
             reports/behavior-registry.md
             reports/behavior-history.md
+            reports/behavior-semantics.md
             build/behavior-gametest/logs/latest.log
             build/behavior-gametest.xml
           if-no-files-found: warn
