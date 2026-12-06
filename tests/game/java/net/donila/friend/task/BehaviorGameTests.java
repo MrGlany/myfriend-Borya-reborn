@@ -692,4 +692,27 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditSurfaceCancellation")
+    public void surfaceSearchCanBeCancelledWithoutMovingCompanion(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        BlockPos before = who.getBlockPos();
+        var search = net.donila.friend.move.Surface.farLater(context.getWorld(), before);
+        search.cancel(false);
+        context.assertTrue(search.isDone(), "surface future stayed pending");
+        context.assertTrue(who.getBlockPos().equals(before), "surface search moved entity");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditThreatOwner")
+    public void absentOwnerDoesNotSelectNearbyThreatPartner(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        who.хозяин(UUID.randomUUID());
+        context.assertTrue(Threat.companionPlayer(who, 64) == null, "absent owner acquired a substitute");
+        context.assertTrue(Foe.игрок(who, 64) == null, "fear selected unrelated player");
+        context.assertTrue(Boom.игрок(who) == null, "explosion reaction selected unrelated player");
+        context.complete();
+    }
+
 }

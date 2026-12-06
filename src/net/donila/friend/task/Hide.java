@@ -52,7 +52,8 @@ implements Task {
         if (!(who.switched("ходить за мной") && who.погода().снаружиДождь() && who.тыОстановился())) {
             return false;
         }
-        PlayerEntity ты = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        PlayerEntity ты = Threat.companionPlayer(who, 64.0);
+        if (ты == null && who.хозяин() != null) return false;
         if (ты != null && Hide.сухоУТебя(who, ты)) {
             return false;
         }
@@ -135,7 +136,8 @@ implements Task {
             if (this.идёт(who)) {
                 who.stop();
             }
-            this.дошёлСюда(who);
+            if (Hide.сухо(who)) this.дошёлСюда(who);
+            else this.неДошёл(who, "укрытие перестало защищать от дождя");
             return;
         }
         if (!this.идёт(who)) {

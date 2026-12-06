@@ -296,7 +296,7 @@ implements Task {
 
     static boolean опасноРядом(BoryaEntity who) {
         Enemies враги = who.враги();
-        PlayerEntity ты = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 16.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        PlayerEntity ты = Threat.companionPlayer(who, 16.0);
         return враги.нацелился(who) != null || ты != null && враги.злыеУ(ты);
     }
 
@@ -823,7 +823,7 @@ implements Task {
     }
 
     static PlayerEntity игрок(BoryaEntity who) {
-        return who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 64.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        return Threat.companionPlayer(who, 64.0);
     }
 
     public String ход() {

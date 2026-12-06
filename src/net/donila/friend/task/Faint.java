@@ -243,7 +243,9 @@ implements Task {
 
     private void прочь(BoryaEntity who, MobEntity угроза) {
         Vec3d от = who.getPos().subtract(угроза.getPos());
-        Vec3d куда = от.horizontalLengthSquared() < 1.0E-4 ? new Vec3d(1.0, 0.0, 0.0) : от.normalize();
+        // Vertical separation must not shorten the horizontal escape distance.
+        Vec3d куда = от.horizontalLengthSquared() < 1.0E-4 ? new Vec3d(1.0, 0.0, 0.0)
+                : new Vec3d(от.x, 0.0, от.z).normalize();
         BlockPos цель = BlockPos.ofFloored((double)(who.getX() + куда.x * 14.0), (double)who.getY(), (double)(who.getZ() + куда.z * 14.0));
         who.удирает(true);
         who.WalkTo(цель);

@@ -48,6 +48,20 @@ public final class Threat {
         return (куда = Threat.память(моб.getBrain(), MemoryModuleType.RAM_TARGET)).isPresent() && !моб.getWorld().getOtherEntities((Entity)моб, new Box((Vec3d)куда.get(), (Vec3d)куда.get()).expand(2.0), Threat::наНас).isEmpty();
     }
 
+    /** A companion's "you" is its actual owner, not another nearby player. */
+    static PlayerEntity companionPlayer(BoryaEntity who, double range) {
+        PlayerEntity player = who.хозяин() == null ? who.свойРядом(range)
+                : who.getWorld().getPlayerByUuid(who.хозяин());
+        return player != null && player.isAlive() && !player.isRemoved() && !player.isSpectator()
+                && player.getWorld() == who.getWorld()
+                && (range < 0 || player.squaredDistanceTo(who) <= range * range) ? player : null;
+    }
+
+    static boolean present(BoryaEntity who, Entity entity) {
+        return entity != null && entity.isAlive() && !entity.isRemoved()
+                && entity.getWorld() == who.getWorld();
+    }
+
     public static boolean занят(MobEntity кто) {
         return Threat.цель(кто) != null || Threat.память(кто.getBrain(), MemoryModuleType.RAM_TARGET).isPresent();
     }

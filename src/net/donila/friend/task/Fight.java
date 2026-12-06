@@ -221,10 +221,7 @@ implements Task {
     }
 
     private static PlayerEntity combatPlayer(BoryaEntity who) {
-        PlayerEntity player = who.хозяин() == null ? who.свойРядом(32.0)
-                : who.getWorld().getPlayerByUuid(who.хозяин());
-        return player != null && player.isAlive() && !player.isSpectator()
-                && player.getWorld() == who.getWorld() && player.squaredDistanceTo(who) <= 1024 ? player : null;
+        return Threat.companionPlayer(who, 32.0);
     }
 
     private static float ownerDamage(BoryaEntity who, MobEntity mob) {
@@ -379,7 +376,7 @@ implements Task {
         MobEntity наБорю;
         MobEntity ближе;
         Enemies враги = who.враги();
-        if (this.цель != null && this.цель.isAlive() && this.цель.getWorld() == who.getWorld() && (double)this.цель.distanceTo((Entity)who) <= 40.0) {
+        if (Threat.present(who, this.цель) && (double)this.цель.distanceTo((Entity)who) <= 40.0) {
             long сейчас = who.getWorld().getTime();
             ближе = this.ближеЦели(who, враги, сейчас);
             if (ближе != null) {
@@ -400,7 +397,7 @@ implements Task {
             return наБорю;
         }
         LivingEntity напал = who.getAttacker();
-        if (who.вПутиДомой() && who.hurtTime > 0 && напал instanceof MobEntity && Enemies.злой(ударил = (MobEntity)напал) && (double)ударил.distanceTo((Entity)who) <= 16.0) {
+        if (who.вПутиДомой() && who.hurtTime > 0 && напал instanceof MobEntity && Threat.present(who, напал) && Enemies.злой(ударил = (MobEntity)напал) && (double)ударил.distanceTo((Entity)who) <= 16.0) {
             return ударил;
         }
         PlayerEntity ты = combatPlayer(who);
@@ -412,7 +409,7 @@ implements Task {
             return наТебя;
         }
         LivingEntity livingEntity = ты.getAttacking();
-        return livingEntity instanceof MobEntity && (бьёшь = (MobEntity)livingEntity).isAlive() && Enemies.злой(бьёшь) && враги.видит(бьёшь) && ты.age - ты.getLastAttackTime() <= 60 ? бьёшь : null;
+        return livingEntity instanceof MobEntity && Threat.present(who, бьёшь = (MobEntity)livingEntity) && Enemies.злой(бьёшь) && враги.видит(бьёшь) && ты.age - ты.getLastAttackTime() <= 60 ? бьёшь : null;
     }
 
     private MobEntity ближеЦели(BoryaEntity who, Enemies враги, long сейчас) {
@@ -542,9 +539,10 @@ implements Task {
         }
         long тик = who.getWorld().getTime();
         MobEntity mobEntity = this.цель;
-        if (mobEntity instanceof CreeperEntity) {
+        if (mobEntity instanceof CreeperEntity && mobEntity.getWorld() == who.getWorld()) {
             CreeperEntity крипер2 = (CreeperEntity)mobEntity;
-            if (!крипер2.isAlive() && крипер2.getHealth() > 0.0f && !this.криперРванул) {
+            if (!крипер2.isAlive() && крипер2.getHealth() > 0.0f && !this.криперРванул
+                    && крипер2.getRemovalReason() == Entity.RemovalReason.DISCARDED) {
                 this.рванул(who, крипер2, тик);
             } else if (крипер2.isAlive()) {
                 if (who.getWorld() instanceof ServerWorld world) memory(world).creeper(крипер2.getUuid(), тик);
@@ -1484,20 +1482,21 @@ implements Task {
         }
         if (заТобой) {
             for (MobEntity другой : who.враги().злые()) {
-                if (другой == м || !другой.isAlive() || другой.getTarget() != who || !Уверенность.вплотную(другой)) continue;
+                if (другой == м || !Threat.present(who, другой) || другой.getTarget() != who || !Уверенность.вплотную(другой)) continue;
                 другой.setTarget((LivingEntity)ты);
             }
         }
         if (должен != this.наКого) {
             boolean заСпиной;
             boolean bl2 = заСпиной = ты != null && (double)who.distanceTo((Entity)ты) < 3.0;
-            if (this.наКого == null || !this.наКого.isAlive() || сейчас - this.переключилВ >= (long)(заСпиной ? 20 : 100)) {
+            if (!Threat.present(who, this.наКого) || this.наКого.isSpectator()
+                    || this.наКого != who && this.наКого != ты || сейчас - this.переключилВ >= (long)(заСпиной ? 20 : 100)) {
                 this.наКого = должен;
                 this.переключилВ = сейчас;
             }
         }
-        if (this.наКого != null && this.наКого.isAlive() && this.наКого.getWorld() == who.getWorld()
-                && м.getTarget() != this.наКого) {
+        if (Threat.present(who, this.наКого) && !this.наКого.isSpectator()
+                && (this.наКого == who || this.наКого == ты) && м.getTarget() != this.наКого) {
             м.setTarget(this.наКого);
         }
     }

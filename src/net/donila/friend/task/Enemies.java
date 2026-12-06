@@ -139,6 +139,8 @@ public final class Enemies {
             }
             return;
         }
+        // A cached entity can change dimensions between the five-tick scans.
+        this.злые.removeIf(mob -> mob.getWorld() != who.getWorld() || mob.isRemoved() && !mob.isDead());
         for (MobEntity м22 : this.злые) {
             кто = м22.getUuid();
             if (м22.isAlive() && Enemies.шипит(м22)) {
@@ -194,7 +196,8 @@ public final class Enemies {
         }
         LivingEntity обидчик = who.getAttacker();
         MobEntity м22;
-        if (обидчик instanceof MobEntity && Enemies.злой(м22 = (MobEntity)обидчик) && who.age - who.getLastAttackedTime() <= 10) {
+        if (обидчик instanceof MobEntity && Threat.present(who, обидчик)
+                && Enemies.злой(м22 = (MobEntity)обидчик) && who.age - who.getLastAttackedTime() <= 10) {
             boolean знал = this.знаетСразу(м22.getUuid());
             this.видел.put(м22.getUuid(), this.сейчас);
             this.последнийРаз = this.сейчас;
@@ -617,7 +620,7 @@ public final class Enemies {
         if (Faint.лежит(who) || Foe.лежит(who) || who.погиб() || who.isSleeping()) {
             return;
         }
-        PlayerEntity ты = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 16.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        PlayerEntity ты = Threat.companionPlayer(who, 16.0);
         if (ты == null) {
             this.тыДрался = false;
             return;
@@ -721,7 +724,7 @@ public final class Enemies {
         boolean можно;
         MobEntity кого = this.стережёт;
         boolean bl = можно = who.стеречьМожно() && !Foe.лежит(who) && !Faint.лежит(who) && !Follow.наХоду(who);
-        if (!(кого == null || кого.isAlive() && !кого.isRemoved() && можно)) {
+        if (кого != null && (!Threat.present(who, кого) || !можно)) {
             кого = null;
         }
         this.пауза = false;

@@ -142,12 +142,19 @@ extends PathAwareEntity {
     private BlockPos выходНаверх;
     private boolean выходИщу;
     private long navigationRevision;
+    private java.util.concurrent.CompletableFuture<Surface.Exit> surfaceSearch;
+    private int surfaceRetryAt = -1;
 
     public final long navigationRevision() { return navigationRevision; }
     protected final boolean exactNavigationRequest() { return this.точно; }
 
     private void invalidateSurfaceSearch() {
         navigationRevision++;
+        if (surfaceSearch != null) {
+            surfaceSearch.cancel(false);
+            surfaceSearch = null;
+        }
+        surfaceRetryAt = -1;
         this.выходИщу = false;
         this.наверхПотом = false;
     }
@@ -784,7 +791,7 @@ extends PathAwareEntity {
     }
 
     public boolean ищетДорогу() {
-        return this.thinking != null || this.retrySearchAt >= 0 || this.выходИщу || this.наверхПотом;
+        return this.thinking != null || this.retrySearchAt >= 0 || this.выходИщу || this.наверхПотом || surfaceRetryAt >= 0;
     }
 
     public BlockPos цельХода() {
@@ -1183,7 +1190,7 @@ extends PathAwareEntity {
             this.наверхПотом = true;
             return false;
         }
-        if (this.выходИщу) {
+        if (this.выходИщу || surfaceRetryAt >= 0) {
             return false;
         }
         Surface.Exit близкий = Surface.near(server, from);
@@ -1195,11 +1202,17 @@ extends PathAwareEntity {
         BlockPos цель = this.goal;
         long revision = navigationRevision;
         McFriend.LOGGER.info(this.ярлык() + "Ходок: под землёй, цель далеко — ищу выход наверх по карте мира");
-        Surface.farLater(server, from).whenCompleteAsync((дальний, failure) -> {
+        surfaceSearch = Surface.farLater(server, from);
+        surfaceSearch.whenCompleteAsync((дальний, failure) -> {
             if (!net.donila.friend.move.MovementOwnership.sameRevision(revision, navigationRevision)
                     || this.isRemoved() || !this.isAlive() || this.getWorld() != server
                     || this.goal == null || !this.goal.equals(цель)) return;
             this.выходИщу = false;
+            surfaceSearch = null;
+            if (failure instanceof java.util.concurrent.RejectedExecutionException) {
+                surfaceRetryAt = this.age + 20 + Math.floorMod(this.getId(), 11);
+                return;
+            }
             if (failure != null) McFriend.LOGGER.warn("Surface search failed", failure);
             if (failure != null || дальний == null) {
                 McFriend.LOGGER.info(this.ярлык() + "Ходок: выхода наверх нет и по карте — иду к цели как есть");
@@ -1354,6 +1367,10 @@ extends PathAwareEntity {
     }
 
     private void ponder() {
+        if (surfaceRetryAt >= 0 && this.age >= surfaceRetryAt && !this.fleeing && !this.выбирается()) {
+            surfaceRetryAt = -1;
+            if (this.goal != null) this.replan();
+        }
         if (retrySearchAt >= 0 && this.age >= retrySearchAt && !this.fleeing && !this.выбирается()) {
             retrySearchAt = -1;
             if (this.goal != null && !this.fleeing && !this.выбирается()) {

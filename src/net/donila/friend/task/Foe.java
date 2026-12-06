@@ -509,6 +509,7 @@ implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        if (this.моб != null && !Threat.present(who, this.моб)) this.моб = null;
         this.шлоВ = мир.getTime();
         if (this.грохнуло(who, мир)) {
             return;
@@ -2230,7 +2231,7 @@ implements Task {
         }
         this.сказатьЗарылся = false;
         this.зарылсяСказал = true;
-        PlayerEntity кому = мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), 512.0, кто -> кто.isAlive());
+        PlayerEntity кому = Threat.companionPlayer(who, 512.0);
         if (кому != null) {
             кому.sendMessage((Text)Text.translatable((String)(who.нораСтоя() ? "mcfriend.box.hid" : "mcfriend.burrow.hid"), (Object[])new Object[]{who.getBlockX(), who.getBlockY(), who.getBlockZ()}), false);
         }
@@ -3211,7 +3212,7 @@ implements Task {
         if (ты == null || (double)ты.distanceTo((Entity)who) > 24.0) {
             this.проводыКончились(who);
             McFriend.LOGGER.info("Боря: провожал — ты ушёл, не успел; зарываюсь");
-            PlayerEntity далеко = мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), 512.0, EntityPredicates.EXCEPT_SPECTATOR);
+            PlayerEntity далеко = Threat.companionPlayer(who, 512.0);
             if (далеко != null) {
                 далеко.sendMessage((Text)Text.translatable((String)"mcfriend.escort.lost", (Object[])new Object[]{who.getBlockX(), who.getBlockY(), who.getBlockZ()}), false);
                 who.бросили(далеко.isAlive());
@@ -3373,7 +3374,7 @@ implements Task {
         if (who.шахта().тыНедоступен()) {
             return null;
         }
-        return who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), даль, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        return Threat.companionPlayer(who, даль);
     }
 
     static boolean рядомСТобой(BoryaEntity who) {
