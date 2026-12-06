@@ -82,3 +82,35 @@ tasks.register('securityRegression', JavaExec) {
     mainClass = 'net.donila.friend.mind.SecurityRegression'
 }
 tasks.named('check') { dependsOn tasks.named('securityRegression') }
+
+
+// Real server-side GameTests, isolated from the published mod and the standalone stubs.
+sourceSets {
+    gametest {
+        java.srcDirs = ['tests/game/java']
+        resources.srcDirs = ['tests/game/resources']
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+loom {
+    mods {
+        mcfriend {
+            sourceSet sourceSets.main
+        }
+        mcfriend_gametest {
+            sourceSet sourceSets.gametest
+        }
+    }
+    runs {
+        gametest {
+            server()
+            name "Behavior GameTest"
+            source sourceSets.gametest
+            runDir "build/behavior-gametest"
+            vmArg "-Dfabric-api.gametest"
+            vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('behavior-gametest.xml').get().asFile}"
+            vmArgs("-Xmx2g", "-Xshare:off", "-XX:TieredStopAtLevel=1")
+        }
+    }
+}

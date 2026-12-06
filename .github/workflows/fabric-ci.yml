@@ -35,6 +35,8 @@ jobs:
         run: bash gradlew build --no-daemon --console=plain
       - name: Verify packaged offline dialogue
         run: python3 tools/check_security.py --jar
+      - name: Real server behavior GameTests
+        run: bash gradlew runGametest --no-daemon --console=plain
       - name: Scan sources
         if: always()
         run: python3 tools/check_code.py --skip-compile
@@ -46,6 +48,7 @@ jobs:
           path: |
             reports/check-report.txt
             reports/behavior-registry.md
+            build/behavior-gametest.xml
           if-no-files-found: warn
       - name: Upload Fabric JAR
         if: success()

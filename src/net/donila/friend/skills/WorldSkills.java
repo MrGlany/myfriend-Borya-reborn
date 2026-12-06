@@ -167,7 +167,7 @@ extends PersistentState {
         return с;
     }
 
-    private synchronized WorldSkills профиль(UUID чей) {
+    synchronized WorldSkills профиль(UUID чей) {
         if (чей == null) {
             return this;
         }
@@ -266,7 +266,7 @@ extends PersistentState {
         }
     }
 
-    private static WorldSkills load(NbtCompound тег, RegistryWrapper.WrapperLookup реестры) {
+    static WorldSkills load(NbtCompound тег, RegistryWrapper.WrapperLookup реестры) {
         WorldSkills п = new WorldSkills();
         п.прочитать(тег);
         if (тег.contains("профили")) {

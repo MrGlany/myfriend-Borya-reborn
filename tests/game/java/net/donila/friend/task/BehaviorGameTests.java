@@ -1,0 +1,117 @@
+package net.donila.friend.task;
+
+import java.util.UUID;
+import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.entity.ModEntities;
+import net.donila.friend.meter.Meters;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.EntityPose;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.test.GameTest;
+import net.minecraft.test.TestContext;
+import net.minecraft.util.math.BlockPos;
+
+public final class BehaviorGameTests implements FabricGameTest {
+    private static BoryaEntity companion(TestContext context, int x, int z) {
+        BlockPos at = context.getAbsolutePos(new BlockPos(x, 1, z));
+        BoryaEntity who = ModEntities.BORYA.create(context.getWorld());
+        context.assertTrue(who != null, "Borya entity type was not created");
+        who.refreshPositionAndAngles(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        who.meters().set(Meters.ЭНЕРГИЯ, 10);
+        who.meters().set(Meters.СЫТОСТЬ, 10);
+        return who;
+    }
+
+    private static void floor(TestContext context) {
+        for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) {
+            context.setBlockState(x, 0, z, Blocks.STONE);
+        }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200, batchId = "food")
+    public void hungerInterruptsMiningWithoutCancellingOrder(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        UUID owner = UUID.randomUUID();
+        who.хозяин(owner);
+        who.заказДобычи().начать(owner, "minecraft:stone", 8);
+        who.meters().set(Meters.СЫТОСТЬ, 1.0);
+        who.bag().setStack(0, new ItemStack(Items.BREAD, 3));
+        context.assertFalse(who.tasks().find(ДобычаПоЗаказу.class).claims(who), "starving work reclaimed movement");
+        context.assertTrue(who.tasks().find(Поесть.class).claims(who), "food task unavailable with bread");
+        context.assertTrue(context.getWorld().spawnEntity(who), "spawn failed");
+        context.runAtTick(100, () -> {
+            context.assertTrue(who.meters().value(Meters.СЫТОСТЬ) > 2.0, "Borya did not eat");
+            context.assertTrue(who.заказДобычи().активен() && who.заказДобычи().надо() == 8,
+                    "hunger cancelled the order");
+            who.discard();
+            context.complete();
+        });
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 120, batchId = "faint")
+    public void faintAndRecover(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        who.meters().set(Meters.ЭНЕРГИЯ, 0);
+        who.setOnGround(true);
+        context.assertTrue(context.getWorld().spawnEntity(who), "spawn failed");
+        context.runAtTick(20, () -> {
+            context.assertTrue(who.tasks().current() instanceof Faint, "exhaustion did not select Faint");
+            who.meters().set(Meters.ЭНЕРГИЯ, 5);
+        });
+        context.runAtTick(40, () -> {
+            context.assertFalse(who.tasks().current() instanceof Faint, "Faint never recovered");
+            who.discard();
+            context.complete();
+        });
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "save")
+    public void oldNbtRoundTrip(TestContext context) {
+        BoryaEntity source = companion(context, 1, 1);
+        UUID owner = UUID.randomUUID();
+        source.хозяин(owner);
+        source.meters().set(Meters.СЫТОСТЬ, 4.25);
+        source.meters().set(Meters.ЭНЕРГИЯ, 6.5);
+        source.meters().set(Meters.ОТНОШЕНИЯ, 7.0);
+        source.заказДобычи().начать(owner, "minecraft:stone", 9);
+        source.заказДобычи().добыл(2);
+        NbtCompound nbt = new NbtCompound();
+        source.writeCustomDataToNbt(nbt);
+        // Old saves never contained the optional deferred dimension transition.
+        NbtCompound dimension = nbt.getCompound("mcfriend_другой_мир");
+        dimension.remove("pendingDestination");
+        dimension.remove("pendingOwner");
+        BoryaEntity restored = companion(context, 2, 2);
+        restored.readCustomDataFromNbt(nbt);
+        context.assertTrue(owner.equals(restored.хозяин()), "owner lost");
+        context.assertTrue(restored.meters().value(Meters.СЫТОСТЬ) == 4.25, "hunger lost");
+        context.assertTrue(restored.meters().value(Meters.ЭНЕРГИЯ) == 6.5, "energy lost");
+        context.assertTrue(restored.meters().value(Meters.ОТНОШЕНИЯ) == 7.0, "relationship lost");
+        context.assertTrue(restored.заказДобычи().активен() && restored.заказДобычи().добыто() == 2,
+                "order progress lost");
+        context.assertTrue(source.tasks().find(Поесть.class) != restored.tasks().find(Поесть.class),
+                "two companions share a task");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "fallen")
+    public void fallenBeatsOtherBehavior(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        NbtCompound nbt = new NbtCompound();
+        who.writeCustomDataToNbt(nbt);
+        nbt.putBoolean("Погиб", true);
+        who.readCustomDataFromNbt(nbt);
+        who.tasks().tick(who);
+        context.assertTrue(who.tasks().current() instanceof Fallen, "Fallen priority lost");
+        context.assertTrue(who.isInPose(EntityPose.SLEEPING), "fallen pose lost");
+        who.очнуться();
+        who.tasks().tick(who);
+        context.assertFalse(who.tasks().current() instanceof Fallen, "recovery did not end Fallen");
+        context.complete();
+    }
+}

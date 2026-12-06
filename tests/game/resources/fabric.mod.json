@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "mcfriend_gametest",
+  "version": "1.0.0",
+  "name": "McFriend Behavior GameTest",
+  "environment": "server",
+  "entrypoints": {
+    "fabric-gametest": [
+      "net.donila.friend.task.BehaviorGameTests",
+      "net.donila.friend.skills.SkillGameTests"
+    ]
+  },
+  "depends": {
+    "mcfriend": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}
