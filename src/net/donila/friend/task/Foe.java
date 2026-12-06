@@ -1149,7 +1149,7 @@ implements Task {
             this.наШаг(Шаг.К_ТЕБЕ);
             this.тиков = 0;
             this.куда = null;
-            if (говорить && (м.getType() != EntityType.WARDEN || !Постройки.заметил(who, м, this))) {
+            if (говорить && (м == null || м.getType() != EntityType.WARDEN || !Постройки.заметил(who, м, this))) {
                 Remark.сказать(who, Lines.БОЙ_К_ТЕБЕ, this, Enemies.про(м));
             }
             who.безЛопаты(true);

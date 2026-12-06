@@ -732,4 +732,22 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditMineThreatIsolation")
+    public void mineThreatMemoryIsPerCompanionAndPosition(TestContext context) {
+        BoryaEntity first = companion(context, 1, 1);
+        BoryaEntity second = companion(context, 3, 3);
+        UUID mob = UUID.randomUUID();
+        BlockPos from = first.getBlockPos(), target = second.getBlockPos();
+        MineThreatMemory a = first.mineThreatMemory(), b = second.mineThreatMemory();
+        a.remember(false, mob, from, target, 10, false);
+        context.assertTrue(Boolean.FALSE.equals(a.cached(false, mob, from, target, 11)), "own cache lost");
+        context.assertTrue(b.cached(false, mob, from, target, 11) == null, "another companion inherited safety");
+        context.assertTrue(a.cached(false, mob, from.up(), target, 12) == null, "old position reused");
+        a.remember(true, mob, from, target, 20, true);
+        context.assertTrue(a.cached(true, mob, from, target, 41) == null, "expired reachability reused");
+        context.assertTrue(b.retreat == null && a.passages().isEmpty() && b.passages().isEmpty(), "shared retreat state");
+        context.complete();
+    }
+
 }

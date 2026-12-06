@@ -28,7 +28,7 @@ public final class ХодЗлого {
     }
 
     static boolean открыта(ServerWorld мир, BlockPos к) {
-        return мир.canSetBlock(к) && мир.getBlockState(к).getCollisionShape((BlockView)мир, к).isEmpty();
+        return BehaviorMining.canChange(мир, к) && мир.getBlockState(к).getCollisionShape((BlockView)мир, к).isEmpty();
     }
 
     public static ХодЗлого от(ServerWorld мир, BlockPos откуда, BlockPos боря) {

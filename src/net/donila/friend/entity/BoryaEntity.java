@@ -346,6 +346,7 @@ Speaks {
     public static final String ДИНАМИТ_ИГРОКА = "игрок поджёг динамит";
     private final EntityGameEventHandler<Ears> уши = new EntityGameEventHandler((GameEventListener)new Ears((Entity)this));
     private final Enemies враги = new Enemies();
+    private final net.donila.friend.task.MineThreatMemory mineThreatMemory = new net.donila.friend.task.MineThreatMemory();
     private final Watched watched = new Watched();
     private final HomeMemory дом = new HomeMemory();
     private final BoryaBed кровать = new BoryaBed();
@@ -2351,6 +2352,11 @@ Speaks {
         return this.notes;
     }
 
+    public net.donila.friend.task.MineThreatMemory mineThreatMemory() {
+        mineThreatMemory.bind(this.getWorld());
+        return mineThreatMemory;
+    }
+
     public Enemies враги() {
         return this.враги;
     }
@@ -3574,6 +3580,7 @@ Speaks {
 
     public void remove(Entity.RemovalReason reason) {
         if (this.isRemoved()) return;
+        mineThreatMemory.clear();
         if (this.getWorld() instanceof ServerWorld world) {
             net.donila.friend.task.Burrow.cancelDigging(this, world);
             OwnLoading.отпустить(this, reason);

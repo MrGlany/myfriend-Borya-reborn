@@ -67,9 +67,6 @@ public final class ЗлойВШахте {
     static final double ПЕЩЕРА_НЕ_БЛИЖЕ = 12.0;
     static final int СОГНАЛИ_ДОМОЙ = 3;
     static final long СОГНАЛИ_РАЗ_В = 600L;
-    private static final Map<UUID, long[]> ДОСТАНЕТ = new HashMap<UUID, long[]>();
-    private static final Map<UUID, Integer> ЗА_СТЕНОЙ_ДО = new HashMap<UUID, Integer>();
-    private static final List<ХодЗлого> ХОДЫ = new ArrayList<ХодЗлого>();
     static final int МНОГО = 2;
     static final double МНОГО_БЛИЖЕ = 16.0;
     static final int ПЕШКОМ_ШАГОВ = 40;
@@ -78,10 +75,8 @@ public final class ЗлойВШахте {
     static final int ПЕШКОМ_ДАЛЬ = 24;
     static final int ПЕШКОМ_РАЗ_В = 20;
     public static volatile boolean ПО_ВОЗДУХУ;
-    private static final Map<UUID, long[]> ПЕШКОМ;
     static final int НЕ_ОТСТУПАТЬ = 200;
     static final int НЕ_ДОШЁЛ_РАЗ = 3;
-    private static final Map<UUID, long[]> ОТСТУПАЛ;
 
     private ЗлойВШахте() {
     }
@@ -117,7 +112,7 @@ public final class ЗлойВШахте {
     }
 
     private static boolean открыта(ServerWorld мир, BlockPos к) {
-        return мир.canSetBlock(к) && мир.getBlockState(к).getCollisionShape((BlockView)мир, к).isEmpty();
+        return BehaviorMining.canChange(мир, к) && мир.getBlockState(к).getCollisionShape((BlockView)мир, к).isEmpty();
     }
 
     private static boolean пролезет(ServerWorld мир, BlockPos.Mutable к) {
@@ -157,6 +152,7 @@ public final class ЗлойВШахте {
         }
         BlockPos.Mutable туда = new BlockPos.Mutable();
         int клеток = 0;
+        boolean unknown = false;
         while (!очередь.isEmpty()) {
             Узел у = (Узел)очередь.poll();
             if (шаги.getOrDefault(у.где, Integer.MAX_VALUE) < у.шагов) continue;
@@ -184,35 +180,29 @@ public final class ЗлойВШахте {
                 long к = BlockPos.asLong((int)nx, (int)ny, (int)nz);
                 if (у.шагов + 1 > шаговНеБольше || закрыто.contains(к) || шаги.getOrDefault(к, Integer.MAX_VALUE) <= у.шагов + 1) continue;
                 туда.set(nx, ny, nz);
+                if (!мир.isChunkLoaded(nx >> 4, nz >> 4)) {
+                    unknown = true;
+                    continue;
+                }
                 if (!цели.contains(к) && !ЗлойВШахте.пролезет(мир, туда)) continue;
                 шаги.put(к, у.шагов + 1);
                 откуда.put(к, у.где);
                 очередь.add(new Узел(у.шагов + 1 + Math.abs(nx - цx) + Math.abs(ny - цy) + Math.abs(nz - цz), у.шагов + 1, к, номер++));
             }
         }
-        return new Поиск(Итог.НЕТ, null);
+        return new Поиск(unknown ? Итог.НЕ_ЗНАЮ : Итог.НЕТ, null);
     }
 
     public static boolean заСтеной(BoryaEntity who, MobEntity м) {
-        long[] было;
-        if (м == null || !м.isAlive() || !ЗлойВШахте.свои(who)) {
-            return false;
-        }
-        Integer верит = ЗА_СТЕНОЙ_ДО.get(м.getUuid());
-        if (верит != null) {
-            if (who.age < верит && верит - who.age <= 200) {
-                return true;
-            }
-            ЗА_СТЕНОЙ_ДО.remove(м.getUuid());
-        }
-        if ((было = ДОСТАНЕТ.get(м.getUuid())) != null && (long)who.age >= было[0] && (long)who.age - было[0] < 10L) {
-            return было[1] == 0L;
-        }
-        if (ДОСТАНЕТ.size() > 64) {
-            ДОСТАНЕТ.clear();
-        }
-        Итог итог = ЗлойВШахте.искать((ServerWorld)((ServerWorld)who.getWorld()), (BoryaEntity)who, (Box)м.getBoundingBox(), Set.of(), (int)20, (int)15000, (int)40).итог;
-        ДОСТАНЕТ.put(м.getUuid(), new long[]{who.age, итог == Итог.НЕТ ? 0L : 1L});
+        if (!Threat.present(who, м) || !ЗлойВШахте.свои(who)) return false;
+        MineThreatMemory memory = who.mineThreatMemory();
+        BlockPos from = who.getBlockPos(), target = м.getBlockPos();
+        Boolean reachable = memory.cached(false, м.getUuid(), from, target, who.age);
+        if (reachable != null) return !reachable;
+        Итог итог = ЗлойВШахте.искать((ServerWorld)who.getWorld(), who, м.getBoundingBox(),
+                Set.of(), 20, 15000, 40).итог;
+        // An unknown/unloaded region is not proof of safety.
+        memory.remember(false, м.getUuid(), from, target, who.age, итог != Итог.НЕТ);
         return итог == Итог.НЕТ;
     }
 
@@ -283,12 +273,12 @@ public final class ЗлойВШахте {
             who.свояШахта().стена(с);
             поставил.add(с);
         }
-        ДОСТАНЕТ.clear();
+        who.mineThreatMemory().invalidateReachability();
         return поставил.size() == лучшая.size() ? поставил : null;
     }
 
-    public static boolean ходыЕсть() {
-        return !ХОДЫ.isEmpty();
+    public static boolean ходыЕсть(BoryaEntity who) {
+        return !who.mineThreatMemory().passages().isEmpty();
     }
 
     static Лаз лаз(BoryaEntity who, ServerWorld мир) {
@@ -298,7 +288,7 @@ public final class ЗлойВШахте {
             if (!м.isAlive() || !who.враги().знает(м) || Fight.возьмётся(who, м) || !м.getBlockPos().isWithinDistance((Vec3i)я, 40.0)) continue;
             злые.add(м.getPos());
         }
-        return new Лаз(мир, who, who.свояШахта(), я, ХОДЫ, злые);
+        return new Лаз(мир, who, who.свояШахта(), я, who.mineThreatMemory().passages(), злые);
     }
 
     public static void ходЗлых(BoryaEntity who, ServerWorld мир, int камня) {
@@ -334,11 +324,7 @@ public final class ЗлойВШахте {
         }
         boolean сменилось = стенки.size() != ш.неКопать().size();
         ш.запретить(стенки);
-        ХОДЫ.clear();
-        for (ХодЗлого ход : ходы) {
-            if (ход.общий()) continue;
-            ХОДЫ.add(ход);
-        }
+        who.mineThreatMemory().passages(ходы.stream().filter(ход -> !ход.общий()).toList());
         if (сменилось) {
             McFriend.LOGGER.info("Боря: своя шахта — ход злых: мест {}, ходов {} (в одном ходе со мной {}), клеток {}; камень у хода не ломаю: {} бл, держу {} бл; я в {}", new Object[]{места.size(), ходы.size(), общих, клеток, стенки.size(), камня, я.toShortString()});
         }
@@ -353,7 +339,7 @@ public final class ЗлойВШахте {
     }
 
     public static boolean заложить(BoryaEntity who, ServerWorld мир, MobEntity м) {
-        if (м == null || !м.isAlive() || !ЗлойВШахте.свои(who)) {
+        if (!Threat.present(who, м) || who.getWorld() != мир || !ЗлойВШахте.свои(who)) {
             return false;
         }
         СвояШахта ш = who.свояШахта();
@@ -373,7 +359,7 @@ public final class ЗлойВШахте {
         BlockPos где = м.getBlockPos();
         ш.опасно(где);
         ш.согнал(где, стена, мир.getTime());
-        ЗА_СТЕНОЙ_ДО.put(м.getUuid(), who.age + 200);
+        who.mineThreatMemory().invalidateReachability();
         McFriend.LOGGER.info("Боря: своя шахта — {} в {} бл, отбиться не могу: закладываю ход, блоков {}, в {}; злой в {}, я в {}", new Object[]{ЗлойВШахте.имя(м), ЗлойВШахте.даль(who, м), стена.size(), стена.get(0).toShortString(), где.toShortString(), who.getBlockPos().toShortString()});
         who.eyes().выходка(5, 1.0f);
         return true;
@@ -384,11 +370,12 @@ public final class ЗлойВШахте {
     }
 
     public static BlockPos кудаБежать(BoryaEntity who, ServerWorld мир, MobEntity м, boolean рядом) {
-        if (м == null || !ЗлойВШахте.свои(who)) {
+        if (!Threat.present(who, м) || who.getWorld() != мир || !ЗлойВШахте.свои(who)) {
             return null;
         }
-        long[] было = ОТСТУПАЛ.get(who.getUuid());
-        if (было != null && (long)who.age < было[5] && было[5] - (long)who.age <= 200L) {
+        MineThreatMemory memory = who.mineThreatMemory();
+        MineThreatMemory.Retreat было = memory.retreat;
+        if (было != null && who.age < было.retryAt && (long)было.retryAt - who.age <= 200L) {
             return null;
         }
         СвояШахта ш = who.свояШахта();
@@ -459,7 +446,7 @@ public final class ЗлойВШахте {
             return null;
         }
         McFriend.LOGGER.info(стреляет ? "Боря: своя шахта — {} в {} бл видит меня и стреляет: свой ход рядом — туда, к {}, и заложу за собой; я в {}" : (рядом ? "Боря: своя шахта — злых рядом несколько, ближний {} в {} бл: в пещеру не выхожу, отхожу в свой ход, к {}, и заложу за собой; я в {}" : "Боря: своя шахта — {} в {} бл, тут не заложить: отступаю в свой ход, к {}; я в {}"), new Object[]{ЗлойВШахте.имя(м), ЗлойВШахте.даль(who, м), цель.toShortString(), я.toShortString()});
-        ОТСТУПАЛ.put(who.getUuid(), new long[]{who.age, я.getX(), я.getY(), я.getZ(), было == null ? 0L : было[4], 0L});
+        memory.retreat = new MineThreatMemory.Retreat(я, было == null ? 0 : было.failures);
         return цель;
     }
 
@@ -495,7 +482,7 @@ public final class ЗлойВШахте {
     }
 
     private static boolean вСчёт(BoryaEntity who, ServerWorld мир, MobEntity м) {
-        return м.isAlive() && who.враги().знает(м) && !Fight.возьмётся(who, м) && м.squaredDistanceTo((Entity)who) <= 256.0 && Where.подЗемлёй(мир, м.getBlockPos()) && ЗлойВШахте.дойдёт(who, мир, м);
+        return Threat.present(who, м) && who.враги().знает(м) && !Fight.возьмётся(who, м) && м.squaredDistanceTo((Entity)who) <= 256.0 && Where.подЗемлёй(мир, м.getBlockPos()) && ЗлойВШахте.дойдёт(who, мир, м);
     }
 
     public static int злыхРядом(BoryaEntity who) {
@@ -513,6 +500,7 @@ public final class ЗлойВШахте {
     }
 
     static boolean дойдёт(BoryaEntity who, ServerWorld мир, MobEntity м) {
+        if (!Threat.present(who, м) || who.getWorld() != мир) return false;
         if (ПО_ВОЗДУХУ) {
             return !ЗлойВШахте.заСтеной(who, м);
         }
@@ -522,15 +510,12 @@ public final class ЗлойВШахте {
         if (м instanceof SpiderEntity) {
             return !ЗлойВШахте.заСтеной(who, м);
         }
-        long[] было = ПЕШКОМ.get(м.getUuid());
-        if (было != null && (long)who.age >= было[0] && (long)who.age - было[0] < 20L) {
-            return было[1] != 0L;
-        }
-        if (ПЕШКОМ.size() > 64) {
-            ПЕШКОМ.clear();
-        }
-        boolean да = ЗлойВШахте.пешком(мир, м.getBlockPos(), who.getBlockPos());
-        ПЕШКОМ.put(м.getUuid(), new long[]{who.age, да ? 1L : 0L});
+        MineThreatMemory memory = who.mineThreatMemory();
+        BlockPos from = м.getBlockPos(), target = who.getBlockPos();
+        Boolean known = memory.cached(true, м.getUuid(), from, target, who.age);
+        if (known != null) return known;
+        boolean да = ЗлойВШахте.пешком(мир, from, target);
+        memory.remember(true, м.getUuid(), from, target, who.age, да);
         return да;
     }
 
@@ -542,6 +527,8 @@ public final class ЗлойВШахте {
     }
 
     private static boolean пешком(ServerWorld мир, BlockPos от, BlockPos цель) {
+        if (!мир.isChunkLoaded(от.getX() >> 4, от.getZ() >> 4)
+                || !мир.isChunkLoaded(цель.getX() >> 4, цель.getZ() >> 4)) return true;
         BlockPos.Mutable к = new BlockPos.Mutable();
         long старт = Long.MIN_VALUE;
         for (int dy = 0; dy <= 3 && старт == Long.MIN_VALUE; ++dy) {
@@ -556,6 +543,7 @@ public final class ЗлойВШахте {
         шаги.defaultReturnValue(-1);
         шаги.put(старт, 0);
         очередь.enqueue(старт);
+        boolean unknown = false;
         while (!очередь.isEmpty() && шаги.size() < 6000) {
             long тут = очередь.dequeueLong();
             int шагов = шаги.get(тут);
@@ -571,6 +559,10 @@ public final class ЗлойВШахте {
                 int nx = x + d.getOffsetX();
                 int nz = z + d.getOffsetZ();
                 if (Math.abs(nx - от.getX()) > 24 || Math.abs(nz - от.getZ()) > 24) continue;
+                if (!мир.isChunkLoaded(nx >> 4, nz >> 4)) {
+                    unknown = true;
+                    continue;
+                }
                 if (вверх && ЗлойВШахте.стоять(мир, к.set(nx, y + 1, nz))) {
                     long туда = к.asLong();
                     if (шаги.containsKey(туда)) continue;
@@ -589,24 +581,23 @@ public final class ЗлойВШахте {
                 }
             }
         }
-        return false;
+        return unknown || !очередь.isEmpty();
     }
 
     public static void неДобежал(BoryaEntity who, BlockPos куда) {
-        long[] было = ОТСТУПАЛ.get(who.getUuid());
+        MineThreatMemory.Retreat было = who.mineThreatMemory().retreat;
         if (было == null || куда == null) {
             return;
         }
         BlockPos я = who.getBlockPos();
-        boolean наМесте = я.isWithinDistance((Vec3i)new BlockPos((int)было[1], (int)было[2], (int)было[3]), 1.5);
+        boolean наМесте = я.isWithinDistance(было.start, 1.5);
         if (!наМесте && куда.isWithinDistance((Vec3i)я, 2.5)) {
-            было[4] = 0L;
+            было.failures = 0;
             return;
         }
-        было[4] = было[4] + 1L;
-        if (наМесте || было[4] >= 3L) {
-            было[4] = 0L;
-            было[5] = who.age + 200;
+        if (наМесте || ++было.failures >= 3) {
+            было.failures = 0;
+            было.retryAt = who.age + 200;
             McFriend.LOGGER.info("Боря: своя шахта — отступить не вышло ({}), до точки {} далеко: не отступаю, коробка тут; я в {}", new Object[]{наМесте ? "дороги бегом нет" : "не дошёл который раз", куда.toShortString(), я.toShortString()});
         }
     }
@@ -652,7 +643,7 @@ public final class ЗлойВШахте {
         BlockPos где = м.getBlockPos();
         List<BlockPos> list = стена = м.isAlive() ? ЗлойВШахте.стена(мир, who, м.getBoundingBox(), 40, 20000, 80) : null;
         if (стена != null && !стена.isEmpty()) {
-            ЗА_СТЕНОЙ_ДО.put(м.getUuid(), who.age + 200);
+            who.mineThreatMemory().invalidateReachability();
         }
         ш.опасно(где);
         ш.согнал(где, стена, мир.getTime());
@@ -682,11 +673,6 @@ public final class ЗлойВШахте {
         ш.наверхСам(true);
         McFriend.LOGGER.info("Боря: своя шахта — {} с в коробке, злые не уходят: выкапываюсь наверх и домой; руды {} из {} ({}/{}/{}), я в {}", new Object[]{30L, п.всего(), п.норма, п.добыто[0], п.добыто[1], п.добыто[2], who.getBlockPos().toShortString()});
         return true;
-    }
-
-    static {
-        ПЕШКОМ = new HashMap<UUID, long[]>();
-        ОТСТУПАЛ = new HashMap<UUID, long[]>();
     }
 
     private record Узел(int оценка, int шагов, long где, int номер) implements Comparable<Узел>
