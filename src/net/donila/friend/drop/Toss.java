@@ -128,6 +128,7 @@ public final class Toss {
     public static int returnMatching(LivingEntity who, Inventory bag, ItemStack like,
                                      Vec3d target, boolean includeMainHand) {
         if (like.isEmpty()) return 0;
+        like = like.copy();
         int left = like.getCount();
         for (int slot = 0; slot < bag.size() && left > 0; slot++) {
             ItemStack stack = bag.getStack(slot);

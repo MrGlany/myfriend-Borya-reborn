@@ -66,6 +66,7 @@ public final class Burrow {
     private int шёл;
     private int номер;
     private int пауза;
+    private int blockedTicks;
     static final double ЗЛОЙ_РЯДОМ = 5.0;
     private int толкнул;
     private long толкнутьВ;
@@ -426,7 +427,10 @@ public final class Burrow {
             return true;
         }
         BlockPos где = this.копать.get(this.номер);
+        if (!BehaviorMining.canChange(мир, где) || мир.getBlockState(где).getHardness(мир, где) < 0
+                || ++this.blockedTicks > 400) return false;
         if (Burrow.выкопать(who, мир, где, this)) {
+            this.blockedTicks = 0;
             ++this.номер;
         }
         return true;
@@ -489,6 +493,7 @@ public final class Burrow {
             куда = где;
         }
         if (куда == null) {
+            if (++this.blockedTicks > 100) return false;
             long сейчас = мир.getTime();
             if (this.толкнул < 2 && сейчас >= this.толкнутьВ) {
                 for (int i = this.номер; i < this.закрыть.size(); ++i) {
@@ -523,16 +528,20 @@ public final class Burrow {
             this.шаг = Шаг.ЛЕЖИТ;
             return true;
         }
+        this.blockedTicks = 0;
+        who.shelterMemory().record(мир, куда);
         this.пауза = who.hurtTime > 0 || who.враги().рядом(who, 5.0) ? 0 : 5;
         return true;
     }
 
     static boolean выкопать(BoryaEntity who, ServerWorld мир, BlockPos где, Object чей) {
+        if (!BehaviorMining.canChange(мир, где)) return false;
         BlockState s = мир.getBlockState(где);
-        if (s.isAir() || s.getHardness((BlockView)мир, где) < 0.0f) {
+        if (s.isAir()) {
             мир.setBlockBreakingInfo(who.getId(), где, -1);
             return true;
         }
+        if (s.getHardness(мир, где) < 0) return false;
         Ход ход = Burrow.ходы(чей);
         if (!где.equals(ход.где)) {
             ход.где = где;
@@ -555,9 +564,9 @@ public final class Burrow {
             return false;
         }
         мир.setBlockBreakingInfo(who.getId(), где, -1);
-        мир.breakBlock(где, true, (Entity)who);
-        who.подобрать(где);
         ход.где = null;
+        if (!BehaviorMining.breakExpected(who, мир, где, s, true)) return false;
+        who.подобрать(где);
         return true;
     }
 
@@ -585,7 +594,8 @@ public final class Burrow {
             return false;
         }
         BlockState s = ((BlockItem)чем.getItem()).getBlock().getDefaultState();
-        мир.setBlockState(где, s, 3);
+        if (!BehaviorMining.canChange(мир, где) || !мир.getBlockState(где).isReplaceable()
+                || !мир.setBlockState(где, s, 3) || !мир.getBlockState(где).equals(s)) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
@@ -609,19 +619,39 @@ public final class Burrow {
     }
 
     static boolean открыть(BoryaEntity who, ServerWorld мир, Object чей) {
-        ArrayList<BlockPos> что = new ArrayList<BlockPos>(who.нораОткрыть());
-        while (!что.isEmpty() && мир.getBlockState((BlockPos)что.get(0)).isAir()) {
-            что.remove(0);
+        ArrayList<BlockPos> remaining = new ArrayList<>(who.нораОткрыть());
+        while (!remaining.isEmpty()) {
+            BlockPos pos = remaining.get(0);
+            if (!BehaviorMining.canChange(мир, pos)) return false;
+            BlockState state = мир.getBlockState(pos);
+            if (state.isAir() || state.getHardness(мир, pos) < 0
+                    || !who.shelterMemory().mayOpen(мир, pos)) {
+                who.shelterMemory().forget(pos);
+                remaining.remove(0);
+                continue;
+            }
+            if (выкопать(who, мир, pos, чей)) {
+                who.shelterMemory().forget(pos);
+                remaining.remove(0);
+            }
+            break;
         }
-        who.нораОткрыть(что);
-        if (что.isEmpty()) {
-            return true;
+        who.нораОткрыть(remaining);
+        return remaining.isEmpty();
+    }
+
+    /** Interruptions may remove only confirmed shelter blocks, not planned cells. */
+    static void cleanup(BoryaEntity who, ServerWorld world) {
+        List<BlockPos> planned = who.нораОткрыть();
+        List<BlockPos> positions = planned.isEmpty() ? who.shelterMemory().positions(world) : planned;
+        for (BlockPos pos : positions) {
+            if (pos.getSquaredDistance(who.getBlockPos()) > 64 || !BehaviorMining.canChange(world, pos)
+                    || !who.shelterMemory().matches(world, pos)) continue;
+            if (BehaviorMining.breakExpected(who, world, pos, world.getBlockState(pos), true)) {
+                who.подобрать(pos);
+            }
         }
-        if (Burrow.выкопать(who, мир, (BlockPos)что.get(0), чей)) {
-            что.remove(0);
-            who.нораОткрыть(что);
-        }
-        return что.isEmpty();
+        who.нораОткрыть(List.of());
     }
 
     static enum Шаг {

@@ -664,13 +664,8 @@ implements Task {
         if (who.ordered()) {
             who.проводить(BoryaEntity.Проводить.НЕТ);
         }
-        if (!(кто instanceof Faint) && !who.нораОткрыть().isEmpty() && (object = who.getWorld()) instanceof ServerWorld) {
-            ServerWorld мир = (ServerWorld)object;
-            for (BlockPos где : who.нораОткрыть()) {
-                мир.breakBlock(где, true, (Entity)who);
-                who.подобрать(где);
-            }
-            who.нораОткрыть(List.of());
+        if (!(кто instanceof Faint) && who.getWorld() instanceof ServerWorld мир) {
+            Burrow.cleanup(who, мир);
         }
         if (this.лёжа) {
             this.лёжа = false;

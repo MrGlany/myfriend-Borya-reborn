@@ -163,6 +163,7 @@ final class Bunker {
         }
         this.надо.remove(куда);
         this.поставлено.add(куда);
+        who.shelterMemory().record(мир, куда);
         this.ставитьВ = сейчас + (long)(who.враги().рядом(who, 3.0) ? 2 : 4);
         return true;
     }

@@ -232,6 +232,7 @@ Speaks {
     private final Tiredness усталость = new Tiredness();
     private final TiredTalk обУсталости = new TiredTalk();
     private boolean обморокСохранён;
+    private final net.donila.friend.task.ShelterMemory shelterMemory = new net.donila.friend.task.ShelterMemory();
     private List<BlockPos> нораОткрыть = List.of();
     private List<BlockPos> нораВход = List.of();
     private boolean нораСтоя;
@@ -1288,6 +1289,8 @@ Speaks {
         this.обморокСохранён = было;
     }
 
+    public net.donila.friend.task.ShelterMemory shelterMemory() { return shelterMemory; }
+
     public List<BlockPos> нораОткрыть() {
         return this.нораОткрыть;
     }
@@ -1295,6 +1298,7 @@ Speaks {
     public void нораОткрыть(List<BlockPos> что) {
         this.нораОткрыть = List.copyOf(что);
         if (что.isEmpty()) {
+            this.shelterMemory.clear();
             this.нораСтоя = false;
             this.нораВход = List.of();
         }
@@ -3645,6 +3649,10 @@ Speaks {
             вход.add(BlockPos.fromLong((long)где));
         }
         this.нораВход = нора.isEmpty() ? List.of() : List.copyOf(вход);
+        this.shelterMemory.load(nbt, this.getWorld(), !нора.isEmpty());
+        if (this.нораОткрыть.isEmpty() && !this.shelterMemory.positions(this.getWorld()).isEmpty()) {
+            this.нораОткрыть = this.shelterMemory.positions(this.getWorld());
+        }
         this.notes.load(nbt);
         this.diary.load(nbt);
         this.дом.load(nbt);
@@ -3747,6 +3755,7 @@ Speaks {
         nbt.putLongArray("НораОткрыть", this.нораОткрыть.stream().mapToLong(BlockPos::asLong).toArray());
         nbt.putBoolean("НораСтоя", this.нораСтоя);
         nbt.putLongArray("НораВход", this.нораВход.stream().mapToLong(BlockPos::asLong).toArray());
+        this.shelterMemory.save(nbt, this.getWorld());
         this.notes.save(nbt);
         this.diary.save(nbt);
         this.дом.save(nbt);

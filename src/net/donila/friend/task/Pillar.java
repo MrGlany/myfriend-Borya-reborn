@@ -194,6 +194,10 @@ final class Pillar {
             return true;
         }
         this.держать(who);
+        if (мир.getBlockState(под).getHardness(мир, под) < 0) {
+            this.блоки.clear();
+            return true;
+        }
         if (Burrow.выкопать(who, мир, под, this)) {
             this.блоки.remove(i);
         }

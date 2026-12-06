@@ -143,7 +143,11 @@ implements Task {
             return;
         }
         if (this.нора != null && this.нора.лёг && this.нора.шаг != Burrow.Шаг.ЛЕЖИТ) {
-            this.нора.tick(who, мир);
+            if (!this.нора.tick(who, мир)) {
+                Burrow.cleanup(who, мир);
+                this.нора = null;
+                this.неСпрятаться = true;
+            }
             if (!who.isInPose(EntityPose.SLEEPING)) {
                 who.setPose(EntityPose.SLEEPING);
             }
@@ -260,13 +264,8 @@ implements Task {
         this.падает = -1;
         this.нора = null;
         this.неСпрятаться = false;
-        if (!who.нораОткрыть().isEmpty() && (object = who.getWorld()) instanceof ServerWorld) {
-            ServerWorld мир = (ServerWorld)object;
-            for (BlockPos где : who.нораОткрыть()) {
-                мир.breakBlock(где, true, (Entity)who);
-                who.подобрать(где);
-            }
-            who.нораОткрыть(List.of());
+        if (who.getWorld() instanceof ServerWorld мир) {
+            Burrow.cleanup(who, мир);
         }
         // Сбрасываем бегство до раннего выхода: иначе прерванный обморок
         // оставлял who.удирает(true) навсегда (Боря всё время бежит и

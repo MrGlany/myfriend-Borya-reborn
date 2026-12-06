@@ -407,4 +407,32 @@ public final class BehaviorGameTests implements FabricGameTest {
                 "wrong item, quantity or inventory source");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditShelter")
+    public void shelterCleanupOnlyRemovesConfirmedUnchangedBlocks(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        BlockPos own = context.getAbsolutePos(new BlockPos(2, 1, 1));
+        BlockPos changed = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        BlockPos planned = context.getAbsolutePos(new BlockPos(1, 1, 2));
+        for (BlockPos pos : java.util.List.of(own, changed, planned))
+            world.setBlockState(pos, Blocks.COBBLESTONE.getDefaultState());
+        who.shelterMemory().record(world, own);
+        who.shelterMemory().record(world, changed);
+        who.нораОткрыть(java.util.List.of(own, changed, planned));
+        NbtCompound nbt = new NbtCompound();
+        who.writeCustomDataToNbt(nbt);
+        BoryaEntity restored = companion(context, 1, 1);
+        restored.readCustomDataFromNbt(nbt);
+        world.setBlockState(changed, Blocks.OBSIDIAN.getDefaultState());
+        context.assertTrue(restored.shelterMemory().matches(world, own), "owned state not restored");
+        context.assertFalse(restored.shelterMemory().matches(world, changed), "replaced block still owned");
+        Burrow.cleanup(restored, world);
+        context.assertTrue(world.getBlockState(own).isAir(), "confirmed shelter block not removed");
+        context.assertTrue(world.getBlockState(changed).isOf(Blocks.OBSIDIAN), "replaced block destroyed");
+        context.assertTrue(world.getBlockState(planned).isOf(Blocks.COBBLESTONE), "unbuilt planned cell destroyed");
+        context.assertTrue(restored.нораОткрыть().isEmpty(), "cleanup left active shelter");
+        context.complete();
+    }
 }
