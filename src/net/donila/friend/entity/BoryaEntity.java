@@ -63,6 +63,8 @@ import net.donila.friend.talk.Talk;
 import net.donila.friend.talk.TalkPanel;
 import net.donila.friend.task.Ashore;
 import net.donila.friend.task.Boom;
+import net.donila.friend.task.BehaviorTicks;
+import net.donila.friend.task.BehaviorTicks.Stage;
 import net.donila.friend.task.Enemies;
 import net.donila.friend.task.Faint;
 import net.donila.friend.task.Fear;
@@ -406,6 +408,7 @@ Speaks {
     private BlockPos заМнойМесто;
     private long заМнойС;
     private final Tasks tasks;
+    private final BehaviorTicks behaviorTicks = new BehaviorTicks();
     private final TeleportMemory teleportMemory = new TeleportMemory();
 
     public TeleportMemory teleportMemory() {
@@ -2792,6 +2795,7 @@ Speaks {
     @Override
     protected void mobTick() {
         super.mobTick();
+        behaviorTicks.advance();
         this.notes.tidy(this.getWorld().getTime());
         this.gather();
         for (Panel.Flip flip : Panel.flips(this.getId())) {
@@ -2804,7 +2808,7 @@ Speaks {
         for (Panel.Forget forget : Panel.forgets(this.getId())) {
             this.diary.drop(forget.entry());
         }
-        this.усталость.tick(this);
+        behaviorTicks.run(Stage.TIREDNESS, () -> this.усталость.tick(this));
         if (this.ordered && Tiredness.безСил(this)) {
             McFriend.LOGGER.info("Боря: сил нет — приказ бросаю");
             this.stop();
@@ -2842,10 +2846,10 @@ Speaks {
         if (this.age % 20 == 0) {
             this.кровать.сказатьПроНовую(this);
         }
-        this.шахта.tick(this);
-        this.свояШахта.tick(this);
+        behaviorTicks.run(Stage.SHAFT, () -> this.шахта.tick(this));
+        behaviorTicks.run(Stage.OWN_SHAFT, () -> this.свояШахта.tick(this));
         this.разлука.tick(this);
-        this.голод.tick(this);
+        behaviorTicks.run(Stage.HUNGER, () -> this.голод.tick(this));
         this.послеСмертиПроверить();
         this.уДомаПроверить();
         boolean тихо = this.молчитБезТебя();
@@ -2874,17 +2878,18 @@ Speaks {
         this.ждётОтвета();
         // Select the actual behavior before optional follow recovery or long-run dialogue.
         this.tasks.tick(this);
-        Teleport.tick(this);
-        this.долгийБег.tick(this);
-        this.снаряжение.тик(this);
-        this.запасБлоков.тик(this);
-        this.запасДерева.тик(this);
-        this.запасЖелеза.тик(this);
-        this.роща.тик(this);
-        this.постройки.tick(this);
-        this.подЗемлёй.tick(this);
-        this.кирка.tick(this);
-        this.другойМир.tick(this);
+        behaviorTicks.run(Stage.FOOD_REACTIONS, () -> this.tasks.observeNeeds(this));
+        behaviorTicks.run(Stage.TELEPORT, () -> Teleport.tick(this));
+        behaviorTicks.run(Stage.LONG_RUN, () -> this.долгийБег.tick(this));
+        behaviorTicks.run(Stage.EQUIPMENT, () -> this.снаряжение.тик(this));
+        behaviorTicks.run(Stage.BLOCKS, () -> this.запасБлоков.тик(this));
+        behaviorTicks.run(Stage.WOOD, () -> this.запасДерева.тик(this));
+        behaviorTicks.run(Stage.IRON, () -> this.запасЖелеза.тик(this));
+        behaviorTicks.run(Stage.GROVE, () -> this.роща.тик(this));
+        behaviorTicks.run(Stage.BUILDINGS, () -> this.постройки.tick(this));
+        behaviorTicks.run(Stage.UNDERGROUND, () -> this.подЗемлёй.tick(this));
+        behaviorTicks.run(Stage.PICKAXE, () -> this.кирка.tick(this));
+        behaviorTicks.run(Stage.DIMENSION, () -> this.другойМир.tick(this));
         this.щитЗамедляет();
         if (this.isSleeping() && !(this.tasks.current() instanceof Sleep)) {
             this.wakeUp();
@@ -2895,9 +2900,9 @@ Speaks {
                 this.setVelocity(Vec3d.ZERO);
             });
         }
-        this.вода.tick(this);
-        this.оДожде.tick(this);
-        this.обУсталости.tick(this);
+        behaviorTicks.run(Stage.WATER, () -> this.вода.tick(this));
+        behaviorTicks.run(Stage.RAIN_TALK, () -> this.оДожде.tick(this));
+        behaviorTicks.run(Stage.TIRED_TALK, () -> this.обУсталости.tick(this));
         if (Panel.running() && ++this.sinceShown >= 5) {
             this.sinceShown = 0;
             Panel.publish(this.getId(), this.snapshot());

@@ -10,7 +10,7 @@ final class TaskRegistry {
 
 class FakeTask implements Task {
     final String id;
-    final int priority;
+    int priority;
     boolean enabled = true, finished, held;
     String fail = "";
     Runnable onEnd = () -> {};
@@ -57,3 +57,8 @@ class УВхода extends FakeTask { УВхода() { super("entrance", 0); } }
 class Блоки extends FakeTask { Блоки() { super("blocks", 0); } }
 class Foe extends FakeTask { Foe() { super("foe", 55); } }
 class Fight extends FakeTask { Fight() { super("fight", 56); } }
+
+class Поесть extends FakeTask {
+    Поесть() { super("food", 11); }
+    void observe(BoryaEntity who) {}
+}

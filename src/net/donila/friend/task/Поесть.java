@@ -1871,7 +1871,8 @@ implements Task {
     /** Incidental food reactions are independent of whether the eating task can claim movement. */
     void observe(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld world) || !who.isAlive()
-                || who.погиб() || who.вОбмороке() || who.isSleeping()) return;
+                || who.погиб() || who.вОбмороке() || who.isSleeping()
+                || who.ordered() || who.fleeing() || who.выбирается()) return;
         this.отложенное(who);
         this.попутно(who, world, Поесть.сытость(who));
     }

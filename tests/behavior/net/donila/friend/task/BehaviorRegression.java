@@ -161,7 +161,45 @@ public final class BehaviorRegression {
         scenarios++;
     }
 
+    private static void dynamicRankChanges() {
+        FakeTask sleep = new FakeTask("sleep", 3);
+        FakeTask follow = new FakeTask("follow", 10);
+        FakeTask threat = new FakeTask("threat", 55);
+        sleep.enabled = threat.enabled = false;
+        BoryaEntity who = setup(follow, sleep, threat);
+        tick(who);
+        sleep.enabled = true;
+        sleep.priority = 15;
+        tick(who);
+        check(who.scheduler.current() == sleep, "dynamic rank did not preempt");
+        sleep.priority = 50;
+        tick(who);
+        check(who.scheduler.current() == sleep && follow.begins == 1, "sleep priority lost");
+        threat.enabled = true;
+        tick(who);
+        check(who.scheduler.current() == threat, "urgent reaction blocked");
+        scenarios++;
+    }
+
+    private static void independentBackgroundStages() {
+        BehaviorTicks one = new BehaviorTicks();
+        BehaviorTicks two = new BehaviorTicks();
+        int[] calls = {0, 0, 0};
+        one.advance();
+        one.run(BehaviorTicks.Stage.EQUIPMENT, () -> { calls[0]++; throw new IllegalStateException(); });
+        one.run(BehaviorTicks.Stage.HUNGER, () -> calls[1]++);
+        one.run(BehaviorTicks.Stage.EQUIPMENT, () -> calls[0]++);
+        two.run(BehaviorTicks.Stage.EQUIPMENT, () -> calls[2]++);
+        check(calls[0] == 1 && calls[1] == 1 && calls[2] == 1, "background fault leaked");
+        for (int i = 0; i < 20; i++) one.advance();
+        one.run(BehaviorTicks.Stage.EQUIPMENT, () -> calls[0]++);
+        check(calls[0] == 2, "background stage never retried");
+        scenarios++;
+    }
+
     public static void main(String[] args) {
+        dynamicRankChanges();
+        independentBackgroundStages();
         claimsFaultDoesNotCancelCurrent();
         activeFault("begin");
         activeFault("tick");
