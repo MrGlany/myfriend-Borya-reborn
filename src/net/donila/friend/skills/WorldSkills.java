@@ -3,7 +3,6 @@
  */
 package net.donila.friend.skills;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,10 +44,8 @@ extends PersistentState {
     private static final PersistentState.Type<WorldSkills> FACTORY = new PersistentState.Type<>(WorldSkills::новая, WorldSkills::load, null);
     /** Загруженное сохранение мира. У профилей это поле null. */
     private static volatile WorldSkills КОРЕНЬ = new WorldSkills();
-    private static volatile WorldSkills сейчас = КОРЕНЬ;
     /** Выбранный на этом потоке профиль: сервер и клиент друг другу не мешают. */
-    private static final ThreadLocal<WorldSkills> ВЫБРАН = new ThreadLocal<WorldSkills>();
-    private static final ThreadLocal<ArrayDeque<WorldSkills>> СТЕК = ThreadLocal.withInitial(ArrayDeque::new);
+    private static final ProfileContext<WorldSkills> CONTEXT = new ProfileContext<>();
 
     volatile List<String> открытые = List.of();
     volatile int очкиБоя;
@@ -131,8 +128,7 @@ extends PersistentState {
     }
 
     public static WorldSkills get() {
-        WorldSkills выбран = ВЫБРАН.get();
-        return выбран != null ? выбран : сейчас;
+        return CONTEXT.current(КОРЕНЬ);
     }
 
     /**
@@ -140,24 +136,19 @@ extends PersistentState {
      * null — общий профиль (дикая Боря, консоль).
      */
     public static void под(UUID чей) {
-        СТЕК.get().push(WorldSkills.get());
-        ВЫБРАН.set(КОРЕНЬ.профиль(чей));
+        WorldSkills root = КОРЕНЬ;
+        CONTEXT.push(root, root.профиль(чей));
     }
 
     /** Вернуться к профилю, который был до последнего {@link #под(UUID)}. */
     public static void назад() {
-        ArrayDeque<WorldSkills> стек = СТЕК.get();
-        WorldSkills прежний = стек.isEmpty() ? сейчас : стек.pop();
-        if (прежний == сейчас) {
-            ВЫБРАН.remove();
-        } else {
-            ВЫБРАН.set(прежний);
-        }
+        CONTEXT.pop(КОРЕНЬ);
     }
 
     /** Держать профиль хозяина на этом потоке, не трогая стек (клиентские экраны). */
     public static void держать(UUID чей) {
-        ВЫБРАН.set(КОРЕНЬ.профиль(чей));
+        WorldSkills root = КОРЕНЬ;
+        CONTEXT.select(root, root.профиль(чей));
     }
 
     /** Хозяин выбранного профиля; null — общий. */
@@ -256,18 +247,14 @@ extends PersistentState {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(сервер -> {
             КОРЕНЬ = new WorldSkills();
-            сейчас = КОРЕНЬ;
-            ВЫБРАН.remove();
-            СТЕК.get().clear();
+            CONTEXT.clear();
         });
         ServerTickEvents.END_SERVER_TICK.register(сервер -> BoryaProgress.тик(сервер.getOverworld()));
     }
 
     private static void открыт(ServerWorld мир) {
         КОРЕНЬ = (WorldSkills)мир.getPersistentStateManager().getOrCreate(FACTORY, ИМЯ);
-        сейчас = КОРЕНЬ;
-        ВЫБРАН.remove();
-        СТЕК.get().clear();
+        CONTEXT.clear();
         КОРЕНЬ.стартовые();
     }
 
