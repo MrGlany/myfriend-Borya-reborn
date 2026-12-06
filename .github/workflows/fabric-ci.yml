@@ -27,6 +27,8 @@ jobs:
         run: python3 tools/check_security.py
       - name: Navigation regression tests
         run: bash tools/test_route_progress.sh
+      - name: Behavior and skill profile regression tests
+        run: bash tools/test_behavior.sh
       - name: Build Fabric
         run: bash gradlew build --no-daemon --console=plain
       - name: Verify packaged offline dialogue
