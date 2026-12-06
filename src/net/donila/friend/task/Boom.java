@@ -146,6 +146,7 @@ implements Task {
                 // A fuse may disappear without emitting EXPLODE (discard, unload,
                 // or another dimension). Do not stare at the wall forever.
                 if (!liveFuse) {
+                    if (this.идёт(who)) who.stop();
                     this.стать(who);
                     this.динамит = null;
                     this.поджёг = null;

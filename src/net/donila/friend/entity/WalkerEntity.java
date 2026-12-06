@@ -1750,6 +1750,7 @@ extends PathAwareEntity {
             this.replan();
         }
         super.tick();
+        if (this.isRemoved()) return;
         this.swimLook();
         if (this.handSwinging) {
             ++this.handSwingTicks;

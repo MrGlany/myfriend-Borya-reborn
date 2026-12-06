@@ -2322,7 +2322,7 @@ implements Task {
         if (this.вКоробку(who, мир, от, false)) {
             return true;
         }
-        who.нораОткрыть(List.of());
+        Burrow.cleanup(who, мир);
         MobEntity mobEntity = кто = от != null ? от : this.моб;
         if (кто != null && кто.isAlive()) {
             this.бежать(who, кто, null);
@@ -2562,7 +2562,7 @@ implements Task {
         McFriend.LOGGER.info("Боря: ты меня откопал");
         List<MobEntity> злые = who.враги().уНоры(who, ты);
         if (!злые.isEmpty() && Burrow.вРост(who)) {
-            who.нораОткрыть(List.of());
+            Burrow.cleanup(who, мир);
             this.лёжа = false;
             who.setPose(EntityPose.STANDING);
             this.бежать(who, злые.get(0), null);

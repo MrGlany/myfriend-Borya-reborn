@@ -543,13 +543,13 @@ public final class Burrow {
         }
         Ход ход = Burrow.ходы(чей);
         if (!где.equals(ход.где) || !s.equals(ход.state)
-                || ход.world != мир || !who.getUuid().equals(ход.owner)) {
-            if (ход.где != null && ход.world == мир && who.getUuid().equals(ход.owner)) {
+                || !ход.inWorld(мир) || !who.getUuid().equals(ход.owner)) {
+            if (ход.где != null && ход.inWorld(мир) && who.getUuid().equals(ход.owner)) {
                 мир.setBlockBreakingInfo(who.getId(), ход.где, -1);
             }
             ход.где = где.toImmutable();
             ход.state = s;
-            ход.world = мир;
+            ход.world = new java.lang.ref.WeakReference<>(мир);
             ход.owner = who.getUuid();
             ход.сделано = 0.0;
             ход.взмах = 0;
@@ -578,17 +578,17 @@ public final class Burrow {
 
     private static void clearDig(BoryaEntity who, ServerWorld world, Object task) {
         Ход progress = ХОДЫ.remove(task);
-        if (progress != null && progress.где != null && progress.world == world
+        if (progress != null && progress.где != null && progress.inWorld(world)
                 && who.getUuid().equals(progress.owner)) {
             world.setBlockBreakingInfo(who.getId(), progress.где, -1);
         }
     }
 
-    static void cancelDigging(BoryaEntity who, ServerWorld world) {
+    public static void cancelDigging(BoryaEntity who, ServerWorld world) {
         var it = ХОДЫ.entrySet().iterator();
         while (it.hasNext()) {
             Ход progress = it.next().getValue();
-            if (progress.world != world || !who.getUuid().equals(progress.owner)) continue;
+            if (!progress.inWorld(world) || !who.getUuid().equals(progress.owner)) continue;
             if (progress.где != null) world.setBlockBreakingInfo(who.getId(), progress.где, -1);
             it.remove();
         }
@@ -705,8 +705,12 @@ public final class Burrow {
     private static final class Ход {
         BlockPos где;
         BlockState state;
-        ServerWorld world;
+        java.lang.ref.WeakReference<ServerWorld> world;
         java.util.UUID owner;
+
+        boolean inWorld(ServerWorld candidate) {
+            return world != null && world.get() == candidate;
+        }
         double сделано;
         int взмах;
 

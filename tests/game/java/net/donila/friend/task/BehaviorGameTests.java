@@ -668,4 +668,28 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditLegacyProgress")
+    public void malformedLegacyProgressCannotPoisonRelationships(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        NbtCompound nbt = new NbtCompound();
+        who.writeCustomDataToNbt(nbt);
+        nbt.putFloat("Скука", Float.NaN);
+        nbt.putFloat("Обида", Float.POSITIVE_INFINITY);
+        nbt.putFloat("Уважение", 7.0f);
+        nbt.putString("Доверие", "invalid");
+        nbt.putFloat("БойОпыт", Float.NaN);
+        nbt.putInt("УровеньХп", Integer.MAX_VALUE);
+        nbt.putInt("УровеньВын", -123);
+        nbt.putFloat("ДальнийОпыт", Float.NEGATIVE_INFINITY);
+        nbt.putInt("ДальнийУровень", 900);
+        who.readCustomDataFromNbt(nbt);
+        context.assertTrue(Float.isFinite(who.скука()) && Float.isFinite(who.отношение()), "nonfinite social state");
+        context.assertTrue(who.уважение() == 7.0f && who.доверие() == 5.0f, "valid relationship data not preserved");
+        context.assertTrue(who.уровеньХп() == 10 && who.уровеньВыносливости() == 0, "legacy levels not bounded");
+        context.assertTrue(who.дальнийУровень() == 10 && Float.isFinite(who.дальнийОпыт())
+                && Float.isFinite(who.доляХп()), "invalid combat progression survived load");
+        context.complete();
+    }
+
 }

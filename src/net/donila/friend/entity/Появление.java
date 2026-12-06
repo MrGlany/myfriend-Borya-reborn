@@ -126,7 +126,8 @@ extends PersistentState {
 
     private static void послеСмерти(ServerPlayerEntity игрок) {
         MinecraftServer сервер = игрок.getServer();
-        if (сервер == null || игрок.isSpectator() || Уход.ушёл(игрок.getServerWorld(), игрок.getUuid())) {
+        if (сервер == null || игрок.isSpectator() || !ДругойМир.верхний(игрок.getServerWorld())
+                || Уход.ушёл(игрок.getServerWorld(), игрок.getUuid())) {
             return;
         }
         Появление память = Появление.память(сервер);
@@ -186,10 +187,14 @@ extends PersistentState {
 
     /** Ищет Борю по UUID во всех измерениях: его чанк может быть загружен не там, где игрок. */
     private static BoryaEntity найти(MinecraftServer сервер, String uuid) {
+        final UUID id;
+        try {
+            id = UUID.fromString(uuid);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
         for (ServerWorld мир : сервер.getWorlds()) {
-            for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && uuid.equals(б.getUuid().toString()))) {
-                return боря;
-            }
+            if (мир.getEntity(id) instanceof BoryaEntity боря && боря.isAlive() && !боря.isRemoved()) return боря;
         }
         return null;
     }
@@ -393,6 +398,7 @@ extends PersistentState {
 
     public static BoryaEntity появиться(ServerPlayerEntity игрок) {
         ServerWorld мир = игрок.getServerWorld();
+        if (!ДругойМир.верхний(мир)) return null;
         if (Уход.ушёл(мир, игрок.getUuid())) {
             McFriend.LOGGER.info("Боря: ушёл из этого мира навсегда — не появляюсь");
             return null;

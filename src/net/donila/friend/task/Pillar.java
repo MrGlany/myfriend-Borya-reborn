@@ -196,6 +196,7 @@ final class Pillar {
             return true;
         });
         if (this.блоки.isEmpty()) {
+            Burrow.cancelDigging(who, мир);
             return true;
         }
         if (!who.isOnGround()) {
@@ -206,14 +207,16 @@ final class Pillar {
         if (i < 0) {
             McFriend.LOGGER.info("Боря: столб от зомби — стою не на нём, {} блоков осталось", this.блоки.size());
             this.блоки.clear();
+            Burrow.cancelDigging(who, мир);
             return true;
         }
         this.держать(who);
+        if (!BehaviorMining.canChange(мир, под)) return false;
         if (мир.getBlockState(под).getHardness(мир, под) < 0) {
             this.блоки.clear();
+            Burrow.cancelDigging(who, мир);
             return true;
         }
-        if (!BehaviorMining.canChange(мир, под)) return false;
         if (!placed.matches(мир, под)) {
             placed.forget(под);
             this.блоки.clear();

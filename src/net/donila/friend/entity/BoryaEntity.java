@@ -958,10 +958,10 @@ Speaks {
     }
 
     private void tickSelf() {
+        // Resolve an invalid dimension before vanilla calls mobTick and behavior mutates it.
+        if (this.isRemoved() || this.неВСвоёмМире()) return;
         super.tick();
-        if (this.неВСвоёмМире()) {
-            return;
-        }
+        if (this.isRemoved()) return;
         if (!this.getWorld().isClient) {
             this.скукаТик();
             this.прогрессТик();
@@ -2841,6 +2841,7 @@ Speaks {
     @Override
     protected void mobTick() {
         super.mobTick();
+        if (this.isRemoved()) return;
         behaviorTicks.advance();
         this.notes.tidy(this.getWorld().getTime());
         this.gather();
@@ -2924,6 +2925,8 @@ Speaks {
         this.ждётОтвета();
         // Select the actual behavior before optional follow recovery or long-run dialogue.
         this.tasks.tick(this);
+        // Departure can discard this entity from inside the active task.
+        if (this.isRemoved()) return;
         behaviorTicks.run(Stage.FOOD_REACTIONS, () -> this.tasks.observeNeeds(this));
         behaviorTicks.run(Stage.TELEPORT, () -> Teleport.tick(this));
         behaviorTicks.run(Stage.LONG_RUN, () -> this.долгийБег.tick(this));
@@ -3570,7 +3573,9 @@ Speaks {
     }
 
     public void remove(Entity.RemovalReason reason) {
-        if (!this.getWorld().isClient) {
+        if (this.isRemoved()) return;
+        if (this.getWorld() instanceof ServerWorld world) {
+            net.donila.friend.task.Burrow.cancelDigging(this, world);
             OwnLoading.отпустить(this, reason);
             if (reason.shouldDestroy()) {
                 this.другойМир.отпустить(this);
@@ -3579,6 +3584,18 @@ Speaks {
         }
         super.remove(reason);
         Panel.forget(this.getId());
+    }
+
+    private static float boundedFloat(NbtCompound nbt, String field, float max, float fallback) {
+        if (!nbt.contains(field, net.minecraft.nbt.NbtElement.NUMBER_TYPE)) return fallback;
+        float value = nbt.getFloat(field);
+        return Float.isFinite(value) ? MathHelper.clamp(value, 0.0f, max) : fallback;
+    }
+
+    private static int boundedLevel(NbtCompound nbt, String field, int fallback) {
+        if (!nbt.contains(field, net.minecraft.nbt.NbtElement.NUMBER_TYPE)) return fallback;
+        double value = nbt.getDouble(field);
+        return Double.isFinite(value) ? (int)MathHelper.clamp(value, 0.0, 10.0) : fallback;
     }
 
     @Override
@@ -3607,23 +3624,28 @@ Speaks {
         this.усталость.load(nbt);
         this.обморокСохранён = nbt.getBoolean("Обморок");
         this.погиб = nbt.getBoolean("Погиб");
-        this.скука = Math.max(0.0f, Math.min(100.0f, nbt.getFloat("Скука")));
+        this.скука = boundedFloat(nbt, "Скука", 100.0f, this.скука);
         this.задумалсяДо = nbt.getInt("ЗадумалсяДо");
-        this.бойОпыт = nbt.getFloat("БойОпыт");
-        this.уровеньХп = nbt.getInt("УровеньХп");
-        this.выносливостьОпыт = nbt.getFloat("ВынОпыт");
-        this.уровеньВыносливости = nbt.getInt("УровеньВын");
-        this.едаОпыт = nbt.getFloat("ЕдаОпыт");
-        this.уровеньЕды = nbt.getInt("УровеньЕды");
-        if (this.уровеньХп > 0) {
-            this.применитьБонусХп();
-        }
-        this.обида = nbt.getFloat("Обида");
-        this.уважение = nbt.contains("Уважение") ? nbt.getFloat("Уважение") : 5.0f;
-        this.доверие = nbt.contains("Доверие") ? nbt.getFloat("Доверие") : 5.0f;
-        this.дальнийОпыт = nbt.getFloat("ДальнийОпыт");
-        this.дальнийУровень = nbt.getInt("ДальнийУровень");
+        this.бойОпыт = boundedFloat(nbt, "БойОпыт", 600.0f, this.бойОпыт);
+        this.уровеньХп = boundedLevel(nbt, "УровеньХп", this.уровеньХп);
+        this.выносливостьОпыт = boundedFloat(nbt, "ВынОпыт", 1200.0f, this.выносливостьОпыт);
+        this.уровеньВыносливости = boundedLevel(nbt, "УровеньВын", this.уровеньВыносливости);
+        this.едаОпыт = boundedFloat(nbt, "ЕдаОпыт", 300.0f, this.едаОпыт);
+        this.уровеньЕды = boundedLevel(nbt, "УровеньЕды", this.уровеньЕды);
+        this.обида = boundedFloat(nbt, "Обида", 10.0f, this.обида);
+        this.уважение = boundedFloat(nbt, "Уважение", 10.0f, this.уважение);
+        this.доверие = boundedFloat(nbt, "Доверие", 10.0f, this.доверие);
+        this.дальнийОпыт = boundedFloat(nbt, "ДальнийОпыт", 20.0f, this.дальнийОпыт);
+        this.дальнийУровень = boundedLevel(nbt, "ДальнийУровень", this.дальнийУровень);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
+        if (this.уровеньХп > 0) {
+            WorldSkills.под(this.хозяин);
+            try {
+                this.применитьБонусХп();
+            } finally {
+                WorldSkills.назад();
+            }
+        }
         int проводы = nbt.getInt("Проводы");
         this.проводить = проводы >= 0 && проводы < Проводить.values().length ? Проводить.values()[проводы] : Проводить.НЕТ;
         this.отказалиПроводить = nbt.getBoolean("ПроводыОтказ");
