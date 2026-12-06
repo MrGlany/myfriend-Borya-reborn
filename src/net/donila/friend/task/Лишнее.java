@@ -140,12 +140,12 @@ public final class Лишнее {
             return ItemStack.EMPTY;
         }
         ItemStack что = мешок.getStack(лучшее).copy();
-        мешок.setStack(лучшее, ItemStack.EMPTY);
-        мешок.markDirty();
         Vec3d взгляд = who.getRotationVector();
         Vec3d вбок = new Vec3d(-взгляд.z, 0.0, взгляд.x);
         Vec3d куда = вбок.lengthSquared() < 1.0E-4 ? who.getPos().add(1.3, 0.0, 0.0) : who.getPos().add(вбок.normalize().multiply(1.3));
-        Toss.подНоги((LivingEntity)who, что, куда);
+        if (Toss.подНоги(who, что, куда) == null) return ItemStack.EMPTY;
+        мешок.setStack(лучшее, ItemStack.EMPTY);
+        мешок.markDirty();
         return что;
     }
 
@@ -230,25 +230,11 @@ public final class Лишнее {
     }
 
     static ItemStack вЯщик(Inventory ящик, ItemStack s) {
-        int i;
-        for (i = 0; i < ящик.size() && !s.isEmpty(); ++i) {
-            ItemStack там = ящик.getStack(i);
-            if (там.isEmpty() || !ItemStack.areItemsAndComponentsEqual((ItemStack)там, (ItemStack)s) || там.getCount() >= там.getMaxCount() || !ящик.isValid(i, s)) continue;
-            int n = Math.min(там.getMaxCount() - там.getCount(), s.getCount());
-            там.increment(n);
-            s.decrement(n);
-        }
-        for (i = 0; i < ящик.size() && !s.isEmpty(); ++i) {
-            if (!ящик.getStack(i).isEmpty() || !ящик.isValid(i, s)) continue;
-            int n = Math.min(s.getCount(), Math.min(s.getMaxCount(), ящик.getMaxCountPerStack()));
-            ящик.setStack(i, s.copyWithCount(n));
-            s.decrement(n);
-        }
-        return s;
+        return Box.insert(ящик, s);
     }
 
     static boolean цел(ServerWorld мир, BlockPos p) {
-        return p != null && мир.canSetBlock(p) && мир.getBlockState(p).getBlock() instanceof ChestBlock;
+        return BehaviorMining.canChange(мир, p) && мир.getBlockState(p).getBlock() instanceof ChestBlock;
     }
 
     static boolean нужнаДелу(BoryaEntity who, ItemEntity e) {

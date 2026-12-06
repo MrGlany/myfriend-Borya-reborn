@@ -84,6 +84,7 @@ public final class Box {
     }
 
     private static void lid(World level, BlockPos where, boolean open) {
+        if (where == null || !level.isChunkLoaded(where)) return;
         BlockState state = level.getBlockState(where);
         if (state.getBlock() instanceof ChestBlock) {
             level.addSyncedBlockEvent(where, state.getBlock(), 1, open ? 1 : 0);
@@ -155,6 +156,14 @@ public final class Box {
             into.markDirty();
         }
         return moved;
+    }
+
+    /** Insert a copy, respecting slot validity and both stack limits; return the remainder. */
+    public static ItemStack insert(Inventory into, ItemStack stack) {
+        if (stack.isEmpty() || into == null) return stack.copy();
+        int left = fit(into, stack);
+        if (left != stack.getCount()) into.markDirty();
+        return left == 0 ? ItemStack.EMPTY : stack.copyWithCount(left);
     }
 
     private static int fit(Inventory into, ItemStack stack) {

@@ -483,7 +483,6 @@ implements Task {
             if (s.isEmpty()) {
                 мешок.setStack(i, ItemStack.EMPTY);
             }
-            if (легло < n) break;
         }
         мешок.markDirty();
         ящик.markDirty();
@@ -491,20 +490,7 @@ implements Task {
     }
 
     private static ItemStack вЯщик(Inventory ящик, ItemStack s) {
-        int i;
-        for (i = 0; i < ящик.size() && !s.isEmpty(); ++i) {
-            ItemStack там = ящик.getStack(i);
-            if (там.isEmpty() || !ItemStack.areItemsAndComponentsEqual((ItemStack)там, (ItemStack)s) || там.getCount() >= там.getMaxCount() || !ящик.isValid(i, s)) continue;
-            int n = Math.min(там.getMaxCount() - там.getCount(), s.getCount());
-            там.increment(n);
-            s.decrement(n);
-        }
-        for (i = 0; i < ящик.size() && !s.isEmpty(); ++i) {
-            if (!ящик.getStack(i).isEmpty() || !ящик.isValid(i, s)) continue;
-            ящик.setStack(i, s.copy());
-            s.setCount(0);
-        }
-        return s;
+        return Box.insert(ящик, s);
     }
 
     private void копатьНаМесте(BoryaEntity who, ServerWorld мир, long сейчас) {

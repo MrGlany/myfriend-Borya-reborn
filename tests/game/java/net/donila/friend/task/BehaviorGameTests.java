@@ -486,4 +486,42 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(memory.placedBy(at, tick, tick) == null, "destroyed block still attributed");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditWorkshop")
+    public void workshopPlacementConsumesOnlyOnSuccess(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(3, 1, 3));
+        ItemStack table = new ItemStack(Items.CRAFTING_TABLE);
+        who.bag().setStack(0, table.copy());
+        world.setBlockState(at, Blocks.BEDROCK.getDefaultState());
+        context.assertFalse(BehaviorMining.placeFromBag(who, world, at, Blocks.CRAFTING_TABLE.getDefaultState(), table),
+                "occupied cell accepted");
+        context.assertTrue(who.bag().getStack(0).isOf(Items.CRAFTING_TABLE), "failed placement consumed material");
+        world.setBlockState(at, Blocks.AIR.getDefaultState());
+        context.assertTrue(BehaviorMining.placeFromBag(who, world, at, Blocks.CRAFTING_TABLE.getDefaultState(), table),
+                "valid placement rejected");
+        context.assertTrue(who.bag().getStack(0).isEmpty() && world.getBlockState(at).isOf(Blocks.CRAFTING_TABLE),
+                "successful placement did not consume exactly one item");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditGrove")
+    public void grovePlantingRequiresMaterialAndValidSoil(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(at.down(), Blocks.DIRT.getDefaultState());
+        world.setBlockState(at, Blocks.BEDROCK.getDefaultState());
+        who.bag().setStack(0, new ItemStack(Items.OAK_SAPLING, 2));
+        var hole = new Роща.Лунка(java.util.List.of(at), Items.OAK_SAPLING);
+        context.assertFalse(who.роща().посадить(world, who, hole), "occupied grove cell accepted");
+        context.assertTrue(who.bag().getStack(0).getCount() == 2, "failed grove placement consumed sapling");
+        world.setBlockState(at, Blocks.AIR.getDefaultState());
+        context.assertTrue(who.роща().посадить(world, who, hole), "valid grove placement rejected");
+        context.assertTrue(who.bag().getStack(0).getCount() == 1 && world.getBlockState(at).isOf(Blocks.OAK_SAPLING),
+                "successful grove placement did not conserve saplings");
+        context.complete();
+    }
 }

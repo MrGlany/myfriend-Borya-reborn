@@ -53,14 +53,14 @@ public final class Печка {
     static final int ВЫХОД = 2;
     static final int УГОЛЬ_ГОРИТ = 1600;
     static final int ДОСКА_ГОРИТ = 300;
-    private static final Map<BlockPos, Сломал> СЛОМАЛ = new HashMap<BlockPos, Сломал>();
+    private static final Map<ServerWorld, Map<BlockPos, Сломал>> СЛОМАЛ = new java.util.WeakHashMap<>();
 
     private Печка() {
     }
 
     static AbstractFurnaceBlockEntity тут(ServerWorld мир, BlockPos p) {
         AbstractFurnaceBlockEntity печь;
-        if (p == null || !мир.getBlockState(p).isOf(Blocks.FURNACE)) {
+        if (!BehaviorMining.canChange(мир, p) || !мир.getBlockState(p).isOf(Blocks.FURNACE)) {
             return null;
         }
         BlockEntity be = мир.getBlockEntity(p);
@@ -73,7 +73,7 @@ public final class Печка {
     }
 
     static AbstractFurnaceBlockEntity тутЕда(ServerWorld мир, BlockPos p) {
-        if (p == null || !Печка.дляЕды(мир.getBlockState(p))) {
+        if (!BehaviorMining.canChange(мир, p) || !Печка.дляЕды(мир.getBlockState(p))) {
             return null;
         }
         BlockEntity be = мир.getBlockEntity(p);
@@ -214,15 +214,10 @@ public final class Печка {
     }
 
     static boolean поставить(BoryaEntity who, ServerWorld мир, BlockPos где) {
-        if (!ДеревянныеВещи.можноПоставить(мир, who, где) || Toss.take(who.bag(), new ItemStack((ItemConvertible)Items.FURNACE), 1).isEmpty()) {
-            return false;
-        }
-        if (!мир.getBlockState(где).isAir()) {
-            мир.breakBlock(где, false, (Entity)who);
-        }
+        if (!ДеревянныеВещи.можноПоставить(мир, who, где)) return false;
         Direction к = Direction.getFacing((double)(who.getX() - ((double)где.getX() + 0.5)), (double)0.0, (double)(who.getZ() - ((double)где.getZ() + 0.5)));
         BlockState s = (BlockState)Blocks.FURNACE.getDefaultState().with((Property)AbstractFurnaceBlock.FACING, (Comparable)(к.getAxis().isHorizontal() ? к : Direction.NORTH));
-        мир.setBlockState(где, s, 3);
+        if (!BehaviorMining.placeFromBag(who, мир, где, s, new ItemStack(Items.FURNACE))) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
@@ -231,11 +226,9 @@ public final class Печка {
 
     static boolean забрать(BoryaEntity who, ServerWorld мир, BlockPos где) {
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, где);
-        if (печь == null || !печь.isEmpty()) {
-            return false;
-        }
+        if (печь == null || !печь.isEmpty() || net.donila.friend.home.Placed.of(мир).есть(где)
+                || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
         who.swingHand(Hand.MAIN_HAND);
-        мир.breakBlock(где, false, (Entity)who);
         ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.FURNACE));
         if (!остаток.isEmpty()) {
             who.dropStack(остаток);
@@ -444,12 +437,15 @@ public final class Печка {
             return;
         }
         long сейчас = мир.getTime();
-        СЛОМАЛ.values().removeIf(с -> сейчас - с.когда() > 200L || сейчас < с.когда());
-        СЛОМАЛ.put(где.toImmutable(), new Сломал(игрок.getUuid(), сейчас));
+        Map<BlockPos, Сломал> events = СЛОМАЛ.computeIfAbsent(мир, ignored -> new HashMap<>());
+        events.values().removeIf(с -> сейчас - с.когда() > 200L || сейчас < с.когда());
+        events.put(где.toImmutable(), new Сломал(игрок.getUuid(), сейчас));
     }
 
     static UUID ктоСломал(ServerWorld мир, BlockPos где) {
-        Сломал с = СЛОМАЛ.remove(где);
+        Map<BlockPos, Сломал> events = СЛОМАЛ.get(мир);
+        Сломал с = events == null ? null : events.remove(где);
+        if (events != null && events.isEmpty()) СЛОМАЛ.remove(мир);
         return с != null && мир.getTime() - с.когда() <= 200L && мир.getTime() >= с.когда() ? с.кто() : null;
     }
 

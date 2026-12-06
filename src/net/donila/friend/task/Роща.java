@@ -626,30 +626,33 @@ public final class Роща {
     }
 
     static boolean годно(ServerWorld мир, BlockPos p, BlockState саженец) {
-        return мир.canSetBlock(p) && ЗапасБлоков.Яма.сверхуМожно(мир.getBlockState(p)) && мир.getFluidState(p).isEmpty() && саженец.canPlaceAt((WorldView)мир, p) && мир.getBlockState(p.up()).getCollisionShape((BlockView)мир, p.up()).isEmpty();
+        return BehaviorMining.canChange(мир, p) && мир.getBlockState(p).isReplaceable()
+                && ЗапасБлоков.Яма.сверхуМожно(мир.getBlockState(p)) && мир.getFluidState(p).isEmpty() && саженец.canPlaceAt((WorldView)мир, p) && мир.getBlockState(p.up()).getCollisionShape((BlockView)мир, p.up()).isEmpty();
     }
 
     boolean посадить(ServerWorld мир, BoryaEntity who, Лунка л) {
-        BlockState s = ((BlockItem)л.что()).getBlock().getDefaultState();
+        if (л.где().isEmpty() || !(л.что() instanceof BlockItem item)) return false;
+        BlockState s = item.getBlock().getDefaultState();
+        ItemStack material = new ItemStack(л.что());
         for (BlockPos p : л.где()) {
-            if (Роща.годно(мир, p, s)) continue;
-            return false;
+            if (!годно(мир, p, s)) return false;
         }
-        if (net.donila.friend.box.Box.count(who.bag(), x -> x.isOf(л.что())) < л.где().size()) {
-            return false;
-        }
-        Toss.take(who.bag(), new ItemStack((ItemConvertible)л.что()), л.где().size());
-        who.bag().markDirty();
+        if (net.donila.friend.box.Box.count(who.bag(),
+                stack -> ItemStack.areItemsAndComponentsEqual(stack, material)) < л.где().size()) return false;
+        int planted = 0;
         for (BlockPos p : л.где()) {
-            мир.setBlockState(p, s, 3);
-            мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, p, GameEvent.Emitter.of((Entity)who, (BlockState)s));
+            if (!годно(мир, p, s) || !BehaviorMining.placeFromBag(who, мир, p, s, material)) break;
+            ++planted;
+            мир.emitGameEvent(GameEvent.BLOCK_PLACE, p, GameEvent.Emitter.of(who, s));
         }
+        if (planted == 0) return false;
         мир.playSound(null, л.где().get(0), s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         who.swingHand(Hand.MAIN_HAND);
-        Gaze.глазами(who, Vec3d.ofCenter((Vec3i)((Vec3i)л.где().get(0))));
+        Gaze.глазами(who, Vec3d.ofCenter(л.где().get(0)));
         this.сажал = true;
-        McFriend.LOGGER.info("Боря: роща — посадил {} в {}", Registries.ITEM.getId(л.что()).getPath(), л.где().get(0).toShortString());
-        return true;
+        McFriend.LOGGER.info("Боря: роща — посадил {} из {} саженцев {} в {}",
+                planted, л.где().size(), Registries.ITEM.getId(л.что()).getPath(), л.где().get(0).toShortString());
+        return planted == л.где().size();
     }
 
     private static <T> void перемешать(List<T> что, Random случай) {

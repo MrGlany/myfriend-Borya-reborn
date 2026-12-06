@@ -6,6 +6,7 @@ import net.donila.friend.skills.MineProgress;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.item.ItemStack;
+import net.minecraft.inventory.Inventory;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -19,7 +20,7 @@ final class BehaviorMining {
     private BehaviorMining() {}
 
     static boolean canChange(ServerWorld world, BlockPos pos) {
-        return world.canSetBlock(pos) && world.getWorldBorder().contains(pos)
+        return pos != null && world.canSetBlock(pos) && world.getWorldBorder().contains(pos)
                 && world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
     }
 
@@ -29,6 +30,23 @@ final class BehaviorMining {
                 && world.getBlockState(pos).equals(expected)
                 && expected.getHardness(world, pos) >= 0
                 && world.breakBlock(pos, drop, who);
+    }
+
+    /** Consume one exact item only after a replaceable cell was successfully changed. */
+    static boolean placeFromBag(BoryaEntity who, ServerWorld world, BlockPos pos,
+                                BlockState state, ItemStack material) {
+        if (who.getWorld() != world || material.isEmpty() || !canChange(world, pos)) return false;
+        BlockState before = world.getBlockState(pos);
+        if (!before.isReplaceable() || before.equals(state) || !state.canPlaceAt(world, pos)) return false;
+        Inventory bag = who.bag();
+        for (int slot = 0; slot < bag.size(); slot++) {
+            ItemStack stack = bag.getStack(slot);
+            if (stack.isEmpty() || !ItemStack.areItemsAndComponentsEqual(stack, material)) continue;
+            if (!world.setBlockState(pos, state, 3) || !world.getBlockState(pos).equals(state)) return false;
+            bag.removeStack(slot, 1);
+            return true;
+        }
+        return false;
     }
 
     static OreResult breakOre(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState state) {

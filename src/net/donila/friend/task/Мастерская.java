@@ -46,8 +46,7 @@ final class Мастерская {
     private Шаг шаг = Шаг.ИДТИ;
     private int тиков;
     private int стуков;
-    private boolean показывает;
-    private ItemStack былоВЛевой = ItemStack.EMPTY;
+    private Task presenter;
     private ItemStack сделанная = ItemStack.EMPTY;
     private int trip = -1;
     private BlockPos послан;
@@ -86,13 +85,17 @@ final class Мастерская {
         if (this.шаг == Шаг.ГОТОВО || this.шаг == Шаг.НЕ_ВЫШЛО) {
             return true;
         }
-        if (!мир.getBlockState(this.верстак).isOf(Blocks.CRAFTING_TABLE)) {
+        if (!BehaviorMining.canChange(мир, this.верстак)
+                || !мир.getBlockState(this.верстак).isOf(Blocks.CRAFTING_TABLE)) {
             return this.неВышло(who, "верстака нет");
         }
         if (who.отвечает()) {
             return false;
         }
-        Vec3d центр = Vec3d.ofCenter((Vec3i)this.верстак);
+        Vec3d центр = Vec3d.ofCenter(this.верстак);
+        if (this.шаг != Шаг.ИДТИ && who.getPos().squaredDistanceTo(центр) > 16.0) {
+            return this.неВышло(who, "слишком далеко от верстака");
+        }
         switch (this.шаг.ordinal()) {
             case 0: {
                 if (this.дойтиДо < 0L) {
@@ -139,7 +142,7 @@ final class Мастерская {
                     return this.неВышло(who, (в.ступень() == ДеревянныеВещи.Ступень.ЖЕЛЕЗО ? "не хватило слитков, палок или досок на " : (в.ступень() == ДеревянныеВещи.Ступень.КАМЕНЬ ? "не хватило камня или палок на " : "не хватило дерева на ")) + в.имя());
                 }
                 who.запасЖелеза().пересчитать();
-                this.показать(who, вещь);
+                this.показать(who, вещь, чья);
                 this.сделанная = вещь.copy();
                 ItemStack остаток = who.stow(вещь);
                 if (!остаток.isEmpty()) {
@@ -229,25 +232,16 @@ final class Мастерская {
         }
     }
 
-    private void показать(BoryaEntity who, ItemStack вещь) {
-        if (!this.показывает) {
-            this.былоВЛевой = who.getOffHandStack().copy();
-        }
-        who.equipStack(EquipmentSlot.OFFHAND, вещь.copyWithCount(1));
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
+    private void показать(BoryaEntity who, ItemStack вещь, Object owner) {
+        if (!(owner instanceof Task task)) return;
+        this.presenter = task;
+        who.showOffhand(task, вещь);
         who.показывать(true);
-        this.показывает = true;
     }
 
     void убратьПоказ(BoryaEntity who) {
-        if (!this.показывает) {
-            return;
-        }
-        this.показывает = false;
-        who.показывать(false);
-        who.equipStack(EquipmentSlot.OFFHAND, this.былоВЛевой);
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
-        this.былоВЛевой = ItemStack.EMPTY;
+        who.clearOffhand(this.presenter);
+        this.presenter = null;
     }
 
     private void фразуПрочь(BoryaEntity who) {

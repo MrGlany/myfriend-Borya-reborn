@@ -22,6 +22,7 @@ final class КСундуку {
     static final int СУНДУКОВ = 4;
     private final double даль;
     private BlockPos сундук;
+    private World chestWorld;
     private BlockPos открыт;
     private boolean уСундука;
     private boolean переложил;
@@ -41,6 +42,7 @@ final class КСундуку {
 
     void начать(BoryaEntity who, BlockPos сундук, long сейчас) {
         this.сундук = сундук;
+        this.chestWorld = who.getWorld();
         this.шагС = сейчас;
         this.уСундука = false;
         this.переложил = false;
@@ -58,7 +60,13 @@ final class КСундуку {
     }
 
     Итог тик(BoryaEntity who, ServerWorld мир, long сейчас) {
+        if (this.chestWorld != мир || who.getWorld() != мир) return Итог.НЕ_ДОШЁЛ;
+        if (this.уСундука && who.getPos().squaredDistanceTo(Vec3d.ofCenter(this.сундук)) > 12.25) {
+            закрыть(мир);
+            return Итог.НЕ_ДОШЁЛ;
+        }
         if (!Лишнее.цел(мир, this.сундук)) {
+            this.закрыть(мир);
             return this.следующий(who, мир, сейчас) ? Итог.ИДЁТ : Итог.ГОТОВО;
         }
         if (!this.уСундука) {
@@ -159,7 +167,7 @@ final class КСундуку {
 
     void закрыть(ServerWorld мир) {
         if (this.открыт != null) {
-            Box.close((World)мир, this.открыт);
+            if (this.chestWorld == мир) Box.close(мир, this.открыт);
             this.открыт = null;
         }
     }

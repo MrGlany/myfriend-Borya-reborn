@@ -21,6 +21,7 @@ final class ДоСундука {
     static final int ДОЙТИ = 1200;
     static final int ПАУЗА = 10;
     private BlockPos сундук;
+    private World chestWorld;
     private int шаг;
     private int пауза;
     private int начал;
@@ -31,6 +32,7 @@ final class ДоСундука {
 
     void начать(BoryaEntity who, BlockPos сундук) {
         this.сундук = сундук;
+        this.chestWorld = who.getWorld();
         this.шаг = 0;
         this.пауза = 0;
         this.начал = who.age;
@@ -42,7 +44,11 @@ final class ДоСундука {
     }
 
     Итог тик(ServerWorld мир, BoryaEntity who, Consumer<Inventory> дело) {
-        if (this.сундук == null) {
+        if (this.сундук == null || this.chestWorld != мир || who.getWorld() != мир
+                || !BehaviorMining.canChange(мир, this.сундук)) return Итог.НЕ_ДОШЁЛ;
+        if (this.шаг != 0 && (who.getPos().squaredDistanceTo(Vec3d.ofCenter(this.сундук)) > 12.25
+                || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock))) {
+            закрыть(мир);
             return Итог.НЕ_ДОШЁЛ;
         }
         if (this.шаг == 0) {
@@ -72,11 +78,13 @@ final class ДоСундука {
         }
         if (this.шаг == 1) {
             Inventory ящик = Box.at((World)мир, this.сундук);
-            if (ящик != null) {
-                дело.accept(ящик);
-                ящик.markDirty();
-                who.bag().markDirty();
+            if (ящик == null) {
+                закрыть(мир);
+                return Итог.НЕ_ДОШЁЛ;
             }
+            дело.accept(ящик);
+            ящик.markDirty();
+            who.bag().markDirty();
             who.swingHand(Hand.MAIN_HAND);
             this.шаг = 2;
             this.пауза = 10;
@@ -88,8 +96,8 @@ final class ДоСундука {
     }
 
     void закрыть(ServerWorld мир) {
-        if (this.сундук != null && (this.шаг == 1 || this.шаг == 2)) {
-            Box.close((World)мир, this.сундук);
+        if (this.chestWorld == мир && this.сундук != null && (this.шаг == 1 || this.шаг == 2)) {
+            Box.close(мир, this.сундук);
         }
         this.шаг = 0;
     }

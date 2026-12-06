@@ -538,6 +538,7 @@ public final class ДеревянныеВещи {
     }
 
     public static boolean можноПоставить(ServerWorld мир, BoryaEntity who, BlockPos p) {
+        if (who.getWorld() != мир || !BehaviorMining.canChange(мир, p)) return false;
         BlockState там = мир.getBlockState(p);
         if (!(там.isReplaceable() && там.getFluidState().isEmpty() && мир.getBlockState(p.down()).isSideSolidFullSquare((BlockView)мир, p.down(), Direction.UP))) {
             return false;
@@ -569,14 +570,9 @@ public final class ДеревянныеВещи {
     }
 
     public static boolean поставитьВерстак(BoryaEntity who, ServerWorld мир, BlockPos где) {
-        if (!ДеревянныеВещи.можноПоставить(мир, who, где) || Toss.take(who.bag(), new ItemStack((ItemConvertible)Items.CRAFTING_TABLE), 1).isEmpty()) {
-            return false;
-        }
-        if (!мир.getBlockState(где).isAir()) {
-            мир.breakBlock(где, false, (Entity)who);
-        }
+        if (!можноПоставить(мир, who, где)) return false;
         BlockState s = Blocks.CRAFTING_TABLE.getDefaultState();
-        мир.setBlockState(где, s, 3);
+        if (!BehaviorMining.placeFromBag(who, мир, где, s, new ItemStack(Items.CRAFTING_TABLE))) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
@@ -584,11 +580,10 @@ public final class ДеревянныеВещи {
     }
 
     public static boolean забратьВерстак(BoryaEntity who, ServerWorld мир, BlockPos где) {
-        if (где == null || !мир.getBlockState(где).isOf(Blocks.CRAFTING_TABLE)) {
-            return false;
-        }
+        if (!BehaviorMining.canChange(мир, где) || !мир.getBlockState(где).isOf(Blocks.CRAFTING_TABLE)
+                || net.donila.friend.home.Placed.of(мир).есть(где)
+                || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
         who.swingHand(Hand.MAIN_HAND);
-        мир.breakBlock(где, false, (Entity)who);
         ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.CRAFTING_TABLE));
         if (!остаток.isEmpty()) {
             who.dropStack(остаток);
@@ -644,13 +639,14 @@ public final class ДеревянныеВещи {
 
     static boolean вПалки(BoryaEntity who, ServerWorld мир, int надо, int досокОставить) {
         while (net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::палка) < надо) {
+            int before = net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::палка);
             ДеревянныеВещи.вДоски(who, мир, досокОставить + 2);
             if (!ДеревянныеВещи.вынуть(who, ДеревянныеВещи::доска, 2)) {
                 return false;
             }
             ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.STICK, 4));
-            if (остаток.isEmpty()) continue;
-            who.dropStack(остаток);
+            if (!остаток.isEmpty()) who.dropStack(остаток);
+            if (net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::палка) <= before) return false;
         }
         return true;
     }
