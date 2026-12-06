@@ -1,368 +1,259 @@
-# Borya — a cat companion for Minecraft (Fabric 1.21.1)
-
-> Русская версия: [README.md](README.md)
-
-## What this is
-
-A Fabric mod for **Minecraft 1.21.1 (Java 21)**. The original mod was made by
-**DoNila**; this repository is a community reverse-engineering, cleanup and
-porting effort. `fabric.mod.json`: id `mcfriend`, version **1.5.17**, name
-**Borya** (`Боря` in Russian). License: **All-Rights-Reserved**, but the author
-allowed the community to extend and port the mod for free — see
-`docs/AUTHOR_PERMISSION.md`.
-
-The mod adds a companion (`BoryaEntity`) who follows the player, learns from
-them, talks (built-in lines or an OpenAI-compatible model), helps dig, build and
-chop trees, sleeps in a bed, fights mobs and develops skill trees for combat,
-mining and building.
-
-**Languages:** the interface and Borya's dialogue switch automatically to the
-language of the game client (Russian or English). The English dialogue is in
-`assets/mcfriend/lines_en/`; the Russian originals stay in
-`assets/mcfriend/lines/`.
-
-## Building (new mechanic)
-
-Borya knows three blueprints: **farm** (`/строй фарма` / `/build farm`),
-**house** (`/строй дом`) and **trade post** (`/строй торг`). The owner writes the
-command in chat; a chest or barrel with materials must stand next to the player —
-Borya takes blocks from it.
-
-- `/строй <фарма|дом|торг>` — order a build on a 4-block plot in front of you;
-- `/строй стоп` — cancel the current order.
-
-The build is saved in Borya's NBT and survives a relog. Borya marks the blocks he
-placed in `mcfriend_placed`, so he does not dismantle them later. Every finished
-build awards a **building point**, spent in the new **Building** skill branch
-(`K` → Building tab).
-
-Branch nodes, in order: `Builder` → `Speed` → **`Self-mining`** → `Storage` →
-`Trader`. Without **`Self-mining`** Borya asks for materials and waits; with it he
-gathers dirt, cobblestone, logs and seeds nearby, turns logs into planks and
-searches nearby chests for the rest. `Storage` increases the chest search radius;
-`Trader` moves a villager into a finished trade post.
-
-Honest limitation: complex items (glass, chests, barrels, lanterns, carpets,
-buckets) are still taken from the chest — self-mining covers only basic blocks.
-
-## Mining orders
-
-**Shift + right-click Borya** opens the "Mining order" window: put a sample block
-into the slot (or hold a block — it fills in automatically) and press "Mine".
-Borya looks for such blocks within **48** blocks (without touching your house or
-builds), walks to them, breaks them and puts the drops **into his bag**; the
-excess is later sorted into a chest. The default order is **64** blocks; "Cancel"
-removes it. The order is saved in Borya's NBT and survives a relog.
-
-## How the sources were produced
-
-1. Resources were extracted from the JAR: dialogue `.md` files, languages,
-   models, shaders, mixin configs → `assets/`.
-2. `intermediary → named` remap was performed (see below).
-3. All `.class` files were decompiled with **CFR 0.152** for **Java 21** →
-   readable `.java` sources (CFR merges inner classes).
-4. All `\uXXXX` escapes were replaced with real Cyrillic.
-
-### Remap
-
-The original JAR was built with Loom and uses **intermediary** names
-(`class_1792`, `method_9247`). It was remapped to **Yarn named** mappings
-(`1.21.1+build.3`) with `tiny-remapper 0.15.0`:
-
-- Mojang client.jar 1.21.1 → intermediary (Fabric Intermediary `1.21.1.tiny`) to
-  get a classpath with Minecraft classes;
-- the mod → named with that classpath and the `--mixin` flag (it renames mixin
-  annotation string targets, not just bytecode).
-
-The result: `src/` contains readable `ServerPlayerEntity`, `BedBlock`,
-`CommandManager.literal`, `SleepManager.canResetTime`, etc. Only a few Fabric API
-calls remain unnamed — they are absent from Yarn mappings by definition.
-
-For reproducibility: `remap.sh` (requires Java 21 and curl), the remapped JAR is
-`mcfriend-1.0.0-named.jar`, and the un-remapped original is in
-`src-intermediary/`.
-
-## Structure (`src/net/donila/friend/`)
-
-| Package | Purpose |
-|---|---|
-| `McFriend.java` | server entrypoint, registration of everything |
-| `client/` | renderers, screens, HUD, keys, networking |
-| `entity/` | entities: `FriendEntity`, `WalkerEntity`, `BoryaEntity`, summon, bag |
-| `task/` | Borya's behaviour/tasks (digging, combat, sleep, rain, home, trees, …) |
-| `debug/` | commands and debug panels/overlays |
-| `move/`, `nodes/` | navigation, pathfinding, node graph |
-| `home/`, `place/` | "home", beds, zones, build markers |
-| `talk/` | dialogue: line loading, sounds, recording, commands |
-| `mind/` | LLM client, prompt, memory, settings, chat log |
-| `face/`, `perception/` | "eyes"/vision, hearing, block descriptions, weather |
-| `skills/` | skill-tree progress and data |
-| `diary/` | diary: what/where/when Borya remembered |
-| `item/` | mod items |
-| `okno/` + `client/okno/` | "Borya's window" — a separate world/camera render around him |
-| `wheel/` + `client/wheel/` | radial interaction menu |
-| `mixin/` + `client/mixin/` | integration with vanilla systems |
-| `box/`, `drop/`, `food/`, `meter/`, `note/`, `wood/` | helper systems |
-
-## Entrypoints
-
-- `McFriend.onInitialize()` — `ModInitializer`: entities, items, sounds,
-  settings, commands (`/боря`, `/навыки`, `/mcfriend`), S2C/C2S payloads,
-  mixin hooks, skill persistence.
-- `McFriendClient.onInitializeClient()` — renderers, screens, speech-bubble HUD,
-  keys (`K` — skills, `R` — wheel, `B` — mark; `F6`–`F9` only in dev), payload
-  receivers.
-
-## Key mechanics
-
-### Mind and dialogue
-- `mind/Llm.java` — POST to an OpenAI-compatible endpoint. The endpoint, key and
-  model are embedded in the mod; `enabled` and `boryaAi` in
-  `config/mcfriend.json` toggle it. Requests run on a separate daemon thread, so
-  the server tick never blocks.
-- `mind/Prompt.java` — a large system prompt: Borya is "not an assistant", does
-  not know item names, describes appearance and colour, speaks at most 1–2
-  sentences plus one question.
-- `talk/Lines.java` + `assets/mcfriend/lines/*.md` (Russian) and
-  `lines_en/*.md` (English) — ready-made dialogue scenes with tags
-  (`пауза N`, `тебе`, `храбрится`, `впервые`, etc.). The language follows the
-  game client; missing English files fall back to Russian.
-- `face/Eyes.java`, `perception/Descriptions.java` — what Borya "sees": blocks
-  and creatures around, distance, light.
-
-### Behaviour
-- `BoryaEntity` (extends `WalkerEntity`, implements `Faced`, `Speaks`) — entity
-  memory via `TrackedData` (FACE, SAYS, VEIN, LIE, HUNT…), wellbeing
-  (hunger/attention/energy via `Meters`), tiredness, grudges, sleep, combat,
-  reactions to the player.
-- `task/Tasks.java` — task scheduler; `task/` contains the implementations:
-  `Follow`, `Fight`, `Sleep`, `Burrow`, `Wood`, `RainTalk`, `Idle`, `Sights`,
-  `HomeIdle` and many Russian-named tasks (`Шахта`, `Цветы`, `УчитсяКопать`, …).
-- `move/`, `nodes/` — custom pathfinding: graph building, obstacle avoidance,
-  debug path renderers (`PathDebugRenderer`, `RouteDebugRenderer`).
-- `home/` — detects the "home" from placed blocks (`Placed`), beds (`BoryaBeds`,
-  `BoryaBedSync`) and zones.
-
-### Skills
-- `skills/WorldSkills.java` — world-persistent progress (`mcfriend_skills`):
-  combat/mining points, levels and XP, unlocked nodes, seen hints.
-- `client/skills/SkillsScreen.java`, `FightScreen`, `MineScreen`, `SkillArt`,
-  `BranchScreen` — interactive animated skill trees.
-
-### "Borya's window"
-`client/okno/` + `okno/` — a separate scene/camera, a copy of the world
-(`МирКопия`), creature and particle rendering, and the shader
-`assets/mcfriend/shaders/core/okno_mir.json`. Essentially a window into Borya's
-world.
-
-### Items (`item/ModItems.java`)
-Pointer (`WAND`), Marker (`MARKER`), Gauge (`GAUGE`), Chisel (`CHISEL`),
-Frame (`FRAME`), Stamp (`STAMP`), Call (`CALL`), Exit (`EXIT`), Recorder
-(`RECORDER`), Gaze pointer (`GAZE`).
-
-## Commands
-
-| Command | Description |
-|---|---|
-| `/боря очнись` | wake Borya up |
-| `/боря mob <entity> [where] [helmet]` | spawn a mob nearby/behind/at you/in Borya's home (operators) |
-| `/навыки уровень [amount]`, `/навыки сброс`, `/навыки шахта ...`, `/навыки опыт ...` | skill management (operators) |
-| `/mcfriend talk`, `/mcfriend answer <line> [index]` | dialogue testing / line selection |
-
-## Config and data
-
-- `config/mcfriend.json` — LLM URL/model, `enabled`, hunger/energy/attention
-  rates, hearing radius, pauses, idle behaviour, etc. Created on first launch.
-- `<game_dir>/mcfriend-chat.html` — transcript of the model conversation.
-- World: `mcfriend_skills` (progress); entities keep FACE/SAYS/VEIN/LIE/HUNT in
-  entity data.
-- Languages: `assets/mcfriend/lang/ru_ru.json`, `en_us.json`,
-  `assets/mcfriend/lang/ui_en.json` (English UI strings).
-
-## Networking (payloads)
-
-C2S: `PlacedAsk`, `WheelAsk`, `WheelPick`.
-S2C: `PathReport`, `RouteReport`, `HoldKeys`, `ChiselMode`, `TraceMode`,
-`BoxReport`, `ВерстакПоказ`, `PlacedMarks`, `HomeZones`, `WheelShow`,
-`BoryaBeds`, `ОкноШахты`.
-`HoldKeys` lets the server "press" the player's keys (W/sprint/jump) — part of
-the follow/control mechanic.
-
-## Upgrades in Friendship, Gardening and Herding
-
-Each branch now has five nodes: three stages plus two extra upgrades:
-- garden — diamond hoe (faster), netherite hoe (seeds are not consumed);
-- herd — golden carrot (one more pair), enchanted apple (faster);
-- friendship — fourth and fifth heart (more frequent gifts, faster respect).
-
-## New upgrades in the "Borya" tree
-
-- **Rich catch** — Borya brings two fish per fishing trip.
-- **Thick fur** — 25% less damage taken.
-- **Generous** — gifts/flowers twice as often.
-
-All are bought with skill points in the "Borya" tree.
-
-## Low graphics for weak PCs
-
-Key **G** toggles the built-in "low graphics" mode: blur/framebuffer in the
-skills, mining and combat menus and the heavy Borya-window shader are disabled.
-The `lowGraphics` setting is saved in `config/mcfriend.json`.
-
-## Mace and long-distance travel
-
-- Borya can fight with a **mace** (weapon tier 5, damage 12) — he takes it as the
-  best weapon if the "m5" skill is unlocked.
-- A long path to the player is built as **pathfinding**: `Router` finds a route,
-  Borya walks between waypoints and recalculates every 10 seconds.
-
-## Three progression stages
-
-Gardening, Herding and Friendship now have **three stages** instead of five
-nodes. Buying each node raises the stage and strengthens the effect: plots and
-animals are faster, flower lines are more frequent. The stage is visible in the
-skill tree and in `/отметка` (`/mark`).
-
-## Fishing and night watch
-
-- **Fishing** skill (Borya tree): Borya catches cod/salmon at the nearest water;
-  raw fish is first cooked in a furnace and only then given to you.
-- **Night watch** skill: at night he circles the house and warns you if a hostile
-  mob appears nearby.
-
-## Cooking
-
-Borya does not give you raw meat or fish and does not eat them himself: if his
-bag has raw food, he goes to a free furnace (up to 32 blocks), puts in a couple
-of items, adds coal or planks and takes the cooked result. Only cooked food goes
-to the player. If there is no furnace nearby, the raw food stays in the bag.
-
-## When you are away
-
-Borya does not stand still: he walks near the home, trains and accumulates
-combat and mining skill points. When the player returns, he goes back to his
-usual business.
-
-## Bug reports
-
-`/баг <description>` (`/bug`) collects diagnostics (version, Borya state, config
-and the last 60 lines of `latest.log`), **strips the API key and tokens**, saves
-a full copy to `config/mcfriend-last-bugreport.md` and opens a short GitHub
-issue form in the browser. The full report does not fit into a URL, so attach
-`config/mcfriend-last-bugreport.md` and `logs/latest.log` to the issue manually —
-all the details are already there.
-
-## Multiplayer
-
-Every player has their own Borya: on join he is bound to the player and gets the
-name "Borya · Nick" with a personal colour, so he is not confused with someone
-else's. The wheel, following, feeding, gifts and chat work **only with your own
-Borya** — you cannot control another player's cat on a server. On old worlds a
-stray Borya nearby automatically becomes yours. Ownership is stored in the world
-save, so reconnecting does not create a second Borya even if the first one is in
-an unloaded chunk. If Borya really disappears, a new one appears no sooner than
-5 minutes later.
-
-In singleplayer, and on a server with only one Borya, the owner suffix is hidden:
-the cat's nameplate is not shown at all. The suffix appears when a second owner
-joins and is recalculated on join/leave.
-
-## Ranged combat
-
-- Borya can shoot a **crossbow** (the "Crossbow" skill in the Combat tree, after
-  "Bow").
-- The "Accuracy" skill makes arrows hit harder.
-- Ranged combat levels up with shots: 20 shots = +1 level, up to 10 levels. Each
-  level gives +0.25 damage; values are visible in `/отметка`.
-
-## Storage sorting
-
-Borya picks a chest by the item's contents: ore and ingots go to one chest,
-seeds and food to another, wood to a third, tools separately. Empty chests are
-used last. This keeps wheat seeds out of the diamond chest.
-
-## Relationships and dungeons
-
-- Borya has **grudge, respect, trust** (0–10 each) and an overall relationship
-  score. Grudge grows when he is hit; respect grows from gifts; trust grows when
-  he feeds you. Values are saved and visible in `/отметка`.
-- With a bad relationship he **will not give food to a hungry player**, will not
-  hand over ore and will not accept a gift. With a good one he tends the home
-  garden even when the player is away.
-- In a dungeon the wheel gains **"Loot the dungeon and bring the loot"**: Borya
-  searches the nearest chest, takes the loot and brings it to you without
-  touching his own things.
-
-## Activity-based progression
-
-- **HP** grows from fighting (30 seconds of combat = +2 max health).
-- **Endurance** grows from running and chopping trees; it slows energy use.
-- **Food endurance** grows when Borya eats; it slows hunger use.
-- Levels and progress are visible in `/отметка`; on level-up Borya says a new
-  line.
-
-## Request via the wheel
-
-Press the mouse wheel while looking at a block — a **"Go to this block"** option
-appears. Borya walks to the block and stands next to it without breaking or
-touching it. Useful for leading Borya away without hitting him or leaving
-yourself.
-
-## Gaze and boredom
-
-- If the player looks in one direction for a second or two (including **at the
-  sky**), Borya repeats the gaze — previously a sky ray did not hit a block and
-  the mechanic stayed silent.
-- Borya has a boredom meter (0–100%, grows when idle, drops from activity). Above
-  60% he paces, zones out (and stops noticing blocks and items) or trips. The
-  value is visible in `/отметка` as "boredom N%".
-
-## AI chat replies
-
-Borya replies to normal player chat via `am/nemotron-3-ultra-550b-a55b` (an
-OpenAI-compatible endpoint at `https://anymodel.org/v1`). The address, key and
-model are embedded in `mind/Llm.java`; toggle with `enabled` and `boryaAi` in
-`config/mcfriend.json`. Requests run on a separate thread, the server tick is not
-blocked; the pause between replies is `aiPauseSeconds`.
-
-**Warning:** the key is stored inside the JAR, so anyone who downloads the mod
-can see it. For public distribution, move the key to your own proxy server.
-
-## Gameplay-affecting upgrades
-
-- **Borya** (`и1..и5`, `бой`, `шахта`, `добыча`) — tools, fighting, mining,
-  crafting.
-- **Mining** (`к1..к5`, `сам`, `удача1..удача4`, `находки`) — pickaxes,
-  independent trips, double drops and rare finds (book/apple/music disc).
-- **Combat** (`м1..м5`, armour, bow, shield, etc.) — weapons and techniques.
-- **Gardening**, **Herding**, **Friendship** — now not just menus: they speed up
-  plots and animal feeding, increase radius and action count, and Friendship
-  makes flower lines more frequent. Levels are saved in the world.
-
-Dialogue files: `assets/mcfriend/lines/*.md` (Russian) and
-`assets/mcfriend/lines_en/*.md` (English); the format and tags are described in
-`FIXES.md`.
-
-## Ports and versions
-
-The working build is **Fabric, Minecraft 1.21.1**. Forge and NeoForge are built
-from renamed bytecode in `forge/` and `neoforge/`; their runtime is still in
-development (attributes). The port plan for NeoForge/Forge and 1.21.11 is in
-`PORT_PLAN.md`.
-
-## Authors and license
-
-The mod author is **DoNila** (`net.donila.friend`). Base rights are fixed in the
-root `LICENSE` file.
-
-In a separate public statement the author **allowed the community to extend and
-port the mod** — "do whatever you want with Borya" — with a single condition:
-**no monetisation**. Basis: `docs/AUTHOR_PERMISSION.md`; workflow:
-`docs/CONTRIBUTING.md`.
-
-In practice: ports, sources and builds here may be freely improved and published
-for free, but there will be no paid access, mod sales or in-build advertising in
-this repository. Contributions are recorded in git history.
-
-Warning: the sources (`mind/Llm.java`) contain an embedded API key for AI
-replies. It belongs to the repository owner; do not use it in your own projects.
+<div align="center">
+
+<img src="assets/assets/mcfriend/icon.png" width="112" alt="Borya">
+
+# McFriend (MyFriend Borya)
+
+**A Minecraft world. One little friend. A thousand stories together.**
+
+Borya is more than a pet. He learns from you, makes a home, gathers resources, builds, fights and lives a life of his own.
+
+[![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-598B4C?style=for-the-badge)](https://www.minecraft.net/)
+[![Fabric](https://img.shields.io/badge/Loader-Fabric-B49B68?style=for-the-badge)](https://fabricmc.net/)
+![Java 21](https://img.shields.io/badge/Java-21-D7A94D?style=for-the-badge)
+![Status](https://img.shields.io/badge/Status-In%20development-725A9C?style=for-the-badge)
+[![License](https://img.shields.io/badge/License-Non--commercial-444444?style=for-the-badge)](docs/AUTHOR_PERMISSION.md)
+
+<br>
+
+[![Releases](https://img.shields.io/badge/GitHub-Releases-D4A64A?style=for-the-badge&logo=github&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/releases)
+[![Builds](https://img.shields.io/badge/GitHub-Actions-52555E?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/actions)
+
+**[Features](#features)** · **[Installation](#install)** · **[Controls](#controls)** · **[Development](#development)** · **[Русский](README.md)**
+
+<sub>An independent non-commercial community fork by MrGlany · Original author: DoNila</sub>
+
+<br>
+
+<img src="docs/readme/hero.svg" width="1100" alt="Pixel art of Borya in a forest at night, near his home">
+
+<sub>Project illustration, not an in-game screenshot.</sub>
+
+</div>
+
+---
+
+<a id="features"></a>
+
+## 🐾 More than a companion
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+### 🌿 A life of his own
+
+Borya has a home, a bed, needs, emotions and his own activities. He rests, explores, tends crops and reacts to the world.
+
+</td>
+<td width="50%" valign="top">
+
+### ⛏️ Help on adventures
+
+Ask him to mine blocks, chop trees or gather dungeon loot. He uses available tools, carries items and unloads his bag.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🛡️ A friend who grows
+
+Unlock skills in combat, mining, building, gardening, animal husbandry and friendship.
+
+</td>
+<td valign="top">
+
+### 🏡 A place to call home
+
+Borya builds from blueprints, looks for supplies, stores resources and takes care of his surroundings.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 💬 A personality
+
+Built-in dialogue, gifts, emotions and relationships. Optional responses via an external language model are also available.
+
+</td>
+<td valign="top">
+
+### 🌍 Singleplayer and multiplayer
+
+Each owner has their own Borya and skill profile. The `ownerOnly` setting restricts control to the owner.
+
+</td>
+</tr>
+</table>
+
+<div align="center">
+
+<img src="assets/assets/mcfriend/textures/gui/skills/mine/icon_diamond_pickaxe.png" width="56" alt="Pickaxe">
+&nbsp;&nbsp;
+<img src="assets/assets/mcfriend/textures/gui/skills/fight/icon_netherite_sword.png" width="56" alt="Sword">
+&nbsp;&nbsp;
+<img src="assets/assets/mcfriend/textures/gui/skills/fight/icon_shield.png" width="56" alt="Shield">
+&nbsp;&nbsp;
+<img src="assets/assets/mcfriend/textures/gui/skills/mine/icon_enchanted_book.png" width="56" alt="Skill book">
+
+**Mining · Combat · Defense · Progress**
+
+</div>
+
+---
+
+<a id="install"></a>
+
+## 📦 Installation
+
+**Minecraft 1.21.1 · Fabric · Java 21**
+
+[Releases](https://github.com/MrGlany/myfriend-Borya-reborn/releases) · [GitHub Actions](https://github.com/MrGlany/myfriend-Borya-reborn/actions) · [Fabric API](https://modrinth.com/mod/fabric-api)
+
+> [!IMPORTANT]
+> This fork is under active development. If its Releases page is empty, no stable fork release has been published yet. Successful Actions builds, when available, may contain experimental changes.
+
+1. Install [Fabric Loader](https://fabricmc.net/use/installer/) and Fabric API for Minecraft 1.21.1.
+2. Download the matching fork JAR from Releases or an available successful CI build artifact.
+3. Close Minecraft, remove any previous McFriend JAR and place the replacement in `mods/`.
+4. Back up existing worlds before updating.
+
+| Platform | Status |
+|:--|:--|
+| Fabric 1.21.1 | Primary development target |
+| Forge / NeoForge 1.21.1 | Inherited experimental ports; not separately verified by this fork |
+| Minecraft 1.16.5 | Upstream work in progress |
+
+The internal mod ID remains `mcfriend`. Do not install the fork alongside the original.
+
+---
+
+<a id="controls"></a>
+
+## 🎮 Controls
+
+| Action | Default control |
+|:--|:--|
+| Skill tree | `K` |
+| Interaction wheel | `R` |
+| Mining order | Shift + right-click Borya |
+| Low graphics mode | `G` |
+| Farm / house / trade post | `/строй фарма` / `/строй дом` / `/строй торг` |
+| Cancel construction | `/строй стоп` |
+| Bug report | `/баг <description>` |
+
+Controls are configurable. Some commands require operator privileges. Building uses nearby material storage; complex items still need to be supplied by the player.
+
+To disable external AI dialogue, set `"boryaAi": false` (or `"enabled": false`) in `config/mcfriend.json`. Built-in dialogue and ordinary behavior remain. The inherited implementation uses an external service and embedded connection settings; review logs and configuration before sharing them.
+
+---
+
+<a id="development"></a>
+
+## 🛠️ Development
+
+The goal of this fork is to preserve Borya's personality while improving the technical foundations: reliable navigation, autonomous activities, performance, maintainable components, automated tests and modpack compatibility.
+
+| Focus | Direction |
+|:--|:--|
+| Navigation | Reduce stalls, repeated searches and task conflicts |
+| Autonomy | Reliable activity away from the owner and chunk management |
+| Performance | Profiling, thread safety and bounded computation |
+| Architecture | Smaller readable components and regression tests |
+| Compatibility | Modpack integrations, including planned Lootr integration |
+| Builds | Reproducible Fabric releases and validation |
+
+These are development goals, not a claim that every change has already shipped. See [Pull Requests](https://github.com/MrGlany/myfriend-Borya-reborn/pulls) and [Issues](https://github.com/MrGlany/myfriend-Borya-reborn/issues).
+
+### Build from source
+
+Requires Git and JDK 21.
+
+```bash
+git clone https://github.com/MrGlany/myfriend-Borya-reborn.git
+cd myfriend-Borya-reborn
+bash gradlew build
+```
+
+Find the build in `build/libs/`, excluding the source-only JAR.
+
+```bash
+python3 tools/check_code.py
+```
+
+<details>
+<summary><b>Project structure</b></summary>
+
+<br>
+
+| Directory | Purpose |
+|:--|:--|
+| `src/net/donila/friend/entity/` | Entities and Borya state |
+| `src/net/donila/friend/task/` | Tasks and scheduling |
+| `src/net/donila/friend/move/` | Navigation and movement |
+| `src/net/donila/friend/skills/` | Skills and progression |
+| `src/net/donila/friend/client/` | UI, rendering and controls |
+| `src/net/donila/friend/mind/` | Language model integration |
+| `assets/` | Textures, translations, dialogue and assets |
+| `tools/` | Build and diagnostic tools |
+
+See the [original technical documentation](https://github.com/MrGlany/myfriend-Borya-reborn/blob/e973c728c6c68c127592a8e7f00216921b02bc0f/README.en.md) for the inherited source recovery process.
+
+</details>
+
+[Build documentation](BUILD.md) · [Upstream change history](FIXES.md) · [Contributing](docs/CONTRIBUTING.md) · [Server](SERVER.md)
+
+---
+
+## 🐛 Reporting bugs
+
+Open an [issue in this fork](https://github.com/MrGlany/myfriend-Borya-reborn/issues/new). Include the mod version, Minecraft version, loader, reproduction steps and relevant `logs/latest.log` or `config/mcfriend-last-bugreport.md` after removing personal data and secrets. The inherited in-game bug report command may still open upstream.
+
+---
+
+## 🤝 Credits and license
+
+| Role | Credit |
+|:--|:--|
+| Original mod and character | **DoNila** |
+| Source recovery and community remake | [Serj-Kir / mcfriend-remake](https://github.com/Serj-Kir/mcfriend-remake) |
+| Independent fork | [MrGlany](https://github.com/MrGlany) |
+
+The original license remains **All Rights Reserved**. The inherited [author permission document](docs/AUTHOR_PERMISSION.md) records permission for non-commercial community modifications and ports. This is not an official DoNila release; it does not relicense the original work. No monetization. See [LICENSE](LICENSE).
+
+---
+
+## ⭐ Star history
+
+<div align="center">
+  
+[![Stars](https://img.shields.io/github/stars/MrGlany/myfriend-Borya-reborn?style=flat-square&color=E2B34F)](https://github.com/MrGlany/myfriend-Borya-reborn/stargazers)
+[![Issues](https://img.shields.io/github/issues/MrGlany/myfriend-Borya-reborn?style=flat-square&color=9E8460)](https://github.com/MrGlany/myfriend-Borya-reborn/issues)
+[![Last commit](https://img.shields.io/github/last-commit/MrGlany/myfriend-Borya-reborn?style=flat-square&color=598B4C)](https://github.com/MrGlany/myfriend-Borya-reborn/commits/master/)
+[![Release](https://img.shields.io/github/v/release/MrGlany/myfriend-Borya-reborn?style=flat-square&color=E2B34F)](https://github.com/MrGlany/myfriend-Borya-reborn/releases)
+
+</div>
+
+<div align="center">
+<a href="https://www.star-history.com/?repos=MrGlany%2Fmyfriend-Borya-reborn&type=date&legend=bottom-right">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=MrGlany/myfriend-Borya-reborn&type=date&legend=bottom-right&theme=dark">
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=MrGlany/myfriend-Borya-reborn&type=date&legend=bottom-right">
+    <img alt="Star history" src="https://api.star-history.com/chart?repos=MrGlany/myfriend-Borya-reborn&type=date&legend=bottom-right" width="780">
+  </picture>
+</a>
+</div>
+
+---
+
+<div align="center">
+
+**May there always be someone waiting for you at home.**
+
+🐾 **MyFriend Borya** · Community fork
+
+[Releases](https://github.com/MrGlany/myfriend-Borya-reborn/releases) · [Issues](https://github.com/MrGlany/myfriend-Borya-reborn/issues) · [Upstream](https://github.com/Serj-Kir/mcfriend-remake) · [Русский](README.md)
+
+</div>

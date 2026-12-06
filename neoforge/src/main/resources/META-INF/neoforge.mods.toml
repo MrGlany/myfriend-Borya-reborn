@@ -5,7 +5,7 @@ license = "All-Rights-Reserved"
 [[mods]]
 modId = "mcfriend"
 version = "${version}"
-displayName = "Боря"
+displayName = "McFriend (MyFriend Borya)"
 description = '''Друг, который живёт рядом, учится у тебя и растёт вместе с тобой. Бета.'''
 authors = "DoNila"
 

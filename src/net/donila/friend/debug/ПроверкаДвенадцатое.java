@@ -118,7 +118,7 @@ public final class ПроверкаДвенадцатое {
                 мир.getChunk(кусок.x + dx, кусок.z + dz);
             }
         }
-        мир.getChunkManager().addTicket(OwnLoading.БУДИЛЬНИК, кусок, Settings.get().ownLoading(), кусок);
+        мир.getChunkManager().addTicket(OwnLoading.БУДИЛЬНИК, кусок, Settings.get().ownLoading(), б.getUuid());
     }
 
     private static void подДеревом(Проверка.Сцена с) {

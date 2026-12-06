@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="340" viewBox="0 0 1120 340" role="img" aria-labelledby="title desc">
+<title id="title">MyFriend Borya — a little friend in a big world</title>
+<desc id="desc">Original pixel-style illustration of a black cat with golden eyes in a dark forest beside a warmly lit house.</desc>
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#151b29"/><stop offset="1" stop-color="#293b3e"/></linearGradient>
+ <linearGradient id="shade"><stop stop-color="#111720"/><stop offset=".68" stop-color="#111720" stop-opacity=".85"/><stop offset="1" stop-color="#111720" stop-opacity="0"/></linearGradient>
+ <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0V16" fill="none" stroke="#f8dfa2" opacity=".025"/></pattern>
+</defs>
+<rect width="1120" height="340" rx="18" fill="#12171e"/>
+<rect x="7" y="7" width="1106" height="326" rx="13" fill="url(#sky)" stroke="#b69453" stroke-width="2"/>
+<g shape-rendering="crispEdges">
+ <path fill="#d9b970" d="M910 30h32v8h16v16h8v32h-8v16h-16v8h-32v-8h-16V86h-8V54h8V38h16z"/>
+ <path fill="#eacb85" d="M910 46h24v8h16v32h-16v8h-24V78h-8V62h8z"/>
+ <g fill="#e6d3a8" opacity=".8"><path d="M677 43h4v4h-4zM758 26h3v3h-3zM1065 37h4v4h-4zM1011 97h3v3h-3zM820 86h4v4h-4zM613 69h3v3h-3z"/></g>
+ <path fill="#263e3a" d="M0 191h32v-24h32v-24h48v24h32v-40h64v40h32v-24h64v24h64v-48h64v48h48v-32h32v-24h48v24h48v-40h48v40h48v-32h32v-24h48v24h32v48h48v-24h48v-32h64v32h48v-48h48v48h32v140H0z"/>
+ <path fill="#192d2c" d="M0 235h96v-24h80v-32h48v32h72v24h64v-48h64v24h96v24h64v-24h64v-32h64v32h64v24h80v-40h48v40h88v-24h48v24h80v105H0z"/>
+ <g fill="#152521"><path d="M1010 100h24V76h24V52h16v24h24v24h16v34h-14v20h14v78h-104v-72h16v-26h-16z"/><path d="M624 152h16v-24h20v-24h20v24h20v24h16v40h-16v52h-60v-52h-16z"/></g>
+ <path fill="#3c5141" d="M0 275h1120v58H0z"/>
+ <path fill="#576449" d="M0 270h520v8h112v-8h96v8h144v-8h248v12H0z"/>
+ <path fill="#2c3b34" d="M0 302h1120v31H0z"/>
+ <path fill="#8b7550" d="M770 276h112v12h24v14h40v15h64v16H820v-16h-32v-15h-18z"/>
+ <!-- Cabin -->
+ <g transform="translate(930 178)">
+ <path d="M-16 46h16V30h16V14h16V-2h32v16h16v16h16v16h16v16H-16z" fill="#211e21"/>
+ <path d="M0 50h96v55H0z" fill="#805d40"/>
+ <path d="M0 50h96v8H0zM0 74h96v5H0zM0 96h96v5H0z" fill="#533f32"/>
+ <path d="M12 62h25v25H12z" fill="#e5b963"/><path d="M22 62h5v25h-5zM12 72h25v5H12z" fill="#594432"/>
+ <path d="M58 62h24v43H58z" fill="#382e2b"/><path d="M74 82h4v4h-4z" fill="#d6b66f"/>
+ </g>
+ <!-- Pixel cat -->
+ <g transform="translate(745 114) scale(2)">
+ <path fill="#15171a" d="M12 40h48v42h-8v8H18v-8h-6zM0 15h12V3h12v10h24V3h12v12h10v30H0zM56 61h14V50h8v22h-8v10H56z"/>
+ <path fill="#23252a" d="M0 15h12V3h12v10h24V3h12v12h10v5H0zM12 45h48v8H12z"/>
+ <path fill="#131418" d="M6 22h58v23H6z"/>
+ <path fill="#f3d16a" d="M13 25h17v15H13zM40 25h17v15H40z"/>
+ <path fill="#302b24" d="M21 27h6v11h-6zM47 27h6v11h-6z"/>
+ <path fill="#5b4b37" d="M33 40h5v3h-5z"/>
+ <path fill="#0d1116" d="M18 82h15v8H18zM39 82h13v8H39z"/>
+ </g>
+ <path fill="#adb66e" d="M683 272h4v-11h4v11h4v-8h4v12h-16zM1082 277h4v-12h4v8h4v-5h4v9z"/>
+</g>
+<rect x="8" y="8" width="1098" height="324" rx="12" fill="url(#shade)"/>
+<rect x="8" y="8" width="1104" height="324" rx="12" fill="url(#grid)"/>
+<g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+ <rect x="47" y="50" width="8" height="8" fill="#e8bd65"/>
+ <text x="66" y="59" font-size="12" letter-spacing="3.1" font-weight="700" fill="#e4bb6b">M C F R I E N D  /  C O M M U N I T Y  F O R K</text>
+ <text x="43" y="129" font-size="53" font-weight="800" fill="#f5e9d2">MyFriend</text>
+ <text x="43" y="191" font-size="70" font-weight="800" fill="#e9bd64">Borya</text>
+ <path d="M47 211h78" stroke="#d1aa62" stroke-width="3"/>
+ <text x="47" y="243" font-size="19" fill="#d0d5cf">A little friend in a big world.</text>
+ <g transform="translate(47 267)">
+ <rect width="122" height="29" rx="6" fill="#23362e" stroke="#527b59"/>
+ <text x="61" y="19" font-size="12" text-anchor="middle" fill="#d7e6d2" font-weight="600">MINECRAFT 1.21.1</text>
+ <rect x="132" width="67" height="29" rx="6" fill="#322e28" stroke="#887451"/>
+ <text x="165.5" y="19" font-size="12" text-anchor="middle" fill="#ead7ab" font-weight="600">FABRIC</text>
+ <rect x="209" width="76" height="29" rx="6" fill="#322e28" stroke="#887451"/>
+ <text x="247" y="19" font-size="12" text-anchor="middle" fill="#ead7ab" font-weight="600">JAVA 21</text>
+ </g>
+</g>
+<path d="M18 45V18h27M1075 18h27v27M18 295v27h27M1075 322h27v-27" fill="none" stroke="#e4bb6b" stroke-width="3"/>
+</svg>
