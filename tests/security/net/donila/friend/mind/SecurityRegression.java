@@ -26,6 +26,9 @@ public final class SecurityRegression {
         }
         require(!new Settings().panelOpen, "debug panel disabled by default");
         RequestGuardRegression.run();
+        net.donila.friend.net.AccessRegression.run();
+        net.donila.friend.wheel.WheelSessionRegression.run();
+        net.donila.friend.debug.DebugHttpRegression.run();
         System.out.println("Security regression scenarios passed");
     }
     private static void require(boolean ok, String message) {

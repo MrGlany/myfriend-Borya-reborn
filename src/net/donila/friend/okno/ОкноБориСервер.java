@@ -50,29 +50,34 @@ public final class ОкноБориСервер {
         PayloadTypeRegistry.playS2C().register(ОкноБориФигура.TYPE, ОкноБориФигура.CODEC);
         PayloadTypeRegistry.playS2C().register(ОкноБориМир.TYPE, ОкноБориМир.CODEC);
         PayloadTypeRegistry.playS2C().register(ОкноБориСущества.TYPE, ОкноБориСущества.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(ОкноБориОткрыть.TYPE, (просьба, context) -> context.server().execute(() -> ОкноБориСервер.открыть(context.player())));
+        ServerPlayNetworking.registerGlobalReceiver(ОкноБориОткрыть.TYPE, (просьба, context) -> ОкноБориСервер.открыть(context.player()));
         ServerTickEvents.END_SERVER_TICK.register(ОкноБориСервер::тик);
     }
 
     public static BoryaEntity чей(ServerPlayerEntity игрок) {
-        BoryaEntity тут = игрок.getServerWorld().getEntitiesByType(ModEntities.BORYA, б -> net.donila.friend.net.BoryaAccess.owns(игрок, б)).stream().min(Comparator.comparingDouble(arg_0 -> ((ServerPlayerEntity)игрок).squaredDistanceTo(arg_0))).orElse(null);
-        if (тут == null && !ДругойМир.верхний((World)игрок.getServerWorld())) {
-            for (ServerWorld мир : игрок.server.getWorlds()) {
-                if (тут != null || !ДругойМир.верхний((World)мир)) continue;
-                тут = мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive()).stream().findFirst().orElse(null);
-            }
+        BoryaEntity nearby = игрок.getServerWorld().getEntitiesByType(ModEntities.BORYA,
+                b -> net.donila.friend.net.BoryaAccess.owns(игрок, b)).stream()
+                .min(Comparator.comparingDouble(игрок::squaredDistanceTo)).orElse(null);
+        if (nearby != null) return nearby;
+        for (ServerWorld world : игрок.getServer().getWorlds()) {
+            if (world == игрок.getServerWorld()) continue;
+            BoryaEntity owned = world.getEntitiesByType(ModEntities.BORYA,
+                    b -> net.donila.friend.net.BoryaAccess.owns(игрок, b)).stream().findFirst().orElse(null);
+            if (owned != null) return owned;
         }
-        return тут;
+        return null;
     }
 
     static void открыть(ServerPlayerEntity игрок) {
         if (!net.donila.friend.net.RequestGuard.allow(игрок, net.donila.friend.net.RequestGuard.Action.REMOTE_WINDOW)) return;
         BoryaEntity боря = ОкноБориСервер.чей(игрок);
-        if (боря == null) {
+        if (!net.donila.friend.net.BoryaAccess.owns(игрок, боря)) {
             игрок.sendMessage((Text)Text.literal((String)"Бори в этом мире нет"), true);
             return;
         }
         игрок.openHandledScreen((NamedScreenHandlerFactory)new SimpleNamedScreenHandlerFactory((id, твой, кто) -> new ОкноБори(id, твой, боря), (Text)Text.literal((String)"Боря")));
+        if (!(игрок.currentScreenHandler instanceof ОкноБори opened)
+                || opened.чей() != боря || !opened.canUse(игрок)) return;
         ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСостояние.из(боря));
         ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориФигура.из(боря));
         ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСущества.из(боря));

@@ -553,7 +553,7 @@ extends Screen {
         this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master((RegistryEntry)SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
         к.нажата = true;
         this.выбранВ = Util.getMeasuringTimeMs();
-        ClientPlayNetworking.send((CustomPayload)new WheelPick(к.ответ.id(), this.колесо.кровать()));
+        ClientPlayNetworking.send((CustomPayload)new WheelPick(к.ответ.id(), this.колесо.кровать(), this.колесо.session()));
         if (this.client.player != null) {
             this.client.player.sendMessage((Text)Text.literal((String)(net.donila.friend.talk.Язык.т("Выбрано: ") + net.donila.friend.talk.Язык.т(к.ответ.текст()))), true);
         }

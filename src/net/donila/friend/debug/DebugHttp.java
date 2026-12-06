@@ -1,69 +1,49 @@
 package net.donila.friend.debug;
 
-import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
-import java.io.IOException;
+import net.fabricmc.api.EnvType;
 import net.fabricmc.loader.api.FabricLoader;
 
-/** Explicitly enabled, development-only loopback HTTP tools. */
+/** Explicitly enabled local developer HTTP tools, never available on dedicated servers. */
 public final class DebugHttp {
-    private static final int MAX_REQUEST_BYTES = 1024 * 1024;
     private DebugHttp() {}
 
     public static boolean enabled() {
-        return FabricLoader.getInstance().isDevelopmentEnvironment()
+        FabricLoader loader = FabricLoader.getInstance();
+        return loader.isDevelopmentEnvironment() && loader.getEnvironmentType() == EnvType.CLIENT
                 && Boolean.getBoolean("mcfriend.debugHttp");
     }
 
     public static void route(HttpServer server, String path, HttpHandler handler) {
         server.createContext(path, exchange -> {
             try {
-                if (!allowed(exchange, path)) {
+                var headers = exchange.getRequestHeaders();
+                if (!enabled() || !DebugHttpPolicy.allowed(
+                        exchange.getRemoteAddress().getAddress().isLoopbackAddress(),
+                        exchange.getLocalAddress().getPort(), headers.getFirst("Host"),
+                        headers.getFirst("Origin"), headers.getFirst("Sec-Fetch-Site"),
+                        headers.getFirst("Sec-Fetch-Mode"), exchange.getRequestMethod(),
+                        path, exchange.getRequestURI().getPath(), exchange.getRequestURI().getRawQuery(),
+                        headers.getFirst("Transfer-Encoding"), headers.getFirst("Content-Length"))) {
                     exchange.sendResponseHeaders(403, -1);
                     return;
                 }
                 exchange.getResponseHeaders().set("Cache-Control", "no-store");
                 exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
                 exchange.getResponseHeaders().set("X-Frame-Options", "DENY");
-                handler.handle(exchange);
+                exchange.getResponseHeaders().set("Referrer-Policy", "no-referrer");
+                exchange.getResponseHeaders().set("Content-Security-Policy",
+                        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                                + "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'");
+                try {
+                    handler.handle(exchange);
+                } catch (IllegalArgumentException invalid) {
+                    exchange.sendResponseHeaders(400, -1);
+                }
             } finally {
                 exchange.close();
             }
         });
-    }
-
-    private static boolean allowed(HttpExchange exchange, String path) {
-        if (!enabled() || !exchange.getRemoteAddress().getAddress().isLoopbackAddress()) return false;
-        String host = exchange.getRequestHeaders().getFirst("Host");
-        int port = exchange.getLocalAddress().getPort();
-        if (!("127.0.0.1:" + port).equals(host) && !("localhost:" + port).equals(host)) return false;
-        String origin = exchange.getRequestHeaders().getFirst("Origin");
-        String site = exchange.getRequestHeaders().getFirst("Sec-Fetch-Site");
-        if (origin != null && !origin.equals("http://" + host)) return false;
-        if (site != null && !site.equals("same-origin") && !site.equals("none")) return false;
-        if (!path.equals(exchange.getRequestURI().getPath())) return false;
-        String method = exchange.getRequestMethod();
-        boolean page = path.equals("/") || path.equals("/живое") || path.equals("/шкура")
-                || path.equals("/pogoda") || path.equals("/navyki") || path.equals("/povyshenie");
-        if (!(page && method.equals("GET")) && !"same-origin".equals(site)
-                && !("http://" + host).equals(origin)
-                && !"1".equals(exchange.getRequestHeaders().getFirst("X-McFriend-Debug"))) return false;
-        if (!method.equals("GET") && !method.equals("POST")) return false;
-        if (exchange.getRequestHeaders().getFirst("Transfer-Encoding") != null) return false;
-        String length = exchange.getRequestHeaders().getFirst("Content-Length");
-        if (length != null) {
-            try {
-                long n = Long.parseLong(length);
-                if (n < 0 || n > MAX_REQUEST_BYTES) return false;
-            } catch (NumberFormatException invalid) {
-                return false;
-            }
-        }
-        // Mutations are made by same-origin fetch calls in the developer UI.
-        // Reject direct browser navigations to non-page paths.
-        String mode = exchange.getRequestHeaders().getFirst("Sec-Fetch-Mode");
-        if ("navigate".equals(mode) && exchange.getRequestURI().getRawQuery() != null) return false;
-        return true;
     }
 }

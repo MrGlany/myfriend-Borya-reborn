@@ -124,6 +124,8 @@ Each owner has their own Borya and skill profile. The `ownerOnly` setting restri
 |:--|:--|
 | Fabric 1.21.1 | Only supported platform |
 
+Starting with 1.5.18, update both client and server: the interaction wheel and mining-order wire formats changed.
+
 The internal mod ID remains `mcfriend`. Do not install the fork alongside the original.
 
 ---

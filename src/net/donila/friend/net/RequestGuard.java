@@ -8,7 +8,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 /** Per-connection, per-action throttling; called only on the server thread. */
 public final class RequestGuard {
     public enum Action {
-        PLACED(10), WHEEL_OPEN(4), WHEEL_PICK(4), MINING_ORDER(10), REMOTE_WINDOW(10);
+        PLACED(10), WHEEL_OPEN(4), WHEEL_PICK(4), MINING_ORDER(10), REMOTE_WINDOW(10), WORLD_READY(20);
         final int ticks;
         Action(int ticks) { this.ticks = ticks; }
     }
@@ -16,9 +16,15 @@ public final class RequestGuard {
     private static final Map<ServerPlayerEntity, EnumMap<Action, Integer>> LAST = new WeakHashMap<>();
     private RequestGuard() {}
 
+    public static void forget(ServerPlayerEntity player) { LAST.remove(player); }
+
+    public static boolean connected(ServerPlayerEntity player) {
+        return player != null && player.getServer() != null
+                && player.getServer().getPlayerManager().getPlayer(player.getUuid()) == player;
+    }
+
     public static boolean allow(ServerPlayerEntity player, Action action) {
-        if (player == null || !player.isAlive() || player.isSpectator() || player.getServer() == null
-                || player.getServer().getPlayerManager().getPlayer(player.getUuid()) != player) return false;
+        if (!connected(player) || !player.isAlive() || player.isSpectator()) return false;
         int now = player.getServer().getTicks();
         var times = LAST.computeIfAbsent(player, ignored -> new EnumMap<>(Action.class));
         Integer previous = times.get(action);

@@ -121,7 +121,9 @@ public final class Wheel {
         if (!(s.getBlock() instanceof BedBlock)) {
             return null;
         }
-        return s.get((Property)BedBlock.PART) == BedPart.HEAD ? где : где.offset((Direction)s.get((Property)BedBlock.FACING));
+        BlockPos head = s.get((Property)BedBlock.PART) == BedPart.HEAD ? где : где.offset((Direction)s.get((Property)BedBlock.FACING));
+        return мир.isChunkLoaded(head.getX() >> 4, head.getZ() >> 4) && мир.canSetBlock(head)
+                && мир.getWorldBorder().contains(head) && мир.canPlayerModifyAt(игрок, head) ? head : null;
     }
 
     public static List<WheelShow.Ответ> ответы(ServerPlayerEntity игрок, BoryaEntity боря, BlockPos кровать, BlockPos цель) {
@@ -473,27 +475,37 @@ public final class Wheel {
 
     public static void открыть(ServerPlayerEntity игрок, WheelAsk просьба) {
         BoryaEntity боря = Wheel.ближний(игрок);
+        WheelSession.forget(игрок);
         if (боря == null) {
             игрок.sendMessage((Text)Text.literal((String)net.donila.friend.talk.Язык.т("Бори рядом нет")), true);
             return;
         }
         BlockPos кровать = Wheel.кровать(игрок, просьба.смотрю());
         BlockPos цель = кровать != null || просьба.смотрю() == WheelAsk.НИКУДА ? null : BlockPos.fromLong(просьба.смотрю());
-        if (цель != null && (игрок.getEyePos().distanceTo(цель.toCenterPos()) > 32.0 || !игрок.getServerWorld().isChunkLoaded(цель.getX() >> 4, цель.getZ() >> 4))) {
+        if (цель != null && !validTarget(игрок, цель)) {
             цель = null;
         }
         long поле = кровать != null ? кровать.asLong() : (цель != null ? цель.asLong() : Long.MIN_VALUE);
-        ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)new WheelShow(боря.getName().getString(), Wheel.ответы(игрок, боря, кровать, цель), поле));
+        List<WheelShow.Ответ> answers = Wheel.ответы(игрок, боря, кровать, цель);
+        UUID token = WheelSession.open(игрок, боря, поле, answers);
+        ServerPlayNetworking.send(игрок, new WheelShow(боря.getName().getString(), answers, поле, token));
+    }
+
+    private static boolean validTarget(ServerPlayerEntity player, BlockPos target) {
+        ServerWorld world = player.getServerWorld();
+        return player.getEyePos().distanceTo(target.toCenterPos()) <= 32.0
+                && world.canSetBlock(target) && world.getWorldBorder().contains(target)
+                && world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4);
     }
 
     public static boolean выбрал(ServerPlayerEntity игрок, WheelPick выбор) {
-        BoryaEntity боря = Wheel.ближний(игрок);
+        BoryaEntity боря = WheelSession.consume(игрок, выбор);
         if (боря == null) {
             return false;
         }
         BlockPos кровать = выбор.кровать() == Long.MIN_VALUE ? null : Wheel.кровать(игрок, выбор.кровать());
         BlockPos цель = выбор.кровать() == Long.MIN_VALUE || кровать != null ? null : BlockPos.fromLong(выбор.кровать());
-        if (цель != null && (!игрок.getServerWorld().canSetBlock(цель) || игрок.getEyePos().distanceTo(цель.toCenterPos()) > 32.0 || !игрок.getServerWorld().isChunkLoaded(цель.getX() >> 4, цель.getZ() >> 4))) return false;
+        if (цель != null && !validTarget(игрок, цель)) return false;
         WheelShow.Ответ ответ = Wheel.ответы(игрок, боря, кровать, цель).stream().filter(о -> о.id().equals(выбор.id())).findFirst().orElse(null);
         if (ответ == null || !ответ.можно()) {
             McFriend.LOGGER.info("Боря: колесо — «{}» уже нельзя", выбор.id());

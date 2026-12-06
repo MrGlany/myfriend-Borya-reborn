@@ -23,9 +23,6 @@ import net.minecraft.server.world.ServerWorld;
  */
 public final class BugReport {
     private static final String РЕПО = "https://github.com/MrGlany/myfriend-Borya-reborn/issues/new";
-    // GitHub не принимает issue-ссылку с гигантским body: браузер отдаёт 404.
-    // Полный отчёт остаётся в config/, а в ссылку кладём только короткую шапку.
-    private static final int МАКС_ССЫЛКА = 7000;
 
     private BugReport() {
     }
@@ -55,7 +52,14 @@ public final class BugReport {
             return "(latest.log не найден)";
         }
         try {
-            List<String> строки = Files.readAllLines(log, StandardCharsets.UTF_8);
+            long size = Files.size(log);
+            // Bound synchronous diagnostics: read only the last 64 KiB.
+            byte[] tail;
+            try (var in = Files.newInputStream(log)) {
+                in.skipNBytes(Math.max(0, size - 65536));
+                tail = in.readNBytes(65536);
+            }
+            List<String> строки = new String(tail, StandardCharsets.UTF_8).lines().toList();
             int от = Math.max(0, строки.size() - сколько);
             StringBuilder out = new StringBuilder();
             for (int i = от; i < строки.size(); ++i) {
@@ -73,9 +77,10 @@ public final class BugReport {
             return "(конфиг не найден)";
         }
         try {
-            return спрятать(Files.readString(file, StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            return "(не удалось прочитать конфиг: " + e.getMessage() + ")";
+            // Whitelist settings by parsing the current Settings schema, never copy raw legacy secrets.
+            return new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(net.donila.friend.mind.Settings.get());
+        } catch (RuntimeException e) {
+            return "(не удалось прочитать конфиг)";
         }
     }
 
@@ -106,6 +111,7 @@ public final class BugReport {
     private static int создать(ServerCommandSource источник, String текст) {
         Path gameDir = FabricLoader.getInstance().getGameDir();
         String версия = BugReport.версия();
+        if (текст.length() > 2048) return 0;
         String состояние = BugReport.состояние(источник);
         String полный = BugReport.тело(спрятать(текст), версия, состояние, BugReport.конфиг(gameDir),
             BugReport.хвостЛога(gameDir), true);
@@ -128,7 +134,7 @@ public final class BugReport {
             Util.getOperatingSystem().open(URI.create(url));
             источник.sendFeedback(() -> Text.literal(
                 "Открыл форму GitHub. Проверь локальный отчёт перед публикацией: config/mcfriend-last-bugreport.md, "
-                    + "лог: logs/latest.log — перетащи оба файла в issue."), false);
+                    + "прикладывай только проверенные данные."), false);
         } catch (Exception e) {
             источник.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т("Не смог открыть браузер: ") + e.getMessage() + net.donila.friend.talk.Язык.т(" — скопируй файл вручную")), false);
         }
@@ -159,53 +165,4 @@ public final class BugReport {
         return body.toString();
     }
 
-    /**
-     * Ссылка на новую issue. Если она длиннее лимита GitHub, постепенно
-     * убираем хвост лога и сокращаем описание, пока адрес не влезет.
-     */
-    private static String ссылка(String текст, String версия, String состояние, Path gameDir) {
-        String лог = спрятать(BugReport.хвостЛога(gameDir, 12));
-        String описание = текст;
-        while (true) {
-            String заголовок = BugReport.заголовок(описание);
-            String url = РЕПО + "?title=" + кодировать("[Баг " + версия + "] " + заголовок)
-                + "&body=" + кодировать(тело(описание, версия, состояние, "", лог, false));
-            if (url.length() <= МАКС_ССЫЛКА) {
-                return url;
-            }
-            if (!лог.isEmpty()) {
-                лог = "";
-                continue;
-            }
-            if (описание.length() > 30) {
-                int короче = Math.max(30, описание.length() * 2 / 3);
-                if (короче + 1 < описание.length()) {
-                    описание = описание.substring(0, короче) + "…";
-                    continue;
-                }
-            }
-            // Даже пустое тело не влезло — открываем хотя бы заголовок.
-            return РЕПО + "?title=" + кодировать("[Баг " + версия + "] " + заголовок);
-        }
-    }
-
-    private static String заголовок(String текст) {
-        String одна = текст.replace('\n', ' ').replace('\r', ' ').trim();
-        return одна.length() > 80 ? одна.substring(0, 80) + "…" : одна;
-    }
-
-    private static String кодировать(String s) {
-        StringBuilder out = new StringBuilder();
-        for (byte b : s.getBytes(StandardCharsets.UTF_8)) {
-            int c = b & 0xFF;
-            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~') {
-                out.append((char)c);
-            } else if (c == ' ') {
-                out.append('+');
-            } else {
-                out.append('%').append(String.format("%02X", c));
-            }
-        }
-        return out.toString();
-    }
 }

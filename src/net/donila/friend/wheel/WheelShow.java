@@ -11,7 +11,7 @@ import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
 
-public record WheelShow(String вопрос, List<Ответ> ответы, long кровать) implements CustomPayload
+public record WheelShow(String вопрос, List<Ответ> ответы, long кровать, java.util.UUID session) implements CustomPayload
 {
     public static final String ПАПКА = "папка:";
     public static final CustomPayload.Id<WheelShow> TYPE = new CustomPayload.Id(McFriend.id("wheel_show"));
@@ -58,16 +58,18 @@ public record WheelShow(String вопрос, List<Ответ> ответы, long
             buf.writeString(о.папка());
         }
         buf.writeLong(this.кровать);
+        buf.writeUuid(this.session);
     }
 
     private static WheelShow read(PacketByteBuf buf) {
         String вопрос = buf.readString();
         int n = buf.readVarInt();
+        if (n < 0 || n > 256) throw new IllegalArgumentException("Invalid wheel answer count");
         ArrayList<Ответ> ответы = new ArrayList<Ответ>(n);
         for (int i = 0; i < n; ++i) {
             ответы.add(new Ответ(buf.readString(), buf.readString(), buf.readBoolean(), buf.readString(), buf.readString()));
         }
-        return new WheelShow(вопрос, ответы, buf.readLong());
+        return new WheelShow(вопрос, ответы, buf.readLong(), buf.readUuid());
     }
 
     public record Ответ(String id, String текст, boolean можно, String почему, String папка) {

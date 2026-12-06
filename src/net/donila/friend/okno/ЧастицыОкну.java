@@ -38,7 +38,7 @@ public final class ЧастицыОкну {
 
     private static boolean смотрит(ServerPlayerEntity игрок, ServerWorld мир, double x, double y, double z, double играШлёт) {
         var handler = игрок.currentScreenHandler;
-        if (!(handler instanceof ОкноБори)) {
+        if (!(handler instanceof ОкноБори window) || !window.canUse(игрок)) {
             return false;
         }
         BoryaEntity боря = ((ОкноБори)handler).чей();

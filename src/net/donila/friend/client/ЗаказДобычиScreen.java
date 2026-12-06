@@ -98,12 +98,12 @@ public final class ЗаказДобычиScreen extends HandledScreen<Заказ
             catch (NumberFormatException fault) {
                 n = 64;
             }
-            ClientPlayNetworking.send(new ЗаказДобычиПакет(блок, Math.max(1, Math.min(128, n)), false));
+            ClientPlayNetworking.send(new ЗаказДобычиПакет(блок, Math.max(1, Math.min(128, n)), false, this.handler.syncId));
             this.close();
             return true;
         }
         if (mouseX >= kx2 && mouseX < kx2 + 72 && mouseY >= ky && mouseY < ky + 20) {
-            ClientPlayNetworking.send(new ЗаказДобычиПакет("", 0, true));
+            ClientPlayNetworking.send(new ЗаказДобычиПакет("", 0, true, this.handler.syncId));
             this.close();
             return true;
         }

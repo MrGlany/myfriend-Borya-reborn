@@ -884,9 +884,9 @@ implements Task,
         }
         for (BoryaEntity б : мир.getNonSpectatingEntities(BoryaEntity.class, игрок.getBoundingBox().expand(64.0))) {
             BlockPos клетка;
-            if (!б.запасДерева().ждётПоказа(игрок.getUuid())) continue;
+            if (!net.donila.friend.net.BoryaAccess.owns(игрок, б) || !б.запасДерева().ждётПоказа(игрок.getUuid())) continue;
             BlockPos blockPos = клетка = мир.getBlockState(куда.getBlockPos()).isReplaceable() ? куда.getBlockPos() : куда.getBlockPos().offset(куда.getSide());
-            if (!ДеревянныеВещи.можноПоставить(мир, б, клетка)) {
+            if (!net.donila.friend.net.BoryaAccess.canModify(мир, игрок.getUuid(), клетка) || !ДеревянныеВещи.можноПоставить(мир, б, клетка)) {
                 игрок.sendMessage((Text)Text.translatable((String)(б.запасЖелеза().ставитПечку ? "mcfriend.furnace.cant" : "mcfriend.table.cant")), true);
                 return ActionResult.SUCCESS;
             }

@@ -34,3 +34,8 @@ __pycache__/
 
 # Тестовые серверы Gradle (мир, конфиги, логи)
 /run/
+
+# Local configuration and historical binaries must not be committed.
+/config/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar

@@ -31,9 +31,9 @@ public final class Panel {
     private static HttpServer server;
     private static int port;
     private static final Map<Integer, String> snapshots;
-    private static final ConcurrentLinkedQueue<Edit> edits;
-    private static final ConcurrentLinkedQueue<Flip> flips;
-    private static final ConcurrentLinkedQueue<Forget> forgets;
+    private static final java.util.concurrent.ArrayBlockingQueue<Edit> edits;
+    private static final java.util.concurrent.ArrayBlockingQueue<Flip> flips;
+    private static final java.util.concurrent.ArrayBlockingQueue<Forget> forgets;
     private static final String[] BROWSERS;
 
     private Panel() {
@@ -85,6 +85,10 @@ public final class Panel {
             server.stop(0);
             server = null;
         }
+        snapshots.clear();
+        edits.clear();
+        flips.clear();
+        forgets.clear();
     }
 
     private static void open() {
@@ -118,11 +122,14 @@ public final class Panel {
     }
 
     public static void publish(int who, String json) {
-        snapshots.put(who, json);
+        if (server != null) snapshots.put(who, json);
     }
 
     public static void forget(int who) {
         snapshots.remove(who);
+        edits.removeIf(e -> e.who() == who);
+        flips.removeIf(e -> e.who() == who);
+        forgets.removeIf(e -> e.who() == who);
     }
 
     public static List<Edit> take(int who) {
@@ -130,7 +137,7 @@ public final class Panel {
         ArrayList<Edit> mine = null;
         for (int left = edits.size(); left > 0 && (one = edits.poll()) != null; --left) {
             if (one.who() != who) {
-                edits.add(one);
+                edits.offer(one);
                 continue;
             }
             if (mine == null) {
@@ -146,7 +153,7 @@ public final class Panel {
         ArrayList<Forget> mine = null;
         for (int left = forgets.size(); left > 0 && (one = forgets.poll()) != null; --left) {
             if (one.who() != who) {
-                forgets.add(one);
+                forgets.offer(one);
                 continue;
             }
             if (mine == null) {
@@ -162,7 +169,7 @@ public final class Panel {
         ArrayList<Flip> mine = null;
         for (int left = flips.size(); left > 0 && (one = flips.poll()) != null; --left) {
             if (one.who() != who) {
-                flips.add(one);
+                flips.offer(one);
                 continue;
             }
             if (mine == null) {
@@ -205,10 +212,10 @@ public final class Panel {
             int who = Integer.parseInt(query.getOrDefault("кто", ""));
             String what = query.getOrDefault("что", "");
             double much = Double.parseDouble(query.getOrDefault("сколько", ""));
-            if (what.isEmpty()) {
-                throw new IllegalArgumentException("без имени показателя");
+            if (what.isEmpty() || !Double.isFinite(much) || !snapshots.containsKey(who)) {
+                throw new IllegalArgumentException("invalid meter or entity");
             }
-            edits.add(new Edit(who, what, much));
+            if (!edits.offer(new Edit(who, what, much))) { exchange.sendResponseHeaders(429, -1); return; }
             Panel.send(exchange, 200, "text/plain; charset=utf-8", "принято".getBytes(StandardCharsets.UTF_8));
         }
         catch (RuntimeException wrong) {
@@ -221,7 +228,8 @@ public final class Panel {
         try {
             int who = Integer.parseInt(query.getOrDefault("кто", ""));
             long what = Long.parseLong(query.getOrDefault("что", ""));
-            forgets.add(new Forget(who, what));
+            if (!snapshots.containsKey(who)) { exchange.sendResponseHeaders(400, -1); return; }
+            if (!forgets.offer(new Forget(who, what))) { exchange.sendResponseHeaders(429, -1); return; }
             Panel.send(exchange, 200, "text/plain; charset=utf-8", "принято".getBytes(StandardCharsets.UTF_8));
         }
         catch (RuntimeException wrong) {
@@ -241,7 +249,8 @@ public final class Panel {
             if (!how.equals("0") && !how.equals("1")) {
                 throw new IllegalArgumentException("«как» должно быть 0 или 1");
             }
-            flips.add(new Flip(who, what, how.equals("1")));
+            if (!snapshots.containsKey(who)) { exchange.sendResponseHeaders(400, -1); return; }
+            if (!flips.offer(new Flip(who, what, how.equals("1")))) { exchange.sendResponseHeaders(429, -1); return; }
             Panel.send(exchange, 200, "text/plain; charset=utf-8", "принято".getBytes(StandardCharsets.UTF_8));
         }
         catch (RuntimeException wrong) {
@@ -315,9 +324,9 @@ public final class Panel {
 
     static {
         snapshots = new ConcurrentHashMap<Integer, String>();
-        edits = new ConcurrentLinkedQueue();
-        flips = new ConcurrentLinkedQueue();
-        forgets = new ConcurrentLinkedQueue();
+        edits = new java.util.concurrent.ArrayBlockingQueue<>(128);
+        flips = new java.util.concurrent.ArrayBlockingQueue<>(128);
+        forgets = new java.util.concurrent.ArrayBlockingQueue<>(128);
         BROWSERS = new String[]{"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe", System.getenv("LOCALAPPDATA") + "\\Google\\Chrome\\Application\\chrome.exe", "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe", "chrome", "msedge"};
     }
 

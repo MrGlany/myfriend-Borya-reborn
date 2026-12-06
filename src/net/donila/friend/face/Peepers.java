@@ -33,7 +33,6 @@ public final class Peepers {
     public static void register() {
         Атрибуты.зарегистрировать(PEEPER, () -> (DefaultAttributeContainer.Builder)Peeper.createAttributes());
         ItemGroupEvents.modifyEntriesEvent(TOOLS).register(entries -> entries.add((ItemConvertible)GAZE));
-        FacePanel.start();
     }
 }
 

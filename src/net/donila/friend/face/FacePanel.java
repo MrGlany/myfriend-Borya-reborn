@@ -265,10 +265,14 @@ public final class FacePanel {
             FacePanel.send(exchange, 400, "text/plain; charset=utf-8", "это не похоже на PNG".getBytes(StandardCharsets.UTF_8));
             return;
         }
+        if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(source)) {
+            exchange.sendResponseHeaders(400, -1);
+            return;
+        }
         Files.write(source, body, new OpenOption[0]);
         Path built = FacePanel.skinBuilt();
         String also = "";
-        if (Files.isRegularFile(built, new LinkOption[0])) {
+        if (Files.isRegularFile(built, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(built)) {
             Files.write(built, body, new OpenOption[0]);
             also = " и в собранную";
         }
@@ -293,7 +297,8 @@ public final class FacePanel {
             return fallback;
         }
         try {
-            return Float.parseFloat(raw);
+            float value = Float.parseFloat(raw);
+            return Float.isFinite(value) ? value : fallback;
         }
         catch (NumberFormatException junk) {
             return fallback;

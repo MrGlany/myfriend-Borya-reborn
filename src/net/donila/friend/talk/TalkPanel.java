@@ -45,6 +45,7 @@ public final class TalkPanel {
     }
 
     public static void take(BoryaEntity who) {
+        if (server == null) return;
         String[] фраза;
         Identifier кого;
         Identifier вид;
@@ -125,6 +126,13 @@ public final class TalkPanel {
             server.stop(0);
             server = null;
         }
+        СКАЗАТЬ.set(null);
+        ЗА_МНОЙ.set(null);
+        ВНИМАНИЕ.set(null);
+        ЗАБЫТЬ.set(null);
+        СБРОСИТЬ.set(null);
+        ВСТРЕЧИ = Map.of();
+        МОЛЧИТ = Map.of();
     }
 
     private static List<String> lan() {
@@ -163,12 +171,11 @@ public final class TalkPanel {
     private static void say(HttpExchange exchange) throws IOException {
         Map<String, String> есть = TalkPanel.query(exchange);
         String что = есть.getOrDefault("что", "").trim();
-        if (что.isEmpty()) {
+        if (что.isEmpty() || что.length() > 512) {
             TalkPanel.send(exchange, 400, "text/plain; charset=utf-8", "нечего говорить".getBytes(StandardCharsets.UTF_8));
             return;
         }
         СКАЗАТЬ.set(new String[]{что, есть.getOrDefault("как", "спокойно")});
-        McFriend.LOGGER.info("Речь: из окна пришло «{}»", что);
         TalkPanel.send(exchange, 200, "text/plain; charset=utf-8", "ок".getBytes(StandardCharsets.UTF_8));
     }
 

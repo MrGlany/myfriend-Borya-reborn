@@ -99,6 +99,7 @@ implements ModInitializer {
     private static long lastTickFault = 0L;
 
     public void onInitialize() {
+        Settings.get(); // migrate obsolete configuration before any game or debug feature is used
         ModEntities.register();
         BoryaBag.register();
         Peepers.register();
@@ -109,7 +110,18 @@ implements ModInitializer {
             // на выделенном сервере нет Desktop и зачастую нет jdk.httpserver.
             WeatherPanel.register();
             SkillsPanel.register();
-            TalkPanel.start();
+            net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+                if (server.isDedicated()) return;
+                TalkPanel.start();
+                net.donila.friend.face.FacePanel.start();
+                if (Settings.get().panelOpen) Panel.start(true);
+            });
+            net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+                Panel.stop();
+                TalkPanel.stop();
+                net.donila.friend.face.FacePanel.stop();
+                WeatherPanel.resetSession();
+            });
         }
         OwnLoading.register();
         PlayerTrace.register();
@@ -131,7 +143,7 @@ implements ModInitializer {
         PayloadTypeRegistry.playC2S().register(PlacedAsk.TYPE, PlacedAsk.CODEC);
         PayloadTypeRegistry.playS2C().register(PlacedMarks.TYPE, PlacedMarks.CODEC);
         PayloadTypeRegistry.playS2C().register(HomeZones.TYPE, HomeZones.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(PlacedAsk.TYPE, (ask, context) -> context.server().execute(() -> {
+        ServerPlayNetworking.registerGlobalReceiver(PlacedAsk.TYPE, (ask, context) -> {
             ServerPlayerEntity игрок = context.player();
             if (!net.donila.friend.net.RequestGuard.allow(игрок, net.donila.friend.net.RequestGuard.Action.PLACED)) return;
             if (!игрок.hasPermissionLevel(2)) return;
@@ -140,12 +152,12 @@ implements ModInitializer {
             ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)new PlacedMarks(клетки));
             BoryaEntity боря = игрок.getServerWorld().getNonSpectatingEntities(BoryaEntity.class, игрок.getBoundingBox().expand(64.0)).stream().filter(б -> net.donila.friend.net.BoryaAccess.owns(игрок, б)).min(Comparator.comparingDouble(arg_0 -> ((ServerPlayerEntity)игрок).squaredDistanceTo(arg_0))).orElse(null);
             ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)HomeZones.из(HomeGuess.оценить(игрок.getServerWorld(), игрок.getBlockPos(), радиус, игрок), боря == null ? null : боря.дом().дом()));
-        }));
+        });
         ServerTickEvents.START_SERVER_TICK.register(server -> safeTick("разметка", () -> Placed.сброс()));
         PayloadTypeRegistry.playC2S().register(WheelAsk.TYPE, WheelAsk.CODEC);
         PayloadTypeRegistry.playC2S().register(WheelPick.TYPE, WheelPick.CODEC);
         PayloadTypeRegistry.playS2C().register(WheelShow.TYPE, WheelShow.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(WheelAsk.TYPE, (просьба, context) -> context.server().execute(() -> {
+        ServerPlayNetworking.registerGlobalReceiver(WheelAsk.TYPE, (просьба, context) -> {
             // Колесо смотрит навыки хозяина, который его крутит.
             if (!net.donila.friend.net.RequestGuard.allow(context.player(), net.donila.friend.net.RequestGuard.Action.WHEEL_OPEN)) return;
             WorldSkills.под(context.player().getUuid());
@@ -155,8 +167,8 @@ implements ModInitializer {
             finally {
                 WorldSkills.назад();
             }
-        }));
-        ServerPlayNetworking.registerGlobalReceiver(WheelPick.TYPE, (выбор, context) -> context.server().execute(() -> {
+        });
+        ServerPlayNetworking.registerGlobalReceiver(WheelPick.TYPE, (выбор, context) -> {
             if (!net.donila.friend.net.RequestGuard.allow(context.player(), net.donila.friend.net.RequestGuard.Action.WHEEL_PICK)) return;
             WorldSkills.под(context.player().getUuid());
             try {
@@ -165,14 +177,18 @@ implements ModInitializer {
             finally {
                 WorldSkills.назад();
             }
-        }));
+        });
         PayloadTypeRegistry.playC2S().register(net.donila.friend.net.ЗаказДобычиПакет.TYPE, net.donila.friend.net.ЗаказДобычиПакет.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(net.donila.friend.net.ЗаказДобычиПакет.TYPE, (пакет, context) ->
-            context.server().execute(() -> net.donila.friend.net.ЗаказДобычиПакет.принять(пакет, context.player())));
+            net.donila.friend.net.ЗаказДобычиПакет.принять(пакет, context.player()));
         ОкноБориСервер.register();
         PayloadTypeRegistry.playS2C().register(BoryaBeds.TYPE, BoryaBeds.CODEC);
         ServerTickEvents.END_SERVER_TICK.register(server -> safeTick("кровати", () -> BoryaBedSync.тик(server)));
-        ServerPlayConnectionEvents.DISCONNECT.register((обработчик, сервер) -> BoryaBedSync.забыть(обработчик.getPlayer()));
+        ServerPlayConnectionEvents.DISCONNECT.register((обработчик, сервер) -> {
+            BoryaBedSync.забыть(обработчик.getPlayer());
+            net.donila.friend.net.RequestGuard.forget(обработчик.getPlayer());
+            net.donila.friend.wheel.WheelSession.forget(обработчик.getPlayer());
+        });
         UseBlockCallback.EVENT.register((игрок, мир, рука, куда) -> {
             if (мир.isClient || !(мир instanceof ServerWorld)) {
                 return ActionResult.PASS;
@@ -224,9 +240,6 @@ implements ModInitializer {
         ДругойМир.подключить();
         Кирка.подключить();
         PayloadTypeRegistry.playS2C().register(ОкноШахты.TYPE, ОкноШахты.CODEC);
-        if (client && net.donila.friend.debug.DebugHttp.enabled() && Settings.get().panelOpen) {
-            Panel.start(true);
-        }
         LOGGER.info("Мод готов: environment={}", client ? "client" : "server");
     }
 

@@ -23,6 +23,7 @@ public final class ЗаказДобычиМеню extends ScreenHandler {
 
     private final net.minecraft.inventory.SimpleInventory образец = new net.minecraft.inventory.SimpleInventory(1);
     private final BoryaEntity боря;
+    private boolean orderConsumed;
 
     public ЗаказДобычиМеню(int id, PlayerInventory твой) {
         this(id, твой, null);
@@ -69,6 +70,17 @@ public final class ЗаказДобычиМеню extends ScreenHandler {
     }
 
     public BoryaEntity target() { return this.боря; }
+
+    public boolean consumeOrderRequest() {
+        if (orderConsumed) return false;
+        orderConsumed = true;
+        return true;
+    }
+
+    @Override
+    public void onSlotClick(int slot, int button, net.minecraft.screen.slot.SlotActionType action, PlayerEntity player) {
+        if (canUse(player)) super.onSlotClick(slot, button, action, player);
+    }
 
     @Override
     public ItemStack quickMove(PlayerEntity игрок, int индекс) {

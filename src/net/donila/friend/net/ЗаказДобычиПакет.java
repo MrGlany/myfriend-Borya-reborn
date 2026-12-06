@@ -12,7 +12,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 
 /** Игрок → сервер: «добыть N блоков», «отменить» или «закрыть окно» без заказа. */
-public record ЗаказДобычиПакет(String блок, int надо, boolean отмена) implements CustomPayload {
+public record ЗаказДобычиПакет(String блок, int надо, boolean отмена, int syncId) implements CustomPayload {
     public static final CustomPayload.Id<ЗаказДобычиПакет> TYPE = new CustomPayload.Id(McFriend.id("mine_order"));
     public static final PacketCodec<PacketByteBuf, ЗаказДобычиПакет> CODEC = CustomPayload.codecOf(ЗаказДобычиПакет::write, ЗаказДобычиПакет::read);
 
@@ -24,17 +24,19 @@ public record ЗаказДобычиПакет(String блок, int надо, bo
         buf.writeString(this.блок);
         buf.writeVarInt(this.надо);
         buf.writeBoolean(this.отмена);
+        buf.writeVarInt(this.syncId);
     }
 
     private static ЗаказДобычиПакет read(PacketByteBuf buf) {
-        return new ЗаказДобычиПакет(buf.readString(256), buf.readVarInt(), buf.readBoolean());
+        return new ЗаказДобычиПакет(buf.readString(256), buf.readVarInt(), buf.readBoolean(), buf.readVarInt());
     }
 
     public static void принять(ЗаказДобычиПакет пакет, ServerPlayerEntity игрок) {
         if (!RequestGuard.allow(игрок, RequestGuard.Action.MINING_ORDER)) return;
-        if (!(игрок.currentScreenHandler instanceof ЗаказДобычиМеню menu) || !menu.canUse(игрок)) return;
+        if (!(игрок.currentScreenHandler instanceof ЗаказДобычиМеню menu) || menu.syncId != пакет.syncId() || !menu.canUse(игрок)) return;
         var боря = menu.target();
         if (!BoryaAccess.near(игрок, боря)) return;
+        if (!menu.consumeOrderRequest()) return;
         if (пакет.отмена()) {
             боря.заказДобычи().сбросить();
             return;

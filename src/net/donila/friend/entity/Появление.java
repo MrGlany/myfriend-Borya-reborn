@@ -120,7 +120,7 @@ extends PersistentState {
             }
         });
         PayloadTypeRegistry.playC2S().register(МирЗагружен.TYPE, МирЗагружен.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(МирЗагружен.TYPE, (знак, context) -> context.server().execute(() -> Появление.загрузился(context.player())));
+        ServerPlayNetworking.registerGlobalReceiver(МирЗагружен.TYPE, (знак, context) -> Появление.загрузился(context.player()));
     }
 
     private static void послеСмерти(ServerPlayerEntity игрок) {
@@ -144,7 +144,7 @@ extends PersistentState {
     }
 
     public static void загрузился(ServerPlayerEntity игрок) {
-        if (игрок != null) {
+        if (net.donila.friend.net.RequestGuard.connected(игрок)) {
             ЗАГРУЖЕНЫ.add(игрок.getUuid());
         }
     }

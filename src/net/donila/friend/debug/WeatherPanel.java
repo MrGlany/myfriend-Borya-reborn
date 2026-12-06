@@ -128,6 +128,12 @@ public final class WeatherPanel {
         return сети;
     }
 
+    public static void resetSession() {
+        КНОПКА.set(null);
+        БОРИ.clear();
+        мир = "{}";
+    }
+
     private static void тик(MinecraftServer сервер) {
         ServerWorld верхний = сервер.getOverworld();
         String кнопка = КНОПКА.getAndSet(null);
@@ -140,6 +146,7 @@ public final class WeatherPanel {
     }
 
     private static void нажать(ServerWorld верхний, String кнопка) {
+        if ("reset".equals(кнопка)) { RainTalk.сброс(); return; }
         if (кнопка.startsWith("bolt-")) {
             WeatherPanel.молния(верхний, Integer.parseInt(кнопка.substring(5)));
             return;
@@ -230,12 +237,7 @@ public final class WeatherPanel {
     }
 
     private static boolean свой(HttpExchange обмен) {
-        InetAddress откуда = обмен.getRemoteAddress().getAddress();
-        if (откуда != null && откуда.isLoopbackAddress()) {
-            return true;
-        }
-        String запрос = обмен.getRequestURI().getRawQuery();
-        return запрос != null && запрос.matches("(.*&)?k=" + код + "(&.*)?");
+        return обмен.getRemoteAddress().getAddress().isLoopbackAddress();
     }
 
     private static void страница(HttpExchange обмен) throws IOException {
@@ -285,7 +287,7 @@ public final class WeatherPanel {
             как = пара.substring(4);
         }
         if ("reset".equals(как)) {
-            RainTalk.сброс();
+            КНОПКА.set("reset");
             WeatherPanel.отдать(обмен, 200, "text/plain; charset=utf-8", "ок".getBytes(StandardCharsets.UTF_8));
             return;
         }

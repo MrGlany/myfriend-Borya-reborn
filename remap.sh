@@ -3,8 +3,9 @@
 # Нужны Java 21 и curl/unzip. Запуск: bash remap.sh
 set -euo pipefail
 
-WORK="$(mktemp -d /tmp/opencode/mcfriend-remap.XXXXXX)"
-JAR="${1:-../mcfriend-1.0.0.jar}"
+[[ $# -eq 1 && -f "$1" ]] || { echo "Usage: bash remap.sh /path/to/local/original.jar" >&2; exit 1; }
+JAR="$(realpath "$1")"
+WORK="$(mktemp -d)"
 cd "$WORK"
 
 echo "== качаем инструменты =="

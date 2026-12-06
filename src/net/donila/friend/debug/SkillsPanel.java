@@ -81,12 +81,7 @@ public final class SkillsPanel {
     }
 
     private static boolean свой(HttpExchange обмен) {
-        InetAddress откуда = обмен.getRemoteAddress().getAddress();
-        if (откуда != null && откуда.isLoopbackAddress()) {
-            return true;
-        }
-        String запрос = обмен.getRequestURI().getRawQuery();
-        return запрос != null && запрос.matches("(.*&)?k=" + WeatherPanel.кодОкна() + "(&.*)?");
+        return обмен.getRemoteAddress().getAddress().isLoopbackAddress();
     }
 
     private static void страница(HttpExchange обмен) throws IOException {
