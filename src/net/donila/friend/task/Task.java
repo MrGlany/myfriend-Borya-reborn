@@ -10,6 +10,9 @@ public interface Task {
 
     public int rank();
 
+    /** Context-dependent scheduling priority; the authored rank remains available. */
+    default int rank(BoryaEntity who) { return rank(); }
+
     public boolean claims(BoryaEntity var1);
 
     public void begin(BoryaEntity var1);

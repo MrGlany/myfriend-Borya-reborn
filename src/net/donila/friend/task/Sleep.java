@@ -156,6 +156,13 @@ implements Task {
     }
 
     @Override
+    public int rank(BoryaEntity who) {
+        // Exhausted companions must be able to seek a bed before collapsing.
+        // The existing claims predicate still decides whether sleep is possible.
+        return Tiredness.устал(who) ? Math.max(15, rank()) : rank();
+    }
+
+    @Override
     public String doing() {
         if (this.лёг) {
             return "спит";

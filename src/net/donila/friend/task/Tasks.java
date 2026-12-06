@@ -19,7 +19,7 @@ public final class Tasks {
 
     private Tasks(List<Task> tasks) {
         this.all = new ArrayList<Task>(tasks);
-        this.all.sort(Comparator.comparingInt(Task::rank).reversed());
+        this.all.sort(Comparator.comparingInt((Task task) -> task.rank()).reversed());
     }
 
     public static Tasks forBorya() {
@@ -116,7 +116,7 @@ public final class Tasks {
 
         Task ended = checkCompletion(who);
         // Sleep and other state-dependent priorities must be evaluated live.
-        TaskOrder.refresh(all, Task::rank);
+        TaskOrder.refresh(all, task -> task.rank(who));
         select(who, ended);
         Task running = current;
         if (running != null) {
@@ -140,7 +140,7 @@ public final class Tasks {
         }
         if (!done || current != running) return null;
         drop(who, "кончилось само", false);
-        TaskOrder.completed(all, running, Task::rank);
+        TaskOrder.completed(all, running, task -> task.rank(who));
         try {
             who.освободился();
         } catch (RuntimeException fault) {
@@ -153,8 +153,18 @@ public final class Tasks {
         for (Task candidate : all) {
             if (who.ordered() || who.fleeing() || who.выбирается()) return;
             Task running = current;
-            if (running != null && candidate.rank() <= running.rank()) continue;
+            if (running != null && candidate.rank(who) <= running.rank(who)) continue;
             if (candidate == ended || !backoff.available(candidate)) continue;
+            // A protected task cannot be interrupted by ordinary work.
+            // Check before claims: several original predicates also prepare actions.
+            if (running != null && candidate.rank(who) < UNINTERRUPTIBLE_RANK) {
+                try {
+                    if (running.держит(who)) return;
+                } catch (RuntimeException fault) {
+                    failed(who, running, "holds", fault);
+                    return;
+                }
+            }
             try {
                 if (!candidate.claims(who)) continue;
             } catch (RuntimeException fault) {
@@ -163,14 +173,6 @@ public final class Tasks {
                 continue;
             }
             if (current != running) return;
-            if (running != null && candidate.rank() < UNINTERRUPTIBLE_RANK) {
-                try {
-                    if (running.держит(who)) return;
-                } catch (RuntimeException fault) {
-                    failed(who, running, "holds", fault);
-                    return;
-                }
-            }
 
             вытесняет = candidate;
             try {

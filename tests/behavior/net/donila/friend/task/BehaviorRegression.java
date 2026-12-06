@@ -107,6 +107,7 @@ public final class BehaviorRegression {
         ordinary.enabled = true;
         tick(who);
         check(who.scheduler.current() == held && held.ends == 0, "held action interrupted");
+        check(ordinary.claims == 1, "protected task allowed competing predicate side effects");
         emergency.enabled = true;
         tick(who);
         check(who.scheduler.current() == emergency && held.ends == 1, "emergency blocked");
@@ -181,6 +182,23 @@ public final class BehaviorRegression {
         scenarios++;
     }
 
+    private static void contextualPriority() {
+        boolean[] exhausted = {false};
+        FakeTask work = new FakeTask("work", 12);
+        FakeTask sleep = new FakeTask("sleep", 3) {
+            @Override public int rank(BoryaEntity who) {
+                return exhausted[0] ? 15 : rank();
+            }
+        };
+        BoryaEntity who = setup(work, sleep);
+        tick(who);
+        check(who.scheduler.current() == work, "ordinary sleep interrupted work");
+        exhausted[0] = true;
+        tick(who);
+        check(who.scheduler.current() == sleep && work.ends == 1, "exhausted sleep starved");
+        scenarios++;
+    }
+
     private static void independentBackgroundStages() {
         BehaviorTicks one = new BehaviorTicks();
         BehaviorTicks two = new BehaviorTicks();
@@ -199,6 +217,7 @@ public final class BehaviorRegression {
 
     public static void main(String[] args) {
         dynamicRankChanges();
+        contextualPriority();
         independentBackgroundStages();
         claimsFaultDoesNotCancelCurrent();
         activeFault("begin");
