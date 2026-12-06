@@ -121,9 +121,7 @@ loom {
 // rename the original classes or change the release loader/version.
 tasks.named('runGametest') {
     dependsOn tasks.named('jar')
-    doFirst {
-        def mainDirectories = sourceSets.main.output.files.collect { it.canonicalFile } as Set
-        def devJar = tasks.named('jar').get().archiveFile.get().asFile
-        classpath = files(classpath.filter { !mainDirectories.contains(it.canonicalFile) }, devJar)
-    }
+    def mainDirectories = sourceSets.main.output.files.collect { it.canonicalFile } as Set
+    def devJar = tasks.named('jar').flatMap { it.archiveFile }
+    classpath = files(classpath.filter { !mainDirectories.contains(it.canonicalFile) }, devJar)
 }

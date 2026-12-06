@@ -81,6 +81,16 @@ def main():
     for priority, order, name, claims, holds, direct in rows:
         report.append(f"| {priority if priority is not None else 'dynamic'} | {order + 1} | "
                       f"{name} | {claims or '—'} | {holds or '—'} | {direct or '—'} |")
+    report.extend(["", "## Predicate inventory", ""])
+    for name in active:
+        source = (TASKS / f"{name}.java").read_text(encoding="utf-8")
+        report.extend([f"### {name}", ""])
+        for predicate in ("rank", "claims", "done", "держит"):
+            line, body = method(source, predicate)
+            if line:
+                report.extend([f"{predicate} (line {line})", "```java", body.strip(), "```", ""])
+    report.extend(["## Other files in task package", ""])
+    report.extend(f"- {p.name}" for p in sorted(TASKS.glob("*.java")) if p.stem not in active)
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(report) + "\n", encoding="utf-8")
     print(f"Behavior registry: {len(rows)} active tasks, {len(duplicates)} duplicate registrations; report {REPORT.name}")
