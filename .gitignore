@@ -2,10 +2,7 @@
 .gradle/
 **/.gradle/
 /build/
-/forge/build/
-/neoforge/build/
 !gradle/wrapper/gradle-wrapper.jar
-!forge/gradle/wrapper/gradle-wrapper.jar
 
 # Логи и падения JVM
 *.log
@@ -34,12 +31,6 @@ launcher-backup/
 __pycache__/
 *.pyc
 
-# Порт 1.16.5
-mc1165/build/
-mc1165/.gradle/
 
 # Тестовые серверы Gradle (мир, конфиги, логи)
 /run/
-neoforge/run/
-forge/run/
-mc1165/run/

@@ -1,9 +1,0 @@
-pluginManagement {
-    repositories {
-        maven { name = 'NeoForge'; url = 'https://maven.neoforged.net/releases/' }
-        gradlePluginPortal()
-        mavenCentral()
-    }
-}
-
-rootProject.name = 'mcfriend-neoforge'
