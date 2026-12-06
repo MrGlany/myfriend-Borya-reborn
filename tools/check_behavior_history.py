@@ -31,9 +31,9 @@ def main():
     built = ROOT / "build/libs/mcfriend-1.5.18.jar"
     with zipfile.ZipFile(BytesIO(historical("original-mcfriend-1.0.0.jar"))) as old, zipfile.ZipFile(built) as new:
         old_names, new_names = set(old.namelist()), set(new.namelist())
-        original = {name for name in original if PACKAGE + name + ".class" in old_names}
-        if not original:
-            raise SystemExit("Original registered classes were not located in the original JAR")
+        absent_in_reference = sorted(name for name in original if PACKAGE + name + ".class" not in old_names)
+        if absent_in_reference:
+            raise SystemExit("Original source/archive mismatch: " + ", ".join(absent_in_reference))
         missing = sorted(name for name in original
                          if name not in current or PACKAGE + name + ".class" not in new_names)
         old_lines, new_lines = dialogues(old), dialogues(new)

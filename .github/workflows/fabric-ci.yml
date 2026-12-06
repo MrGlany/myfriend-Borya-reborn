@@ -23,6 +23,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
       - name: Offline dialogue and security source checks
         run: python3 tools/check_security.py
       - name: Navigation regression tests

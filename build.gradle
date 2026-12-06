@@ -90,7 +90,7 @@ sourceSets {
         java.srcDirs = ['tests/game/java']
         resources.srcDirs = ['tests/game/resources']
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
-        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+        runtimeClasspath += files(tasks.named('jar')) + (sourceSets.main.runtimeClasspath - sourceSets.main.output)
     }
 }
 loom {
@@ -121,7 +121,5 @@ loom {
 // rename the original classes or change the release loader/version.
 tasks.named('runGametest') {
     dependsOn tasks.named('jar')
-    def mainDirectories = sourceSets.main.output.files.collect { it.canonicalFile } as Set
-    def devJar = tasks.named('jar').flatMap { it.archiveFile }
-    classpath = files(classpath.filter { !mainDirectories.contains(it.canonicalFile) }, devJar)
+
 }
