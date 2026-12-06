@@ -1,4 +1,6 @@
 import net.donila.friend.move.RouteProgress;
+import net.donila.friend.move.NavigationProfile;
+import net.donila.friend.move.NavigationCorridor;
 
 public final class RouteProgressTest {
     public static void main(String[] args) {
@@ -7,7 +9,11 @@ public final class RouteProgressTest {
         meaningfulMotionPreventsFalseStall();
         oscillationIsNotProgress();
         resetClearsOldHistory();
-        System.out.println("RouteProgress: 5 scenarios passed");
+        longDetour();
+        routeAdvance();
+        profiles();
+        corridor();
+        System.out.println("Navigation: 9 scenarios passed");
     }
 
     private static void stationaryOwnerAndCat() {
@@ -50,6 +56,41 @@ public final class RouteProgressTest {
         p.reset();
         p.observe(700, 70, 0, 0, 74, 0, 0);
         check(!p.shouldRetry(700), "reset retained old timer");
+    }
+
+    private static void longDetour() {
+        RouteProgress p = new RouteProgress();
+        for (int tick = 0; tick <= 1400; tick += 20) {
+            p.observe(tick, -tick * 0.1, 0, 0, 200, 0, 0);
+            check(!p.shouldRecover(tick, true), "moving detour must not teleport");
+        }
+        p.observe(2000, -140, 0, 0, 200, 0, 0);
+        check(p.shouldRecover(2000, true), "stationary on a route must recover");
+    }
+
+    private static void routeAdvance() {
+        RouteProgress p = new RouteProgress();
+        p.observe(0, 0, 0, 0, 200, 0, 0);
+        p.observe(220, -2, 0, 0, 200, 0, 0);
+        p.routeAdvanced(220);
+        check(!p.shouldRetry(300, false), "recent movement and route progress");
+    }
+
+    private static void profiles() {
+        check(NavigationProfile.parse(null) == NavigationProfile.BALANCED, "default");
+        check(NavigationProfile.parse(" maximum ") == NavigationProfile.MAXIMUM, "parse");
+        check(NavigationProfile.MAXIMUM.workers(1) == 1, "low CPU");
+        check(NavigationProfile.MAXIMUM.workers(8) == 4, "maximum cap");
+        check(NavigationProfile.ECONOMIC.workers(64) == 1, "economic cap");
+    }
+
+    private static void corridor() {
+        var path = NavigationCorridor.plan(0, 0, 1000000, -1000000, 4, 3);
+        check(path.size() == 3 && path.get(0).equals(new NavigationCorridor.Cell(5, -5))
+                && path.get(2).equals(new NavigationCorridor.Cell(7, -7)), "bounded diagonal");
+        check(NavigationCorridor.plan(-4, 2, -2, 2, 4, 3).isEmpty(), "inside own loading");
+        check(NavigationCorridor.plan(0, 0, 1000, 0, 4, 999).size() == 3, "hard cap");
+        check(NavigationCorridor.plan(0, 0, 5, 0, 4, 3).size() == 1, "short corridor");
     }
 
     private static void check(boolean condition, String message) {

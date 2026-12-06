@@ -1,220 +1,229 @@
-/*
- * Decompiled with CFR 0.152.
- */
 package net.donila.friend.move;
 
+import java.util.ArrayDeque;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.LongAdder;
 import net.donila.friend.McFriend;
-import net.donila.friend.move.Moves;
-import net.donila.friend.move.Route;
-import net.donila.friend.move.Router;
-import net.donila.friend.move.Snapshot;
+import net.donila.friend.mind.Settings;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.World;
 
+/** Bounded server-thread capture pipeline and cancellable background route search. */
 public final class Thinker {
-    private static final ExecutorService POOL = Executors.newFixedThreadPool(Math.max(1, Integer.getInteger("mcfriend.thinkers", 1)), job -> {
-        Thread thread = new Thread(job, "Ходок: поиск пути");
-        thread.setDaemon(true);
-        thread.setPriority(1);
-        return thread;
-    });
-    private static final int SNAPSHOT_RADIUS = 160;
-    private static final double SLICE_MS = 20.0;
-    /** Потолок на весь поиск: лучше не досчитать и пойти по ближайшей клетке,
-     *  чем стоять и ждать несколько секунд. */
-    private static final double HARD_MS = 3000.0;
-    /** Обычный (не «в сторону») поиск тоже не должен длиться дольше этого. */
-    private static final double FULL_MS = 1200.0;
-    private static final int AIM_NODES = 300000;
-    private static final int EDGE_ASKS = 20000;
+    private static final int CAPTURE_QUEUE = 4, SEARCH_QUEUE = 2, CAPTURE_TIMEOUT_TICKS = 240;
+    private static final ArrayDeque<Thinker> CAPTURES = new ArrayDeque<>();
+    private static ThreadPoolExecutor pool;
+    private static MinecraftServer server;
+    private static NavigationProfile profile = NavigationProfile.BALANCED;
+    private static final LongAdder REJECTED = new LongAdder(), COMPLETED = new LongAdder(), CANCELLED = new LongAdder();
     public static volatile boolean ПО_РАБОТЕ = false;
-    private static final int РАБОТА_СРАЗУ = 1000;
-    private static final int РАБОТА_ДАЛЬШЕ = 12000;
-    private static final int РАБОТА_ДО_УПОРА = 60000;
-    private static final int РАБОТА_КУСОК = 250;
-    private final Router.Search search;
-    private final Snapshot world;
-    private final BlockPos from;
-    private final int chunks;
-    private final double cap;
-    private final boolean aiming;
-    private volatile Route answer;
-    private volatile boolean ready;
-    private volatile boolean dropped;
-    /** Поиск оборвали по времени, а не потому что кончились клетки. */
-    private volatile boolean cut;
-    private volatile double spent;
-    private volatile boolean edged;
-    private volatile String chose = "";
-    private static final double STICKY = 0.5;
 
-    private Thinker(Router.Search search, Snapshot world, BlockPos from, int chunks, double cap, boolean aiming) {
-        this.search = search;
-        this.world = world;
-        this.from = from;
-        this.chunks = chunks;
+    private final BlockPos from, goal;
+    private final Moves.Body body;
+    private final double cap;
+    private final boolean aiming, byWork;
+    private final NavigationProfile limits;
+    private final Set<BlockPos> sticky, gone, put, dry;
+    private final Set<Router.Leap> banned;
+    private final int submitted;
+    private final long submittedNanos = System.nanoTime();
+    private Snapshot.Builder builder;
+    private volatile Snapshot snapshot;
+    private volatile Route answer = Route.NONE;
+    private volatile boolean ready, dropped, deferred, edged;
+    private volatile double spent;
+    private volatile String chose = "";
+    private volatile int chunks;
+    private final Runnable job = this::chew;
+
+    private Thinker(BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming,
+                    Set<BlockPos> sticky, Set<Router.Leap> banned, Set<BlockPos> gone, Set<BlockPos> put, Set<BlockPos> dry) {
+        this.from = from.toImmutable();
+        this.goal = goal.toImmutable();
+        var dig = body.digging();
+        var lay = body.laying();
+        this.body = body.digging(new Moves.Digging(dig.allowed(), dig.tool().copy(), dig.mining(), dig.haste(),
+                dig.kit(), dig.only(), dig.underfoot(), dig.shaft(), Set.copyOf(dig.own()), Set.copyOf(dig.чужое())))
+                .laying(new Moves.Laying(lay.allowed(), lay.brick().copy(), lay.state(), lay.stock(), lay.careful()))
+                .danger(new Danger(java.util.List.copyOf(body.danger().где())));
         this.cap = cap;
         this.aiming = aiming;
+        this.byWork = ПО_РАБОТЕ;
+        this.limits = profile;
+        this.sticky = Set.copyOf(sticky);
+        this.banned = Set.copyOf(banned);
+        this.gone = Set.copyOf(gone);
+        this.put = Set.copyOf(put);
+        this.dry = Set.copyOf(dry);
+        this.submitted = server == null ? 0 : server.getTicks();
+    }
+
+    public static void register() {
+        ServerLifecycleEvents.SERVER_STARTED.register(Thinker::startServer);
+        ServerTickEvents.END_SERVER_TICK.register(Thinker::captureTick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(Thinker::stopServer);
+    }
+
+    private static void startServer(MinecraftServer instance) {
+        server = instance;
+        profile = NavigationProfile.parse(Settings.get().navigationProfile);
+        int threads = profile.workers(Runtime.getRuntime().availableProcessors());
+        pool = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(SEARCH_QUEUE), job -> {
+                    Thread t = new Thread(job, "McFriend route search");
+                    t.setDaemon(true);
+                    t.setPriority(Thread.NORM_PRIORITY - 1);
+                    return t;
+                });
+        McFriend.LOGGER.info("Navigation profile {}: {} workers, radius {}, sections {}", profile, threads, profile.radius, profile.sections);
+    }
+
+    private static void stopServer(MinecraftServer instance) {
+        if (server != instance) return;
+        for (Thinker t : CAPTURES) { t.dropped = true; t.builder = null; }
+        CAPTURES.clear();
+        if (pool != null) {
+            pool.shutdownNow(); // search checks interruption between bounded slices
+            pool = null;
+        }
+        server = null;
+    }
+
+    private static void captureTick(MinecraftServer instance) {
+        if (server != instance || pool == null) return;
+        long deadline = System.nanoTime() + profile.captureMillis * 1_000_000L;
+        int count = 0;
+        while (!CAPTURES.isEmpty() && count < profile.columnsPerTick && System.nanoTime() < deadline) {
+            Thinker t = CAPTURES.removeFirst();
+            if (t.dropped) { t.builder = null; continue; }
+            boolean timedOut = instance.getTicks() - t.submitted > CAPTURE_TIMEOUT_TICKS;
+            try {
+                if (!timedOut) t.builder.captureOne();
+                count++;
+                if (!timedOut && !t.builder.done()) {
+                    CAPTURES.addLast(t); // round-robin: one column per request
+                    continue;
+                }
+                t.snapshot = t.builder.finish();
+                t.builder = null;
+                t.chunks = t.snapshot.size();
+                if (t.chunks == 0) { t.defer(); continue; }
+                pool.execute(t.job);
+            } catch (RejectedExecutionException full) {
+                t.defer();
+            } catch (RuntimeException failure) {
+                McFriend.LOGGER.warn("Navigation capture failed", failure);
+                t.defer();
+            }
+        }
+        if (instance.getTicks() % 1200 == 0 && (COMPLETED.sum() + REJECTED.sum()) > 0) {
+            McFriend.LOGGER.debug("Navigation: capture={}, queued={}, running={}, completed={}, deferred={}, cancelled={}",
+                    CAPTURES.size(), pool.getQueue().size(), pool.getActiveCount(), COMPLETED.sum(), REJECTED.sum(), CANCELLED.sum());
+        }
     }
 
     public static Thinker start(World level, BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming) {
-        return Thinker.start(level, from, goal, body, cap, aiming, Set.of());
+        return start(level, from, goal, body, cap, aiming, Set.of());
     }
-
     public static Thinker start(World level, BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming, Set<BlockPos> sticky) {
-        return Thinker.start(level, from, goal, body, cap, aiming, sticky, Set.of());
+        return start(level, from, goal, body, cap, aiming, sticky, Set.of());
     }
-
     public static Thinker start(World level, BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming, Set<BlockPos> sticky, Set<Router.Leap> banned) {
-        return Thinker.start(level, from, goal, body, cap, aiming, sticky, banned, Set.of(), Set.of());
+        return start(level, from, goal, body, cap, aiming, sticky, banned, Set.of(), Set.of());
     }
-
     public static Thinker start(World level, BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming, Set<BlockPos> sticky, Set<Router.Leap> banned, Set<BlockPos> gone, Set<BlockPos> put) {
-        return Thinker.start(level, from, goal, body, cap, aiming, sticky, banned, gone, put, Set.of());
+        return start(level, from, goal, body, cap, aiming, sticky, banned, gone, put, Set.of());
+    }
+    public static Thinker start(World level, BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming, Set<BlockPos> sticky, Set<Router.Leap> banned, Set<BlockPos> gone, Set<BlockPos> put, Set<BlockPos> dry) {
+        Thinker t = new Thinker(from, goal, body, cap, aiming, sticky, banned, gone, put, dry);
+        if (!(level instanceof ServerWorld world) || world.getServer() != server || !server.isOnThread()
+                || pool == null || CAPTURES.size() >= CAPTURE_QUEUE) {
+            t.defer();
+            return t;
+        }
+        t.builder = new Snapshot.Builder(level, from, t.limits.radius, t.limits.sections);
+        CAPTURES.addLast(t);
+        return t;
     }
 
-    public static Thinker start(World level, BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming, Set<BlockPos> sticky, Set<Router.Leap> banned, Set<BlockPos> gone, Set<BlockPos> put, Set<BlockPos> dry) {
-        Snapshot world = Snapshot.around(level, from, 160);
-        Router.Search search = Router.begin(world, from, goal, body);
-        if (!(gone.isEmpty() && put.isEmpty() && dry.isEmpty())) {
-            search.pending(gone, put, dry);
-        }
-        if (!sticky.isEmpty()) {
-            search.sticky(sticky, 0.5);
-        }
-        if (!banned.isEmpty()) {
-            search.avoid(banned);
-        }
-        if (aiming) {
-            search.cap(300000);
-        }
-        Thinker thinker = new Thinker(search, world, from, world.size(), cap, aiming);
-        POOL.execute(thinker::chew);
-        return thinker;
+    private void defer() {
+        builder = null;
+        snapshot = null;
+        deferred = true;
+        REJECTED.increment();
+        ready = true;
     }
 
     private void chew() {
+        if (dropped || Thread.currentThread().isInterrupted()) return;
         try {
-            this.grind();
-        }
-        catch (Throwable trouble) {
-            McFriend.LOGGER.error("Ходок: ПОИСК УПАЛ В СВОЁМ ПОТОКЕ (снимок мира, {} кусков)", this.chunks, trouble);
-            this.answer = Route.NONE;
-            this.ready = true;
-        }
-    }
-
-    private void grind() {
-        if (ПО_РАБОТЕ) {
-            this.grindByWork();
-            return;
-        }
-        long began = System.nanoTime();
-        while (!this.dropped) {
-            boolean over = this.search.think(20.0);
-            this.spent = (double)(System.nanoTime() - began) / 1000000.0;
-            if (over) break;
-            if (this.aiming && this.world.unknown() >= 20000) {
-                this.edged = true;
-                break;
+            Snapshot view = snapshot;
+            Router.Search search = Router.begin(view, from, goal, body);
+            search.pending(gone, put, dry);
+            if (!sticky.isEmpty()) search.sticky(sticky, 0.5);
+            if (!banned.isEmpty()) search.avoid(banned);
+            if (aiming) search.cap(limits.longNodes);
+            long began = System.nanoTime();
+            boolean cut = false;
+            while (!dropped && !Thread.currentThread().isInterrupted()) {
+                boolean over = byWork ? search.thinkUpTo(search.visited() + 250) : search.think(12.0);
+                spent = (System.nanoTime() - began) / 1_000_000.0;
+                if (over) break;
+                if (aiming && view.unknown() >= 20000) { edged = true; break; }
+                if (spent >= (aiming ? limits.longMillis : limits.normalMillis)) { cut = true; break; }
+                double soft = aiming && cap > 0 ? Math.max(cap, 300) : cap;
+                if (soft > 0 && spent >= soft && !search.aiming().isEmpty()) break;
             }
-            if (this.spent >= HARD_MS) {
-                this.cut = true;
-                break;
-            }
-            if (!this.aiming && this.spent >= FULL_MS) {
-                this.cut = true;
-                break;
-            }
-            if (!(this.aiming && this.spent >= 8000.0) && (this.cap <= 0.0 || this.spent < this.cap || this.search.aiming().isEmpty())) continue;
-            break;
+            if (dropped || Thread.currentThread().isInterrupted()) return;
+            Route aimed = (aiming || cut) && !search.reached() ? search.aiming() : Route.NONE;
+            answer = !aimed.isEmpty() ? aimed : search.route();
+            chose = search.candidates();
+            COMPLETED.increment();
+            ready = true;
+        } catch (RuntimeException failure) {
+            McFriend.LOGGER.error("Navigation worker failed", failure);
+            deferred = true;
+            ready = true;
         }
-        if (this.dropped) {
-            return;
-        }
-        this.answer = this.pick();
-        this.chose = this.search.candidates();
-        this.ready = true;
     }
 
-    private void grindByWork() {
-        int soft;
-        long began = System.nanoTime();
-        soft = this.cap <= 0.0 ? Integer.MAX_VALUE : (this.cap < 1000.0 ? 1000 : 12000);
-        while (!this.dropped) {
-            boolean over = this.search.thinkUpTo(this.search.visited() + 250);
-            this.spent = (double)(System.nanoTime() - began) / 1000000.0;
-            if (over) break;
-            if (this.aiming && this.world.unknown() >= 20000) {
-                this.edged = true;
-                break;
-            }
-            if (this.spent >= HARD_MS) {
-                this.cut = true;
-                break;
-            }
-            if (!this.aiming && this.spent >= FULL_MS) {
-                this.cut = true;
-                break;
-            }
-            if ((!this.aiming || this.search.visited() < 60000) && (this.search.visited() < soft || this.search.aiming().isEmpty())) continue;
-            break;
-        }
-        if (this.dropped) {
-            return;
-        }
-        this.answer = this.pick();
-        this.chose = this.search.candidates();
-        this.ready = true;
+    /** Result freshness guard for a newly starting (not speculative) route. */
+    public boolean fresh(World live, Route route) {
+        Snapshot view = snapshot;
+        if (view == null || route.isEmpty()) return true;
+        Move first = route.move(0);
+        for (BlockPos p : new BlockPos[]{first.from(), first.from().down(), first.from().up(),
+                first.to(), first.to().down(), first.to().up()})
+            if (!view.matches(live, p)) return false;
+        return true;
     }
 
-    private Route pick() {
-        Route aimed;
-        if (this.search.reached()) {
-            return this.search.route();
-        }
-        // Если поиск оборвали по времени, конец «ближайшей клетки» может
-        // оказаться за спиной. Ведём к самой жадной к цели клетке — дойдём
-        // кусок и пересчитаем на ходу.
-        if ((this.aiming || this.cut) && !(aimed = this.search.aiming()).isEmpty()) {
-            return aimed;
-        }
-        return this.search.route();
-    }
-
-    public boolean ready() {
-        return this.ready;
-    }
-
-    public Route answer() {
-        return this.answer == null ? Route.NONE : this.answer;
-    }
-
-    public BlockPos from() {
-        return this.from;
-    }
-
-    public double spent() {
-        return this.spent;
-    }
-
-    public int chunks() {
-        return this.chunks;
-    }
-
-    public boolean edged() {
-        return this.edged;
-    }
-
-    public String chose() {
-        return this.chose;
-    }
+    public boolean ready() { return ready; }
+    public boolean deferred() { return deferred; }
+    public Route answer() { return answer; }
+    public BlockPos from() { return from; }
+    public double spent() { return spent; }
+    public int chunks() { return chunks; }
+    public boolean edged() { return edged; }
+    public String chose() { return chose; }
+    public double waitingMillis() { return Math.max(0, (System.nanoTime() - submittedNanos) / 1_000_000.0 - spent); }
 
     public void drop() {
-        this.dropped = true;
+        if (dropped) return;
+        dropped = true;
+        CANCELLED.increment();
+        if (server != null && server.isOnThread()) {
+            CAPTURES.remove(this);
+            builder = null;
+            if (pool != null) pool.remove(job);
+        }
     }
 }
-

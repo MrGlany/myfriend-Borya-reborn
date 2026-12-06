@@ -103,10 +103,12 @@ public final class Teleport {
             return;
         }
         Task дело = who.tasks().current();
-        PlayerEntity ты = мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        PlayerEntity ты = FollowMovement.target(who);
         boolean неДойти = дело instanceof Follow && (следом = (Follow)дело).неДойти(who);
         boolean бежишь = ты != null && Teleport.тыБежишь(who, мир, ты);
         boolean bl = наБегу = бежишь && !неДойти && Teleport.держитсяРядом(who) && (double)who.distanceTo((Entity)ты) > 20.0 && (double)who.distanceTo((Entity)ты) <= 60.0 && Teleport.наБегуМожно(who, мир, ты, дело instanceof Follow);
+        if (ты != null && who.хозяин() != null && who.squaredDistanceTo(ты) > 48.0 * 48.0
+                && Маршрут.canTravel(who) && FollowMovement.followTask(who)) return;
         if (ты == null || (double)who.distanceTo((Entity)ты) <= 60.0 && !неДойти && !наБегу) {
             return;
         }
@@ -213,6 +215,7 @@ public final class Teleport {
     }
 
     public static boolean заСпину(BoryaEntity who, PlayerEntity ты, double радиус) {
+        if (!FollowMovement.mayRecover(who, ты)) return false;
         ServerWorld мир;
         block6: {
             block5: {
@@ -271,6 +274,7 @@ public final class Teleport {
             }
             return false;
         }
+        if (!FollowMovement.mayRecover(who, ты)) return false;
         if (who.пешкомПослеСмерти()) {
             Teleport.отказ(who, мир, почему + ": после твоей смерти — пешком");
             return false;
@@ -487,7 +491,7 @@ public final class Teleport {
     }
 
     private static PlayerEntity ближний(ServerWorld мир, BoryaEntity who) {
-        return мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        return FollowMovement.target(who);
     }
 
     private static boolean перенести(ServerWorld мир, BoryaEntity who, PlayerEntity ты, BlockPos около, String почему) {

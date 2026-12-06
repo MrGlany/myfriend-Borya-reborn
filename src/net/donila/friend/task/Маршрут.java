@@ -12,10 +12,8 @@ public final class Маршрут implements Task {
     static final int RANK = 12;
     private static final double START_DISTANCE_SQ = 48.0 * 48.0;
     private static final double END_DISTANCE_SQ = 32.0 * 32.0;
-    private static final int MAX_SESSION_TICKS = 2400;
 
     private LongFollowNavigation navigation;
-    private int startedAt;
 
     @Override
     public String name() {
@@ -36,10 +34,11 @@ public final class Маршрут implements Task {
                 && player.getWorld() == who.getWorld() ? player : null;
     }
 
-    private static boolean canTravel(BoryaEntity who) {
+    static boolean canTravel(BoryaEntity who) {
         return who.getWorld() instanceof ServerWorld
                 && who.isAlive() && !who.isSleeping() && !who.вОбмороке()
                 && !who.ordered() && !who.fleeing() && !who.выбирается()
+                && !who.уДома() && !Sleep.пораСпать(who) && !who.погода().вУкрытии()
                 && !who.вПутиДомой() && !who.свояШахта().вПоходе()
                 && !who.шахта().нельзяЗаТобой()
                 && who.стройки().первый() == null
@@ -64,7 +63,6 @@ public final class Маршрут implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
-        startedAt = who.age;
         navigation = new LongFollowNavigation();
         who.вплавь(true);
     }
@@ -84,8 +82,7 @@ public final class Маршрут implements Task {
     public boolean done(BoryaEntity who) {
         PlayerEntity player = owner(who);
         return !canTravel(who) || player == null
-                || player.squaredDistanceTo(who) <= END_DISTANCE_SQ
-                || who.age - startedAt >= MAX_SESSION_TICKS;
+                || player.squaredDistanceTo(who) <= END_DISTANCE_SQ;
     }
 
     @Override

@@ -323,7 +323,13 @@ implements Task {
             McFriend.LOGGER.info("Боря: в тоннеле ты идёшь на меня — иду к выходу первым, {}", цель.toShortString());
         }
         who.hurry(false);
-        who.WalkTo(цель);
+        if (!who.WalkTo(цель)) {
+            this.walking = false;
+            this.trip = -1;
+            this.впередиДо = 0;
+            this.nextCheck = who.age + 10;
+            return false;
+        }
         this.aim = цель;
         this.aimedFrom = ты;
         this.trip = who.trip();
@@ -450,7 +456,7 @@ implements Task {
      */
     @Override
     public boolean done(BoryaEntity who) {
-        if (this.player == null) return true;
+        if (this.player == null || who.стройки().первый() != null || who.заказДобычи().активен()) return true;
         if (who.шахта().нельзяЗаТобой()) {
             return true;
         }
@@ -807,12 +813,12 @@ implements Task {
         // Если ты в воде, Боря плывёт за тобой, а не строит мост из блоков.
         who.строить(!this.тыНаВоде);
         boolean bl2 = наХоду = this.walking && this.mine(who) && who.перецелиться(spot, столбом);
-        if (!наХоду) {
-            if (столбом) {
-                who.sendToExact(spot);
-            } else {
-                who.WalkTo(spot);
-            }
+        if (!наХоду && !(столбом ? who.sendToExact(spot) : who.WalkTo(spot))) {
+            this.walking = false;
+            this.trip = -1;
+            this.aim = null;
+            this.nextCheck = who.age + 10;
+            return;
         }
         this.aim = spot;
         this.aimedFrom = this.player.getPos();
@@ -935,7 +941,7 @@ implements Task {
     }
 
     private boolean mine(BoryaEntity who) {
-        return this.trip >= 0 && who.trip() == this.trip;
+        return this.trip >= 0 && who.trip() == this.trip && !who.ordered() && !who.fleeing() && !who.выбирается();
     }
 
     private void look(BoryaEntity who) {

@@ -67,7 +67,7 @@ implements Hazard {
         return NONE;
     }
 
-    private static ChunkSection section(World level, int sectionX, int sectionY, int sectionZ) {
+    private static net.minecraft.world.chunk.PalettedContainer<BlockState> section(World level, int sectionX, int sectionY, int sectionZ) {
         WorldChunk chunk = level.getChunkManager().getWorldChunk(sectionX, sectionZ, false);
         if (!(chunk instanceof WorldChunk)) {
             return null;
@@ -79,7 +79,7 @@ implements Hazard {
             return null;
         }
         ChunkSection section = all[index];
-        return section == null || section.isEmpty() ? null : section;
+        return section == null || section.isEmpty() ? null : section.getBlockStateContainer();
     }
 
     private static boolean hot(BlockState state) {
@@ -211,7 +211,7 @@ implements Hazard {
         if (known != null) {
             return known;
         }
-        ChunkSection section = this.sections.at(sectionX, sectionY, sectionZ);
+        net.minecraft.world.chunk.PalettedContainer<BlockState> section = this.sections.at(sectionX, sectionY, sectionZ);
         if (section == null || !section.hasAny(HOT)) {
             this.sources.put(key, NOTHING);
             return NOTHING;
@@ -225,7 +225,7 @@ implements Hazard {
         for (int y = 0; y < 16; ++y) {
             for (int z = 0; z < 16; ++z) {
                 for (int x = 0; x < 16; ++x) {
-                    BlockState state = section.getBlockState(x, y, z);
+                    BlockState state = section.get(x, y, z);
                     if (!Heat.hot(state)) continue;
                     cell.set(baseX + x, baseY + y, baseZ + z);
                     FluidState fluid = state.getFluidState();
@@ -296,7 +296,7 @@ implements Hazard {
 
     @FunctionalInterface
     private static interface Sections {
-        public ChunkSection at(int var1, int var2, int var3);
+        net.minecraft.world.chunk.PalettedContainer<BlockState> at(int x, int y, int z);
     }
 
     private record Flow(BlockPos pos, int amount, boolean source) {

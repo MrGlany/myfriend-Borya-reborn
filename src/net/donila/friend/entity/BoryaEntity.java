@@ -3033,14 +3033,14 @@ Speaks {
 
     @Override
     public boolean sendTo(BlockPos destination, PlayerEntity owner) {
+        if (!validDestination(destination) || this.fleeing() || this.выбирается()) return false;
         // Задачи зовут WalkTo чуть ли не каждый тик. Если цель та же и дорога
         // уже считается (или есть), новый поиск начинать нельзя: он сбрасывает
         // предыдущий до ответа, и Боря «вечно строит маршрут», стоя на месте.
-        if (owner == null && destination.equals(this.заказЦель)
-                && (this.ищетДорогу() || !this.plan().isEmpty())) {
+        if (owner == null && !this.ordered && this.цельХода() != null && destination.equals(this.заказЦель)
+                && (this.ищетДорогу() || this.planStep() < this.plan().size())) {
             return true;
         }
-        this.заказЦель = destination.toImmutable();
         if (owner != null && this.погиб) {
             return false;
         }
@@ -3049,6 +3049,7 @@ Speaks {
             Remark.сказать(this, Lines.НЕ_ПОЙДУ, null);
             return false;
         }
+        this.заказЦель = destination.toImmutable();
         this.ordered = owner != null;
         this.digging = false;
         this.подСебя = false;
@@ -3056,7 +3057,9 @@ Speaks {
         this.наверхЖдуС = -1L;
         ++this.trip;
         this.присел = false;
-        return super.sendTo(destination, owner);
+        boolean accepted = super.sendTo(destination, owner);
+        if (!accepted) this.stop();
+        return accepted;
     }
 
     @Override
@@ -3092,7 +3095,6 @@ Speaks {
         if (world instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)world;
             if (this.isAlive() && !this.isRemoved()) {
-                мир.getChunk(this.getChunkPos().x, this.getChunkPos().z);
                 OwnLoading.держать(this);
             }
         }

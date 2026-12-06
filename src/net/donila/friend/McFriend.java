@@ -125,6 +125,7 @@ implements ModInitializer {
             });
         }
         OwnLoading.register();
+        net.donila.friend.move.Thinker.register();
         PlayerTrace.register();
         ЛогБеты.подключить();
         Chops.register();

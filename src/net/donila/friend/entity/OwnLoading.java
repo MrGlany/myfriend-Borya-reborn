@@ -1,116 +1,209 @@
-/*
- * Decompiled with CFR 0.152.
- */
 package net.donila.friend.entity;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.donila.friend.McFriend;
-import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.mind.Settings;
+import net.donila.friend.move.NavigationCorridor;
+import net.donila.friend.move.NavigationProfile;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.entity.Entity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.world.ChunkTicketType;
-import net.minecraft.server.world.ServerChunkManager;
 import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.PersistentState;
 
-public final class OwnLoading
-extends PersistentState {
+/** Permanent per-Borya ticket, bounded rolling corridor and paced startup recovery. */
+public final class OwnLoading extends PersistentState {
     private static final String ИМЯ = "mcfriend_own_loading";
+    private static final int БУДИТЬ = 1200, CORRIDOR_RADIUS = 2, CORRIDOR_INTERVAL = 20;
     public static final PersistentState.Type<OwnLoading> FACTORY = new PersistentState.Type<>(OwnLoading::new, OwnLoading::load, null);
-    // У каждой сущности свой билет, даже если несколько Борь в одном чанке.
     public static final ChunkTicketType<UUID> БИЛЕТ = ChunkTicketType.create("mcfriend_borya", Comparator.<UUID>naturalOrder());
-    private static final int БУДИТЬ = 1200;
     public static final ChunkTicketType<UUID> БУДИЛЬНИК = ChunkTicketType.create("mcfriend_borya_wake", Comparator.<UUID>naturalOrder(), БУДИТЬ);
-    private final Map<UUID, Long> где = new HashMap<UUID, Long>();
+    private static final ChunkTicketType<UUID> CORRIDOR = ChunkTicketType.create("mcfriend_route", Comparator.<UUID>naturalOrder());
+    private static MinecraftServer running;
+    private final Map<UUID, Long> где = new HashMap<>();
+    private final Map<UUID, Set<ChunkPos>> corridors = new HashMap<>();
+    private final Map<UUID, Long> corridorAt = new HashMap<>();
+    private final Map<UUID, Long> waiting = new LinkedHashMap<>();
+    private final Map<UUID, Wake> waking = new HashMap<>();
+    private record Wake(ChunkPos pos, int radius, int deadline) {}
 
     public static OwnLoading of(ServerWorld level) {
-        return (OwnLoading)level.getPersistentStateManager().getOrCreate(FACTORY, ИМЯ);
+        return level.getPersistentStateManager().getOrCreate(FACTORY, ИМЯ);
     }
 
     public static void register() {
-        ServerLifecycleEvents.SERVER_STARTED.register(OwnLoading::разбудить);
-        // Восстанавливаем постоянный билет при загрузке сущности, не ждём её первого тика.
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            running = server;
+            for (ServerWorld world : server.getWorlds()) {
+                OwnLoading data = of(world);
+                data.waiting.putAll(data.где);
+            }
+        });
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
-            if (entity instanceof BoryaEntity borya && borya.isAlive()) {
-                держать(borya);
+            if (entity instanceof BoryaEntity borya && borya.isAlive()) держать(borya);
+        });
+        ServerTickEvents.END_WORLD_TICK.register(OwnLoading::wakeTick);
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            running = null;
+            for (ServerWorld world : server.getWorlds()) {
+                OwnLoading data = of(world);
+                for (UUID id : new ArrayList<>(data.corridors.keySet())) data.clearCorridor(world, id);
+                for (UUID id : new ArrayList<>(data.waking.keySet())) data.finishWake(world, id);
+                data.waiting.clear();
             }
         });
     }
 
-    private static void разбудить(MinecraftServer server) {
-        int радиус = Settings.get().ownLoading();
-        for (ServerWorld level : server.getWorlds()) {
-            for (Map.Entry<UUID, Long> е : OwnLoading.of((ServerWorld)level).где.entrySet()) {
-                ChunkPos кусок = new ChunkPos(е.getValue().longValue());
-                level.getChunkManager().addTicket(БУДИЛЬНИК, кусок, радиус, е.getKey());
-                McFriend.LOGGER.info("Своя прогрузка: бужу место Бори {} в {}, кусок {}", new Object[]{е.getKey(), level.getRegistryKey().getValue(), кусок});
+    private static void wakeTick(ServerWorld world) {
+        if (running != world.getServer()) return;
+        OwnLoading data = of(world);
+        int now = running.getTicks();
+        // Keep startup bounded even when many companions were saved in different chunks.
+        int count = 0;
+        var it = data.waiting.entrySet().iterator();
+        while (it.hasNext() && count < 2 && data.waking.size() < 8) {
+            var entry = it.next();
+            UUID id = entry.getKey();
+            ChunkPos pos = new ChunkPos(entry.getValue());
+            it.remove();
+            count++;
+            if (world.getEntity(id) instanceof BoryaEntity borya && borya.isAlive()) {
+                // Already loaded; the normal entity tick owns its ticket.
+                continue;
+            }
+            int radius = Settings.get().ownLoading();
+            world.getChunkManager().addTicket(БУДИЛЬНИК, pos, radius, id);
+            data.waking.put(id, new Wake(pos, radius, now + БУДИТЬ));
+        }
+        for (var entry : new ArrayList<>(data.waking.entrySet())) {
+            UUID id = entry.getKey();
+            Wake wake = entry.getValue();
+            if (now - wake.deadline < 0) continue;
+            data.finishWake(world, id);
+            // Do not erase a saved location merely because generation/loading timed out.
+            if (world.isChunkLoaded(wake.pos.x, wake.pos.z) && world.getEntity(id) == null) {
+                if (data.где.remove(id, wake.pos.toLong())) data.markDirty();
+            } else {
+                McFriend.LOGGER.warn("Borya {} wake timed out in {}; saved location retained", id, world.getRegistryKey().getValue());
             }
         }
     }
 
-    static void держать(BoryaEntity боря) {
-        ServerWorld level = (ServerWorld)боря.getWorld();
-        ChunkPos здесь = боря.getChunkPos();
-        int радиус = Settings.get().ownLoading();
-        if (здесь.equals(боря.билетГде) && радиус == боря.билетРадиус) {
-            return;
-        }
-        ServerChunkManager куски = level.getChunkManager();
-        куски.addTicket(БИЛЕТ, здесь, радиус, боря.getUuid());
-        if (боря.билетГде != null) {
-            куски.removeTicket(БИЛЕТ, боря.билетГде, боря.билетРадиус, боря.getUuid());
-        }
-        боря.билетГде = здесь;
-        боря.билетРадиус = радиус;
-        OwnLoading данные = OwnLoading.of(level);
-        данные.где.put(боря.getUuid(), здесь.toLong());
-        данные.markDirty();
+    private void finishWake(ServerWorld world, UUID id) {
+        Wake wake = waking.remove(id);
+        if (wake != null) world.getChunkManager().removeTicket(БУДИЛЬНИК, wake.pos, wake.radius, id);
+        waiting.remove(id);
     }
 
-    static void отпустить(BoryaEntity боря, Entity.RemovalReason почему) {
-        ServerWorld level = (ServerWorld)боря.getWorld();
-        if (боря.билетГде != null) {
-            level.getChunkManager().removeTicket(БИЛЕТ, боря.билетГде, боря.билетРадиус, боря.getUuid());
-            боря.билетГде = null;
+    static void держать(BoryaEntity borya) {
+        if (!(borya.getWorld() instanceof ServerWorld world) || !borya.isAlive() || borya.isRemoved()) return;
+        ChunkPos here = borya.getChunkPos();
+        int radius = Settings.get().ownLoading();
+        UUID id = borya.getUuid();
+        OwnLoading data = of(world);
+        if (!here.equals(borya.билетГде) || radius != borya.билетРадиус) {
+            world.getChunkManager().addTicket(БИЛЕТ, here, radius, id);
+            if (borya.билетГде != null)
+                world.getChunkManager().removeTicket(БИЛЕТ, borya.билетГде, borya.билетРадиус, id);
+            borya.билетГде = here;
+            borya.билетРадиус = radius;
+            Long old = data.где.put(id, here.toLong());
+            if (old == null || old != here.toLong()) data.markDirty();
         }
-        if (почему == Entity.RemovalReason.UNLOADED_TO_CHUNK || почему == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
-            return;
-        }
-        OwnLoading данные = OwnLoading.of(level);
-        if (данные.где.remove(боря.getUuid()) != null) {
-            данные.markDirty();
-        }
+        data.finishWake(world, id);
+        if (running == world.getServer()) data.updateCorridor(world, borya, here, radius);
     }
 
-    public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
-        NbtCompound все = new NbtCompound();
-        for (Map.Entry<UUID, Long> е : this.где.entrySet()) {
-            все.putLong(е.getKey().toString(), е.getValue().longValue());
+    private void updateCorridor(ServerWorld world, BoryaEntity borya, ChunkPos here, int radius) {
+        UUID id = borya.getUuid();
+        BlockPos target = borya.цельХода();
+        if (target == null || borya.fleeing() || borya.выбирается() || borya.isSleeping() || borya.вОбмороке()) {
+            clearCorridor(world, id);
+            return;
         }
-        nbt.put("borya", (NbtElement)все);
+        long now = world.getTime();
+        if (now < corridorAt.getOrDefault(id, Long.MIN_VALUE)) return;
+        corridorAt.put(id, now + CORRIDOR_INTERVAL);
+        // Follow the computed segment rather than preloading a straight line through a known detour.
+        var route = borya.plan();
+        if (borya.planStep() < route.size()) {
+            BlockPos endpoint = route.target(route.size() - 1);
+            if (!new ChunkPos(endpoint).equals(here)) target = endpoint;
+        }
+        ChunkPos goal = new ChunkPos(target);
+        NavigationProfile profile = NavigationProfile.parse(Settings.get().navigationProfile);
+        int maximum = profile == NavigationProfile.ECONOMIC ? 1 : profile == NavigationProfile.MAXIMUM ? 3 : 2;
+        Set<ChunkPos> old = corridors.computeIfAbsent(id, ignored -> new HashSet<>());
+        Set<ChunkPos> wanted = new java.util.LinkedHashSet<>();
+        for (var cell : NavigationCorridor.plan(here.x, here.z, goal.x, goal.z, radius, maximum)) {
+            ChunkPos pos = new ChunkPos(cell.x(), cell.z());
+            if (world.getWorldBorder().contains(new BlockPos(pos.x * 16 + 8, borya.getBlockY(), pos.z * 16 + 8))) wanted.add(pos);
+        }
+        // One new center per interval, so a moving goal cannot start a generation storm.
+        for (ChunkPos pos : new ArrayList<>(old)) {
+            if (wanted.contains(pos)) continue;
+            world.getChunkManager().removeTicket(CORRIDOR, pos, CORRIDOR_RADIUS, id);
+            old.remove(pos);
+        }
+        for (ChunkPos pos : wanted) {
+            if (!old.add(pos)) continue;
+            world.getChunkManager().addTicket(CORRIDOR, pos, CORRIDOR_RADIUS, id);
+            break;
+        }
+        if (old.isEmpty()) corridors.remove(id);
+    }
+
+    private void clearCorridor(ServerWorld world, UUID id) {
+        Set<ChunkPos> old = corridors.remove(id);
+        if (old != null) for (ChunkPos pos : old) world.getChunkManager().removeTicket(CORRIDOR, pos, CORRIDOR_RADIUS, id);
+        corridorAt.remove(id);
+    }
+
+    static void отпустить(BoryaEntity borya, Entity.RemovalReason reason) {
+        if (!(borya.getWorld() instanceof ServerWorld world)) return;
+        UUID id = borya.getUuid();
+        OwnLoading data = of(world);
+        data.clearCorridor(world, id);
+        data.finishWake(world, id);
+        if (borya.билетГде != null) {
+            world.getChunkManager().removeTicket(БИЛЕТ, borya.билетГде, borya.билетРадиус, id);
+            borya.билетГде = null;
+        }
+        if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
+            if (running == world.getServer() && data.где.containsKey(id)) data.waiting.put(id, data.где.get(id));
+            return;
+        }
+        if (data.где.remove(id) != null) data.markDirty();
+    }
+
+    @Override public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registries) {
+        NbtCompound all = new NbtCompound();
+        где.forEach((id, pos) -> all.putLong(id.toString(), pos));
+        nbt.put("borya", all);
         return nbt;
     }
 
     public static OwnLoading load(NbtCompound tag, RegistryWrapper.WrapperLookup registries) {
-        OwnLoading данные = new OwnLoading();
-        NbtCompound все = tag.getCompound("borya");
-        for (String ключ : все.getKeys()) {
-            try {
-                данные.где.put(UUID.fromString(ключ), все.getLong(ключ));
-            }
-            catch (IllegalArgumentException illegalArgumentException) {}
+        OwnLoading data = new OwnLoading();
+        NbtCompound all = tag.getCompound("borya");
+        for (String key : all.getKeys()) {
+            try { data.где.put(UUID.fromString(key), all.getLong(key)); }
+            catch (IllegalArgumentException ignored) {}
         }
-        return данные;
+        return data;
     }
 }
-

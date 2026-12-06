@@ -59,6 +59,17 @@ public final class RouteProgress {
         lastApproach = tick;
     }
 
+    /** Advancing along a detour is real progress even if the owner is farther away. */
+    public void routeAdvanced(int tick) { if (initialized) lastApproach = tick; }
+
+    public boolean shouldRetry(int tick, boolean executing) {
+        return initialized && (tick - lastMotion >= RETRY_STILL || !executing && tick - lastApproach >= RETRY_NO_APPROACH);
+    }
+
+    public boolean shouldRecover(int tick, boolean executing) {
+        return initialized && (tick - lastMotion >= RECOVER_STILL || !executing && tick - lastApproach >= RECOVER_NO_APPROACH);
+    }
+
     public boolean shouldRetry(int tick) {
         return initialized && (tick - lastMotion >= RETRY_STILL
                 || tick - lastApproach >= RETRY_NO_APPROACH);

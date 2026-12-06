@@ -26,6 +26,8 @@ public class Settings {
     public boolean lay = false;
     public int layPause = 8;
     public int ownLoading = 4;
+    /** ECONOMIC, BALANCED, MAXIMUM; restart the world after changing. */
+    public String navigationProfile = "BALANCED";
     public double satietyPerMinute = 0.5;
     public double attentionPerMinute = 0.2;
     public double energyPerMinute = 0.14285714285714285;

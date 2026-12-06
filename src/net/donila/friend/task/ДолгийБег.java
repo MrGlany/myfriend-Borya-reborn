@@ -72,7 +72,7 @@ public final class ДолгийБег {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
-        PlayerEntity ты = мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        PlayerEntity ты = FollowMovement.target(who);
         if (ты == null) {
             this.тыБыл.clear();
             return;
@@ -117,7 +117,7 @@ public final class ДолгийБег {
 
     static boolean вместе(BoryaEntity who, PlayerEntity ты) {
         Task дело = who.tasks().current();
-        return (double)who.distanceTo((Entity)ты) <= 60.0 && (дело == null || дело instanceof Follow || дело instanceof NothingToDo) && !who.ordered() && !who.isSleeping() && !who.вОбмороке() && !who.уДома() && !who.шахта().нельзяЗаТобой() && !who.погода().вУкрытии() && who.былРядом();
+        return (double)who.distanceTo((Entity)ты) <= 60.0 && (дело == null || дело instanceof Follow || дело instanceof NothingToDo) && !who.ordered() && !who.fleeing() && !who.выбирается() && !who.isSleeping() && !who.вОбмороке() && !who.уДома() && !who.шахта().нельзяЗаТобой() && !who.погода().вУкрытии() && who.былРядом();
     }
 
     private boolean бежишь(ServerWorld мир, PlayerEntity ты) {

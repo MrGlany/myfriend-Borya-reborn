@@ -80,12 +80,16 @@ public final class Строит implements Task {
     public void end(BoryaEntity who) {
         who.строить(false);
         who.копатьЗаБлоками(false);
-        who.stop();
+        stopOwned(who);
         this.trip = -1;
         this.проверкаВ = -1L;
         this.починок = 0;
         this.найденПредмет = null;
         this.найденГде = null;
+    }
+
+    private void stopOwned(BoryaEntity who) {
+        if (trip >= 0 && who.trip() == trip && !who.ordered() && !who.fleeing() && !who.выбирается()) who.stop();
     }
 
     @Override
@@ -131,17 +135,19 @@ public final class Строит implements Task {
         // «как в креативе» ставил блоки через шесть блоков от себя.
         if (!(who.squaredDistanceTo(Vec3d.ofCenter(где)) <= 20.25)) {
             if (this.trip < 0 || who.trip() != this.trip || сейчас > this.идтиДо) {
-                who.WalkTo(где);
-                this.trip = who.trip();
-                this.идтиДо = сейчас + 600L;
+                if (сейчас < this.идтиДо && this.trip < 0) return;
+                boolean accepted = who.WalkTo(где);
+                this.trip = accepted ? who.trip() : -1;
+                this.идтиДо = сейчас + (accepted ? 600L : 20L);
             }
             return;
         }
         if (!(who.squaredDistanceTo(Vec3d.ofCenter(центр)) <= 36.0)) {
             if (this.trip < 0 || who.trip() != this.trip || сейчас > this.идтиДо) {
-                who.WalkTo(центр);
-                this.trip = who.trip();
-                this.идтиДо = сейчас + 600L;
+                if (сейчас < this.идтиДо && this.trip < 0) return;
+                boolean accepted = who.WalkTo(центр);
+                this.trip = accepted ? who.trip() : -1;
+                this.идтиДо = сейчас + (accepted ? 600L : 20L);
             }
             return;
         }

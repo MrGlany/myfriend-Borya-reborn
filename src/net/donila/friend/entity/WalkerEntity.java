@@ -200,6 +200,11 @@ extends PathAwareEntity {
      *  задача, зовущая WalkTo каждый тик, не сбрасывала идущий поиск. */
     protected BlockPos заказЦель;
     private Thinker thinking;
+    private int retrySearchAt = -1;
+    private boolean retryKeep;
+    private boolean retryTrial;
+    private boolean retryRun;
+    private String retryReason;
     private boolean thinkingRun;
     private String thinkingWhy = "";
     private boolean thinkingTrial;
@@ -542,7 +547,18 @@ extends PathAwareEntity {
         return this.sendTo(destination, null);
     }
 
+    protected boolean validDestination(BlockPos destination) {
+        World world = this.getWorld();
+        return destination != null && !world.isClient && this.isAlive() && !this.isRemoved()
+                && !this.безСознания() && world.canSetBlock(destination)
+                && world.getWorldBorder().contains(destination)
+                && world.isChunkLoaded(destination.getX() >> 4, destination.getZ() >> 4);
+    }
+
     public boolean sendTo(BlockPos destination, PlayerEntity owner) {
+        if (!validDestination(destination)) return false;
+        retrySearchAt = -1;
+        destination = destination.toImmutable();
         if (!this.getWorld().isClient && !this.точно) {
             destination = Terrain.footing((BlockView)this.getWorld(), destination, this.body().height());
         }
@@ -633,7 +649,7 @@ extends PathAwareEntity {
     }
 
     public boolean перецелиться(BlockPos destination, boolean точно) {
-        if (this.getWorld().isClient || this.goal == null || this.выбираюсь > 0 || this.fleeing || this.наверхПоход) {
+        if (!validDestination(destination) || this.goal == null || this.выбираюсь > 0 || this.fleeing || this.наверхПоход) {
             return false;
         }
         BlockPos куда = точно ? destination : Terrain.footing((BlockView)this.getWorld(), destination, this.body().height());
@@ -696,6 +712,8 @@ extends PathAwareEntity {
     }
 
     public void stop() {
+        this.retrySearchAt = -1;
+        this.заказЦель = null;
         this.goal = null;
         this.выходНаверх = null;
         this.наверхПоход = false;
@@ -717,12 +735,19 @@ extends PathAwareEntity {
         this.applyDefaultSpeed();
     }
 
+    @Override
+    public void remove(Entity.RemovalReason reason) {
+        if (this.thinking != null) { this.thinking.drop(); this.thinking = null; }
+        retrySearchAt = -1;
+        super.remove(reason);
+    }
+
     public Route getRoute() {
         return this.route;
     }
 
     public boolean ищетДорогу() {
-        return this.thinking != null;
+        return this.thinking != null || this.retrySearchAt >= 0;
     }
 
     public BlockPos цельХода() {
@@ -1008,6 +1033,7 @@ extends PathAwareEntity {
     }
 
     private boolean replan() {
+        if (this.goal != null && retrySearchAt >= 0 && this.age < retrySearchAt) return true;
         if (this.goal == null) {
             return false;
         }
@@ -1242,6 +1268,8 @@ extends PathAwareEntity {
     }
 
     private void begin(boolean run, String why, boolean trial, boolean keep, BlockPos from, BlockPos where) {
+        retrySearchAt = -1;
+        if (where == null) { stop(); return; }
         double cap;
         boolean aiming;
         if (this.running != run) {
@@ -1287,6 +1315,12 @@ extends PathAwareEntity {
     }
 
     private void ponder() {
+        if (retrySearchAt >= 0 && this.age >= retrySearchAt && !this.fleeing && !this.выбирается()) {
+            retrySearchAt = -1;
+            if (this.goal != null && !this.fleeing && !this.выбирается()) {
+                this.begin(retryRun, retryReason, retryTrial, retryKeep && this.step < this.route.size());
+            }
+        }
         if (this.thinking == null || !this.thinking.ready() || this.age < this.ответНеРаньше) {
             return;
         }
@@ -1423,7 +1457,24 @@ extends PathAwareEntity {
     }
 
     private void take() {
-        Route found = this.thinking.answer();
+        Thinker finished = this.thinking;
+        Route found = finished.answer();
+        // Queue pressure, world changes or stale starting positions are not proof that no path exists.
+        boolean stale = !this.thinkingKeep && this.rejoinAt < 0 && !this.ждуСвою
+                && (!finished.fresh(this.getWorld(), found)
+                    || finished.from().getSquaredDistance(this.getBlockPos()) > 64.0);
+        if (finished.deferred() || stale) {
+            this.thinking = null;
+            boolean keep = this.thinkingKeep && this.rejoinAt < 0 && this.step < this.route.size();
+            if (!keep) { this.route = Route.NONE; this.next = Route.NONE; this.step = 0; }
+            this.rejoinAt = -1;
+            this.retryKeep = keep;
+            this.retryTrial = this.thinkingTrial;
+            this.retryRun = this.thinkingRun;
+            this.retryReason = stale ? "мир или начало пути изменились" : "очередь поиска занята";
+            this.retrySearchAt = this.age + 10 + Math.floorMod(this.getId(), 11);
+            return;
+        }
         double spent = this.thinking.spent();
         int chunks = this.thinking.chunks();
         boolean edged = this.thinking.edged();
@@ -1615,6 +1666,10 @@ extends PathAwareEntity {
     }
 
     private void запасИлиПоиск(boolean можноЖдать) {
+        if (this.next.isEmpty() && (retrySearchAt >= 0 || this.thinking != null)) {
+            this.ждуЗапасС = this.age;
+            return;
+        }
         if (this.next.isEmpty() && this.thinking != null && (this.thinkingKeep || this.ждуСвою) && СПОСОБ_ЗЛЫЕ >= 3 && this.сменаНаХоду) {
             this.ждуЗапасС = this.age;
             return;
@@ -1796,6 +1851,10 @@ extends PathAwareEntity {
         if (this.route.isEmpty() || this.step >= this.route.size()) {
             this.hold(false);
             this.наПлаву();
+            if (!this.next.isEmpty() && this.thinking == null) {
+                this.запасИлиПоиск(true);
+                return;
+            }
             if (!(this.ждуЗапасС < 0 || this.ещёСкользит() && this.age - this.ждуЗапасС < 10)) {
                 this.ждуЗапасС = -1;
                 this.запасИлиПоиск(false);
@@ -1803,6 +1862,13 @@ extends PathAwareEntity {
             return;
         }
         Move move = this.route.move(this.step);
+        // Never synchronously load a missing destination while executing a stale path.
+        BlockPos targetCell = move.to();
+        if (!this.getWorld().isChunkLoaded(targetCell.getX() >> 4, targetCell.getZ() >> 4)) {
+            this.hold(false);
+            if (!this.fleeing && this.thinking == null && retrySearchAt < 0) this.replan();
+            return;
+        }
         if (!this.leaping && this.isOnGround() && !this.isTouchingWater() && this.getY() < Terrain.footHeight((BlockView)this.getWorld(), move.from()) - 0.5 && this.getY() < Terrain.footHeight((BlockView)this.getWorld(), move.to()) - 0.5) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: ход {} начинается в {}, а я стою ниже ({}) — пересчитываю от себя", new Object[]{move.kind(), move.from().toShortString(), String.format(Locale.ROOT, "%.2f", this.getY())});
             this.стартОтНог = true;
@@ -3071,7 +3137,7 @@ extends PathAwareEntity {
         if (this.route.isEmpty() || this.route.reached()) {
             return;
         }
-        if (this.thinking != null || !this.next.isEmpty()) {
+        if (this.thinking != null || retrySearchAt >= 0 || !this.next.isEmpty()) {
             return;
         }
         McFriend.LOGGER.info(this.ярлык() + "Ходок: кусок кончается ({} из {}) — считаю продолжение от {}", new Object[]{this.step, this.route.size(), this.route.target(this.route.size() - 1).toShortString()});
@@ -3578,6 +3644,7 @@ extends PathAwareEntity {
         this.leaping = false;
         this.stopDigging();
         this.rejoinAt = -1;
+        this.retrySearchAt = -1;
         this.fleeing = true;
         this.goal = escape.moves().get(escape.moves().size() - 1).to();
         this.route = escape;
