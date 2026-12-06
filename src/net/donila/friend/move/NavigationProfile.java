@@ -21,6 +21,14 @@ public enum NavigationProfile {
         this.longNodes = longNodes;
     }
 
+    public long captureBudgetNanos(boolean lagging) {
+        return captureMillis * (lagging ? 500_000L : 1_000_000L);
+    }
+
+    public int captureColumns(boolean lagging) {
+        return lagging ? Math.max(1, columnsPerTick / 2) : columnsPerTick;
+    }
+
     public int workers(int processors) {
         return Math.max(1, Math.min(threads, Math.max(1, processors - 2)));
     }

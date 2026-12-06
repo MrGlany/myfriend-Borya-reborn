@@ -66,8 +66,7 @@ implements Task {
         who.hurry(false);
         who.вплавь(false);
         who.безЛопаты(true);
-        who.WalkTo(куда);
-        this.trip = who.trip();
+        this.trip = who.WalkTo(куда) ? who.trip() : -1;
         McFriend.LOGGER.info("Боря: вылез из воды — подхожу к тебе, ты в {} бл", String.format(Locale.ROOT, "%.1f", Float.valueOf(who.distanceTo((Entity)this.ты))));
     }
 

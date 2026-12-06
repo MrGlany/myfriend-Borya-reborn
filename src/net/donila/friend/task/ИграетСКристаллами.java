@@ -138,8 +138,7 @@ implements Task {
             return;
         }
         who.hurry(true);
-        who.WalkTo(this.куда.get(this.шаг++));
-        this.trip = who.trip();
+        this.trip = who.WalkTo(this.куда.get(this.шаг++)) ? who.trip() : -1;
     }
 
     private BlockPos следующий(BoryaEntity who, BlockPos кроме) {
@@ -190,8 +189,7 @@ implements Task {
             return;
         }
         who.hurry(false);
-        who.WalkTo(к);
-        this.trip = who.trip();
+        this.trip = who.WalkTo(к) ? who.trip() : -1;
     }
 
     private void недостать(BoryaEntity who, double даль) {

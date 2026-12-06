@@ -71,6 +71,6 @@ public final class КБлоку implements Task {
     public void end(BoryaEntity who) {
         who.stop();
         who.закончитьИдти();
-        McFriend.LOGGER.info("Боря: дошёл до блока {} за {} с", this.цель, (who.age - this.начал) / 20L);
+        McFriend.LOGGER.debug("Боря: задача перехода к блоку {} завершена за {} с", this.цель, (who.age - this.начал) / 20L);
     }
 }

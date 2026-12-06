@@ -22,6 +22,7 @@ public final class Thinker {
     private static final ArrayDeque<Thinker> CAPTURES = new ArrayDeque<>();
     private static ThreadPoolExecutor pool;
     private static MinecraftServer server;
+    private static long lastTickNanos;
     private static NavigationProfile profile = NavigationProfile.BALANCED;
     private static final LongAdder REJECTED = new LongAdder(), COMPLETED = new LongAdder(), CANCELLED = new LongAdder();
     public static volatile boolean ПО_РАБОТЕ = false;
@@ -40,6 +41,7 @@ public final class Thinker {
     private volatile Route answer = Route.NONE;
     private volatile boolean ready, dropped, deferred, edged;
     private volatile double spent;
+    private volatile long workerStarted;
     private volatile String chose = "";
     private volatile int chunks;
     private final Runnable job = this::chew;
@@ -74,6 +76,7 @@ public final class Thinker {
 
     private static void startServer(MinecraftServer instance) {
         server = instance;
+        lastTickNanos = 0;
         profile = NavigationProfile.parse(Settings.get().navigationProfile);
         int threads = profile.workers(Runtime.getRuntime().availableProcessors());
         pool = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS,
@@ -99,9 +102,12 @@ public final class Thinker {
 
     private static void captureTick(MinecraftServer instance) {
         if (server != instance || pool == null) return;
-        long deadline = System.nanoTime() + profile.captureMillis * 1_000_000L;
+        long now = System.nanoTime();
+        boolean lagging = lastTickNanos != 0 && now - lastTickNanos > 65_000_000L;
+        lastTickNanos = now;
+        long deadline = now + profile.captureBudgetNanos(lagging);
         int count = 0;
-        while (!CAPTURES.isEmpty() && count < profile.columnsPerTick && System.nanoTime() < deadline) {
+        while (!CAPTURES.isEmpty() && count < profile.captureColumns(lagging) && System.nanoTime() < deadline) {
             Thinker t = CAPTURES.removeFirst();
             if (t.dropped) { t.builder = null; continue; }
             boolean timedOut = instance.getTicks() - t.submitted > CAPTURE_TIMEOUT_TICKS;
@@ -144,7 +150,7 @@ public final class Thinker {
     }
     public static Thinker start(World level, BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming, Set<BlockPos> sticky, Set<Router.Leap> banned, Set<BlockPos> gone, Set<BlockPos> put, Set<BlockPos> dry) {
         Thinker t = new Thinker(from, goal, body, cap, aiming, sticky, banned, gone, put, dry);
-        if (!(level instanceof ServerWorld world) || world.getServer() != server || !server.isOnThread()
+        if (!(level instanceof ServerWorld world) || server == null || world.getServer() != server || !server.isOnThread()
                 || pool == null || CAPTURES.size() >= CAPTURE_QUEUE) {
             t.defer();
             return t;
@@ -164,6 +170,7 @@ public final class Thinker {
 
     private void chew() {
         if (dropped || Thread.currentThread().isInterrupted()) return;
+        workerStarted = System.nanoTime();
         try {
             Snapshot view = snapshot;
             Router.Search search = Router.begin(view, from, goal, body);
@@ -214,7 +221,7 @@ public final class Thinker {
     public int chunks() { return chunks; }
     public boolean edged() { return edged; }
     public String chose() { return chose; }
-    public double waitingMillis() { return Math.max(0, (System.nanoTime() - submittedNanos) / 1_000_000.0 - spent); }
+    public double waitingMillis() { return Math.max(0, ((workerStarted == 0 ? System.nanoTime() : workerStarted) - submittedNanos) / 1_000_000.0); }
 
     public void drop() {
         if (dropped) return;

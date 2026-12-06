@@ -114,8 +114,7 @@ implements Task {
         if (до > 3.0 && !подКрышей) {
             BlockPos где = this.ты.getBlockPos();
             if (!this.идёт || who.age - this.послалВ >= 10 && где.getSquaredDistance((Vec3i)this.куда) > 2.25) {
-                who.WalkTo(где);
-                this.идёт = true;
+                this.идёт = who.WalkTo(где);
                 this.куда = где;
                 this.послалВ = who.age;
             }

@@ -92,7 +92,7 @@ public final class Teleport {
                 World world;
                 if (who.age % 20 != 0 || !((world = who.getWorld()) instanceof ServerWorld)) break block20;
                 мир = (ServerWorld)world;
-                if (!who.ordered() && !who.isSleeping() && !who.кровать().несёт() && !Teleport.окноОткрыто(who)) break block21;
+                if (!who.ordered() && !who.fleeing() && !who.выбирается() && !who.вОбмороке() && !who.isSleeping() && !who.кровать().несёт() && !Teleport.окноОткрыто(who)) break block21;
             }
             return;
         }
@@ -104,6 +104,7 @@ public final class Teleport {
         }
         Task дело = who.tasks().current();
         PlayerEntity ты = FollowMovement.target(who);
+        if (!FollowMovement.mayRecover(who, ты)) return;
         boolean неДойти = дело instanceof Follow && (следом = (Follow)дело).неДойти(who);
         boolean бежишь = ты != null && Teleport.тыБежишь(who, мир, ты);
         boolean bl = наБегу = бежишь && !неДойти && Teleport.держитсяРядом(who) && (double)who.distanceTo((Entity)ты) > 20.0 && (double)who.distanceTo((Entity)ты) <= 60.0 && Teleport.наБегуМожно(who, мир, ты, дело instanceof Follow);
@@ -585,6 +586,7 @@ public final class Teleport {
     }
 
     private static boolean безопасно(ServerWorld мир, BlockPos ноги, Heat жар) {
+        if (!мир.isChunkLoaded(ноги) || !мир.getWorldBorder().contains(ноги) || !мир.isInBuildLimit(ноги)) return false;
         BlockState под = мир.getBlockState(ноги.down());
         BlockState тут = мир.getBlockState(ноги);
         return !Terrain.burning((BlockView)мир, ноги) && !Terrain.burning((BlockView)мир, ноги.down()) && !под.isOf(Blocks.MAGMA_BLOCK) && !под.isOf(Blocks.CAMPFIRE) && !под.isOf(Blocks.SOUL_CAMPFIRE) && !под.isOf(Blocks.CACTUS) && !тут.isOf(Blocks.FIRE) && !тут.isOf(Blocks.SOUL_FIRE) && !тут.isOf(Blocks.POWDER_SNOW) && !тут.isOf(Blocks.SWEET_BERRY_BUSH) && !тут.isOf(Blocks.COBWEB) && жар.body(ноги) >= 3;

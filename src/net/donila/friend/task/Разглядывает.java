@@ -253,8 +253,7 @@ implements Task {
                     return true;
                 }
                 who.присесть(false);
-                who.WalkTo(к);
-                this.trip = who.trip();
+                this.trip = who.WalkTo(к) ? who.trip() : -1;
             }
             return false;
         }

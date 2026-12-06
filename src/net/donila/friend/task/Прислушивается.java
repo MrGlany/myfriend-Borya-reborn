@@ -122,8 +122,7 @@ implements Task {
             if (место == null || who.getPos().distanceTo(Vec3d.ofBottomCenter((Vec3i)место)) <= 0.8) {
                 this.наМесте = true;
             } else {
-                who.WalkTo(место);
-                this.trip = who.trip();
+                this.trip = who.WalkTo(место) ? who.trip() : -1;
             }
         }
     }

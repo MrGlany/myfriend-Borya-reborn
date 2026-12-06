@@ -407,6 +407,7 @@ Speaks {
     private final Tasks tasks;
     private boolean ordered;
     private int trip;
+    private Task movementTask;
     private boolean hurry;
     private boolean догоняет;
     private boolean удирает;
@@ -3033,11 +3034,12 @@ Speaks {
 
     @Override
     public boolean sendTo(BlockPos destination, PlayerEntity owner) {
-        if (!validDestination(destination) || this.fleeing() || this.выбирается()) return false;
+        if (!validDestination(destination) || this.fleeing() || this.выбирается() || !this.mayChangeEndingRoute()) return false;
+        Task requester = owner == null && tasks != null ? (tasks.ending() != null ? tasks.ending() : tasks.current()) : null;
         // Задачи зовут WalkTo чуть ли не каждый тик. Если цель та же и дорога
         // уже считается (или есть), новый поиск начинать нельзя: он сбрасывает
         // предыдущий до ответа, и Боря «вечно строит маршрут», стоя на месте.
-        if (owner == null && !this.ordered && this.цельХода() != null && destination.equals(this.заказЦель)
+        if (owner == null && movementTask == requester && !this.ordered && this.цельХода() != null && destination.equals(this.заказЦель)
                 && (this.ищетДорогу() || this.planStep() < this.plan().size())) {
             return true;
         }
@@ -3051,6 +3053,7 @@ Speaks {
         }
         this.заказЦель = destination.toImmutable();
         this.ordered = owner != null;
+        this.movementTask = requester;
         this.digging = false;
         this.подСебя = false;
         this.подЗемлёйКопает = false;
@@ -3062,9 +3065,16 @@ Speaks {
         return accepted;
     }
 
+    private boolean mayChangeEndingRoute() {
+        return net.donila.friend.move.MovementOwnership.mayChange(tasks == null ? null : tasks.ending(),
+                movementTask, this.ordered || this.fleeing() || this.выбирается(), this.цельХода() != null);
+    }
+
     @Override
     public void stop() {
+        if (!mayChangeEndingRoute()) return;
         super.stop();
+        this.movementTask = null;
         this.ordered = false;
         this.digging = false;
         this.подСебя = false;
@@ -3075,6 +3085,7 @@ Speaks {
 
     @Override
     protected void fled() {
+        this.movementTask = null;
         ++this.trip;
         this.присел = false;
     }

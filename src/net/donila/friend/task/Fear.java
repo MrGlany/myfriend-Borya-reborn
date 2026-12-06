@@ -206,8 +206,7 @@ implements Task {
         who.безЛопаты(true);
         who.удирает(true);
         who.eyes().отпустить();
-        who.WalkTo(куда);
-        this.trip = who.trip();
+        this.trip = who.WalkTo(куда) ? who.trip() : -1;
     }
 
     private void смотреть(BoryaEntity who) {

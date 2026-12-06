@@ -175,8 +175,7 @@ implements Task {
         }
         who.строить(false);
         who.вплавь(false);
-        who.WalkTo(this.стать);
-        this.trip = who.trip();
+        this.trip = who.WalkTo(this.стать) ? who.trip() : -1;
         this.идтиДо = сейчас + 400L;
     }
 

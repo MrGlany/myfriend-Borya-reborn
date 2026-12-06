@@ -52,8 +52,7 @@ implements Task {
             BlockPos где = ты.getBlockPos();
             if (!this.догоняет || who.age - this.послалВ >= 10 && где.getSquaredDistance((Vec3i)this.куда) > 2.25) {
                 who.hurry(true);
-                who.WalkTo(где);
-                this.догоняет = true;
+                this.догоняет = who.WalkTo(где);
                 this.куда = где;
                 this.послалВ = who.age;
             }

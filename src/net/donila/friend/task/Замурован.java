@@ -435,8 +435,7 @@ implements Task {
                 this.шлюВ = who.age;
                 who.eyes().отпустить();
                 who.hurry(true);
-                who.WalkTo(ближе);
-                this.поход = who.trip();
+                this.поход = who.WalkTo(ближе) ? who.trip() : -1;
             }
             return;
         }

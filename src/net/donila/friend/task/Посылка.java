@@ -47,7 +47,8 @@ public final class Посылка {
             return false;
         }
         boolean пошёл = who.WalkTo(куда);
-        this.послал(who, цель);
+        if (пошёл) this.послал(who, цель);
+        else this.отметить(who);
         return пошёл;
     }
 
@@ -55,10 +56,11 @@ public final class Посылка {
         if (!this.пора(who, ты, сдвиг)) {
             return;
         }
-        if (!this.идёт(who) || !who.перецелиться(куда, false)) {
-            who.WalkTo(куда);
+        if ((this.идёт(who) && who.перецелиться(куда, false)) || who.WalkTo(куда)) {
+            this.послал(who, ты);
+        } else {
+            this.отметить(who);
         }
-        this.послал(who, ты);
     }
 }
 

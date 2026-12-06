@@ -729,7 +729,7 @@ implements Task {
         this.послалВ = сейчас;
         this.отскокВ = сейчас;
         who.hurry(true);
-        who.WalkTo(this.куда);
+        if (!who.WalkTo(this.куда)) return;
         this.отскокКуда = who.цельХода();
         ActionLog.отскок(who, (Entity)от, this.куда);
     }

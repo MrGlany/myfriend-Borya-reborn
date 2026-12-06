@@ -74,6 +74,7 @@ public final class Tasks {
     private static final int BROKEN_TICKS = 40;
     private final List<Task> all;
     private Task current;
+    private Task ending;
     private Task вытесняет;
     private int broken;
 
@@ -108,6 +109,15 @@ public final class Tasks {
 
     public Task current() {
         return this.current;
+    }
+
+    public Task ending() { return ending; }
+
+    private void finish(BoryaEntity who, Task task) {
+        Task previous = ending;
+        ending = task;
+        try { task.end(who); }
+        finally { ending = previous; }
     }
 
     public Task вытесняет() {
@@ -205,7 +215,7 @@ public final class Tasks {
         if (!(!прервали || was instanceof Foe && this.вытесняет instanceof Fight)) {
             who.bubble().оборвать(was);
         }
-        was.end(who);
+        finish(who, was);
     }
 
     private void fault(BoryaEntity who, RuntimeException fault) {
@@ -218,7 +228,7 @@ public final class Tasks {
         }
         who.bubble().оборвать(was);
         try {
-            was.end(who);
+            finish(who, was);
         }
         catch (RuntimeException again) {
             McFriend.LOGGER.error("Боря: и убрать за делом не вышло", (Throwable)again);

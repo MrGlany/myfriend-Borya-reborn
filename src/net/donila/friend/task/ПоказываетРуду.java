@@ -132,8 +132,7 @@ implements Task {
                 return;
             }
             who.присесть(false);
-            who.WalkTo(this.кРуде);
-            this.trip = who.trip();
+            this.trip = who.WalkTo(this.кРуде) ? who.trip() : -1;
         }
         boolean bl3 = уРуды = this.кРуде != null && who.getPos().distanceTo(Vec3d.ofBottomCenter((Vec3i)this.кРуде)) <= 1.2;
         if (this.кРуде != null && !уРуды) {

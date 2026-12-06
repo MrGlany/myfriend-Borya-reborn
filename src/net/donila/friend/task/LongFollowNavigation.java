@@ -30,10 +30,9 @@ final class LongFollowNavigation {
         lastRoute = who.plan();
         lastStep = who.planStep();
         boolean searching = ownWalk && who.ищетДорогу();
-        boolean executing = ownWalk && who.planStep() < who.plan().size();
-        boolean stalled = progress.shouldRetry(now, executing);
+        boolean stalled = progress.shouldRetry(now);
         // Never teleport while a search is pending or a real route is advancing around a wall.
-        if (!searching && progress.shouldRecover(now, executing) && now >= nextRecovery) {
+        if (!searching && progress.shouldRecover(now) && now >= nextRecovery) {
             nextRecovery = now + RECOVERY_INTERVAL_TICKS;
             if (Teleport.кТебеНетДороги(who, owner, "дальний переход без прогресса")) {
                 requestedTarget = null;

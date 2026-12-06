@@ -602,8 +602,7 @@ implements Task {
         who.безЛопаты(true);
         who.удирает(true);
         who.eyes().отпустить();
-        who.WalkTo(куда);
-        this.trip = who.trip();
+        this.trip = who.WalkTo(куда) ? who.trip() : -1;
     }
 
     private BlockPos найтиУкрытие(BoryaEntity who) {
@@ -646,8 +645,7 @@ implements Task {
             return;
         }
         who.удирает(true);
-        who.WalkTo(рядом);
-        this.trip = who.trip();
+        this.trip = who.WalkTo(рядом) ? who.trip() : -1;
     }
 
     private static TntEntity нашФитиль(BoryaEntity who, Ears.Звук з) {
@@ -719,8 +717,7 @@ implements Task {
         who.безЛопаты(true);
         who.удирает(true);
         who.eyes().отпустить();
-        who.WalkTo(куда);
-        this.trip = who.trip();
+        this.trip = who.WalkTo(куда) ? who.trip() : -1;
         this.ход = Ход.ФИТИЛЬ_БЕЖИТ;
     }
 
