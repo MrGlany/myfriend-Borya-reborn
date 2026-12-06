@@ -39,6 +39,9 @@ public final class OwnLoading extends PersistentState {
     private final Map<UUID, Long> corridorAt = new HashMap<>();
     private final Map<UUID, Long> waiting = new LinkedHashMap<>();
     private final Map<UUID, Wake> waking = new HashMap<>();
+    // Only current-session timeouts qualify for manual recovery. Never infer absence
+    // of an entity merely from a loaded terrain chunk.
+    private final Set<UUID> timedOut = new HashSet<>();
     private record Wake(ChunkPos pos, int radius, int deadline) {}
 
     public static OwnLoading of(ServerWorld level) {
@@ -64,6 +67,7 @@ public final class OwnLoading extends PersistentState {
                 for (UUID id : new ArrayList<>(data.corridors.keySet())) data.clearCorridor(world, id);
                 for (UUID id : new ArrayList<>(data.waking.keySet())) data.finishWake(world, id);
                 data.waiting.clear();
+                data.timedOut.clear();
             }
         });
     }
@@ -94,6 +98,7 @@ public final class OwnLoading extends PersistentState {
             Wake wake = entry.getValue();
             if (now - wake.deadline < 0) continue;
             data.finishWake(world, id);
+            data.timedOut.add(id);
             // Terrain being loaded does not prove that the entity storage has finished loading.
             // Only explicit removal may erase this location; a reconnect can request another wake.
             McFriend.LOGGER.warn("Borya {} wake timed out in {}; saved location retained", id, world.getRegistryKey().getValue());
@@ -108,11 +113,58 @@ public final class OwnLoading extends PersistentState {
             Long pos = data.где.get(id);
             if (pos == null) continue;
             recorded = true;
-            if (world.getEntity(id) == null && !data.waking.containsKey(id)) {
-                data.waiting.putIfAbsent(id, pos);
+            if (world.getEntity(id) == null && !data.waking.containsKey(id)
+                    && data.waiting.putIfAbsent(id, pos) == null) {
+                data.timedOut.remove(id);
             }
         }
         return recorded;
+    }
+
+    /** Read-only diagnostics; deliberately does not load or generate a chunk. */
+    public static java.util.List<String> recoveryStatus(MinecraftServer server, UUID id) {
+        java.util.List<String> result = new ArrayList<>();
+        for (ServerWorld world : server.getWorlds()) {
+            OwnLoading data = of(world);
+            Long saved = data.где.get(id);
+            Entity entity = world.getEntity(id);
+            if (saved == null && entity == null) continue;
+            String state = entity != null ? "loaded"
+                    : data.waking.containsKey(id) ? "waking"
+                    : data.waiting.containsKey(id) ? "queued"
+                    : data.timedOut.contains(id) ? "timed out (not proof of absence)" : "recorded";
+            result.add(world.getRegistryKey().getValue() + ": " + state
+                    + (saved == null ? "" : ", chunk " + new ChunkPos(saved)));
+        }
+        return java.util.List.copyOf(result);
+    }
+
+    /** Operator-confirmed repair only, after storage has been checked offline.
+     * Refuse if ANY dimension still has a loaded entity or an unfinished recovery.
+     * A timeout alone cannot prove that the entity is absent from region storage.
+     */
+    static boolean mayForgetMissing(MinecraftServer server, UUID id) {
+        for (ServerWorld world : server.getWorlds()) {
+            OwnLoading data = of(world);
+            if (world.getEntity(id) != null || data.waiting.containsKey(id) || data.waking.containsKey(id)
+                    || data.где.containsKey(id) && !data.timedOut.contains(id)) return false;
+        }
+        return true;
+    }
+
+    static boolean forgetMissing(MinecraftServer server, UUID id) {
+        if (!mayForgetMissing(server, id)) return false;
+        boolean changed = false;
+        for (ServerWorld world : server.getWorlds()) {
+            OwnLoading data = of(world);
+            data.timedOut.remove(id);
+            data.clearCorridor(world, id);
+            if (data.где.remove(id) != null) {
+                data.markDirty();
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     private void finishWake(ServerWorld world, UUID id) {
@@ -137,6 +189,7 @@ public final class OwnLoading extends PersistentState {
             if (old == null || old != here.toLong()) data.markDirty();
         }
         data.finishWake(world, id);
+        data.timedOut.remove(id);
         if (running == world.getServer()) data.updateCorridor(world, borya, here, radius);
     }
 
@@ -191,6 +244,7 @@ public final class OwnLoading extends PersistentState {
         OwnLoading data = of(world);
         data.clearCorridor(world, id);
         data.finishWake(world, id);
+        data.timedOut.remove(id);
         if (borya.билетГде != null) {
             world.getChunkManager().removeTicket(БИЛЕТ, borya.билетГде, borya.билетРадиус, id);
             borya.билетГде = null;

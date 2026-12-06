@@ -70,13 +70,22 @@ extends PersistentState {
         if (тег.contains("Хозяева")) {
             NbtCompound карта = тег.getCompound("Хозяева");
             for (String ключ : карта.getKeys()) {
-                память.владельцы.put(ключ, карта.getString(ключ));
+                try {
+                    String owner = UUID.fromString(ключ).toString();
+                    String companion = UUID.fromString(карта.getString(ключ)).toString();
+                    память.владельцы.put(owner, companion);
+                } catch (IllegalArgumentException invalid) {
+                    McFriend.LOGGER.warn("Ignoring malformed companion association: {}", ключ);
+                }
             }
         }
         if (тег.contains("ЖдалБорю")) {
             NbtCompound карта = тег.getCompound("ЖдалБорю");
             for (String ключ : карта.getKeys()) {
-                память.ждалБорю.put(ключ, Long.valueOf(карта.getLong(ключ)));
+                if (память.владельцы.containsKey(ключ)
+                        && карта.contains(ключ, net.minecraft.nbt.NbtElement.LONG_TYPE)) {
+                    память.ждалБорю.put(ключ, карта.getLong(ключ));
+                }
             }
         }
         return память;
@@ -99,6 +108,20 @@ extends PersistentState {
 
     public static void register() {
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> ЗАГРУЖЕНЫ.clear());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            if (!(entity instanceof BoryaEntity боря) || боря.хозяин() == null || !боря.isAlive()
+                    || боря.isRemoved() || Уход.ушёл(world, боря.хозяин())) return;
+            Появление память = память(world.getServer());
+            String owner = боря.хозяин().toString();
+            String id = боря.getUuid().toString();
+            // Repair missing owner index for old saves, but never silently overwrite
+            // an existing association with another UUID.
+            String existing = память.владельцы.putIfAbsent(owner, id);
+            if (existing == null) память.markDirty();
+            else if (!existing.equals(id)) {
+                McFriend.LOGGER.warn("Conflicting Borya association for {}: saved {}, loaded {}", owner, existing, id);
+            }
+        });
         ServerPlayConnectionEvents.JOIN.register((связь, отправитель, сервер) -> {
             boolean былАнглийский = Язык.английский();
             Язык.установить(связь.getPlayer().getClientOptions().language());
@@ -215,7 +238,10 @@ extends PersistentState {
             return false;
         }
         Появление память = Появление.память(сервер);
-        if (память.владельцы.containsKey(игрок.getUuid().toString())) {
+        String saved = память.владельцы.get(игрок.getUuid().toString());
+        if (saved != null) {
+            try { OwnLoading.requestWake(сервер, UUID.fromString(saved)); }
+            catch (IllegalArgumentException invalid) { /* validated on load */ }
             return true;
         }
         return Появление.найтиПоХозяину(сервер, игрок.getUuid()) != null;
@@ -257,19 +283,13 @@ extends PersistentState {
                     // Invalid legacy UUID: use the existing recovery path below.
                 }
             }
-            // Legacy associations without a saved ticket retain the old grace period.
-            Long с = память.ждалБорю.get(ключ);
-            if (с == null) {
-                память.ждалБорю.put(ключ, Long.valueOf(сервер.getOverworld().getTime()));
+            // An old association without a ticket may still point to an unloaded
+            // companion. Time spent online is not evidence that it vanished.
+            if (память.ждалБорю.putIfAbsent(ключ, сервер.getOverworld().getTime()) == null) {
                 память.markDirty();
-                return;
+                McFriend.LOGGER.warn("Unresolved Borya association: owner {}, companion {}. Use /боря recovery status {}.", ключ, известный, известный);
             }
-            if (сервер.getOverworld().getTime() - с.longValue() < 6000L) {
-                return;
-            }
-            память.владельцы.remove(ключ);
-            память.ждалБорю.remove(ключ);
-            память.markDirty();
+            return;
         }
 
         // Старое сохранение без записи хозяина: ищем своего Борю во всех мирах.
@@ -331,6 +351,30 @@ extends PersistentState {
             McFriend.LOGGER.info("Боря: погиб по-настоящему, запись хозяина снята ({})", uuid);
             Появление.обновитьИмена(сервер);
         }
+    }
+
+    public static java.util.List<String> recoveryStatus(MinecraftServer server, UUID id) {
+        java.util.List<String> result = new java.util.ArrayList<>(OwnLoading.recoveryStatus(server, id));
+        Появление память = память(server);
+        память.владельцы.forEach((owner, companion) -> {
+            if (id.toString().equals(companion)) result.add("owner: " + owner);
+        });
+        return java.util.List.copyOf(result);
+    }
+
+    /** Called only by the explicit operator recovery command, not reconnect/spawn logic. */
+    public static boolean forgetMissing(MinecraftServer server, UUID id) {
+        if (!OwnLoading.mayForgetMissing(server, id)) return false;
+        Появление память = память(server);
+        boolean tickets = OwnLoading.forgetMissing(server, id);
+        boolean owners = память.владельцы.entrySet().removeIf(entry -> {
+            if (!id.toString().equals(entry.getValue())) return false;
+            память.ждалБорю.remove(entry.getKey());
+            return true;
+        });
+        if (owners) память.markDirty();
+        if (tickets || owners) McFriend.LOGGER.warn("Operator recovery removed unresolved Borya record {}", id);
+        return tickets || owners;
     }
 
     public static void закрепить(BoryaEntity боря, ServerPlayerEntity игрок) {
@@ -398,7 +442,7 @@ extends PersistentState {
 
     public static BoryaEntity появиться(ServerPlayerEntity игрок) {
         ServerWorld мир = игрок.getServerWorld();
-        if (!ДругойМир.верхний(мир)) return null;
+        if (!ДругойМир.верхний(мир) || игрок.isSpectator() || !игрок.isAlive() || ужеЕсть(игрок)) return null;
         if (Уход.ушёл(мир, игрок.getUuid())) {
             McFriend.LOGGER.info("Боря: ушёл из этого мира навсегда — не появляюсь");
             return null;

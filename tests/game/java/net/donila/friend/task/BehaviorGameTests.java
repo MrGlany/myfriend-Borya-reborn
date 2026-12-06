@@ -715,4 +715,21 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditRecovery")
+    public void recoveryRefusesLoadedCompanionAndUnknownUuid(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        context.assertTrue(context.getWorld().spawnEntity(who), "spawn failed");
+        var server = context.getWorld().getServer();
+        UUID id = who.getUuid();
+        context.assertFalse(net.donila.friend.entity.Появление.recoveryStatus(server, id).isEmpty(), "missing diagnostics");
+        context.assertFalse(net.donila.friend.entity.Появление.forgetMissing(server, id), "removed loaded companion record");
+        context.assertTrue(net.donila.friend.entity.OwnLoading.requestWake(server, id), "live record was lost");
+        context.assertFalse(net.donila.friend.entity.Появление.forgetMissing(server, UUID.randomUUID()), "unknown uuid was repaired");
+        who.discard();
+        context.assertTrue(net.donila.friend.entity.Появление.recoveryStatus(server, id).isEmpty(), "record survived discard");
+        context.complete();
+    }
+
 }

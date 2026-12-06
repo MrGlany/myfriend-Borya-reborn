@@ -57,6 +57,47 @@ public final class BoryaCommand {
 
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal((String)"боря").requires(кто -> кто.hasPermissionLevel(2))).then(CommandManager.literal((String)"очнись").executes(c -> BoryaCommand.очнись((ServerCommandSource)c.getSource())))).then(((LiteralArgumentBuilder)CommandManager.literal((String)"моб").requires(кто -> кто.hasPermissionLevel(2))).then(((RequiredArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"кто", (ArgumentType)RegistryEntryReferenceArgumentType.registryEntry((CommandRegistryAccess)registry, (RegistryKey)RegistryKeys.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES), false).then(BoryaCommand.слово("дома", false, Где.ДОМА))).then((ArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"блоков", (ArgumentType)IntegerArgumentType.integer((int)1, (int)64)), true))))));
+        registerRecovery();
+    }
+
+    /** Explicit operator recovery. A timeout is not proof of missing entity data. */
+    private static void registerRecovery() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
+                dispatcher.register(CommandManager.literal("боря").requires(source -> source.hasPermissionLevel(2))
+                        .then(CommandManager.literal("recovery")
+                                .then(CommandManager.literal("status")
+                                        .then(CommandManager.argument("uuid", net.minecraft.command.argument.UuidArgumentType.uuid())
+                                                .executes(context -> recovery(context, "status"))))
+                                .then(CommandManager.literal("retry")
+                                        .then(CommandManager.argument("uuid", net.minecraft.command.argument.UuidArgumentType.uuid())
+                                                .executes(context -> recovery(context, "retry"))))
+                                .then(CommandManager.literal("forget")
+                                        .then(CommandManager.argument("uuid", net.minecraft.command.argument.UuidArgumentType.uuid())
+                                                .then(CommandManager.literal("confirm").executes(context -> recovery(context, "forget"))))))));
+    }
+
+    private static int recovery(CommandContext<ServerCommandSource> context, String action) {
+        ServerCommandSource source = context.getSource();
+        java.util.UUID id = net.minecraft.command.argument.UuidArgumentType.getUuid(context, "uuid");
+        var server = source.getServer();
+        if ("status".equals(action)) {
+            var lines = net.donila.friend.entity.Появление.recoveryStatus(server, id);
+            source.sendFeedback(() -> Text.literal(lines.isEmpty() ? "No Borya record: " + id : String.join("\n", lines)), false);
+            return lines.size();
+        }
+        if ("retry".equals(action)) {
+            boolean found = net.donila.friend.entity.OwnLoading.requestWake(server, id);
+            source.sendFeedback(() -> Text.literal(found ? "Saved location: recovery requested if not loaded."
+                    : "No saved chunk for " + id), false);
+            return found ? 1 : 0;
+        }
+        if (!net.donila.friend.entity.Появление.forgetMissing(server, id)) {
+            source.sendError(Text.literal("Recovery refused: loaded entity, unfinished wake or no record."));
+            return 0;
+        }
+        source.sendFeedback(() -> Text.literal("Unresolved record removed: " + id
+                + ". Only use this after checking backups and entity region storage."), true);
+        return 1;
     }
 
     private static <T extends ArgumentBuilder<ServerCommandSource, T>> T места(T узел, boolean сЧислом) {

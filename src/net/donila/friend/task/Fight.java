@@ -308,7 +308,7 @@ implements Task {
         if (м != null && ((double)м.distanceTo((Entity)who) <= 8.0 || who.hurtTime > 0)) {
             return true;
         }
-        return who.hurtTime > 0 && who.getAttacker() instanceof Monster;
+        return who.hurtTime > 0 && who.getAttacker() instanceof Monster && Threat.present(who, who.getAttacker());
     }
 
     @Override
@@ -747,8 +747,12 @@ implements Task {
             boolean летит;
             PersistentProjectileEntity стрела;
             стрела = и.next();
+            if (!Threat.present(who, стрела)) {
+                и.remove();
+                continue;
+            }
             скорость = стрела.getVelocity();
-            boolean bl = летит = стрела.isAlive() && скорость.lengthSquared() > 0.25 && скорость.dotProduct(грудь.subtract(стрела.getPos())) > 0.0;
+            boolean bl = летит = скорость.lengthSquared() > 0.25 && скорость.dotProduct(грудь.subtract(стрела.getPos())) > 0.0;
             if (летит) continue;
             и.remove();
             if (!стрела.isAlive() || !(стрела.getPos().distanceTo(грудь) <= 2.5) || who.стрелаПопала(стрела.getUuid()) || who.getRandom().nextInt(3) != 0) continue;

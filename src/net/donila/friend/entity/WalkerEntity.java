@@ -686,7 +686,7 @@ extends PathAwareEntity {
         куда = this.cooler(куда);
         if (!validDestination(куда)) return false;
         this.заказЦель = destination.toImmutable();
-        boolean pendingExit = this.выходИщу;
+        boolean pendingExit = this.выходИщу || surfaceRetryAt >= 0;
         invalidateSurfaceSearch();
         if (pendingExit) {
             this.goal = куда;
