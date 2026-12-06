@@ -2,16 +2,12 @@ package net.donila.friend.task;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
-import net.donila.friend.nodes.built.Built;
 
 /**
  * Единственное место, где собирается список задач Бори.
  * Планировщик {@link Tasks} больше не знает о конкретных задачах.
  */
 public final class TaskRegistry {
-    private static final Set<String> ВЫКЛЮЧЕНЫ = Set.of("Поесть");
-
     private TaskRegistry() {
     }
 
@@ -31,12 +27,9 @@ public final class TaskRegistry {
                 new Afar(), new Разобрать(), new Разгрузка(), new РудаВСундук(), new ЗаСаженцами(),
                 new СажаетРощу(), new СаженцыВСундук(), new КопаетКамень(), new Блоки(),
                 new ДелаетВещи(), new Скука(), new Оффлайн(), new HomeIdle(), new УВхода(), new NothingToDo()));
-        for (Task нарисованное : Built.all()) {
-            if (ВЫКЛЮЧЕНЫ.contains(нарисованное.name())) {
-                continue;
-            }
-            tasks.add(нарисованное);
-        }
+        // Built.all() currently contains only the legacy Poest graph.
+        // The Java Поесть above implements the active hunger/food-order behavior.
+        // Keep the graph available to tooling, but do not schedule two eating tasks.
         return tasks;
     }
 }
