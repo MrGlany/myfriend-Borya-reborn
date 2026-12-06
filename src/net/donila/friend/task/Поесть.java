@@ -222,7 +222,7 @@ implements Task {
     private long просьбаДо;
     private static final Set<Item> СЫРОЕ = Set.of(Items.BEEF, Items.PORKCHOP, Items.MUTTON, Items.CHICKEN, Items.RABBIT, Items.COD, Items.SALMON);
     private ItemStack назад = ItemStack.EMPTY;
-    private ServerPlayerEntity кому;
+    private PendingReturns.Entry foodReturn;
     private long назадС;
 
     public boolean просит() {
@@ -2180,15 +2180,9 @@ implements Task {
 
     private void показать(BoryaEntity who, ItemStack что, ServerPlayerEntity ты, long сейчас) {
         this.отдатьНазад(who);
-        if (что.isEmpty()) return;
-        int count = 0;
-        for (int i = 0; i < who.bag().size(); i++) {
-            ItemStack stack = who.bag().getStack(i);
-            if (ItemStack.areItemsAndComponentsEqual(stack, что)) count += stack.getCount();
-        }
-        if (count == 0) return;
-        this.назад = что.copyWithCount(Math.min(count, что.getCount()));
-        this.кому = ты;
+        foodReturn = who.снаряжение().returns().reserve(who, что, ты == null ? null : ты.getUuid(), false, 100);
+        if (foodReturn == null) return;
+        this.назад = foodReturn.stack();
         this.назадС = сейчас;
         who.showOffhand(this, this.назад);
         who.показывать(true);
@@ -2206,14 +2200,12 @@ implements Task {
     }
 
     private void отдатьНазад(BoryaEntity who) {
-        if (this.назад.isEmpty()) return;
+        if (foodReturn == null) return;
         who.clearOffhand(this);
         Gaze.отпустить(who, null);
-        var target = this.кому != null && this.кому.isAlive() && !this.кому.isRemoved()
-                && this.кому.getWorld() == who.getWorld() ? this.кому.getEyePos() : who.getPos();
-        Toss.returnMatching(who, who.bag(), this.назад, target, false);
+        who.снаряжение().returns().release(who, foodReturn);
         this.назад = ItemStack.EMPTY;
-        this.кому = null;
+        this.foodReturn = null;
     }
 
     private void смотреть(BoryaEntity who, Object на) {

@@ -64,7 +64,7 @@ public final class Инструменты {
     static final double ПОЧТИ = 0.1;
     static final double ЗЛЫЕ_БЛИЖЕ = 16.0;
     private final List<Подарок> ждут = new ArrayList<Подарок>();
-    private final List<ItemStack> некуда = new ArrayList<ItemStack>();
+    private final Map<ItemStack, PendingReturns.Entry> некуда = new IdentityHashMap<>();
     private final List<ItemStack> послеЗагрузки = new ArrayList<ItemStack>();
     private NbtList сырые;
     private final Map<Род, Long> фразаВ = new EnumMap<Род, Long>(Род.class);
@@ -155,13 +155,10 @@ public final class Инструменты {
             this.сырые = null;
         }
         if (!this.послеЗагрузки.isEmpty()) {
-            PlayerEntity ты = who.getWorld().getClosestPlayer((Entity)who, 32.0);
-            for (ItemStack s : this.послеЗагрузки) {
-                Toss.подНоги((LivingEntity)who, s, ты != null ? ты.getPos() : who.getPos());
-            }
-            McFriend.LOGGER.info("Боря: инструменты — вышел из игры, не кинув {} шт., кинул сейчас", this.послеЗагрузки.size());
-            this.послеЗагрузки.clear();
+            // Old saves had no recipient UUID. Do not assign those items to a nearby stranger.
+            this.послеЗагрузки.removeIf(stack -> who.снаряжение().returns().accept(stack, who.хозяин(), who.age) != null);
         }
+        this.некуда.entrySet().removeIf(entry -> !who.снаряжение().returns().contains(entry.getValue()));
         this.делоЗапомнить(who);
         if (who.age % 10 == 5) {
             this.некудаИскать(who);
@@ -210,7 +207,8 @@ public final class Инструменты {
         Подарок первый = this.ждут.get(0);
         ArrayList<Подарок> пачка = new ArrayList<Подарок>();
         for (Подарок п : this.ждут) {
-            if (Math.abs(п.брошен() - первый.брошен()) > 30L) continue;
+            if (!п.от().getUuid().equals(первый.от().getUuid())
+                    || Math.abs(п.брошен() - первый.брошен()) > 30L) continue;
             пачка.add(п);
         }
         return пачка;
@@ -245,9 +243,11 @@ public final class Инструменты {
             if (влезет || this.наПерерыве(род, сейчас) || !(владелец instanceof PlayerEntity)) continue;
             PlayerEntity от = (PlayerEntity)владелец;
             ItemStack взял = лежит.copy();
+            PendingReturns.Entry entry = who.снаряжение().returns().accept(взял, от.getUuid(), who.age + 120);
+            if (entry == null) continue;
             who.sendPickup((Entity)e, взял.getCount());
             e.discard();
-            this.некуда.add(взял);
+            this.некуда.put(взял, entry);
             this.ждут.add(new Подарок(взял, род, от, сейчас - (long)e.getItemAge(), сейчас, true));
             McFriend.LOGGER.info("Боря: инструмент {} от тебя — класть некуда, мешок полон: подержу и верну", взял.getItem());
         }
@@ -285,10 +285,7 @@ public final class Инструменты {
         Set поднято = Collections.newSetFromMap(new IdentityHashMap());
         block0: for (Подарок п : пачка) {
             if (п.некуда()) {
-                for (ItemStack s : this.некуда) {
-                    if (s != п.что()) continue;
-                    чьё.put(п, s);
-                }
+                if (this.некуда.containsKey(п.что())) чьё.put(п, п.что());
                 continue;
             }
             for (ItemStack s : было.computeIfAbsent(п.род(), р -> Инструменты.есть(who, р))) {
@@ -434,22 +431,17 @@ public final class Инструменты {
     }
 
     private void кинуть(BoryaEntity who, Возврат в, PlayerEntity от) {
-        Vec3d куда;
-        ItemStack s = в.что();
-        Vec3d vec3d = куда = от != null ? от.getPos() : who.getPos();
+        ItemStack stack = в.что();
+        PendingReturns returns = who.снаряжение().returns();
         if (в.некуда()) {
-            if (this.некуда.removeIf(x -> x == s)) {
-                Toss.подНоги((LivingEntity)who, s, куда);
-            }
+            returns.release(who, this.некуда.remove(stack));
             return;
         }
-        ItemStack взял = this.вынуть(who, s, true);
-        if (взял.isEmpty()) {
-            взял = this.вынуть(who, s, false);
-        }
-        if (!взял.isEmpty()) {
-            Toss.подНоги((LivingEntity)who, взял, куда);
-        }
+        if (!returns.hasRoom()) return;
+        ItemStack actual = this.вынуть(who, stack, true);
+        if (actual.isEmpty()) return;
+        PendingReturns.Entry entry = returns.accept(actual, от == null ? null : от.getUuid(), who.age);
+        returns.release(who, entry);
     }
 
     private ItemStack вынуть(BoryaEntity who, ItemStack s, boolean та) {
@@ -477,10 +469,7 @@ public final class Инструменты {
         и.put("Фраза", (NbtElement)когда);
         NbtList nbtList = вещи = this.сырые != null ? this.сырые.copy() : new NbtList();
         if (this.реестры != null) {
-            for (ItemStack s : this.некуда) {
-                if (s.isEmpty()) continue;
-                вещи.add(s.encode(this.реестры));
-            }
+            // New overflow returns are saved by PendingReturns, never twice.
             for (ItemStack s : this.послеЗагрузки) {
                 if (s.isEmpty()) continue;
                 вещи.add(s.encode(this.реестры));

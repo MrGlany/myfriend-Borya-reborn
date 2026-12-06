@@ -2254,6 +2254,13 @@ Speaks {
         }
     }
 
+    @Override
+    protected void dropEquipment(ServerWorld world, DamageSource source, boolean causedByPlayer) {
+        super.dropEquipment(world, source, causedByPlayer);
+        this.снаряжение.dropPendingReturns(this);
+    }
+
+    @Override
     public void onDeath(DamageSource damageSource) {
         if (this.getWorld().isClient || damageSource.isIn(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             // Настоящая смерть (например, /kill): снимаем запись хозяина, чтобы
@@ -3623,6 +3630,8 @@ Speaks {
         this.замуровал = nbt.contains("Замуровал") ? BlockPos.fromLong((long)nbt.getLong("Замуровал")) : null;
         this.замуровалКто = nbt.containsUuid("ЗамуровалКто") ? nbt.getUuid("ЗамуровалКто") : null;
         this.снаряжение.прочитать(nbt);
+        this.снаряжение.loadReturns(this, nbt);
+        this.tasks.find(net.donila.friend.task.Замурован.class).loadDeparture(nbt);
         this.запасБлоков.прочитать(nbt);
         this.стройки.load(nbt);
         this.заказДобычи.load(nbt);
@@ -3735,6 +3744,8 @@ Speaks {
             nbt.putUuid("ЗамуровалКто", this.замуровалКто);
         }
         this.снаряжение.сохранить(nbt);
+        this.снаряжение.saveReturns(this, nbt);
+        this.tasks.find(net.donila.friend.task.Замурован.class).saveDeparture(this, nbt);
         this.запасБлоков.сохранить(nbt);
         this.стройки.save(nbt);
         this.заказДобычи.save(nbt);

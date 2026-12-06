@@ -61,8 +61,8 @@ implements Task {
     static final double ПОВЕРНУЛСЯ = 25.0;
     static final int ОБХОД_ДО = 4096;
     static final long ДЕРЖУ_ТИКОВ = 2400L;
-    private static UUID держу;
-    private static long держуС;
+    private World heldWorld;
+    private long держуС;
     private boolean история;
     private final LongOpenHashSet пробил = new LongOpenHashSet();
     private LongOpenHashSet карманНачала;
@@ -73,6 +73,8 @@ implements Task {
     private boolean сломалЗаложенное;
     private long уходитС;
     private PlayerEntity уходитКому;
+    private UUID departureActor;
+    private UUID departureOwner;
     private Lines.Фраза предупреждение;
     private long договорилВ = -1L;
     static final long ВТОРОЙ_НЕ_РАНЬШЕ = 100L;
@@ -98,16 +100,16 @@ implements Task {
     private boolean крышка;
 
     public static void держать(BoryaEntity who) {
-        держу = who.getUuid();
-        держуС = who.getWorld().getTime();
+        Замурован task = who.tasks().find(Замурован.class);
+        task.heldWorld = who.getWorld();
+        task.держуС = who.getWorld().getTime();
     }
 
-    private static boolean держу(BoryaEntity who, ServerWorld мир) {
-        if (!who.getUuid().equals(держу)) {
-            return false;
-        }
-        if (who.враги().ближний(who, 16.0) != null || мир.getTime() - держуС > 2400L || Sleep.тыЛёг(мир, who) || !Placed.of(мир).свежие(who.getBlockPos(), 32, держуС + 1L).isEmpty()) {
-            держу = null;
+    private boolean держу(BoryaEntity who, ServerWorld мир) {
+        if (heldWorld != мир || мир.getTime() < держуС || мир.getTime() - держуС > 2400L
+                || who.враги().ближний(who, 16.0) != null || Sleep.тыЛёг(мир, who)
+                || !Placed.of(мир).свежие(who.getBlockPos(), 32, держуС + 1L).isEmpty()) {
+            heldWorld = null;
             return false;
         }
         return true;
@@ -148,17 +150,19 @@ implements Task {
             return false;
         }
         if (this.фаза == Фаза.УХОДИТ) return true;
-        if (who.замуровал() != null || Замурован.держу(who, мир)) {
+        if (who.замуровал() != null || this.держу(who, мир)) {
             return true;
         }
         long сейчас = мир.getTime();
-        if (сейчас - this.проверялВ < 10L) {
+        if (сейчас >= this.проверялВ && сейчас - this.проверялВ < 10L) {
             // Результат «замурован» запоминается в самом Боре, поэтому здесь
             // достаточно не повторять тяжёлый обход каждые 50 мс.
             return false;
         }
         this.проверялВ = сейчас;
-        List<BlockPos> свежие = Placed.of(мир).свежие(who.getBlockPos(), 32, this.смотрелВ);
+        long since = this.смотрелВ;
+        Placed placements = Placed.of(мир);
+        List<BlockPos> свежие = placements.свежие(who.getBlockPos(), 32, since);
         this.смотрелВ = сейчас;
         if (свежие.isEmpty()) {
             return false;
@@ -170,7 +174,9 @@ implements Task {
         for (int i = свежие.size() - 1; i >= 0; --i) {
             BlockPos блок = свежие.get(i);
             if (Замурован.пусто(мир, блок, null) || Замурован.закрыт(мир, who.getBlockPos(), блок) != null && !Замурован.закрылСверху(мир, клетки, блок)) continue;
-            PlayerEntity ты = мир.getClosestPlayer((double)блок.getX() + 0.5, (double)блок.getY() + 0.5, (double)блок.getZ() + 0.5, 32.0, false);
+            UUID actor = placements.placedBy(блок, since, сейчас);
+            PlayerEntity ты = actor == null ? null : мир.getPlayerByUuid(actor);
+            if (ты != null && (!ты.isAlive() || ты.isSpectator() || !who.мой(ты))) ты = null;
             if (Замурован.внутри(клетки, ты)) {
                 McFriend.LOGGER.info("Боря: блок {} закрыл выход, но ты внутри со мной — укрытие", блок.toShortString());
                 continue;
@@ -187,9 +193,15 @@ implements Task {
         World world;
         long сейчас = who.getWorld().getTime();
         if (this.фаза == Фаза.УХОДИТ) {
-            this.уходитС = сейчас;
-            Уход.сказатьПрощай(who, this.уходитКому);
-            return;
+            if (who.getWorld() instanceof ServerWorld server && validDeparture(who)) {
+                this.уходитКому = server.getPlayerByUuid(departureActor);
+                this.уходитС = сейчас;
+                Уход.сказатьПрощай(who, this.уходитКому);
+                return;
+            }
+            this.фаза = Фаза.ЖДЁТ;
+            departureActor = null;
+            departureOwner = null;
         }
         if (!this.история && who.замуровал() != null && (world = who.getWorld()) instanceof ServerWorld) {
             ServerWorld мирИстории = (ServerWorld)world;
@@ -210,7 +222,7 @@ implements Task {
         }
         this.сломал = null;
         this.наружу = null;
-        if (who.замуровал() != null && !who.замуровал().equals(this.сказалЗа)) {
+        if (who.замуровал() != null && who.замуровалКто() != null && !who.замуровал().equals(this.сказалЗа)) {
             this.сказалЗа = who.замуровал();
             this.обидаБыла = who.обиделсяДо();
             who.обиделсяЗаСтену(сейчас + 1200L);
@@ -259,7 +271,7 @@ implements Task {
                     Gaze.глазами(who, (Entity)ты);
                 }
                 if (сейчас - this.с < 200L) break;
-                who.обиделсяЗаСтену(сейчас + 1200L);
+                if (ты != null) who.обиделсяЗаСтену(сейчас + 1200L);
                 if (Замурован.следующий(мир, who) == null && !Замурован.можноВыкопать(мир, who)) {
                     this.фаза = Фаза.ВОРЧИТ;
                     this.ворчалВ = сейчас;
@@ -299,7 +311,8 @@ implements Task {
     }
 
     private static PlayerEntity кто(ServerWorld мир, BoryaEntity who) {
-        return who.замуровалКто() == null ? мир.getClosestPlayer((Entity)who, 64.0) : мир.getPlayerByUuid(who.замуровалКто());
+        PlayerEntity player = who.замуровалКто() == null ? null : мир.getPlayerByUuid(who.замуровалКто());
+        return player != null && player.isAlive() && !player.isSpectator() && who.мой(player) ? player : null;
     }
 
     private void простил(BoryaEntity who) {
@@ -387,8 +400,9 @@ implements Task {
             who.stop();
         }
         this.поход = -1;
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, 64.0);
-        who.замуровал(твой != null ? твой : who.getBlockPos(), ты == null ? null : ты.getUuid());
+        UUID actor = твой == null ? null : Placed.of(мир).placedBy(твой, this.с - 20L, мир.getTime());
+        PlayerEntity ты = actor == null ? null : мир.getPlayerByUuid(actor);
+        who.замуровал(твой != null ? твой : who.getBlockPos(), ты != null && who.мой(ты) ? actor : null);
         this.карман = клетки;
         this.крышка = false;
         this.цель = null;
@@ -734,18 +748,43 @@ implements Task {
         this.фаза = Фаза.УХОДИТ;
         this.уходитС = мир.getTime();
         this.уходитКому = ты;
+        this.departureActor = ты.getUuid();
+        this.departureOwner = who.хозяин();
         Уход.сказатьПрощай(who, ты);
     }
 
     private void уходит(BoryaEntity who, ServerWorld мир) {
+        if (!validDeparture(who)) {
+            this.фаза = Фаза.ЖДЁТ;
+            this.конецИстории("сменился владелец");
+            return;
+        }
         long прошло;
-        if (this.уходитКому != null && this.уходитКому.isAlive()) {
+        if (this.уходитКому != null && this.уходитКому.isAlive() && this.уходитКому.getWorld() == мир) {
             Gaze.глазами(who, (Entity)this.уходитКому);
         }
         if ((прошло = мир.getTime() - this.уходитС) > 10L && !who.bubble().говорит() || прошло > 400L) {
             this.конецИстории("ушёл навсегда");
             Уход.уйти(who, мир);
         }
+    }
+
+    private boolean validDeparture(BoryaEntity who) {
+        return departureActor != null && java.util.Objects.equals(departureOwner, who.хозяин());
+    }
+
+    public void saveDeparture(BoryaEntity who, net.minecraft.nbt.NbtCompound tag) {
+        if (фаза != Фаза.УХОДИТ || !validDeparture(who)) return;
+        tag.putUuid("DepartureActorV1", departureActor);
+        if (departureOwner != null) tag.putUuid("DepartureOwnerV1", departureOwner);
+    }
+
+    public void loadDeparture(net.minecraft.nbt.NbtCompound tag) {
+        departureActor = tag.containsUuid("DepartureActorV1") ? tag.getUuid("DepartureActorV1") : null;
+        departureOwner = tag.containsUuid("DepartureOwnerV1") ? tag.getUuid("DepartureOwnerV1") : null;
+        уходитКому = null;
+        heldWorld = null;
+        фаза = departureActor == null ? Фаза.ЖДЁТ : Фаза.УХОДИТ;
     }
 
     @Override
@@ -766,6 +805,8 @@ implements Task {
         if (!resumeDeparture) {
             this.фаза = Фаза.ЖДЁТ;
             this.уходитКому = null;
+            departureActor = null;
+            departureOwner = null;
         }
         who.hurry(false);
         who.eyes().отпустить();
@@ -775,7 +816,7 @@ implements Task {
     public boolean done(BoryaEntity who) {
         ServerWorld мир;
         World world;
-        return who.замуровал() == null && this.фаза != Фаза.ВЫХОДИТ && this.фаза != Фаза.УХОДИТ && (!((world = who.getWorld()) instanceof ServerWorld) || !Замурован.держу(who, мир = (ServerWorld)world));
+        return who.замуровал() == null && this.фаза != Фаза.ВЫХОДИТ && this.фаза != Фаза.УХОДИТ && (!((world = who.getWorld()) instanceof ServerWorld) || !this.держу(who, мир = (ServerWorld)world));
     }
 
     public static LongOpenHashSet закрыт(ServerWorld мир, BlockPos ноги, BlockPos без) {

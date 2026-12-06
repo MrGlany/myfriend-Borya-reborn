@@ -524,4 +524,52 @@ public final class BehaviorGameTests implements FabricGameTest {
                 "successful grove placement did not conserve saplings");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPendingReturn")
+    public void pendingReturnReservesExactItemsAndSurvivesRejection(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        UUID recipient = UUID.randomUUID();
+        who.bag().setStack(0, new ItemStack(Items.BREAD, 5));
+        PendingReturns pending = who.снаряжение().returns();
+        PendingReturns.Entry entry = pending.reserve(who, new ItemStack(Items.BREAD, 2), recipient, false, 80);
+        context.assertTrue(entry != null && entry.stack().getCount() == 2 && who.bag().getStack(0).getCount() == 3,
+                "reservation did not move exactly two items");
+        context.assertFalse(pending.deliver(entry, e -> false), "rejected transfer reported success");
+        context.assertTrue(pending.contains(entry), "rejected transfer lost reservation");
+        NbtCompound nbt = new NbtCompound();
+        who.writeCustomDataToNbt(nbt);
+        BoryaEntity loaded = companion(context, 2, 2);
+        loaded.readCustomDataFromNbt(nbt);
+        PendingReturns restored = loaded.снаряжение().returns();
+        context.assertTrue(restored.snapshot().size() == 1 && loaded.bag().getStack(0).getCount() == 3,
+                "reservation was duplicated or lost on save");
+        PendingReturns.Entry saved = restored.snapshot().get(0);
+        context.assertTrue(recipient.equals(saved.recipient()) && saved.stack().getCount() == 2,
+                "saved reservation lost recipient or amount");
+        context.assertTrue(restored.deliver(saved, e -> true), "valid delivery did not complete");
+        context.assertFalse(restored.deliver(saved, e -> true), "same reservation delivered twice");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditDepartureSave")
+    public void confirmedDepartureIntentSurvivesSaveWithoutActingDuringLoad(TestContext context) {
+        BoryaEntity source = companion(context, 1, 1);
+        UUID owner = UUID.randomUUID();
+        source.хозяин(owner);
+        NbtCompound state = new NbtCompound();
+        source.writeCustomDataToNbt(state);
+        state.putUuid("DepartureActorV1", owner);
+        state.putUuid("DepartureOwnerV1", owner);
+        BoryaEntity loaded = companion(context, 2, 2);
+        loaded.readCustomDataFromNbt(state);
+        NbtCompound saved = new NbtCompound();
+        loaded.writeCustomDataToNbt(saved);
+        context.assertTrue(owner.equals(saved.getUuid("DepartureActorV1")) && !loaded.isRemoved(),
+                "confirmed intent was lost or executed during load");
+        loaded.хозяин(UUID.randomUUID());
+        NbtCompound changed = new NbtCompound();
+        loaded.writeCustomDataToNbt(changed);
+        context.assertFalse(changed.containsUuid("DepartureActorV1"), "old owner intent transferred to new owner");
+        context.complete();
+    }
 }

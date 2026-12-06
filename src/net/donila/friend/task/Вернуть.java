@@ -96,7 +96,7 @@ implements Task {
             if (!this.кинул && (who.bubble().чья() == this && Вернуть.кусокСДержи(who) || !who.bubble().моя(this))) {
                 this.кинуть(who);
             }
-            if (this.кинул && this.ты != null) {
+            if (this.кинул && this.ты != null && this.ты.isAlive() && this.ты.getWorld() == who.getWorld()) {
                 Gaze.глазами(who, (Entity)this.ты);
             }
             return;

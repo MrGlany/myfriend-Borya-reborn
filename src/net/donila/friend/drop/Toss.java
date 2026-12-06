@@ -105,7 +105,16 @@ public final class Toss {
         return true;
     }
 
+    public static ItemEntity returnTo(LivingEntity who, ItemStack what, Vec3d where, java.util.UUID recipient) {
+        double distance = Math.hypot(where.x - who.getX(), where.z - who.getZ());
+        return бросить(who, what, where, (float)Math.min(0.5, distance / 11.1), 10, recipient);
+    }
+
     private static ItemEntity бросить(LivingEntity who, ItemStack what, Vec3d where, float скорость, int ждать) {
+        return бросить(who, what, where, скорость, ждать, null);
+    }
+
+    private static ItemEntity бросить(LivingEntity who, ItemStack what, Vec3d where, float скорость, int ждать, java.util.UUID recipient) {
         if (what == null || what.isEmpty()) {
             return null;
         }
@@ -116,6 +125,7 @@ public final class Toss {
         thrown.setVelocity(push);
         thrown.setThrower((Entity)who);
         thrown.setPickupDelay(ждать);
+        if (recipient != null) thrown.setOwner(recipient);
         if (!who.getWorld().spawnEntity(thrown)) return null;
         who.swingHand(Hand.MAIN_HAND);
         return thrown;

@@ -71,6 +71,10 @@ public final class Снаряжение {
     private final Инструменты инструменты = new Инструменты();
     private Получено получено;
     private Обратно обратно;
+    private final PendingReturns returns = new PendingReturns();
+
+    PendingReturns returns() { return returns; }
+    public void dropPendingReturns(BoryaEntity who) { returns.dropOnDeath(who); }
 
     boolean лукТолькоВзял(BoryaEntity who) {
         return who.getWorld().getTime() == this.лукВзялВ;
@@ -494,6 +498,7 @@ public final class Снаряжение {
     public void тик(BoryaEntity who) {
         BoryaEntity.Подобрал п;
         ItemStack вЛевой;
+        this.returns.tick(who);
         this.инструменты.тик(who);
         if (!this.можно()) {
             return;
@@ -637,29 +642,28 @@ public final class Снаряжение {
     }
 
     Обратно обратно() {
+        if (this.обратно != null && !returns.contains(this.обратно.entry())) this.обратно = null;
         return this.обратно;
     }
 
     private void отдатьОбратно(BoryaEntity who, ItemStack что, PlayerEntity от, Set<String> метки) {
-        if (this.обратно != null) {
-            this.вернутьСейчас(who);
-        }
+        if (this.обратно != null) this.вернутьСейчас(who);
+        PendingReturns.Entry entry = returns.reserve(who, что, от == null ? null : от.getUuid(), true, 80);
+        if (entry == null) return;
         if (Вернуть.можно(who)) {
-            this.обратно = new Обратно(что.copy(), от, метки, who.getWorld().getTime());
+            this.обратно = new Обратно(entry, от, Set.copyOf(метки), who.getWorld().getTime());
             return;
         }
-        this.вернуть(who, что, от);
+        returns.release(who, entry);
         who.ответить(Снаряжение.неУмею(что), от, метки);
     }
 
     boolean подержатьИВернуть(BoryaEntity who, ItemStack что, PlayerEntity от) {
-        if (!Вернуть.можно(who)) {
-            return false;
-        }
-        if (this.обратно != null) {
-            this.вернутьСейчас(who);
-        }
-        this.обратно = new Обратно(что.copy(), от, Set.of(), who.getWorld().getTime());
+        if (!Вернуть.можно(who)) return false;
+        if (this.обратно != null) this.вернутьСейчас(who);
+        PendingReturns.Entry entry = returns.reserve(who, что, от == null ? null : от.getUuid(), true, 80);
+        if (entry == null) return false;
+        this.обратно = new Обратно(entry, от, Set.of(), who.getWorld().getTime());
         return true;
     }
 
@@ -670,7 +674,7 @@ public final class Снаряжение {
     void вернутьСейчас(BoryaEntity who, Обратно expected) {
         if (expected == null || this.обратно != expected) return;
         this.обратно = null;
-        this.вернуть(who, expected.что(), expected.от());
+        returns.release(who, expected.entry());
     }
 
     void вернутьПоСтарому(BoryaEntity who) {
@@ -681,11 +685,7 @@ public final class Снаряжение {
         }
     }
 
-    private void вернуть(BoryaEntity who, ItemStack что, PlayerEntity от) {
-        var куда = от != null && от.isAlive() && !от.isRemoved()
-                && от.getWorld() == who.getWorld() ? от.getPos() : who.getPos();
-        Toss.returnMatching(who, who.bag(), что, куда, true);
-    }
+
 
     public static void надеть(BoryaEntity who) {
         Inventory мешок = who.bag();
@@ -747,6 +747,12 @@ public final class Снаряжение {
         return false;
     }
 
+    public void saveReturns(BoryaEntity who, NbtCompound tag) { returns.save(tag, who.getRegistryManager()); }
+    public void loadReturns(BoryaEntity who, NbtCompound tag) {
+        this.обратно = null;
+        returns.load(tag, who.getRegistryManager(), who.age);
+    }
+
     public void сохранить(NbtCompound тег) {
         тег.putInt("ПросилМеч", this.просилМеч);
         тег.putInt("ПросилБроню", this.просилБроню);
@@ -762,7 +768,8 @@ public final class Снаряжение {
     record Получено(ItemStack что, PlayerEntity от, Identifier вид, Set<String> метки, long когда) {
     }
 
-    record Обратно(ItemStack что, PlayerEntity от, Set<String> метки, long когда) {
+    record Обратно(PendingReturns.Entry entry, PlayerEntity от, Set<String> метки, long когда) {
+        ItemStack что() { return entry.stack(); }
     }
 }
 
