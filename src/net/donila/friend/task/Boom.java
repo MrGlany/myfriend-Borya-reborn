@@ -133,17 +133,27 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         long сейчас = who.getWorld().getTime();
-        if (this.динамит != null && this.динамит.isAlive()) {
-            this.где = this.динамит.getPos();
-        }
+        boolean liveFuse = this.динамит != null && this.динамит.isAlive()
+                && !this.динамит.isRemoved() && this.динамит.getWorld() == who.getWorld();
+        if (liveFuse) this.где = this.динамит.getPos();
         switch (this.ход.ordinal()) {
             case 8: 
             case 9: 
             case 10: 
             case 11: 
             case 12: {
-                if (!this.бах(who, сейчас)) break;
-                return;
+                if (this.бах(who, сейчас)) return;
+                // A fuse may disappear without emitting EXPLODE (discard, unload,
+                // or another dimension). Do not stare at the wall forever.
+                if (!liveFuse) {
+                    this.стать(who);
+                    this.динамит = null;
+                    this.поджёг = null;
+                    this.ход = Ход.ДОСТОЯТЬ;
+                    this.ждать = 30;
+                    return;
+                }
+                break;
             }
             default: {
                 this.ещёГрохнуло(who, сейчас);
@@ -662,7 +672,7 @@ implements Task {
         return null;
     }
 
-    private void фитиль(BoryaEntity who, TntEntity динамит, PlayerEntity поджёг) {
+    void фитиль(BoryaEntity who, TntEntity динамит, PlayerEntity поджёг) {
         this.динамит = динамит;
         this.поджёг = поджёг;
         this.где = динамит.getPos();
@@ -681,7 +691,8 @@ implements Task {
     }
 
     private boolean видит(BoryaEntity who) {
-        return this.динамит != null && this.динамит.isAlive() && Sights.видитЧасть((Entity)who, (Entity)this.динамит);
+        return this.динамит != null && this.динамит.isAlive() && !this.динамит.isRemoved()
+                && this.динамит.getWorld() == who.getWorld() && Sights.видитЧасть((Entity)who, (Entity)this.динамит);
     }
 
     private void заметил(BoryaEntity who) {

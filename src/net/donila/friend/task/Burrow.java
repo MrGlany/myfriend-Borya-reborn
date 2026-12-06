@@ -535,16 +535,22 @@ public final class Burrow {
     }
 
     static boolean выкопать(BoryaEntity who, ServerWorld мир, BlockPos где, Object чей) {
-        if (!BehaviorMining.canChange(мир, где)) return false;
+        if (who.getWorld() != мир || !BehaviorMining.canChange(мир, где)) return false;
         BlockState s = мир.getBlockState(где);
-        if (s.isAir()) {
-            мир.setBlockBreakingInfo(who.getId(), где, -1);
-            return true;
+        if (s.isAir() || s.getHardness(мир, где) < 0) {
+            clearDig(who, мир, чей);
+            return s.isAir();
         }
-        if (s.getHardness(мир, где) < 0) return false;
         Ход ход = Burrow.ходы(чей);
-        if (!где.equals(ход.где)) {
-            ход.где = где;
+        if (!где.equals(ход.где) || !s.equals(ход.state)
+                || ход.world != мир || !who.getUuid().equals(ход.owner)) {
+            if (ход.где != null && ход.world == мир && who.getUuid().equals(ход.owner)) {
+                мир.setBlockBreakingInfo(who.getId(), ход.где, -1);
+            }
+            ход.где = где.toImmutable();
+            ход.state = s;
+            ход.world = мир;
+            ход.owner = who.getUuid();
             ход.сделано = 0.0;
             ход.взмах = 0;
             who.инструментДля(s);
@@ -564,10 +570,28 @@ public final class Burrow {
             return false;
         }
         мир.setBlockBreakingInfo(who.getId(), где, -1);
-        ход.где = null;
+        ХОДЫ.remove(чей);
         if (!BehaviorMining.breakExpected(who, мир, где, s, true)) return false;
         who.подобрать(где);
         return true;
+    }
+
+    private static void clearDig(BoryaEntity who, ServerWorld world, Object task) {
+        Ход progress = ХОДЫ.remove(task);
+        if (progress != null && progress.где != null && progress.world == world
+                && who.getUuid().equals(progress.owner)) {
+            world.setBlockBreakingInfo(who.getId(), progress.где, -1);
+        }
+    }
+
+    static void cancelDigging(BoryaEntity who, ServerWorld world) {
+        var it = ХОДЫ.entrySet().iterator();
+        while (it.hasNext()) {
+            Ход progress = it.next().getValue();
+            if (progress.world != world || !who.getUuid().equals(progress.owner)) continue;
+            if (progress.где != null) world.setBlockBreakingInfo(who.getId(), progress.где, -1);
+            it.remove();
+        }
     }
 
     private static Ход ходы(Object чей) {
@@ -648,6 +672,7 @@ public final class Burrow {
 
     /** Interruptions may remove only confirmed shelter blocks, not planned cells. */
     static void cleanup(BoryaEntity who, ServerWorld world) {
+        cancelDigging(who, world);
         // A partial repair can record new blocks before the exit plan is updated.
         // Confirmed placement memory, not the plan, is the authority for cleanup.
         List<BlockPos> positions = who.shelterMemory().positions(world);
@@ -679,6 +704,9 @@ public final class Burrow {
 
     private static final class Ход {
         BlockPos где;
+        BlockState state;
+        ServerWorld world;
+        java.util.UUID owner;
         double сделано;
         int взмах;
 

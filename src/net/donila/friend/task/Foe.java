@@ -664,8 +664,9 @@ implements Task {
         if (who.ordered()) {
             who.проводить(BoryaEntity.Проводить.НЕТ);
         }
-        if (!(кто instanceof Faint) && who.getWorld() instanceof ServerWorld мир) {
-            Burrow.cleanup(who, мир);
+        if (who.getWorld() instanceof ServerWorld мир) {
+            Burrow.cancelDigging(who, мир);
+            if (!(кто instanceof Faint)) Burrow.cleanup(who, мир);
         }
         if (this.лёжа) {
             this.лёжа = false;

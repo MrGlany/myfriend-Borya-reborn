@@ -62,11 +62,15 @@ implements Hears {
 
     @Override
     public void mcfriend$слушать(BoryaEntity боря, long до) {
+        MobEntity сам = (MobEntity)(Object)this;
+        long remaining = до - сам.getWorld().getTime();
+        if (боря == null || !боря.isAlive() || боря.isRemoved()
+                || боря.getWorld() != сам.getWorld() || remaining <= 0) return;
         this.mcfriend$боря = боря;
         this.mcfriend$до = до;
-        Brain мозг = ((MobEntity)(Object)this).getBrain();
-        if (мозг.isMemoryInState(MemoryModuleType.LOOK_TARGET, MemoryModuleState.REGISTERED) && !Threat.занят((MobEntity)(Object)this)) {
-            мозг.remember(MemoryModuleType.LOOK_TARGET, new EntityLookTarget((Entity)боря, true));
+        Brain мозг = сам.getBrain();
+        if (мозг.isMemoryInState(MemoryModuleType.LOOK_TARGET, MemoryModuleState.REGISTERED) && !Threat.занят(сам)) {
+            мозг.remember(MemoryModuleType.LOOK_TARGET, new EntityLookTarget((Entity)боря, true), remaining);
         }
     }
 
@@ -74,7 +78,7 @@ implements Hears {
     public BoryaEntity mcfriend$кого() {
         MobEntity сам = (MobEntity)(Object)this;
         BoryaEntity боря = this.mcfriend$боря;
-        if (боря == null || !боря.isAlive() || боря.getWorld() != сам.getWorld() || сам.getWorld().getTime() > this.mcfriend$до) {
+        if (боря == null || !боря.isAlive() || боря.isRemoved() || боря.getWorld() != сам.getWorld() || сам.getWorld().getTime() >= this.mcfriend$до) {
             this.mcfriend$боря = null;
             return null;
         }

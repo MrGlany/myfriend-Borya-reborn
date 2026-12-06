@@ -631,4 +631,41 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPillar")
+    public void pillarDoesNotMineReplacementBlock(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        who.bag().setStack(0, new ItemStack(Items.DIRT, 8));
+        Pillar pillar = Pillar.вверх(who, context.getWorld(), 1);
+        context.assertTrue(pillar != null, "pillar setup rejected");
+        BlockPos at = who.getBlockPos();
+        context.getWorld().setBlockState(at, Blocks.DIRT.getDefaultState());
+        pillar.recordPlaced(context.getWorld(), at);
+        context.getWorld().setBlockState(at, Blocks.STONE.getDefaultState());
+        who.refreshPositionAndAngles(at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 0, 0);
+        who.setOnGround(true);
+        context.assertTrue(pillar.разобрать(who, context.getWorld()), "replacement should end dismantling");
+        context.assertTrue(context.getWorld().getBlockState(at).isOf(Blocks.STONE), "foreign replacement was mined");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditDisappearingFuse")
+    public void removedFuseDoesNotKeepExplosionReactionForever(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        var tnt = net.minecraft.entity.EntityType.TNT.create(context.getWorld());
+        context.assertTrue(tnt != null, "TNT entity was not created");
+        tnt.refreshPositionAndAngles(who.getX() + 1, who.getY(), who.getZ(), 0, 0);
+        context.assertTrue(context.getWorld().spawnEntity(tnt), "TNT spawn failed");
+        Boom boom = who.tasks().find(Boom.class);
+        boom.фитиль(who, tnt, null);
+        context.assertFalse(boom.done(who), "fuse did not start reaction");
+        tnt.discard();
+        for (int i = 0; i < 40; i++) boom.tick(who);
+        context.assertTrue(boom.done(who), "removed fuse left reaction stuck");
+        boom.end(who);
+        context.complete();
+    }
+
 }

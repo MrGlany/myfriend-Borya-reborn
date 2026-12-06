@@ -29,6 +29,7 @@ final class Pillar {
     final BlockPos низ;
     final int высота;
     final List<BlockPos> блоки = new ArrayList<BlockPos>();
+    private final ShelterMemory placed = new ShelterMemory();
     boolean сказал;
     private BlockPos прыгнулС;
     private long прыгнулВ;
@@ -161,15 +162,15 @@ final class Pillar {
             return true;
         }
         this.прыгнулС = null;
-        BlockState вНогах = мир.getBlockState(клетка);
-        if (!вНогах.isAir() && вНогах.isReplaceable()) {
-            мир.breakBlock(клетка, false, (Entity)who);
-        }
-        if (!мир.getBlockState(клетка).isAir() || !Burrow.поставить(who, мир, клетка)) {
+        // Placement itself handles replaceable blocks. Never destroy the cell first:
+        // a rejected placement would otherwise still destroy its previous contents.
+        if (who.getWorld() != мир || !BehaviorMining.canChange(мир, клетка)
+                || net.donila.friend.home.Placed.of(мир).есть(клетка)
+                || !Burrow.поставить(who, мир, клетка)) {
             McFriend.LOGGER.info("Боря: столб от зомби — не поставил в {} ({})", клетка.toShortString(), мир.getBlockState(клетка).getBlock());
             return false;
         }
-        this.блоки.add(клетка.toImmutable());
+        recordPlaced(мир, клетка);
         McFriend.LOGGER.info("Боря: столб от зомби — блок {} из {} в {} ({})", new Object[]{this.блоки.size(), this.высота, клетка.toShortString(), выше ? "в прыжке" : "подставил"});
         if (!выше) {
             who.refreshPositionAndAngles((double)клетка.getX() + 0.5, (double)клетка.getY() + 1.0, (double)клетка.getZ() + 0.5, who.getYaw(), who.getPitch());
@@ -178,8 +179,22 @@ final class Pillar {
         return true;
     }
 
+    void recordPlaced(ServerWorld world, BlockPos pos) {
+        BlockPos at = pos.toImmutable();
+        if (!this.блоки.contains(at)) this.блоки.add(at);
+        placed.record(world, at);
+    }
+
     boolean разобрать(BoryaEntity who, ServerWorld мир) {
-        this.блоки.removeIf(б -> мир.getBlockState(б).isAir());
+        // This memory is intentionally local to the active pillar: generic shelter
+        // cleanup must not remove the platform from under a standing companion.
+        if (who.getWorld() != мир) return true;
+        this.блоки.removeIf(б -> {
+            if (!BehaviorMining.canChange(мир, б)) return false;
+            if (placed.matches(мир, б)) return false;
+            placed.forget(б);
+            return true;
+        });
         if (this.блоки.isEmpty()) {
             return true;
         }
@@ -198,7 +213,15 @@ final class Pillar {
             this.блоки.clear();
             return true;
         }
+        if (!BehaviorMining.canChange(мир, под)) return false;
+        if (!placed.matches(мир, под)) {
+            placed.forget(под);
+            this.блоки.clear();
+            Burrow.cancelDigging(who, мир);
+            return true;
+        }
         if (Burrow.выкопать(who, мир, под, this)) {
+            placed.forget(под);
             this.блоки.remove(i);
         }
         double поворот = Math.toRadians(who.getHeadYaw());
