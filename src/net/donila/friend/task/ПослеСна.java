@@ -20,7 +20,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.enums.BedPart;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
@@ -50,9 +49,6 @@ implements Task {
     private final Посылка посылка = new Посылка();
     private int trip = -1;
     private boolean кончил;
-    private boolean вРуке;
-    private ItemStack былоВЛевой = ItemStack.EMPTY;
-    private boolean помнюРуку;
 
     @Override
     public String name() {
@@ -94,7 +90,6 @@ implements Task {
         this.с = who.age;
         this.посылка.сброс();
         this.trip = -1;
-        this.вРуке = false;
         World world = who.getWorld();
         if (!(world instanceof ServerWorld)) {
             this.кончил = true;
@@ -158,45 +153,31 @@ implements Task {
         BlockPos ноги = голова.offset(((Direction)г.get((Property)BedBlock.FACING)).getOpposite());
         BlockState н = мир.getBlockState(ноги);
         who.swingHand(Hand.MAIN_HAND);
-        мир.breakBlock(голова, false, (Entity)who);
+        if (!мир.breakBlock(голова, false, who)) return false;
         if (н.getBlock() instanceof BedBlock) {
             мир.syncWorldEvent(2001, ноги, Block.getRawIdFromState((BlockState)н));
             if (мир.getBlockState(ноги).getBlock() instanceof BedBlock) {
                 мир.removeBlock(ноги, false);
             }
         }
-        мешок.addStack(кровать);
+        ItemStack остаток = мешок.addStack(кровать);
+        if (!остаток.isEmpty()) who.dropStack(остаток);
         McFriend.LOGGER.info("Боря: сон в шахте — снял кровать {}, несу тебе", голова.toShortString());
         return true;
     }
 
     private void показать(BoryaEntity who) {
-        for (int i = 0; i < who.bag().size(); ++i) {
+        for (int i = 0; i < who.bag().size(); i++) {
             ItemStack s = who.bag().getStack(i);
-            if (!(s.getItem() instanceof BedItem)) continue;
-            if (!this.помнюРуку) {
-                this.былоВЛевой = who.getOffHandStack().copy();
-                this.помнюРуку = true;
+            if (s.getItem() instanceof BedItem) {
+                who.showOffhand(this, s);
+                return;
             }
-            who.equipStack(EquipmentSlot.OFFHAND, s.copyWithCount(1));
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
-            this.вРуке = true;
-            return;
         }
     }
 
     private void убрать(BoryaEntity who) {
-        if (this.вРуке && who.getOffHandStack().getItem() instanceof BedItem) {
-            who.equipStack(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
-        }
-        this.вРуке = false;
-        if (this.помнюРуку) {
-            who.equipStack(EquipmentSlot.OFFHAND, this.былоВЛевой);
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
-            this.былоВЛевой = ItemStack.EMPTY;
-            this.помнюРуку = false;
-        }
+        who.clearOffhand(this);
     }
 
     @Override

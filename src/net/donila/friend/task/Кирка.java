@@ -40,7 +40,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FallingBlock;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
@@ -111,8 +110,6 @@ public final class Кирка {
     private int самЛогВ = -1073741824;
     private final Map<BlockPos, int[]> запретОт = new HashMap<BlockPos, int[]>();
     private final Map<BlockPos, Integer> отложены = new HashMap<BlockPos, Integer>();
-    Item показано;
-    private boolean послеЗагрузки = true;
     long рудуТебеВ = -1L;
     UUID рудуТебеКому;
     static final long ПРОСИТ_ЧЕРЕЗ = 1200L;
@@ -180,13 +177,6 @@ public final class Кирка {
         }
         this.проситьКирку(мир, who);
         this.нетВторой(мир, who);
-        if (this.послеЗагрузки) {
-            this.послеЗагрузки = false;
-            if (Кирка.показная(who.getOffHandStack()) && !(who.tasks().current() instanceof Добывает)) {
-                this.показано = who.getOffHandStack().getItem();
-                Кирка.убратьПоказ(who);
-            }
-        }
         if (this.окноЖдёт && ПодЗемлёй.свободен(who) && !who.bubble().говорит() && (ты = Кирка.ты(мир, who, 64.0)) != null) {
             this.окноЖдёт = false;
             УчитсяКопать.послатьОкно(ты);
@@ -1017,20 +1007,11 @@ public final class Кирка {
         return есть;
     }
 
-    static boolean показная(ItemStack s) {
+    public static boolean показная(ItemStack s) {
         return Добывает.показывает(s);
     }
 
-    static void убратьПоказ(BoryaEntity who) {
-        who.показывать(false);
-        Получил.убратьИзРуки(who);
-        Кирка к = who.кирка();
-        if (к.показано != null && who.getOffHandStack().isOf(к.показано)) {
-            who.equipStack(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
-        }
-        к.показано = null;
-    }
+
 
     PlayerEntity рудуТебе(BoryaEntity who) {
         PlayerEntity ты = this.рудуТебеКому == null ? null : who.getWorld().getPlayerByUuid(this.рудуТебеКому);

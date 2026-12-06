@@ -532,10 +532,10 @@ public final class Снаряжение {
     }
 
     public boolean показать(BoryaEntity who, ItemStack что, PlayerEntity от, Identifier вид, Set<String> метки) {
-        if (!Получил.можно(who)) {
+        if (!Получил.можно(who) || this.получено != null) {
             return false;
         }
-        this.получено = new Получено(что, от, вид, метки, who.getWorld().getTime());
+        this.получено = new Получено(что.copy(), от, вид, Set.copyOf(метки), who.getWorld().getTime());
         return true;
     }
 
@@ -656,10 +656,13 @@ public final class Снаряжение {
     }
 
     void вернутьСейчас(BoryaEntity who) {
-        if (this.обратно != null) {
-            this.вернуть(who, this.обратно.что(), this.обратно.от());
-            this.обратно = null;
-        }
+        вернутьСейчас(who, this.обратно);
+    }
+
+    void вернутьСейчас(BoryaEntity who, Обратно expected) {
+        if (expected == null || this.обратно != expected) return;
+        this.обратно = null;
+        this.вернуть(who, expected.что(), expected.от());
     }
 
     void вернутьПоСтарому(BoryaEntity who) {
@@ -671,18 +674,24 @@ public final class Снаряжение {
     }
 
     private void вернуть(BoryaEntity who, ItemStack что, PlayerEntity от) {
+        if (что.isEmpty()) return;
+        int осталось = что.getCount();
+        var куда = от != null && от.isAlive() && !от.isRemoved()
+                && от.getWorld() == who.getWorld() ? от.getPos() : who.getPos();
         Inventory мешок = who.bag();
-        for (int i = 0; i < мешок.size(); ++i) {
+        for (int i = 0; i < мешок.size() && осталось > 0; i++) {
             ItemStack s = мешок.getStack(i);
-            if (!ItemStack.areItemsEqual((ItemStack)s, (ItemStack)что)) continue;
-            мешок.setStack(i, ItemStack.EMPTY);
-            Toss.подНоги((LivingEntity)who, s, от.getPos());
-            return;
+            if (!ItemStack.areItemsAndComponentsEqual(s, что)) continue;
+            ItemStack вернуть = мешок.removeStack(i, Math.min(осталось, s.getCount()));
+            if (вернуть.isEmpty()) continue;
+            осталось -= вернуть.getCount();
+            Toss.подНоги(who, вернуть, куда);
         }
         ItemStack вРуке = who.getMainHandStack();
-        if (ItemStack.areItemsEqual((ItemStack)вРуке, (ItemStack)что)) {
-            who.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
-            Toss.подНоги((LivingEntity)who, вРуке, от.getPos());
+        if (осталось > 0 && ItemStack.areItemsAndComponentsEqual(вРуке, что)) {
+            ItemStack вернуть = вРуке.split(Math.min(осталось, вРуке.getCount()));
+            who.setStackInHand(Hand.MAIN_HAND, вРуке.isEmpty() ? ItemStack.EMPTY : вРуке);
+            if (!вернуть.isEmpty()) Toss.подНоги(who, вернуть, куда);
         }
     }
 

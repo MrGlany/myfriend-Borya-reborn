@@ -10,7 +10,6 @@ import net.donila.friend.task.Gaze;
 import net.donila.friend.task.Task;
 import net.donila.friend.task.Инструменты;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
@@ -20,12 +19,9 @@ import net.minecraft.util.math.Vec3d;
 public final class Инструмент
 implements Task {
     static final int RANK = 11;
-    private static final float ВЫПАДЕТ = 0.085f;
     private Шаг шаг = Шаг.СМОТРИТ;
     private PlayerEntity ты;
     private Vec3d рука;
-    private ItemStack былоВЛевой = ItemStack.EMPTY;
-    private boolean держит;
     private int взялВ;
     private int смотритС;
     private boolean кинул;
@@ -65,8 +61,6 @@ implements Task {
         this.выбор = null;
         this.ты = null;
         this.рука = null;
-        this.держит = false;
-        this.былоВЛевой = ItemStack.EMPTY;
         Инструменты.Выбор пока = м.выбрать(who, Инструменты.Режим.РУКА);
         if (пока == null || пока.вид() == null || пока.вРуке().isEmpty()) {
             м.безРуки(who, Инструменты.Режим.БЕЗ_РУКИ);
@@ -77,7 +71,6 @@ implements Task {
         this.ты = пока.от();
         this.взялВ = who.age;
         this.смотритС = -1;
-        this.былоВЛевой = who.getOffHandStack();
         this.вРуку(who, пока.вРуке());
         who.показывать(true);
         this.рука = Инструмент.гдеРука(who);
@@ -85,9 +78,7 @@ implements Task {
     }
 
     private void вРуку(BoryaEntity who, ItemStack что) {
-        who.equipStack(EquipmentSlot.OFFHAND, что.copyWithCount(1));
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
-        this.держит = true;
+        who.showOffhand(this, что);
     }
 
     private static Vec3d гдеРука(BoryaEntity who) {
@@ -137,7 +128,7 @@ implements Task {
             this.кончил = true;
             return;
         }
-        if (!this.выбор.вРуке().isEmpty() && !ItemStack.areItemsAndComponentsEqual((ItemStack)who.getOffHandStack(), (ItemStack)this.выбор.вРуке())) {
+        if (!this.выбор.вРуке().isEmpty() && !ItemStack.areItemsAndComponentsEqual(who.shownOffhand(), this.выбор.вРуке())) {
             this.вРуку(who, this.выбор.вРуке());
         }
         who.показывать(true);
@@ -164,14 +155,7 @@ implements Task {
     }
 
     private void убратьИзРуки(BoryaEntity who) {
-        if (!this.держит) {
-            return;
-        }
-        this.держит = false;
-        who.показывать(false);
-        who.equipStack(EquipmentSlot.OFFHAND, this.былоВЛевой);
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
-        this.былоВЛевой = ItemStack.EMPTY;
+        who.clearOffhand(this);
     }
 
     @Override

@@ -33,7 +33,7 @@ implements Task {
     private int взялВ;
     private int смотритС;
     private boolean кончил;
-    private ItemStack былоВЛевой = ItemStack.EMPTY;
+    private Снаряжение.Получено показ;
 
     static boolean можно(BoryaEntity who) {
         return Цветы.свободен(who) || Follow.самСтоит(who) || who.tasks().current() instanceof Wood || who.tasks().current() instanceof Получил;
@@ -75,7 +75,7 @@ implements Task {
         this.кончил = дали == null;
         this.ты = null;
         this.рука = null;
-        this.былоВЛевой = ItemStack.EMPTY;
+        this.показ = дали;
         if (дали == null) {
             return;
         }
@@ -83,11 +83,8 @@ implements Task {
         this.ты = дали.от();
         this.взялВ = who.age;
         this.смотритС = -1;
-        // Запоминаем, что лежало в левой руке (обычно щит): раньше показ
-        // подарка затирал его безвозвратно.
-        this.былоВЛевой = who.getOffHandStack().copy();
-        who.equipStack(EquipmentSlot.OFFHAND, дали.что().copyWithCount(1));
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
+        who.showOffhand(this, дали.что());
+        who.показывать(true);
         this.рука = Получил.гдеРука(who);
         who.eyes().смотреть(this.рука, false);
     }
@@ -119,8 +116,8 @@ implements Task {
     }
 
     private void сказать(BoryaEntity who) {
-        Снаряжение.Получено дали = who.снаряжение().получено();
-        who.снаряжение().забытьПолученное();
+        Снаряжение.Получено дали = this.показ;
+        if (who.снаряжение().получено() == дали) who.снаряжение().забытьПолученное();
         if (дали == null) {
             this.кончил = true;
             return;
@@ -142,13 +139,8 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
-        Получил.убратьИзРуки(who);
-        // Возвращаем то, что лежало в левой руке до показа подарка.
-        if (!this.былоВЛевой.isEmpty()) {
-            who.equipStack(EquipmentSlot.OFFHAND, this.былоВЛевой);
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, ВЫПАДЕТ);
-            this.былоВЛевой = ItemStack.EMPTY;
-        }
+        who.clearOffhand(this);
+        this.показ = null;
         Gaze.отпустить(who, this.рука);
         Gaze.отпустить(who, this.ты);
         this.ты = null;

@@ -70,8 +70,12 @@ public final class Tasks {
         ending = task;
         try { task.end(who); }
         finally {
-            try { who.finishMovement(task); }
-            finally { ending = previous; }
+            try {
+                who.clearOffhand(task);
+            } finally {
+                try { who.finishMovement(task); }
+                finally { ending = previous; }
+            }
         }
     }
 

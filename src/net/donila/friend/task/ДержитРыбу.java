@@ -164,8 +164,7 @@ implements Task {
         this.ты = подарок.от();
         this.взялВ = who.age;
         this.смотритС = -1;
-        who.equipStack(EquipmentSlot.OFFHAND, подарок.что().copyWithCount(1));
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
+        who.showOffhand(this, подарок.что());
         who.рыба().забыть();
         this.рука = ДержитРыбу.гдеРука(who);
         who.eyes().смотреть(this.рука, false);
@@ -245,7 +244,7 @@ implements Task {
         if (this.шаг != Шаг.ИДЁТ) {
             who.eyes().погасить(3);
         }
-        ДержитРыбу.убратьИзРуки(who);
+        who.clearOffhand(this);
         Gaze.отпустить(who, this.рука);
         Gaze.отпустить(who, this.ты);
         this.рыба = null;

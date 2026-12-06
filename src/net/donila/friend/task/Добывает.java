@@ -671,15 +671,7 @@ implements Task {
             who.setStackInHand(Hand.MAIN_HAND, не);
         }
         who.stop();
-        ItemStack вЛевой = who.getOffHandStack();
-        if (!вЛевой.isEmpty()) {
-            who.equipStack(EquipmentSlot.OFFHAND, who.stow(вЛевой));
-        }
-        if (who.getOffHandStack().isEmpty()) {
-            who.equipStack(EquipmentSlot.OFFHAND, вещь.copyWithCount(1));
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
-            who.кирка().показано = вещь.getItem();
-        }
+        who.showOffhand(this, вещь);
         who.показывать(true);
         this.рука = УчитсяКопать.гдеРука(who);
         who.eyes().смотреть(this.рука, false);
@@ -699,7 +691,7 @@ implements Task {
     }
 
     private void убратьПоказ(BoryaEntity who) {
-        Кирка.убратьПоказ(who);
+        who.clearOffhand(this);
         if (who.кирка().жила != null) {
             who.инструментДля(who.кирка().жила.руда());
         }
@@ -725,7 +717,7 @@ implements Task {
             ServerWorld мир = (ServerWorld)world;
             мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
         }
-        Кирка.убратьПоказ(who);
+        who.clearOffhand(this);
         if (this.рука != null) {
             Gaze.отпустить(who, this.рука);
         }

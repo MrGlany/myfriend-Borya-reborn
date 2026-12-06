@@ -11,22 +11,17 @@ import net.donila.friend.task.Task;
 import net.donila.friend.task.Цветы;
 import net.donila.friend.task.Ценности;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 
 public final class ДержитЦенное
 implements Task {
     static final int RANK = 11;
-    private static final float ВЫПАДЕТ = 0.085f;
     private Шаг шаг = Шаг.СМОТРИТ;
     private Ценности.Подарок подарок;
     private PlayerEntity ты;
     private Vec3d рука;
-    private ItemStack былоВЛевой = ItemStack.EMPTY;
-    private boolean держит;
     private int взялВ;
     private int смотритС;
     private boolean кончил;
@@ -58,8 +53,6 @@ implements Task {
     public void begin(BoryaEntity who) {
         this.шаг = Шаг.СМОТРИТ;
         this.кончил = false;
-        this.держит = false;
-        this.былоВЛевой = ItemStack.EMPTY;
         this.подарок = who.ценности().первый(who);
         if (this.подарок == null) {
             this.кончил = true;
@@ -69,10 +62,7 @@ implements Task {
         this.ты = this.подарок.от();
         this.взялВ = who.age;
         this.смотритС = -1;
-        this.былоВЛевой = who.getOffHandStack();
-        who.equipStack(EquipmentSlot.OFFHAND, this.подарок.вещь().copyWithCount(1));
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
-        this.держит = true;
+        who.showOffhand(this, this.подарок.вещь());
         who.показывать(true);
         this.рука = ДержитЦенное.гдеРука(who);
         who.eyes().смотреть(this.рука, false);
@@ -125,13 +115,7 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
-        if (this.держит) {
-            this.держит = false;
-            who.показывать(false);
-            who.equipStack(EquipmentSlot.OFFHAND, this.былоВЛевой);
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
-            this.былоВЛевой = ItemStack.EMPTY;
-        }
+        who.clearOffhand(this);
         Gaze.отпустить(who, this.рука);
         Gaze.отпустить(who, this.ты);
         this.ты = null;

@@ -18,7 +18,6 @@ import net.donila.friend.task.ПодЗемлёй;
 import net.donila.friend.task.Получил;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.block.Blocks;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SimpleInventory;
@@ -52,8 +51,6 @@ implements Task {
     private boolean окно;
     private Vec3d рука;
     public static volatile int эффектов;
-    private ItemStack былоВЛевой = ItemStack.EMPTY;
-    private boolean помнюРуку;
 
     @Override
     public String name() {
@@ -92,8 +89,6 @@ implements Task {
         this.кончил = false;
         this.научился = false;
         this.окно = false;
-        this.былоВЛевой = ItemStack.EMPTY;
-        this.помнюРуку = false;
         World world = who.getWorld();
         if (world instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)world;
@@ -112,11 +107,7 @@ implements Task {
                 ItemStack не = мешок.addStack(вПравой.copy());
                 who.setStackInHand(Hand.MAIN_HAND, не.isEmpty() ? ItemStack.EMPTY : не);
             }
-            // Не теряем щит/предмет, который уже был в левой руке.
-            this.былоВЛевой = who.getOffHandStack().copy();
-            this.помнюРуку = true;
-            who.equipStack(EquipmentSlot.OFFHAND, кирка.copyWithCount(1));
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
+            who.showOffhand(this, кирка);
             who.показывать(true);
         }
         this.рука = УчитсяКопать.гдеРука(who);
@@ -232,14 +223,7 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
-        who.показывать(false);
-        Получил.убратьИзРуки(who);
-        if (this.помнюРуку) {
-            who.equipStack(EquipmentSlot.OFFHAND, this.былоВЛевой);
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
-            this.былоВЛевой = ItemStack.EMPTY;
-            this.помнюРуку = false;
-        }
+        who.clearOffhand(this);
         who.инструментДля(Blocks.COAL_ORE.getDefaultState());
         Gaze.отпустить(who, this.рука);
         if (this.научился && !this.окно) {

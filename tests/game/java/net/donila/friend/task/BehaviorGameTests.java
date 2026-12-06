@@ -331,4 +331,43 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(AnimalPairFeeding.find(who, animals) == null, "already fed pair selected again");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "presentation")
+    public void temporaryOffhandIsNotEquipmentOrSavedLoot(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        var slot = net.minecraft.entity.EquipmentSlot.OFFHAND;
+        Task flower = who.tasks().find(Цветок.class);
+        Task fish = who.tasks().find(ДержитРыбу.class);
+        who.equipStack(slot, new ItemStack(Items.SHIELD));
+        who.setEquipmentDropChance(slot, 0.0f);
+        ItemStack gift = new ItemStack(Items.COD, 5);
+        who.showOffhand(flower, gift);
+        context.assertTrue(who.shownOffhand().isOf(Items.COD) && who.shownOffhand().getCount() == 1,
+                "visual copy incorrect");
+        context.assertTrue(gift.getCount() == 5 && who.getOffHandStack().isOf(Items.SHIELD),
+                "presentation changed source stack or real equipment");
+        NbtCompound saved = new NbtCompound();
+        who.writeCustomDataToNbt(saved);
+        BoryaEntity loaded = companion(context, 2, 1);
+        loaded.readCustomDataFromNbt(saved);
+        context.assertTrue(loaded.getOffHandStack().isOf(Items.SHIELD) && loaded.shownOffhand().isEmpty(),
+                "saved visual copy or lost shield");
+        who.showOffhand(fish, new ItemStack(Items.SALMON));
+        who.clearOffhand(flower);
+        context.assertTrue(who.shownOffhand().isOf(Items.SALMON), "stale task cleared newer presentation");
+        who.clearOffhand(fish);
+        context.assertTrue(who.shownOffhand().isEmpty() && who.getOffHandStack().isOf(Items.SHIELD),
+                "cleanup lost real equipment");
+        who.equipStack(slot, ItemStack.EMPTY);
+        who.showOffhand(flower, new ItemStack(Items.DIAMOND));
+        who.clearOffhand(flower);
+        context.assertTrue(who.getOffHandStack().isEmpty(), "visual gift became real item");
+        who.equipStack(slot, new ItemStack(Items.IRON_AXE));
+        who.setEquipmentDropChance(slot, 0.0f);
+        NbtCompound realTool = new NbtCompound();
+        who.writeCustomDataToNbt(realTool);
+        loaded.readCustomDataFromNbt(realTool);
+        context.assertTrue(loaded.getOffHandStack().isOf(Items.IRON_AXE), "new save stripped legitimate tool");
+        context.complete();
+    }
 }

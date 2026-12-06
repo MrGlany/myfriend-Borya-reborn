@@ -11,9 +11,7 @@ import net.donila.friend.task.Task;
 import net.donila.friend.task.Получил;
 import net.donila.friend.task.Снаряжение;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
 import net.minecraft.util.Hand;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -25,7 +23,7 @@ implements Task {
     private Шаг шаг = Шаг.СМОТРИТ;
     private PlayerEntity ты;
     private Vec3d рука;
-    private ItemStack былоВЛевой = ItemStack.EMPTY;
+    private Снаряжение.Обратно показ;
     private int взялВ;
     private int смотритС;
     private boolean кинул;
@@ -71,7 +69,7 @@ implements Task {
         this.кинул = false;
         this.ты = null;
         this.рука = null;
-        this.былоВЛевой = ItemStack.EMPTY;
+        this.показ = о;
         if (о == null) {
             return;
         }
@@ -79,9 +77,7 @@ implements Task {
         this.ты = о.от();
         this.взялВ = who.age;
         this.смотритС = -1;
-        this.былоВЛевой = who.getOffHandStack();
-        who.equipStack(EquipmentSlot.OFFHAND, о.что().copyWithCount(1));
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
+        who.showOffhand(this, о.что());
         who.показывать(true);
         this.рука = Вернуть.гдеРука(who);
         who.eyes().смотреть(this.рука, false);
@@ -122,8 +118,8 @@ implements Task {
     }
 
     private void сказать(BoryaEntity who) {
-        Снаряжение.Обратно о = who.снаряжение().обратно();
-        if (о == null) {
+        Снаряжение.Обратно о = this.показ;
+        if (о == null || who.снаряжение().обратно() != о) {
             this.кончил = true;
             return;
         }
@@ -140,26 +136,26 @@ implements Task {
         this.кинул = true;
         this.убратьИзРуки(who);
         who.swingHand(Hand.OFF_HAND);
-        who.снаряжение().вернутьСейчас(who);
+        who.снаряжение().вернутьСейчас(who, this.показ);
     }
 
     private void убратьИзРуки(BoryaEntity who) {
-        who.показывать(false);
-        who.equipStack(EquipmentSlot.OFFHAND, this.былоВЛевой);
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
-        this.былоВЛевой = ItemStack.EMPTY;
+        who.clearOffhand(this);
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.шаг == Шаг.ГОВОРИТ && this.кинул && !who.bubble().моя(this);
+        return this.кончил || (!this.кинул && who.снаряжение().обратно() != this.показ)
+                || this.шаг == Шаг.ГОВОРИТ && this.кинул && !who.bubble().моя(this);
     }
 
     @Override
     public void end(BoryaEntity who) {
-        if (!this.кинул && who.снаряжение().обратно() != null) {
+        if (!this.кинул && this.показ != null && who.снаряжение().обратно() == this.показ) {
             this.кинуть(who);
         }
+        this.убратьИзРуки(who);
+        this.показ = null;
         Gaze.отпустить(who, this.рука);
         Gaze.отпустить(who, this.ты);
         this.ты = null;

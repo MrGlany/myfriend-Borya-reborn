@@ -204,6 +204,7 @@ Speaks {
     private int сбойТик = -1000;
     private int осматриваетсяДо;
     private static final TrackedData<Float> HUNT = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.FLOAT);
+    private static final TrackedData<ItemStack> SHOWN_OFFHAND = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.ITEM_STACK);
     private final Bubble bubble = new Bubble((MobEntity)this, SAYS);
     private final Said said = new Said();
     private final Met met = new Met();
@@ -408,6 +409,7 @@ Speaks {
     private BlockPos заМнойМесто;
     private long заМнойС;
     private final Tasks tasks;
+    private Task offhandPresenter;
     private final BehaviorTicks behaviorTicks = new BehaviorTicks();
     private final TeleportMemory teleportMemory = new TeleportMemory();
 
@@ -528,6 +530,38 @@ Speaks {
 
     public void показывать(boolean да) {
         this.dataTracker.set(SHOWS, да);
+    }
+
+    /** A task may show an item without equipping, transferring or saving a copy. */
+    public void showOffhand(Task owner, ItemStack stack) {
+        if (this.getWorld().isClient) return;
+        java.util.Objects.requireNonNull(owner, "presentation owner");
+        java.util.Objects.requireNonNull(stack, "presentation stack");
+        if (stack.isEmpty()) {
+            clearOffhand(owner);
+            return;
+        }
+        this.offhandPresenter = owner;
+        this.dataTracker.set(SHOWN_OFFHAND, stack.copyWithCount(1));
+    }
+
+    public void clearOffhand(Task owner) {
+        if (owner == null || this.offhandPresenter != owner) return;
+        this.offhandPresenter = null;
+        this.dataTracker.set(SHOWN_OFFHAND, ItemStack.EMPTY);
+        this.показывать(false);
+    }
+
+    public ItemStack shownOffhand() {
+        return this.dataTracker.get(SHOWN_OFFHAND);
+    }
+
+    @Override
+    public ItemStack getOffHandStack() {
+        // The vanilla held-item renderer and BoryaModel use this getter.
+        // On the logical server it always returns the actual equipment.
+        if (this.getWorld().isClient && !shownOffhand().isEmpty()) return shownOffhand();
+        return super.getOffHandStack();
     }
 
     public boolean тесно() {
@@ -895,6 +929,7 @@ Speaks {
         builder.add(VEIN_HOLD, Float.valueOf(0.0f));
         builder.add(LIE, -1);
         builder.add(SHOWS, false);
+        builder.add(SHOWN_OFFHAND, ItemStack.EMPTY);
         builder.add(HUNT, Float.valueOf(0.0f));
         builder.add(LOOKS, false);
         builder.add(TIGHT, false);
@@ -3540,9 +3575,20 @@ Speaks {
         this.найдиЕды = nbt.containsUuid("НайдиЕды") ? nbt.getUuid("НайдиЕды") : null;
         this.найдиЕдыС = nbt.getLong("НайдиЕдыС");
         this.найдиЕдыЗаМной = nbt.getBoolean("НайдиЕдыЗаМной");
-        Цветок.убратьИзРуки(this);
-        ДержитРыбу.убратьИзРуки(this);
-        Получил.убратьИзРуки(this);
+        this.offhandPresenter = null;
+        this.dataTracker.set(SHOWN_OFFHAND, ItemStack.EMPTY);
+        this.показывать(false);
+        // Old saves may contain a display copy in actual equipment. Limit
+        // legacy cleanup to the old zero-drop-chance convention.
+        if (!nbt.getBoolean("VisualOffhandV2") && this.getDropChance(EquipmentSlot.OFFHAND) == 0.0f) {
+            Цветок.убратьИзРуки(this);
+            ДержитРыбу.убратьИзРуки(this);
+            Получил.убратьИзРуки(this);
+            if (Кирка.показная(this.getOffHandStack()) || this.getOffHandStack().getItem() instanceof net.minecraft.item.BedItem) {
+                this.equipStack(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+                this.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
+            }
+        }
         this.цветы.load(nbt);
         this.рыба.load(nbt);
         this.meters.load(nbt);
@@ -3643,6 +3689,7 @@ Speaks {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
+        nbt.putBoolean("VisualOffhandV2", true);
         this.цветы.save(nbt);
         this.рыба.save(nbt);
         this.meters.save(nbt);

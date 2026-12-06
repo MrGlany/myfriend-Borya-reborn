@@ -27,4 +27,5 @@ public final class BoryaEntity {
             if (failBubble) throw new IllegalStateException("bubble cleanup");
         }
     }
+    public void clearOffhand(Task task) {}
 }

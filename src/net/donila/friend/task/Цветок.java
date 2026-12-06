@@ -30,7 +30,6 @@ implements Task {
     static final int ДОЛЬШЕ = 200;
     static final int ТЫ_КАЖДЫЕ = 10;
     static final int НЕ_ВОЗВРАЩАТЬСЯ = 40;
-    private static final float ВЫПАДЕТ = 0.085f;
     private Шаг шаг = Шаг.СМОТРИТ;
     private ItemEntity цветок;
     private PlayerEntity ты;
@@ -42,8 +41,6 @@ implements Task {
     private int смотритС;
     private int неИдтиДо;
     private boolean кончил;
-    private ItemStack былоВЛевой = ItemStack.EMPTY;
-    private boolean помнюРуку;
 
     @Override
     public String name() {
@@ -163,13 +160,7 @@ implements Task {
     }
 
     private void вРуку(BoryaEntity who, ItemStack что) {
-        // Запоминаем прежнюю левую руку один раз: щит не должен пропадать.
-        if (!this.помнюРуку) {
-            this.былоВЛевой = who.getOffHandStack().copy();
-            this.помнюРуку = true;
-        }
-        who.equipStack(EquipmentSlot.OFFHAND, что.copyWithCount(1));
-        who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.0f);
+        who.showOffhand(this, что);
     }
 
     private static Vec3d гдеРука(BoryaEntity who) {
@@ -247,13 +238,7 @@ implements Task {
             Gaze.отпустить(who, this.цветок);
         }
         who.цветы().забыть();
-        Цветок.убратьИзРуки(who);
-        if (this.помнюРуку) {
-            who.equipStack(EquipmentSlot.OFFHAND, this.былоВЛевой);
-            who.setEquipmentDropChance(EquipmentSlot.OFFHAND, ВЫПАДЕТ);
-            this.былоВЛевой = ItemStack.EMPTY;
-            this.помнюРуку = false;
-        }
+        who.clearOffhand(this);
         Gaze.отпустить(who, this.рука);
         Gaze.отпустить(who, this.ты);
         this.цветок = null;
