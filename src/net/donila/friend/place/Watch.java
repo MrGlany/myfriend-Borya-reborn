@@ -8,6 +8,8 @@ import java.util.List;
 import net.donila.friend.McFriend;
 import net.donila.friend.place.Book;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.block.BlockEntityProvider;
 import net.minecraft.block.entity.BlockEntity;
@@ -43,25 +45,28 @@ public final class Watch {
             return ActionResult.PASS;
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> Watch.look());
+        ServerWorldEvents.UNLOAD.register((server, world) -> waiting.removeIf(p -> p.level() == world));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> waiting.clear());
     }
 
     private static void watch(ServerWorld level, BlockPos where, PlayerEntity who) {
         if (Watch.box(level, where) != null) {
             return;
         }
-        waiting.add(new Pending(level, where.toImmutable(), who));
+        waiting.add(new Pending(level, where.toImmutable(), who.getName().getString()));
     }
 
     private static void look() {
         if (waiting.isEmpty()) {
             return;
         }
-        for (Pending one : waiting) {
+        List<Pending> batch = List.copyOf(waiting);
+        waiting.clear();
+        for (Pending one : batch) {
             if (Watch.box(one.level(), one.where()) == null) continue;
             Book.of(one.level()).own(one.where(), Book.Whose.OWN);
-            McFriend.LOGGER.info("Места: {} поставил ящик в {} — теперь он хозяйский", one.who().getName().getString(), one.where().toShortString());
+            McFriend.LOGGER.info("Места: {} поставил ящик в {} — теперь он хозяйский", one.who(), one.where().toShortString());
         }
-        waiting.clear();
     }
 
     private static Inventory box(ServerWorld level, BlockPos where) {
@@ -70,7 +75,7 @@ public final class Watch {
         return blockEntity instanceof Inventory ? (container = (Inventory)blockEntity) : null;
     }
 
-    private record Pending(ServerWorld level, BlockPos where, PlayerEntity who) {
+    private record Pending(ServerWorld level, BlockPos where, String who) {
     }
 }
 

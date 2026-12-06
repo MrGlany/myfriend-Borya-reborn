@@ -114,3 +114,16 @@ loom {
         }
     }
 }
+
+
+// Loader 0.16.14 cannot resolve percent-encoded Cyrillic class names from a
+// file: URL in dev class directories. Run the named dev JAR instead; do not
+// rename the original classes or change the release loader/version.
+tasks.named('runGametest') {
+    dependsOn tasks.named('jar')
+    doFirst {
+        def mainDirectories = sourceSets.main.output.files.collect { it.canonicalFile } as Set
+        def devJar = tasks.named('jar').get().archiveFile.get().asFile
+        classpath = files(classpath.filter { !mainDirectories.contains(it.canonicalFile) }, devJar)
+    }
+}

@@ -100,7 +100,7 @@ public final class Meters {
         }
         NbtCompound mine = tag.getCompound("Показатели");
         for (Meter meter : this.all.values()) {
-            if (mine.contains(meter.name())) {
+            if (mine.contains(meter.name(), NbtElement.NUMBER_TYPE)) {
                 meter.set(mine.getDouble(meter.name()));
             }
             this.wasLevel.put(meter.name(), meter.level());

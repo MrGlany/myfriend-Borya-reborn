@@ -56,11 +56,11 @@ public final class Meter {
     }
 
     public void set(double to) {
-        this.value = this.clamp(to);
+        if (Double.isFinite(to)) this.value = this.clamp(to);
     }
 
     public void add(double howMuch) {
-        this.value = this.clamp(this.value + howMuch);
+        if (Double.isFinite(howMuch)) this.value = this.clamp(this.value + howMuch);
     }
 
     void drain() {
@@ -75,7 +75,7 @@ public final class Meter {
     }
 
     public void perMinute(double howMuch) {
-        this.perMinute = howMuch;
+        if (Double.isFinite(howMuch)) this.perMinute = howMuch;
     }
 
     public double speed() {
@@ -83,7 +83,7 @@ public final class Meter {
     }
 
     public void speed(double multiplier) {
-        this.speed = Math.max(0.0, multiplier);
+        if (Double.isFinite(multiplier)) this.speed = Math.max(0.0, multiplier);
     }
 
     private double clamp(double raw) {

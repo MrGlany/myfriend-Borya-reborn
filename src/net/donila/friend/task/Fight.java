@@ -236,7 +236,7 @@ implements Task {
                     && entity.getRemovalReason() != Entity.RemovalReason.KILLED) memory.forget(entity.getUuid());
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, amount, blocked) -> {
-            if (entity instanceof MobEntity mob && !blocked) record(mob, source, amount);
+            if (entity instanceof MobEntity mob) record(mob, source, amount);
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (!(entity instanceof MobEntity mob) || !(mob.getWorld() instanceof ServerWorld world)) return;

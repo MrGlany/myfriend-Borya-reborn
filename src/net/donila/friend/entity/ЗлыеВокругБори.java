@@ -38,6 +38,14 @@ public final class ЗлыеВокругБори {
     private ЗлыеВокругБори() {
     }
 
+    public static void register() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents.UNLOAD.register((server, world) -> ГДЕ.remove(world));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            ГДЕ.clear();
+            дал = 0;
+        });
+    }
+
     public static double ближе(double игроку, World мир, double x, double y, double z) {
         List<Vec3d> бори;
         if (мир instanceof ServerWorld) {

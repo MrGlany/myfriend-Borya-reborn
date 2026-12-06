@@ -125,6 +125,8 @@ implements ModInitializer {
             });
         }
         OwnLoading.register();
+        BoryaBedSync.register();
+        ЗлыеВокругБори.register();
         net.donila.friend.move.Thinker.register();
         PlayerTrace.register();
         ЛогБеты.подключить();

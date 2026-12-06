@@ -21,7 +21,14 @@ import net.minecraft.util.math.BlockPos;
 
 public final class BoryaBedSync {
     private static final int КАЖДЫЕ = 20;
-    private static final Map<UUID, long[]> ПОСЛАНО = new HashMap<UUID, long[]>();
+    private record Sent(ServerWorld world, long[] positions) {}
+    private static final Map<UUID, Sent> ПОСЛАНО = new HashMap<>();
+
+    public static void register() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents.UNLOAD.register((server, world) ->
+                ПОСЛАНО.values().removeIf(sent -> sent.world() == world));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> ПОСЛАНО.clear());
+    }
 
     private BoryaBedSync() {
     }
@@ -35,9 +42,11 @@ public final class BoryaBedSync {
             if (игроки.isEmpty()) continue;
             for (ServerPlayerEntity игрок : игроки) {
                 long[] кровати = BoryaBedSync.visibleBeds(мир, игрок);
-                if (Arrays.equals(ПОСЛАНО.get(игрок.getUuid()), кровати) || !ServerPlayNetworking.canSend((ServerPlayerEntity)игрок, BoryaBeds.TYPE)) continue;
+                Sent sent = ПОСЛАНО.get(игрок.getUuid());
+                if ((sent != null && sent.world() == мир && Arrays.equals(sent.positions(), кровати))
+                        || !ServerPlayNetworking.canSend(игрок, BoryaBeds.TYPE)) continue;
                 ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)new BoryaBeds(кровати));
-                ПОСЛАНО.put(игрок.getUuid(), кровати);
+                ПОСЛАНО.put(игрок.getUuid(), new Sent(мир, кровати));
             }
         }
     }
