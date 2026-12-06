@@ -68,6 +68,7 @@ implements Task {
     private LongOpenHashSet карманНачала;
     private long закладСмотрелВ;
     private long предупредилВ = -1L;
+    private UUID warnedPlayer;
     private final LongOpenHashSet заложено = new LongOpenHashSet();
     private boolean сломалЗаложенное;
     private long уходитС;
@@ -146,6 +147,7 @@ implements Task {
             }
             return false;
         }
+        if (this.фаза == Фаза.УХОДИТ) return true;
         if (who.замуровал() != null || Замурован.держу(who, мир)) {
             return true;
         }
@@ -184,6 +186,11 @@ implements Task {
     public void begin(BoryaEntity who) {
         World world;
         long сейчас = who.getWorld().getTime();
+        if (this.фаза == Фаза.УХОДИТ) {
+            this.уходитС = сейчас;
+            Уход.сказатьПрощай(who, this.уходитКому);
+            return;
+        }
         if (!this.история && who.замуровал() != null && (world = who.getWorld()) instanceof ServerWorld) {
             ServerWorld мирИстории = (ServerWorld)world;
             this.началоИстории(who, мирИстории, сейчас);
@@ -458,7 +465,11 @@ implements Task {
         мир.setBlockBreakingInfo(who.getId(), где, Math.min(9, (int)(this.сделано * 10.0)));
         if (this.сделано >= 1.0) {
             мир.setBlockBreakingInfo(who.getId(), где, -1);
-            мир.breakBlock(где, true, (Entity)who);
+            if (!BehaviorMining.breakExpected(who, мир, где, блок, true)) {
+                this.цель = null;
+                this.нечегоЛомать(who, мир);
+                return;
+            }
             this.сломал = где;
             this.цель = null;
             this.пробил.add(где.asLong());
@@ -575,6 +586,7 @@ implements Task {
         this.пробил.clear();
         this.заложено.clear();
         this.предупредилВ = -1L;
+        this.warnedPlayer = null;
         this.предупреждение = null;
         this.договорилВ = -1L;
         this.сломалЗаложенное = false;
@@ -591,6 +603,7 @@ implements Task {
         this.пробил.clear();
         this.заложено.clear();
         this.предупредилВ = -1L;
+        this.warnedPlayer = null;
         this.предупреждение = null;
         this.договорилВ = -1L;
         this.сломалЗаложенное = false;
@@ -662,11 +675,15 @@ implements Task {
             this.договорилВ = сейчас;
             McFriend.LOGGER.info("Боря: замуровал — договорил предупреждение: дальше заклад в счёт");
         }
-        List<BlockPos> свежие = Placed.of(мир).свежие(who.getBlockPos(), 32, this.закладСмотрелВ);
+        long since = this.закладСмотрелВ;
+        Placed placements = Placed.of(мир);
+        List<BlockPos> свежие = placements.свежие(who.getBlockPos(), 32, since);
         this.закладСмотрелВ = сейчас;
         for (BlockPos где : свежие) {
             if (Замурован.пусто(мир, где, null) || !this.вПроходе(где)) continue;
-            PlayerEntity ты = мир.getClosestPlayer((double)где.getX() + 0.5, (double)где.getY() + 0.5, (double)где.getZ() + 0.5, 32.0, false);
+            UUID actor = placements.placedBy(где, since, сейчас);
+            PlayerEntity ты = actor == null ? null : мир.getPlayerByUuid(actor);
+            if (ты == null || !ты.isAlive() || ты.isSpectator() || !who.мой(ты)) continue;
             LongOpenHashSet клетки = Замурован.закрыт(мир, who.getBlockPos(), null);
             if (Замурован.внутри(клетки, ты)) {
                 McFriend.LOGGER.info("Боря: заклад {} — ты внутри со мной, укрытие, не в счёт", где.toShortString());
@@ -680,8 +697,10 @@ implements Task {
                 McFriend.LOGGER.info("Боря: заклад {} — у прохода лава или огонь, не в счёт", где.toShortString());
                 continue;
             }
-            if (this.предупредилВ < 0L) {
+            if (this.предупредилВ < 0L || !actor.equals(this.warnedPlayer)) {
+                this.warnedPlayer = actor;
                 this.предупредилВ = сейчас;
+                this.заложено.clear();
                 this.заложено.add(где.asLong());
                 this.сломалЗаложенное = false;
                 McFriend.LOGGER.info("Боря: заклад {} — ты заложил мой проход, предупреждаю", где.toShortString());
@@ -732,13 +751,7 @@ implements Task {
     @Override
     public void end(BoryaEntity who) {
         World world;
-        if (this.фаза == Фаза.УХОДИТ && (world = who.getWorld()) instanceof ServerWorld) {
-            ServerWorld мирУхода = (ServerWorld)world;
-            if (!who.isRemoved()) {
-                this.конецИстории("ушёл навсегда");
-                Уход.уйти(who, мирУхода);
-            }
-        }
+        boolean resumeDeparture = this.фаза == Фаза.УХОДИТ && who.isAlive() && !who.isRemoved();
         if ((world = who.getWorld()) instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)world;
             if (this.цель != null) {
@@ -750,7 +763,10 @@ implements Task {
             who.stop();
         }
         this.поход = -1;
-        this.фаза = Фаза.ЖДЁТ;
+        if (!resumeDeparture) {
+            this.фаза = Фаза.ЖДЁТ;
+            this.уходитКому = null;
+        }
         who.hurry(false);
         who.eyes().отпустить();
     }

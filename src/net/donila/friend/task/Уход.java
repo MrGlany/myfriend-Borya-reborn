@@ -4,6 +4,11 @@
 package net.donila.friend.task;
 
 import java.util.Set;
+import java.util.HashSet;
+import java.util.UUID;
+import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtString;
+import net.minecraft.nbt.NbtElement;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.talk.Lines;
@@ -33,20 +38,54 @@ extends PersistentState {
     static final int ЧАСТИЦ = 320;
     private static final String ИМЯ = "mcfriend_borya_left";
     private static final PersistentState.Type<Уход> FACTORY = new PersistentState.Type<>(Уход::new, Уход::load, null);
-    private boolean ушёл;
+    private boolean ушёл; // Historical world-wide flag, never set by new departures.
+    private final Set<UUID> departedOwners = new HashSet<>();
+    private final Set<UUID> departedCompanions = new HashSet<>();
 
-    private Уход() {
+    Уход() {
     }
 
-    private static Уход load(NbtCompound тег, RegistryWrapper.WrapperLookup реестры) {
+    static Уход load(NbtCompound тег, RegistryWrapper.WrapperLookup реестры) {
         Уход у = new Уход();
         у.ушёл = тег.getBoolean("ушёл");
+        readIds(тег, "departedOwners", у.departedOwners);
+        readIds(тег, "departedCompanions", у.departedCompanions);
         return у;
     }
 
     public NbtCompound writeNbt(NbtCompound nbt, RegistryWrapper.WrapperLookup registryLookup) {
         nbt.putBoolean("ушёл", this.ушёл);
+        writeIds(nbt, "departedOwners", departedOwners);
+        writeIds(nbt, "departedCompanions", departedCompanions);
         return nbt;
+    }
+
+    private static void readIds(NbtCompound tag, String field, Set<UUID> into) {
+        NbtList list = tag.getList(field, NbtElement.STRING_TYPE);
+        for (int i = 0; i < list.size(); i++) {
+            try { into.add(UUID.fromString(list.getString(i))); }
+            catch (IllegalArgumentException ignored) { /* invalid legacy entry */ }
+        }
+    }
+
+    private static void writeIds(NbtCompound tag, String field, Set<UUID> ids) {
+        NbtList list = new NbtList();
+        ids.stream().sorted().forEach(id -> list.add(NbtString.of(id.toString())));
+        tag.put(field, list);
+    }
+
+    void recordDeparture(UUID companion, UUID owner) {
+        if (companion == null) return;
+        departedCompanions.add(companion);
+        if (owner != null) departedOwners.add(owner);
+        markDirty();
+    }
+
+    boolean blocksOwner(UUID owner) { return ушёл || owner != null && departedOwners.contains(owner); }
+    boolean departed(UUID companion) { return departedCompanions.contains(companion); }
+
+    public static boolean ушёл(World world, UUID owner) {
+        return world instanceof ServerWorld server && of(server.getServer()).blocksOwner(owner);
     }
 
     private static Уход of(MinecraftServer сервер) {
@@ -67,12 +106,14 @@ extends PersistentState {
     public static void забытьДляПроверки(ServerWorld мир) {
         Уход у = Уход.of(мир.getServer());
         у.ушёл = false;
+        у.departedOwners.clear();
+        у.departedCompanions.clear();
         у.markDirty();
     }
 
     public static void register() {
         ServerEntityEvents.ENTITY_LOAD.register((сущность, мир) -> {
-            if (сущность instanceof BoryaEntity && Уход.ушёл((World)мир)) {
+            if (сущность instanceof BoryaEntity && of(мир.getServer()).departed(сущность.getUuid())) {
                 McFriend.LOGGER.info("Боря: он ушёл из этого мира навсегда — не появляется");
                 сущность.discard();
             }
@@ -109,14 +150,17 @@ extends PersistentState {
         LightningEntity молния = (LightningEntity)EntityType.LIGHTNING_BOLT.create((World)мир);
         if (молния != null) {
             молния.refreshPositionAfterTeleport(где.x, где.y, где.z);
-            мир.spawnEntity((Entity)молния);
+            молния.setCosmetic(true);
+            мир.spawnEntity(молния);
         }
         for (ServerPlayerEntity игрок : мир.getServer().getPlayerManager().getPlayerList()) {
-            игрок.sendMessage((Text)Text.translatable((String)"mcfriend.walled.left").formatted(Formatting.RED));
+            if (игрок.getUuid().equals(who.хозяин()) || игрок.getWorld() == мир
+                    && игрок.squaredDistanceTo(who) <= 64 * 64) {
+                игрок.sendMessage(Text.translatable("mcfriend.walled.left").formatted(Formatting.RED));
+            }
         }
         Уход у = Уход.of(мир.getServer());
-        у.ушёл = true;
-        у.markDirty();
+        у.recordDeparture(who.getUuid(), who.хозяин());
         McFriend.LOGGER.info("Боря: ушёл из этого мира навсегда, у {} {} {}", new Object[]{Math.round(где.x), Math.round(где.y), Math.round(где.z)});
         who.discard();
     }

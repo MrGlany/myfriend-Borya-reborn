@@ -18,6 +18,10 @@ implements Task {
     static final int RANK = 11;
     static final int ДОЛЬШЕ = 300;
     private ItemEntity что;
+    private java.util.UUID recipient;
+
+    java.util.UUID recipient() { return recipient; }
+    boolean matchesPickup(java.util.UUID entityId) { return что != null && что.getUuid().equals(entityId); }
     private int с;
     private final Посылка посылка = new Посылка();
 
@@ -47,6 +51,7 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.что = who.подЗемлёй().обронил();
+        this.recipient = who.подЗемлёй().candidateRecipient();
         this.с = who.age;
         this.посылка.сброс();
         if (this.что == null) {
@@ -87,6 +92,7 @@ implements Task {
             }
         }
         this.что = null;
+        this.recipient = null;
     }
 }
 

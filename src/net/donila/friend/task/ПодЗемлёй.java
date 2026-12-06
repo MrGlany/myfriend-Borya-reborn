@@ -110,6 +110,8 @@ public final class ПодЗемлёй {
     private ItemEntity обронил;
     private final Set<UUID> недостал = new HashSet<UUID>();
     private final Map<Item, Integer> твоя = new LinkedHashMap<Item, Integer>();
+    private UUID oreRecipient;
+    private UUID candidateRecipient;
     private long тыНаверхуС = -1L;
     static final double ОТДАТЬ_ИЩЕТ = 64.0;
     private final Map<UUID, Long> слушал = new HashMap<UUID, Long>();
@@ -267,7 +269,7 @@ public final class ПодЗемлёй {
             }
             for (BoryaEntity боря : сервер.getNonSpectatingEntities(BoryaEntity.class, ты.getBoundingBox().expand(16.0))) {
                 боря.подЗемлёй().тыСломал(боря, ты, где);
-                боря.подЗемлёй().тыВыкопал(сервер, где, что);
+                if (боря.мой(ты)) боря.подЗемлёй().тыВыкопал(сервер, где, что, ты.getUuid());
             }
         });
     }
@@ -524,11 +526,11 @@ public final class ПодЗемлёй {
         return item instanceof BlockItem && ПодЗемлёй.руда((блок = (BlockItem)item).getBlock().getDefaultState()) != null;
     }
 
-    void тыВыкопал(ServerWorld мир, BlockPos где, BlockState что) {
+    void тыВыкопал(ServerWorld мир, BlockPos где, BlockState что, UUID player) {
         if (ПодЗемлёй.руда(что) == null) {
             return;
         }
-        this.выкопал.add(new Выкопал(где.toImmutable(), мир.getTime()));
+        this.выкопал.add(new Выкопал(где.toImmutable(), мир.getTime(), мир, player));
         while (this.выкопал.size() > 64) {
             this.выкопал.remove(0);
         }
@@ -538,32 +540,42 @@ public final class ПодЗемлёй {
         return this.обронил != null && this.обронил.isAlive() ? this.обронил : null;
     }
 
-    private boolean изВыкопанного(ItemEntity e) {
+    private UUID изВыкопанного(ItemEntity e) {
+        UUID player = null;
         for (Выкопал в : this.выкопал) {
-            double dx = e.getX() - ((double)в.где().getX() + 0.5);
-            double dz = e.getZ() - ((double)в.где().getZ() + 0.5);
-            double dy = e.getY() - (double)в.где().getY();
-            if (!(dx * dx + dz * dz <= 6.25) || !(dy >= -3.0) || !(dy <= 1.5)) continue;
-            return true;
+            if (в.world() != e.getWorld()) continue;
+            double dx = e.getX() - (в.где().getX() + 0.5);
+            double dz = e.getZ() - (в.где().getZ() + 0.5);
+            double dy = e.getY() - в.где().getY();
+            if (dx * dx + dz * dz > 6.25 || dy < -3.0 || dy > 1.5) continue;
+            if (player != null && !player.equals(в.player())) return null; // ambiguous provenance
+            player = в.player();
         }
-        return false;
+        return player;
     }
+
+    UUID candidateRecipient() { return candidateRecipient; }
 
     private void искатьОброненное(ServerWorld мир, BoryaEntity who) {
         long сейчас = мир.getTime();
-        this.выкопал.removeIf(в -> сейчас - в.когда() > 6000L);
+        this.выкопал.removeIf(в -> в.world() != мир || сейчас < в.когда() || сейчас - в.когда() > 6000L);
         this.обронил = null;
+        this.candidateRecipient = null;
         if (this.выкопал.isEmpty() || !ПодЗемлёй.свободен(who) || !Теснота.подЗемлёй((World)мир, who.getBlockPos())) {
-            return;
-        }
-        PlayerEntity ты = мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), 16.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
-        if (ты == null) {
             return;
         }
         ItemEntity лучшая = null;
         for (ItemEntity e2 : мир.getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(16.0), e -> e.isAlive() && e.getOwner() == null && ПодЗемлёй.рудное(e.getStack()))) {
-            if ((double)e2.distanceTo((Entity)ты) < 10.0 || this.недостал.contains(e2.getUuid()) || !Pickup.лежит(e2) || !this.изВыкопанного(e2) || !ПодЗемлёй.видитВещь((World)мир, who, e2) || лучшая != null && !(e2.squaredDistanceTo((Entity)who) < лучшая.squaredDistanceTo((Entity)who))) continue;
+            UUID recipient = this.изВыкопанного(e2);
+            PlayerEntity ты = recipient == null ? null : мир.getPlayerByUuid(recipient);
+            if (ты == null || !ты.isAlive() || ты.isSpectator() || !who.мой(ты)
+                    || ты.squaredDistanceTo(who) > 256 || !this.твоя.isEmpty()
+                    && (oreRecipient != null ? !oreRecipient.equals(recipient) : !recipient.equals(who.хозяин()))
+                    || e2.distanceTo(ты) < 10 || this.недостал.contains(e2.getUuid()) || !Pickup.лежит(e2)
+                    || !ПодЗемлёй.видитВещь(мир, who, e2)
+                    || лучшая != null && e2.squaredDistanceTo(who) >= лучшая.squaredDistanceTo(who)) continue;
             лучшая = e2;
+            this.candidateRecipient = recipient;
         }
         this.обронил = лучшая;
     }
@@ -574,9 +586,13 @@ public final class ПодЗемлёй {
     }
 
     public void подобрал(BoryaEntity who, Drops.Taken взял) {
-        if (взял.from() != null || !ПодЗемлёй.рудное(взял.what()) || !(who.tasks().current() instanceof ПодбираетРуду)) {
-            return;
-        }
+        if (взял.from() != null || !ПодЗемлёй.рудное(взял.what())
+                || !(who.tasks().current() instanceof ПодбираетРуду task)
+                || !task.matchesPickup(взял.entityId()) || task.recipient() == null) return;
+        UUID recipient = task.recipient();
+        if (!this.твоя.isEmpty() && !(oreRecipient != null ? oreRecipient.equals(recipient)
+                : recipient.equals(who.хозяин()))) return;
+        oreRecipient = recipient;
         this.твоя.merge(взял.what().getItem(), взял.what().getCount(), Integer::sum);
         McFriend.LOGGER.info("Боря: под землёй — подобрал твою руду: {} ×{}, отдам на выходе", взял.what().getName().getString(), взял.what().getCount());
     }
@@ -590,7 +606,12 @@ public final class ПодЗемлёй {
     }
 
     static PlayerEntity тыДляРуды(BoryaEntity who) {
-        return who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 64.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        UUID recipient = who.подЗемлёй().oreRecipient;
+        if (recipient == null) recipient = who.хозяин(); // old save migration
+        if (recipient == null || who.хозяин() != null && !recipient.equals(who.хозяин())) return null;
+        PlayerEntity player = who.getWorld().getPlayerByUuid(recipient);
+        return player != null && player.isAlive() && !player.isSpectator()
+                && player.squaredDistanceTo(who) <= 4096 ? player : null;
     }
 
     private void следитьНаверху(ServerWorld мир, BoryaEntity who) {
@@ -610,17 +631,32 @@ public final class ПодЗемлёй {
     }
 
     int отдать(BoryaEntity who, PlayerEntity ты) {
+        if (ты == null || ты != тыДляРуды(who) || ты.getWorld() != who.getWorld()
+                || ты.squaredDistanceTo(who) > 6.25) return 0;
         int бросил = 0;
-        for (Map.Entry<Item, Integer> е : this.твоя.entrySet()) {
-            ItemStack взял;
-            int осталось = е.getValue();
-            while (осталось > 0 && !(взял = Toss.take(who.bag(), new ItemStack((ItemConvertible)е.getKey()), Math.min(осталось, е.getKey().getMaxCount()))).isEmpty()) {
-                осталось -= взял.getCount();
-                бросил += взял.getCount();
-                Toss.toss((LivingEntity)who, взял, ты.getPos());
+        var entries = this.твоя.entrySet().iterator();
+        while (entries.hasNext()) {
+            var entry = entries.next();
+            ItemStack template = new ItemStack(entry.getKey());
+            int left = entry.getValue();
+            int available = 0;
+            for (int slot = 0; slot < who.bag().size(); slot++) {
+                ItemStack stack = who.bag().getStack(slot);
+                if (ItemStack.areItemsAndComponentsEqual(stack, template)) available += stack.getCount();
             }
+            int requested = Math.min(left, available);
+            int sent = 0;
+            while (sent < requested) {
+                int count = Math.min(requested - sent, template.getMaxCount());
+                int actual = Toss.returnMatching(who, who.bag(), template.copyWithCount(count), ты.getPos(), false);
+                sent += actual;
+                if (actual < count) break;
+            }
+            бросил += sent;
+            if (left == sent) entries.remove();
+            else entry.setValue(left - sent);
         }
-        this.твоя.clear();
+        if (this.твоя.isEmpty()) oreRecipient = null;
         this.тыНаверхуС = -1L;
         if (бросил > 0) {
             Remark.сказать(who, Lines.ШАХТА_ОТДАЮ, this);
@@ -638,6 +674,7 @@ public final class ПодЗемлёй {
             список.add(nbtCompound);
         }
         tag.put("ШахтаТвояРуда", (NbtElement)список);
+        if (oreRecipient != null && !this.твоя.isEmpty()) tag.putUuid("ШахтаРудаКому", oreRecipient);
         NbtCompound вспомнить = new NbtCompound();
         for (Map.Entry<Identifier, String> entry : this.вспомнить.entrySet()) {
             вспомнить.putString(entry.getKey().toString(), entry.getValue());
@@ -664,6 +701,8 @@ public final class ПодЗемлёй {
             this.вспомнить.put(вид, вспомнить.getString(ключ));
         }
         this.твоя.clear();
+        oreRecipient = tag.containsUuid("ШахтаРудаКому") ? tag.getUuid("ШахтаРудаКому") : null;
+        this.тыНаверхуС = -1L;
         for (NbtElement т : tag.getList("ШахтаТвояРуда", 10)) {
             NbtCompound к = (NbtCompound)т;
             Identifier id = Identifier.tryParse((String)к.getString("id"));
@@ -1223,7 +1262,7 @@ public final class ПодЗемлёй {
         }
     }
 
-    private record Выкопал(BlockPos где, long когда) {
+    private record Выкопал(BlockPos где, long когда, ServerWorld world, UUID player) {
     }
 
     public static enum Как {

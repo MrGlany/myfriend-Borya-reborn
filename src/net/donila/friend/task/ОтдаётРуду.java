@@ -60,7 +60,8 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.кончил || this.ты == null) {
+        if (this.кончил || this.ты == null || this.ты != ПодЗемлёй.тыДляРуды(who)) {
+            this.кончил = true;
             return;
         }
         if ((double)who.distanceTo((Entity)this.ты) <= 2.5) {
@@ -79,7 +80,7 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.ты == null || !this.ты.isAlive() || who.age - this.с > 300;
+        return this.кончил || this.ты == null || this.ты != ПодЗемлёй.тыДляРуды(who) || who.age - this.с > 300;
     }
 
     @Override

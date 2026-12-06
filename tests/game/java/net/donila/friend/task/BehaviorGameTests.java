@@ -435,4 +435,55 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(restored.нораОткрыть().isEmpty(), "cleanup left active shelter");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditDeparture")
+    public void permanentDepartureIsIsolatedAndSaved(TestContext context) {
+        UUID firstOwner = UUID.randomUUID(), secondOwner = UUID.randomUUID();
+        UUID firstCompanion = UUID.randomUUID(), secondCompanion = UUID.randomUUID();
+        Уход memory = new Уход();
+        memory.recordDeparture(firstCompanion, firstOwner);
+        Уход loaded = Уход.load(memory.writeNbt(new NbtCompound(), context.getWorld().getRegistryManager()),
+                context.getWorld().getRegistryManager());
+        context.assertTrue(loaded.blocksOwner(firstOwner) && loaded.departed(firstCompanion),
+                "departure did not survive save");
+        context.assertFalse(loaded.blocksOwner(secondOwner) || loaded.departed(secondCompanion),
+                "one companion departure affected another owner");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBox")
+    public void inventoryTransferSkipsBlockedTypeWithoutDuplicating(TestContext context) {
+        var source = new net.minecraft.inventory.SimpleInventory(2);
+        var target = new net.minecraft.inventory.SimpleInventory(1);
+        source.setStack(0, new ItemStack(Items.COBBLESTONE, 8));
+        source.setStack(1, new ItemStack(Items.ARROW, 5));
+        target.setStack(0, new ItemStack(Items.ARROW, 60));
+        int moved = net.donila.friend.box.Box.move(source, target, stack -> true, 20);
+        context.assertTrue(moved == 4 && source.getStack(0).getCount() == 8
+                && source.getStack(1).getCount() == 1 && target.getStack(0).getCount() == 64,
+                "transfer failed to skip blocked item or conserve inventory");
+        context.assertTrue(net.donila.friend.box.Box.move(source, source, stack -> true, 20) == 0,
+                "self transfer was accepted");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPlacement")
+    public void recentPlacementIdentifiesActualActor(TestContext context) {
+        var world = context.getWorld();
+        UUID actor = UUID.randomUUID();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        long tick = world.getTime();
+        net.donila.friend.home.Placed.ставитНачал(world, actor);
+        try {
+            net.donila.friend.home.Placed.сменился(world, at, Blocks.AIR.getDefaultState(), Blocks.STONE.getDefaultState());
+        } finally {
+            net.donila.friend.home.Placed.ставитКончил();
+        }
+        var memory = net.donila.friend.home.Placed.of(world);
+        context.assertTrue(actor.equals(memory.placedBy(at, tick, tick)), "actual actor not recorded");
+        context.assertTrue(memory.placedBy(at, tick + 1, tick + 1) == null, "stale placement attributed");
+        net.donila.friend.home.Placed.сменился(world, at, Blocks.STONE.getDefaultState(), Blocks.AIR.getDefaultState());
+        context.assertTrue(memory.placedBy(at, tick, tick) == null, "destroyed block still attributed");
+        context.complete();
+    }
 }

@@ -24,23 +24,22 @@ public final class Drops {
     }
 
     public static List<Taken> gather(LivingEntity who, Box where, UnaryOperator<ItemStack> into, Predicate<ItemEntity> wanted) {
-        ArrayList<Taken> took = new ArrayList<Taken>();
+        List<Taken> took = new ArrayList<>();
         for (ItemEntity dropped : who.getWorld().getNonSpectatingEntities(ItemEntity.class, where)) {
-            PlayerEntity thrower;
-            ItemStack left;
-            ItemStack lying;
-            int had;
-            int taken;
-            if (!dropped.isAlive() || !wanted.test(dropped) || (taken = (had = (lying = dropped.getStack()).getCount()) - (left = (ItemStack)into.apply(lying)).getCount()) <= 0) continue;
-            who.sendPickup((Entity)dropped, taken);
-            if (left.isEmpty()) {
-                dropped.discard();
-            } else {
-                dropped.setStack(left);
-            }
-            Drops.pop(who);
-            Entity entity = dropped.getOwner();
-            took.add(new Taken(lying.copyWithCount(taken), entity instanceof PlayerEntity ? (thrower = (PlayerEntity)entity) : null, dropped.getItemAge()));
+            if (!dropped.isAlive() || !wanted.test(dropped)) continue;
+            ItemStack original = dropped.getStack().copy();
+            if (original.isEmpty()) continue;
+            ItemStack left = into.apply(original.copy());
+            int taken = original.getCount() - left.getCount();
+            if (taken <= 0) continue;
+            Entity owner = dropped.getOwner();
+            int age = dropped.getItemAge();
+            java.util.UUID entityId = dropped.getUuid();
+            who.sendPickup(dropped, taken);
+            if (left.isEmpty()) dropped.discard();
+            else dropped.setStack(left);
+            pop(who);
+            took.add(new Taken(original.copyWithCount(taken), owner instanceof PlayerEntity player ? player : null, age, entityId));
         }
         return took;
     }
@@ -54,7 +53,10 @@ public final class Drops {
         return dropped -> dropped.getOwner() != who;
     }
 
-    public record Taken(ItemStack what, PlayerEntity from, int возраст) {
+    public record Taken(ItemStack what, PlayerEntity from, int возраст, java.util.UUID entityId) {
+        public Taken(ItemStack what, PlayerEntity from, int возраст) {
+            this(what, from, возраст, null);
+        }
     }
 }
 

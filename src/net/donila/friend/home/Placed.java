@@ -9,6 +9,10 @@ import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FluidBlock;
 import net.minecraft.nbt.NbtCompound;
@@ -29,7 +33,11 @@ extends PersistentState {
     public static final PersistentState.Type<Placed> FACTORY = new PersistentState.Type<>(Placed::new, Placed::load, null);
     private static final int ПРЕДЕЛ = 16384;
     private final Long2ObjectOpenHashMap<LongOpenHashSet> куски = new Long2ObjectOpenHashMap();
-    private static int ставит;
+    private record PlacementScope(ServerWorld world, UUID player) {}
+    private record Placement(UUID player, long tick) {}
+    private static final ThreadLocal<ArrayDeque<PlacementScope>> SCOPES =
+            ThreadLocal.withInitial(ArrayDeque::new);
+    private final Map<Long, Placement> recentActors = new LinkedHashMap<>();
     private final LongOpenHashSet выросло = new LongOpenHashSet();
     private long саженецУбран = Long.MIN_VALUE;
     private long саженецКогда = -1L;
@@ -37,19 +45,19 @@ extends PersistentState {
     private final LongArrayList свежиеКогда = new LongArrayList();
     public static final long ПОМНИТ_СВЕЖЕЕ = 6000L;
 
-    public static void ставитНачал() {
-        ++ставит;
+    public static void ставитНачал() { ставитНачал(null, null); }
+
+    public static void ставитНачал(ServerWorld world, UUID actor) {
+        SCOPES.get().push(new PlacementScope(world, actor));
     }
 
     public static void ставитКончил() {
-        if (ставит > 0) {
-            --ставит;
-        }
+        var stack = SCOPES.get();
+        if (!stack.isEmpty()) stack.pop();
+        if (stack.isEmpty()) SCOPES.remove();
     }
 
-    public static void сброс() {
-        ставит = 0;
-    }
+    public static void сброс() { SCOPES.remove(); }
 
     public static Placed of(ServerWorld level) {
         return (Placed)level.getPersistentStateManager().getOrCreate(FACTORY, ИМЯ);
@@ -60,9 +68,20 @@ extends PersistentState {
             return;
         }
         Placed отметки = Placed.of(level);
-        if (ставит > 0 && !стало.isAir() && !(стало.getBlock() instanceof FluidBlock)) {
+        PlacementScope scope = SCOPES.get().peek();
+        отметки.recentActors.remove(pos.asLong());
+        if (scope != null && (scope.world() == null || scope.world() == level)
+                && !стало.isAir() && !(стало.getBlock() instanceof FluidBlock)) {
             отметки.отметить(pos);
             отметки.запомнить(pos, level.getTime());
+            if (scope.player() != null) {
+                отметки.recentActors.put(pos.asLong(), new Placement(scope.player(), level.getTime()));
+                if (отметки.recentActors.size() > ПРЕДЕЛ) {
+                    var iterator = отметки.recentActors.keySet().iterator();
+                    iterator.next();
+                    iterator.remove();
+                }
+            }
             return;
         }
         if (стало.isIn(BlockTags.LOGS) && отметки.саженецУбран == pos.asLong() && отметки.саженецКогда == level.getTime() && отметки.выросло.add(pos.asLong())) {
@@ -87,6 +106,13 @@ extends PersistentState {
         отметки.снять(pos);
     }
 
+    /** No inference from proximity: only an actual observed placement is attributed. */
+    public UUID placedBy(BlockPos pos, long since, long now) {
+        Placement placement = recentActors.get(pos.asLong());
+        return placement != null && placement.tick() >= since && now >= placement.tick()
+                && now - placement.tick() <= ПОМНИТ_СВЕЖЕЕ ? placement.player() : null;
+    }
+
     public boolean есть(BlockPos pos) {
         LongOpenHashSet клетки = (LongOpenHashSet)this.куски.get(ChunkPos.toLong((int)(pos.getX() >> 4), (int)(pos.getZ() >> 4)));
         return клетки != null && клетки.contains(pos.asLong());
@@ -102,6 +128,7 @@ extends PersistentState {
         this.свежиеКогда.add(когда);
         for (старых = 0; старых < this.свежиеКогда.size() && когда - this.свежиеКогда.getLong(старых) > 6000L; ++старых) {
         }
+        старых = Math.max(старых, this.свежиеГде.size() - ПРЕДЕЛ);
         if (старых > 0) {
             this.свежиеГде.removeElements(0, старых);
             this.свежиеКогда.removeElements(0, старых);

@@ -34,7 +34,7 @@ public final class Box {
 
     public static Inventory at(World level, BlockPos where) {
         Inventory box;
-        if (Box.trapped(level, where)) {
+        if (where == null || !level.isChunkLoaded(where) || Box.trapped(level, where)) {
             return null;
         }
         BlockState state = level.getBlockState(where);
@@ -57,7 +57,7 @@ public final class Box {
     }
 
     public static int moveOne(Inventory from, Inventory into, Predicate<ItemStack> fits) {
-        if (from == null || into == null) {
+        if (from == null || into == null || from == into) {
             return 0;
         }
         for (int slot = 0; slot < from.size(); ++slot) {
@@ -130,7 +130,7 @@ public final class Box {
     }
 
     public static int move(Inventory from, Inventory into, Predicate<ItemStack> fits, int howMany) {
-        if (from == null || into == null || howMany <= 0) {
+        if (from == null || into == null || from == into || howMany <= 0) {
             return 0;
         }
         int moved = 0;
@@ -141,7 +141,7 @@ public final class Box {
             if (stack.isEmpty() || !fits.test(stack)) continue;
             int want = Math.min(stack.getCount(), howMany - moved);
             int went = want - (left = Box.fit(into, part = stack.copyWithCount(want)));
-            if (went == 0) break;
+            if (went == 0) continue;
             stack.decrement(went);
             if (stack.isEmpty()) {
                 from.setStack(slot, ItemStack.EMPTY);
@@ -163,7 +163,7 @@ public final class Box {
         for (slot = 0; slot < into.size() && left > 0; ++slot) {
             int room;
             ItemStack there = into.getStack(slot);
-            if (there.isEmpty() || !ItemStack.areItemsAndComponentsEqual((ItemStack)there, (ItemStack)stack) || (room = Math.min(there.getMaxCount(), into.getMaxCountPerStack()) - there.getCount()) <= 0) continue;
+            if (there.isEmpty() || !into.isValid(slot, stack) || !ItemStack.areItemsAndComponentsEqual((ItemStack)there, (ItemStack)stack) || (room = Math.min(there.getMaxCount(), into.getMaxCountPerStack()) - there.getCount()) <= 0) continue;
             int put = Math.min(room, left);
             there.increment(put);
             into.setStack(slot, there);

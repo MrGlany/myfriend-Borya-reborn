@@ -125,7 +125,7 @@ extends PersistentState {
 
     private static void послеСмерти(ServerPlayerEntity игрок) {
         MinecraftServer сервер = игрок.getServer();
-        if (сервер == null || игрок.isSpectator() || Уход.ушёл((World)игрок.getServerWorld())) {
+        if (сервер == null || игрок.isSpectator() || Уход.ушёл(игрок.getServerWorld(), игрок.getUuid())) {
             return;
         }
         Появление память = Появление.память(сервер);
@@ -221,7 +221,7 @@ extends PersistentState {
             return;
         }
         ServerWorld мир = игрок.getServerWorld();
-        if (Уход.ушёл((World)мир)) {
+        if (Уход.ушёл(мир, игрок.getUuid())) {
             return;
         }
         Появление память = Появление.память(сервер);
@@ -390,7 +390,7 @@ extends PersistentState {
 
     public static BoryaEntity появиться(ServerPlayerEntity игрок) {
         ServerWorld мир = игрок.getServerWorld();
-        if (Уход.ушёл((World)мир)) {
+        if (Уход.ушёл(мир, игрок.getUuid())) {
             McFriend.LOGGER.info("Боря: ушёл из этого мира навсегда — не появляюсь");
             return null;
         }

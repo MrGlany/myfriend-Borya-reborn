@@ -17,7 +17,7 @@ public abstract class BlockItemPlacing {
     @Inject(method={"place(Lnet/minecraft/item/ItemPlacementContext;)Lnet/minecraft/util/ActionResult;"}, at={@At(value="HEAD")})
     private void mcfriend$начал(ItemPlacementContext context, CallbackInfoReturnable<ActionResult> cir) {
         if (context.getPlayer() != null && !context.getWorld().isClient()) {
-            Placed.ставитНачал();
+            Placed.ставитНачал((net.minecraft.server.world.ServerWorld)context.getWorld(), context.getPlayer().getUuid());
         }
     }
 
