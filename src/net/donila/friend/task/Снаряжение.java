@@ -216,7 +216,12 @@ public final class Снаряжение {
 
     static void минусСтрела(BoryaEntity who, ItemStack лук) {
         if (!Снаряжение.бесконечный(лук)) {
-            Снаряжение.найти(who, Items.ARROW, false).decrement(1);
+            Inventory bag = who.bag();
+            for (int slot = 0; slot < bag.size(); slot++) {
+                if (!bag.getStack(slot).isOf(Items.ARROW)) continue;
+                bag.removeStack(slot, 1);
+                break;
+            }
         }
     }
 
@@ -224,14 +229,17 @@ public final class Снаряжение {
         return Чары.уровень(лук, (RegistryKey<Enchantment>)Enchantments.INFINITY) > 0;
     }
 
+    static boolean canUseRanged(ItemStack stack) {
+        return stack.isOf(Items.BOW) && навыкЛука()
+                || stack.isOf(Items.CROSSBOW) && навыкАрбалета();
+    }
+
     static ItemStack лучшийЛук(BoryaEntity who) {
-        boolean вРуке = who.getMainHandStack().isOf(Items.BOW) || who.getMainHandStack().isOf(Items.CROSSBOW);
+        boolean вРуке = canUseRanged(who.getMainHandStack());
         ItemStack лучший = вРуке ? who.getMainHandStack() : ItemStack.EMPTY;
         for (int i = 0; i < who.bag().size(); ++i) {
             ItemStack s = who.bag().getStack(i);
-            if (!s.isOf(Items.BOW) && !s.isOf(Items.CROSSBOW)) {
-                continue;
-            }
+            if (!canUseRanged(s)) continue;
             if (!лучший.isEmpty() && Чары.уровень(s, (RegistryKey<Enchantment>)Enchantments.POWER) <= Чары.уровень(лучший, (RegistryKey<Enchantment>)Enchantments.POWER)) {
                 continue;
             }
@@ -592,7 +600,7 @@ public final class Снаряжение {
         boolean умеет;
         boolean щит = что.isOf(Items.SHIELD);
         boolean стрелы = что.isOf(Items.ARROW);
-        boolean bl = умеет = щит ? Снаряжение.навыкЩита() : Снаряжение.навыкЛука();
+        умеет = щит ? навыкЩита() : стрелы ? естьДальнееОружие() : canUseRanged(что);
         Set<String> метки = Set.of(щит ? "щит" : (стрелы ? "стрелы" : "лук"));
         if (!стрелы && !умеет) {
             this.отдатьОбратно(who, что, от, метки);
@@ -600,7 +608,7 @@ public final class Снаряжение {
             McFriend.LOGGER.info("Боря: снаряжение — {}, таким не умею, вернул", что.getItem());
             return;
         }
-        if (!(!умеет || стрелы && Снаряжение.найти(who, Items.BOW, true).isEmpty())) {
+        if (умеет && (!стрелы || !лучшийЛук(who).isEmpty())) {
             who.ответить(Lines.БОЙ_ВЗЯЛ, от, метки);
         }
         McFriend.LOGGER.info("Боря: снаряжение — ты дал {}", что.getItem());
@@ -674,25 +682,9 @@ public final class Снаряжение {
     }
 
     private void вернуть(BoryaEntity who, ItemStack что, PlayerEntity от) {
-        if (что.isEmpty()) return;
-        int осталось = что.getCount();
         var куда = от != null && от.isAlive() && !от.isRemoved()
                 && от.getWorld() == who.getWorld() ? от.getPos() : who.getPos();
-        Inventory мешок = who.bag();
-        for (int i = 0; i < мешок.size() && осталось > 0; i++) {
-            ItemStack s = мешок.getStack(i);
-            if (!ItemStack.areItemsAndComponentsEqual(s, что)) continue;
-            ItemStack вернуть = мешок.removeStack(i, Math.min(осталось, s.getCount()));
-            if (вернуть.isEmpty()) continue;
-            осталось -= вернуть.getCount();
-            Toss.подНоги(who, вернуть, куда);
-        }
-        ItemStack вРуке = who.getMainHandStack();
-        if (осталось > 0 && ItemStack.areItemsAndComponentsEqual(вРуке, что)) {
-            ItemStack вернуть = вРуке.split(Math.min(осталось, вРуке.getCount()));
-            who.setStackInHand(Hand.MAIN_HAND, вРуке.isEmpty() ? ItemStack.EMPTY : вРуке);
-            if (!вернуть.isEmpty()) Toss.подНоги(who, вернуть, куда);
-        }
+        Toss.returnMatching(who, who.bag(), что, куда, true);
     }
 
     public static void надеть(BoryaEntity who) {

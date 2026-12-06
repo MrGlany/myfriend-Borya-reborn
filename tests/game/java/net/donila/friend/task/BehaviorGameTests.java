@@ -370,4 +370,41 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(loaded.getOffHandStack().isOf(Items.IRON_AXE), "new save stripped legitimate tool");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditMining")
+    public void miningRejectsChangedAndUnbreakableBlocks(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(at, Blocks.BEDROCK.getDefaultState());
+        context.assertFalse(BehaviorMining.breakExpected(who, world, at, Blocks.STONE.getDefaultState(), true),
+                "stale mining state accepted");
+        context.assertFalse(BehaviorMining.breakExpected(who, world, at, Blocks.BEDROCK.getDefaultState(), true),
+                "unbreakable block accepted");
+        context.assertTrue(world.getBlockState(at).isOf(Blocks.BEDROCK), "bedrock destroyed");
+        world.setBlockState(at, Blocks.STONE.getDefaultState());
+        context.assertTrue(BehaviorMining.breakExpected(who, world, at, Blocks.STONE.getDefaultState(), false),
+                "valid mining failed");
+        context.assertTrue(world.getBlockState(at).isAir(), "successful mining did not change world");
+        context.assertFalse(BehaviorMining.breakExpected(who, world, at, Blocks.STONE.getDefaultState(), true),
+                "already broken block paid twice");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditTransfer")
+    public void giftReturnRespectsQuantityAndComponents(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        ItemStack custom = new ItemStack(Items.ARROW, 5);
+        custom.set(net.minecraft.component.DataComponentTypes.CUSTOM_NAME, net.minecraft.text.Text.literal("reserved"));
+        who.bag().setStack(0, custom);
+        who.bag().setStack(1, new ItemStack(Items.ARROW, 2));
+        who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(Items.ARROW, 8));
+        int returned = net.donila.friend.drop.Toss.returnMatching(who, who.bag(),
+                new ItemStack(Items.ARROW, 4), who.getPos(), true);
+        context.assertTrue(returned == 4 && who.bag().getStack(0).getCount() == 5
+                && who.bag().getStack(1).isEmpty() && who.getMainHandStack().getCount() == 6,
+                "wrong item, quantity or inventory source");
+        context.complete();
+    }
 }

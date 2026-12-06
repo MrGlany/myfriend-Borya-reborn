@@ -630,15 +630,16 @@ implements Task {
         for (int i = 0; i < мешок.size(); ++i) {
             ItemStack s = мешок.getStack(i);
             if (Axes.ступень(s) <= 0 || Axes.годится(s)) continue;
+            if (Toss.подНоги(who, s, ты.getPos()) == null) continue;
             мешок.setStack(i, ItemStack.EMPTY);
-            Toss.подНоги((LivingEntity)who, s, ты.getPos());
             ++вернул;
         }
         ItemStack вРуке = who.getMainHandStack();
         if (Axes.ступень(вРуке) > 0 && !Axes.годится(вРуке)) {
-            who.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
-            Toss.подНоги((LivingEntity)who, вРуке, ты.getPos());
-            ++вернул;
+            if (Toss.подНоги(who, вРуке, ты.getPos()) != null) {
+                who.setStackInHand(Hand.MAIN_HAND, ItemStack.EMPTY);
+                ++вернул;
+            }
         }
         return вернул;
     }
@@ -1764,9 +1765,9 @@ implements Task {
             return false;
         }
         мир.setBlockBreakingInfo(who.getId(), где, -1);
-        мир.breakBlock(где, true, (Entity)who);
-        who.подобрать(где);
         this.бьёт = null;
+        if (!BehaviorMining.breakExpected(who, мир, где, s, true)) return false;
+        who.подобрать(где);
         return true;
     }
 
@@ -2059,7 +2060,8 @@ implements Task {
         }
         BlockItem блок = (BlockItem)item;
         BlockState s = блок.getBlock().getDefaultState();
-        мир.setBlockState(где, s, 3);
+        if (!BehaviorMining.canChange(мир, где) || !мир.getBlockState(где).isReplaceable()
+                || !мир.setBlockState(где, s, 3) || !мир.getBlockState(где).equals(s)) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
@@ -2584,6 +2586,10 @@ implements Task {
         this.вверхБросал = вверх && бросил > 0;
         McFriend.LOGGER.info("Боря: дрова — отдал тебе {} шт. ({}/{}, {})", new Object[]{бросил, р.нарублено, р.сколько, р.бросил.isEmpty() ? "всё" : р.бросил});
         if (бросил == 0) {
+            if (this.несётДрова(who)) {
+                this.броситьНеРаньше = мир.getTime() + 40L;
+                return;
+            }
             if (р.столбКТебе && !р.столб.isEmpty()) {
                 р.шаг = Request.Шаг.СПУСК;
                 return;
@@ -2881,11 +2887,10 @@ implements Task {
         for (int i = 0; i < мешок.size(); ++i) {
             ItemStack s = мешок.getStack(i);
             if (s.isEmpty() || !Wood.упавшееСДерева(s)) continue;
-            ItemStack вРуку = s.copy();
+            ItemEntity e = Toss.подНоги(who, s, ты.getPos());
+            if (e == null) break;
             мешок.setStack(i, ItemStack.EMPTY);
-            всего += вРуку.getCount();
-            ItemEntity e = Toss.подНоги((LivingEntity)who, вРуку, ты.getPos());
-            if (e == null) continue;
+            всего += s.getCount();
             this.брошено.add(e);
         }
         return всего;

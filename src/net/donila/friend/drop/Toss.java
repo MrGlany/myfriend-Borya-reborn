@@ -50,7 +50,7 @@ public final class Toss {
         thrown.setVelocity(дуга);
         thrown.setThrower((Entity)who);
         thrown.setPickupDelay(0);
-        who.getWorld().spawnEntity((Entity)thrown);
+        if (!who.getWorld().spawnEntity(thrown)) return null;
         who.swingHand(Hand.MAIN_HAND);
         return thrown;
     }
@@ -116,9 +116,37 @@ public final class Toss {
         thrown.setVelocity(push);
         thrown.setThrower((Entity)who);
         thrown.setPickupDelay(ждать);
-        who.getWorld().spawnEntity((Entity)thrown);
+        if (!who.getWorld().spawnEntity(thrown)) return null;
         who.swingHand(Hand.MAIN_HAND);
         return thrown;
+    }
+
+    /**
+     * Transfer matching items without consuming inventory on rejected entity spawn.
+     * Caller runs on the logical server thread. Identical item components are required.
+     */
+    public static int returnMatching(LivingEntity who, Inventory bag, ItemStack like,
+                                     Vec3d target, boolean includeMainHand) {
+        if (like.isEmpty()) return 0;
+        int left = like.getCount();
+        for (int slot = 0; slot < bag.size() && left > 0; slot++) {
+            ItemStack stack = bag.getStack(slot);
+            if (!ItemStack.areItemsAndComponentsEqual(stack, like)) continue;
+            int count = Math.min(left, stack.getCount());
+            if (подНоги(who, stack.copyWithCount(count), target) == null) break;
+            bag.removeStack(slot, count);
+            left -= count;
+        }
+        ItemStack held = who.getMainHandStack();
+        if (includeMainHand && left > 0 && ItemStack.areItemsAndComponentsEqual(held, like)) {
+            int count = Math.min(left, held.getCount());
+            if (подНоги(who, held.copyWithCount(count), target) != null) {
+                held.decrement(count);
+                who.setStackInHand(Hand.MAIN_HAND, held.isEmpty() ? ItemStack.EMPTY : held);
+                left -= count;
+            }
+        }
+        return like.getCount() - left;
     }
 
     public static ItemStack take(Inventory bag, ItemStack like, int howMany) {

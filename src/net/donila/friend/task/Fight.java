@@ -1107,6 +1107,9 @@ implements Task {
         who.clearActiveItem();
         this.готовВ = сейчас + 10L;
         ItemStack лук = who.getMainHandStack();
+        if (!Снаряжение.canUseRanged(лук) || !Снаряжение.естьСтрелы(who)
+                || !м.isAlive() || м.getWorld() != who.getWorld()
+                || !who.canSee(м) || Fight.наЛинии(who, м)) return;
         PersistentProjectileEntity стрела = ProjectileUtil.createArrowProjectile((LivingEntity)who, (ItemStack)new ItemStack((ItemConvertible)Items.ARROW), (float)1.0f, (ItemStack)лук);
         стрела.pickupType = Снаряжение.бесконечный(лук) ? PersistentProjectileEntity.PickupPermission.CREATIVE_ONLY : PersistentProjectileEntity.PickupPermission.ALLOWED;
         // Прокачка дальнего боя и навык меткости усиливают выстрел.
@@ -1117,7 +1120,6 @@ implements Task {
         if (бонус > 0.0) {
             стрела.setDamage(стрела.getDamage() + бонус);
         }
-        who.засчитатьДальнийВыстрел();
         double кудаX = м.getX() - who.getX();
         double кудаZ = м.getZ() - who.getZ();
         double вдаль = Math.max(0.01, Math.hypot(кудаX, кудаZ));
@@ -1125,8 +1127,9 @@ implements Task {
         кудаX = м.getX() - стрела.getX();
         кудаZ = м.getZ() - стрела.getZ();
         стрела.setVelocity(кудаX, м.getBodyY(0.3333) - стрела.getY() + Math.hypot(кудаX, кудаZ) * 0.2, кудаZ, 1.6f, 2.0f);
+        if (!who.getWorld().spawnEntity(стрела)) return;
+        who.засчитатьДальнийВыстрел();
         who.playSound(SoundEvents.ENTITY_ARROW_SHOOT, 1.0f, 1.0f / (who.getRandom().nextFloat() * 0.4f + 0.8f));
-        who.getWorld().spawnEntity((Entity)стрела);
         Снаряжение.минусСтрела(who, лук);
         лук.damage(1, (LivingEntity)who, EquipmentSlot.MAINHAND);
         if (who.getMainHandStack().isEmpty()) {

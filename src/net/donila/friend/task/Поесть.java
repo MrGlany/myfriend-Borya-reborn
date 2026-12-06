@@ -1827,7 +1827,7 @@ implements Task {
             McFriend.LOGGER.info("Боря: голоден — ты дал яблоко вместо еды: сберегу, жду обычную еду");
             return;
         }
-        this.показать(who, Toss.take(who.bag(), дали, дали.getCount()), ты, сейчас);
+        this.показать(who, дали, ты, сейчас);
         Remark.сказать(who, Lines.ЕДА_НЕ_ЕДА, null);
         if (!this.напомнил) {
             this.напомнил = true;
@@ -1974,7 +1974,8 @@ implements Task {
             ItemStack s = who.bag().getStack(i);
             if (!Поесть.можноОтдать(s)) continue;
             int сколько = this.отложено < 0 ? s.getCount() : Math.min(this.отложено, s.getCount());
-            Toss.подНоги((LivingEntity)who, s.split(сколько), this.отложеноКому.getPos());
+            if (Toss.подНоги(who, s.copyWithCount(сколько), this.отложеноКому.getPos()) == null) break;
+            who.bag().removeStack(i, сколько);
             if (this.отложено <= 0) continue;
             this.отложено -= сколько;
         }
@@ -2179,17 +2180,17 @@ implements Task {
 
     private void показать(BoryaEntity who, ItemStack что, ServerPlayerEntity ты, long сейчас) {
         this.отдатьНазад(who);
-        if (что.isEmpty()) {
-            return;
+        if (что.isEmpty()) return;
+        int count = 0;
+        for (int i = 0; i < who.bag().size(); i++) {
+            ItemStack stack = who.bag().getStack(i);
+            if (ItemStack.areItemsAndComponentsEqual(stack, что)) count += stack.getCount();
         }
-        if (!who.getOffHandStack().isEmpty()) {
-            Toss.toss((LivingEntity)who, что, ты.getEyePos());
-            return;
-        }
-        this.назад = что;
+        if (count == 0) return;
+        this.назад = что.copyWithCount(Math.min(count, что.getCount()));
         this.кому = ты;
         this.назадС = сейчас;
-        who.setStackInHand(Hand.OFF_HAND, что);
+        who.showOffhand(this, this.назад);
         who.показывать(true);
     }
 
@@ -2205,16 +2206,12 @@ implements Task {
     }
 
     private void отдатьНазад(BoryaEntity who) {
-        if (this.назад.isEmpty()) {
-            return;
-        }
-        ItemStack что = who.getOffHandStack();
-        who.setStackInHand(Hand.OFF_HAND, ItemStack.EMPTY);
-        who.показывать(false);
+        if (this.назад.isEmpty()) return;
+        who.clearOffhand(this);
         Gaze.отпустить(who, null);
-        if (!что.isEmpty()) {
-            Toss.toss((LivingEntity)who, что, this.кому != null ? this.кому.getEyePos() : who.getEyePos());
-        }
+        var target = this.кому != null && this.кому.isAlive() && !this.кому.isRemoved()
+                && this.кому.getWorld() == who.getWorld() ? this.кому.getEyePos() : who.getPos();
+        Toss.returnMatching(who, who.bag(), this.назад, target, false);
         this.назад = ItemStack.EMPTY;
         this.кому = null;
     }

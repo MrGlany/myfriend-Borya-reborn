@@ -84,7 +84,7 @@ implements Task {
             default -> new ItemStack((ItemConvertible)Items.MUSIC_DISC_CAT);
         };
         ItemEntity подарок = new ItemEntity((World)мир, (double)б.getX() + 0.5, (double)б.getY() + 0.5, (double)б.getZ() + 0.5, что);
-        мир.spawnEntity((Entity)подарок);
+        if (!мир.spawnEntity(подарок)) return;
         Remark.сказать(who, Lines.НАХОДКА, "находки");
         McFriend.LOGGER.info("Боря: находка — {} в {}", что.getName().getString(), б.toShortString());
     }
@@ -599,16 +599,16 @@ implements Task {
         this.бью = null;
         boolean хозяйкина = КиркаХозяйки.она(кирка);
         Map<Item, Integer> было = Кирка.рудноеУНего(who);
-        int удача = MineProgress.удача();
-        if (удача > 0 && who.getRandom().nextDouble() < УДАЧА[удача]) {
-            for (ItemStack вещь : Block.getDroppedStacks((BlockState)s, (ServerWorld)мир, (BlockPos)б, null, (Entity)who, (ItemStack)ItemStack.EMPTY)) {
-                Block.dropStack((World)мир, (BlockPos)б, (ItemStack)вещь);
-            }
-            мир.spawnParticles((ParticleEffect)ParticleTypes.HAPPY_VILLAGER, середина.x, середина.y, середина.z, 14, 0.45, 0.45, 0.45, 0.0);
-            ++двойных;
-            McFriend.LOGGER.info("Боря: удача {} — двойная добыча в {}", удача, б.toShortString());
+        BehaviorMining.OreResult result = BehaviorMining.breakOre(who, мир, б, s);
+        if (result == BehaviorMining.OreResult.FAILED) {
+            к.недостать(мир, б);
+            this.цель = null;
+            return;
         }
-        мир.breakBlock(б, true, (Entity)who);
+        if (result == BehaviorMining.OreResult.BONUS) {
+            ++двойных;
+            McFriend.LOGGER.info("Боря: удача — двойная добыча в {}", б.toShortString());
+        }
         Добывает.находка(who, мир, б);
         who.подобрать(б);
         ++жила.добыто;

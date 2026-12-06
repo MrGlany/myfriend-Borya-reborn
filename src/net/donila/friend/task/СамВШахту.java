@@ -1904,14 +1904,10 @@ implements Task {
         }
         Map<Item, Integer> было = Кирка.рудноеУНего(who);
         Vec3d середина = Vec3d.ofCenter((Vec3i)б);
-        int удача = MineProgress.удача();
-        if (удача > 0 && who.getRandom().nextDouble() < Добывает.УДАЧА[удача]) {
-            for (ItemStack itemStack : Block.getDroppedStacks((BlockState)s, (ServerWorld)мир, (BlockPos)б, null, (Entity)who, (ItemStack)ItemStack.EMPTY)) {
-                Block.dropStack((World)мир, (BlockPos)б, (ItemStack)itemStack);
-            }
-            мир.spawnParticles((ParticleEffect)ParticleTypes.HAPPY_VILLAGER, середина.x, середина.y, середина.z, 14, 0.45, 0.45, 0.45, 0.0);
+        BehaviorMining.OreResult result = BehaviorMining.breakOre(who, мир, б, s);
+        if (result == BehaviorMining.OreResult.FAILED) {
+            return;
         }
-        мир.breakBlock(б, true, (Entity)who);
         Добывает.находка(who, мир, б);
         who.подобрать(б);
         if (кирка.isDamageable()) {
@@ -1942,11 +1938,9 @@ implements Task {
         if (!this.удар(who, мир, где, s)) {
             return;
         }
-        if (this.наЭтаже >= 0) {
-            ++this.пустых;
-        }
         boolean взять = СамВШахту.блокДляСтройки(s) && Burrow.блоков(who) < 128 && !Лишнее.забит(who);
-        мир.breakBlock(где, взять, (Entity)who);
+        if (!BehaviorMining.breakExpected(who, мир, где, s, взять)) return;
+        if (this.наЭтаже >= 0) ++this.пустых;
         if (взять) {
             who.подобрать(где);
         }
