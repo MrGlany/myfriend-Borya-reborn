@@ -40,6 +40,7 @@ def main():
         shared = old_lines & new_lines
         identical = sum(old.read(name) == new.read(name) for name in shared)
         changed = sorted(name for name in shared if old.read(name) != new.read(name))
+        baseline_changed = sorted(name for name in new_lines if historical("assets/" + name) != new.read(name))
         report = [
             "# Original release comparison", "",
             f"Historical reference: {BASE}. Original archive read as ZIP; no historical code executed.",
@@ -49,6 +50,7 @@ def main():
             f"Additional registered tasks: {', '.join(sorted(current-original)) or 'none'}.",
             f"Original dialogue assets: {len(old_lines)}; current: {len(new_lines)}; shared: {len(shared)}; byte-identical: {identical}.",
             f"Missing original dialogue assets: {len(old_lines-new_lines)}; modified shared assets: {len(changed)}.",
+            f"Dialogue changes versus pre-fork source: {len(baseline_changed)}.",
             "", "Changed or absent original dialogue resource paths (no contents):",
             *[f"- {name}" for name in sorted(set(changed) | (old_lines-new_lines))],
             "", "Registration and asset checks do not prove behavioral equivalence of compiled methods.",
@@ -58,6 +60,8 @@ def main():
         print("\n".join(report[:8]))
         if missing:
             raise SystemExit("Original registered tasks disappeared")
+        if baseline_changed:
+            raise SystemExit("Dialogue assets changed since pre-fork source: " + ", ".join(baseline_changed))
 
 if __name__ == "__main__":
     main()

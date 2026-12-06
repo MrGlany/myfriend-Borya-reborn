@@ -114,4 +114,72 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertFalse(who.tasks().current() instanceof Fallen, "recovery did not end Fallen");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "sleep")
+    public void tirednessElevatesSleepWithoutOverridingDanger(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        Sleep sleep = who.tasks().find(Sleep.class);
+        context.assertTrue(sleep.rank(who) == 3, "ordinary sleep priority changed");
+        who.meters().set(Meters.ЭНЕРГИЯ, 2);
+        context.assertTrue(sleep.rank(who) > who.tasks().find(ДобычаПоЗаказу.class).rank(who),
+                "exhausted sleep starved by work");
+        context.assertTrue(sleep.rank(who) < who.tasks().find(Faint.class).rank(who),
+                "sleep overrides emergency");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "fire")
+    public void burningCompanionFindsWater(TestContext context) {
+        floor(context);
+        context.setBlockState(3, 1, 2, Blocks.WATER);
+        BoryaEntity who = companion(context, 2, 2);
+        who.setOnFireFor(5);
+        Тушится extinguish = who.tasks().find(Тушится.class);
+        context.assertTrue(extinguish.claims(who), "fire reaction did not find nearby water");
+        context.assertTrue(context.getWorld().getFluidState(Тушится.куда(who))
+                .isIn(net.minecraft.registry.tag.FluidTags.WATER), "fire reaction chose a non-water target");
+        who.extinguish();
+        context.assertTrue(extinguish.done(who), "fire reaction did not release after extinguishing");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "save")
+    public void malformedMetersKeepValidDefaults(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        double relationship = who.meters().value(Meters.ОТНОШЕНИЯ);
+        NbtCompound nbt = new NbtCompound();
+        NbtCompound meters = new NbtCompound();
+        meters.putDouble(Meters.СЫТОСТЬ, Double.NaN);
+        meters.putDouble(Meters.ЭНЕРГИЯ, Double.POSITIVE_INFINITY);
+        meters.putString(Meters.ОТНОШЕНИЯ, "broken");
+        nbt.put("Показатели", meters);
+        who.meters().load(nbt);
+        context.assertTrue(who.meters().value(Meters.СЫТОСТЬ) == 10, "NaN poisoned hunger");
+        context.assertTrue(who.meters().value(Meters.ЭНЕРГИЯ) == 10, "infinity poisoned energy");
+        context.assertTrue(who.meters().value(Meters.ОТНОШЕНИЯ) == relationship, "wrong NBT type poisoned relationship");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "dimension")
+    public void deferredDimensionReactionSurvivesSave(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        UUID owner = UUID.randomUUID();
+        who.хозяин(owner);
+        who.другойМир().тыПерешёл(who, ДругойМир.Мир.ВЕРХ, ДругойМир.Мир.АД);
+        NbtCompound saved = new NbtCompound();
+        who.writeCustomDataToNbt(saved);
+        BoryaEntity restored = companion(context, 2, 2);
+        restored.readCustomDataFromNbt(saved);
+        NbtCompound roundtrip = new NbtCompound();
+        restored.другойМир().save(roundtrip);
+        NbtCompound dimension = roundtrip.getCompound("mcfriend_другой_мир");
+        context.assertTrue("АД".equals(dimension.getString("pendingDestination")) &&
+                owner.equals(dimension.getUuid("pendingOwner")), "deferred transition lost");
+        restored.другойМир().тыПерешёл(restored, ДругойМир.Мир.АД, ДругойМир.Мир.ВЕРХ);
+        NbtCompound cleared = new NbtCompound();
+        restored.другойМир().save(cleared);
+        context.assertFalse(cleared.getCompound("mcfriend_другой_мир").contains("pendingDestination"),
+                "returning owner retained stale transition");
+        context.complete();
+    }
 }
