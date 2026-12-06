@@ -111,15 +111,18 @@ def main():
                 out.append(f"  {no}: {msg}")
         out.append(f"\nВсего ошибок: {len(errors)}")
         out.append(f"Код выхода Gradle: {code}")
-        if not errors:
+        if code == 0 and not errors:
             out.append("компиляция прошла успешно")
+        elif code != 0 and not errors:
+            out.append("Gradle завершился с ошибкой до вывода ошибок javac")
+            out.append(raw[-8000:])
 
     REPORT.parent.mkdir(parents=True, exist_ok=True)
     REPORT.write_text("\n".join(out) + "\n", encoding="utf-8")
     print("\n".join(out))
     print(f"\nОтчёт: {REPORT.relative_to(ROOT)}")
 
-    return 1 if errors or critical_patterns else 0
+    return 1 if code != 0 or errors or critical_patterns else 0
 
 
 if __name__ == "__main__":
