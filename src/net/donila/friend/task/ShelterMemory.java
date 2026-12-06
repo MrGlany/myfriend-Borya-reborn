@@ -14,7 +14,7 @@ import net.minecraft.world.World;
 
 /** Per-companion record of blocks actually placed while closing a temporary shelter. */
 public final class ShelterMemory {
-    private static final String KEY = "ShelterBlocksV2";
+    private static final String NBT_FIELD = "ShelterBlocksV2";
     private static final int LIMIT = 64;
     private final Map<BlockPos, NbtCompound> states = new LinkedHashMap<>();
     private String dimension;
@@ -72,17 +72,17 @@ public final class ShelterMemory {
             }
         }
         tag.put("blocks", blocks);
-        root.put(KEY, tag);
+        root.put(NBT_FIELD, tag);
     }
 
     public void load(NbtCompound root, World world, boolean oldExitPlan) {
         clear();
-        if (!root.contains(KEY, NbtElement.COMPOUND_TYPE)) {
+        if (!root.contains(NBT_FIELD, NbtElement.COMPOUND_TYPE)) {
             dimension = dimension(world);
             legacyExit = oldExitPlan;
             return;
         }
-        NbtCompound tag = root.getCompound(KEY);
+        NbtCompound tag = root.getCompound(NBT_FIELD);
         if (!dimension(world).equals(tag.getString("dimension"))) return;
         dimension = dimension(world);
         legacyExit = tag.getBoolean("legacyExit") && oldExitPlan;

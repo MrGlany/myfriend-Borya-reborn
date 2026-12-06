@@ -622,7 +622,13 @@ public final class Burrow {
         ArrayList<BlockPos> remaining = new ArrayList<>(who.нораОткрыть());
         while (!remaining.isEmpty()) {
             BlockPos pos = remaining.get(0);
-            if (!BehaviorMining.canChange(мир, pos)) return false;
+            if (pos.getSquaredDistance(who.getBlockPos()) > 64
+                    || !мир.canSetBlock(pos) || !мир.getWorldBorder().contains(pos)) {
+                who.shelterMemory().forget(pos);
+                remaining.remove(0);
+                continue;
+            }
+            if (!мир.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return false;
             BlockState state = мир.getBlockState(pos);
             if (state.isAir() || state.getHardness(мир, pos) < 0
                     || !who.shelterMemory().mayOpen(мир, pos)) {

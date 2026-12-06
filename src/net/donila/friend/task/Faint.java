@@ -260,7 +260,6 @@ implements Task {
     @Override
     public void end(BoryaEntity who) {
         boolean выспался;
-        Object object;
         this.падает = -1;
         this.нора = null;
         this.неСпрятаться = false;
