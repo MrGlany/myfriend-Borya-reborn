@@ -4,8 +4,8 @@
 package net.donila.friend.task;
 
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Set;
+import java.util.UUID;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.ModEntities;
@@ -24,7 +24,6 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.World;
 import net.minecraft.world.dimension.DimensionTypes;
 
@@ -35,7 +34,12 @@ public final class ДругойМир {
     private boolean домойПешком;
     private BlockPos куда;
     private boolean тыВернулся;
-    private final Set<Long> держу = new HashSet<Long>();
+    // Historical coordinates are retained for administrators. Vanilla forced chunks
+    // have no owner; removing one automatically could remove another mod/admin's ticket.
+    private final Set<Long> legacyForced = new HashSet<>();
+    private boolean legacyReported;
+    private Мир pendingDestination;
+    private UUID pendingOwner;
     private boolean драконПобеждён;
     public static boolean ТЫ_ВНЕ_ДЛЯ_СТЕНДА;
 
@@ -55,7 +59,7 @@ public final class ДругойМир {
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((ты, откуда, куда) -> {
             for (ServerWorld мир : ты.server.getWorlds()) {
                 if (!ДругойМир.верхний((World)мир)) continue;
-                for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && б.мой(ты))) {
+                for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && ты.getUuid().equals(б.хозяин()))) {
                     боря.другойМир().тыПерешёл(боря, Мир.какой((World)откуда), Мир.какой((World)куда));
                 }
             }
@@ -67,6 +71,7 @@ public final class ДругойМир {
             for (ServerWorld мир : край.getServer().getWorlds()) {
                 if (!ДругойМир.верхний((World)мир)) continue;
                 for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive())) {
+                    if (боря.хозяин() == null || край.getPlayers().stream().noneMatch(p -> p.getUuid().equals(боря.хозяин()))) continue;
                     if (боря.met().встреч(Lines.ШАХТА_ДРАКОН) != 0) continue;
                     боря.другойМир().драконПобеждён = true;
                     McFriend.LOGGER.info("Боря: дракон в Крае убит, пока ты там — при встрече порадуюсь");
@@ -76,17 +81,51 @@ public final class ДругойМир {
     }
 
     public void тыПерешёл(BoryaEntity who, Мир откуда, Мир куда) {
-        boolean провожали;
         if (куда == Мир.ВЕРХ) {
+            pendingDestination = null;
+            pendingOwner = null;
             if (this.домойПешком && откуда != Мир.ВЕРХ) {
                 this.тыВернулся = true;
                 McFriend.LOGGER.info("Боря: ты вернулся из {}, я иду домой — догонишь, пойду с тобой", (откуда == Мир.АД ? "ада" : "Края"));
             }
             return;
         }
-        if (откуда != Мир.ВЕРХ || who.ordered() || who.fleeing() || who.выбирается()) {
+        if (откуда != Мир.ВЕРХ && pendingDestination == null) return;
+        pendingDestination = куда;
+        pendingOwner = who.хозяин();
+    }
+
+    private boolean mayTransition(BoryaEntity who) {
+        return !who.ordered() && !who.fleeing() && !who.выбирается()
+                && who.isAlive() && !who.погиб() && !who.isSleeping() && !who.вОбмороке()
+                && (FollowMovement.followTask(who) || who.tasks().current() instanceof ДомойПешком);
+    }
+
+    private void applyPending(ServerWorld world, BoryaEntity who) {
+        if (pendingDestination == null) return;
+        if (pendingOwner != null && !pendingOwner.equals(who.хозяин())) {
+            pendingDestination = null;
+            pendingOwner = null;
             return;
         }
+        if (pendingOwner != null) {
+            ServerPlayerEntity owner = world.getServer().getPlayerManager().getPlayer(pendingOwner);
+            if (owner == null) return;
+            if (Мир.какой(owner.getWorld()) != pendingDestination) {
+                pendingDestination = null;
+                pendingOwner = null;
+                return;
+            }
+        }
+        if (!mayTransition(who)) return;
+        Мир куда = pendingDestination;
+        pendingDestination = null;
+        pendingOwner = null;
+        перейти(who, куда);
+    }
+
+    private void перейти(BoryaEntity who, Мир куда) {
+        boolean провожали;
         boolean кнопка = who.switched("ходить за мной");
         boolean вместеВШахте = who.шахта().заперта();
         boolean bl = провожали = who.проводить() != BoryaEntity.Проводить.НЕТ && Теснота.подЗемлёй(who.getWorld(), who.getBlockPos());
@@ -99,7 +138,12 @@ public final class ДругойМир {
             this.тыВернулся = false;
             boolean перенёс = Teleport.вМир(who, домой, "ты ушёл в Край — сразу " + (who.дом().дом() != null ? "домой" : "к точке появления мира"));
             McFriend.LOGGER.info("Боря: ты в Крае — кнопка {}, {}", (кнопка ? "погасла" : "не была"), (перенёс ? "перенёсся" : "перенестись не вышло"));
-            this.держатьСразу(who);
+            if (перенёс) {
+                who.tasks().прервать(who, "владелец ушёл в Край");
+            } else {
+                this.домойПешком = true;
+                this.куда = домой;
+            }
             return;
         }
         if (кнопка || вместеВШахте || провожали) {
@@ -107,19 +151,11 @@ public final class ДругойМир {
             this.куда = домой;
             this.тыВернулся = false;
             who.проводить(BoryaEntity.Проводить.НЕТ);
+            who.tasks().прервать(who, "владелец ушёл в ад");
             who.stop();
             McFriend.LOGGER.info("Боря: ты ушёл в ад ({}) — иду {} пешком, {}", new Object[]{кнопка ? "с кнопкой" : (вместеВШахте ? "шахта вместе" : "проводы"), who.дом().дом() != null ? "домой" : "к точке появления", домой.toShortString()});
         } else {
             McFriend.LOGGER.info("Боря: ты ушёл в ад — живу, как жил");
-        }
-        this.держатьСразу(who);
-    }
-
-    private void держатьСразу(BoryaEntity who) {
-        World world = who.getWorld();
-        if (world instanceof ServerWorld) {
-            ServerWorld мир = (ServerWorld)world;
-            this.держать(мир, who);
         }
     }
 
@@ -137,11 +173,15 @@ public final class ДругойМир {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        if (!legacyReported && !legacyForced.isEmpty()) {
+            legacyReported = true;
+            McFriend.LOGGER.warn("Боря {}: {} исторических forced chunks; автоматическое снятие небезопасно, проверьте /forceload query", who.getUuid(), legacyForced.size());
+        }
+        applyPending(мир, who);
         if (who.age % 10 == 0 && this.домойПешком) {
             this.дорогаДомой(мир, who);
         }
         if (who.age % 20 == 0) {
-            this.держать(мир, who);
             this.радоватьсяПобеде(мир, who);
         }
     }
@@ -154,7 +194,7 @@ public final class ДругойМир {
             this.драконПобеждён = false;
             return;
         }
-        if (who.isSleeping() || who.вОбмороке()) {
+        if (who.isSleeping() || who.вОбмороке() || who.погиб() || who.ordered() || who.fleeing() || who.выбирается()) {
             return;
         }
         PlayerEntity ты = who.свойРядом(10.0);
@@ -199,56 +239,14 @@ public final class ДругойМир {
         McFriend.LOGGER.info("Боря: ты догнал меня по дороге домой — снова «иди за мной»{}", (сказал ? ", рад" : ""));
     }
 
-    private void держать(ServerWorld мир, BoryaEntity who) {
-        boolean надо = this.домойПешком;
-        for (ServerPlayerEntity игрок : мир.getServer().getPlayerManager().getPlayerList()) {
-            if (ДругойМир.верхний(игрок.getWorld())) continue;
-            надо = true;
-        }
-        if (ТЫ_ВНЕ_ДЛЯ_СТЕНДА) {
-            надо = true;
-        }
-        HashSet<Long> куски = new HashSet<Long>();
-        if (надо && ДругойМир.верхний((World)мир)) {
-            ChunkPos ц = who.getChunkPos();
-            for (int dx = -1; dx <= 1; ++dx) {
-                for (int dz = -1; dz <= 1; ++dz) {
-                    куски.add(ChunkPos.toLong((int)(ц.x + dx), (int)(ц.z + dz)));
-                }
-            }
-        }
-        Iterator<Long> iterator = куски.iterator();
-        while (iterator.hasNext()) {
-            long к = (Long)iterator.next();
-            if (this.держу.contains(к) || мир.getForcedChunks().contains(к)) continue;
-            мир.setChunkForced(ChunkPos.getPackedX((long)к), ChunkPos.getPackedZ((long)к), true);
-            this.держу.add(к);
-        }
-        iterator = Set.copyOf(this.держу).iterator();
-        while (iterator.hasNext()) {
-            long к = (Long)iterator.next();
-            if (куски.contains(к)) continue;
-            мир.setChunkForced(ChunkPos.getPackedX((long)к), ChunkPos.getPackedZ((long)к), false);
-            this.держу.remove(к);
-        }
-    }
-
-    public void отпустить(BoryaEntity who) {
-        World world = who.getWorld();
-        if (!(world instanceof ServerWorld)) {
-            return;
-        }
-        ServerWorld мир = (ServerWorld)world;
-        Iterator<Long> iterator = this.держу.iterator();
-        while (iterator.hasNext()) {
-            long к = iterator.next();
-            мир.setChunkForced(ChunkPos.getPackedX((long)к), ChunkPos.getPackedZ((long)к), false);
-        }
-        this.держу.clear();
-    }
-
+    /** No second loader: OwnLoading already keeps every companion active. */
     public int держим() {
-        return this.держу.size();
+        return 0;
+    }
+
+    /** Retained for compatibility with callers from the old loading mechanism. */
+    public void отпустить(BoryaEntity who) {
+        // Never mutate vanilla's shared forced chunk set.
     }
 
     public void save(NbtCompound tag) {
@@ -259,7 +257,11 @@ public final class ДругойМир {
         if (this.куда != null) {
             моё.putLong("куда", this.куда.asLong());
         }
-        моё.putLongArray("держу", this.держу.stream().mapToLong(Long::longValue).toArray());
+        моё.putLongArray("держу", legacyForced.stream().mapToLong(Long::longValue).toArray());
+        if (pendingDestination != null) {
+            моё.putString("pendingDestination", pendingDestination.name());
+            if (pendingOwner != null) моё.putUuid("pendingOwner", pendingOwner);
+        }
         tag.put("mcfriend_другой_мир", (NbtElement)моё);
     }
 
@@ -272,9 +274,18 @@ public final class ДругойМир {
         this.тыВернулся = моё.getBoolean("тыВернулся");
         this.драконПобеждён = моё.getBoolean("драконПобеждён");
         this.куда = моё.contains("куда") ? BlockPos.fromLong((long)моё.getLong("куда")) : null;
-        this.держу.clear();
-        for (long к : моё.getLongArray("держу")) {
-            this.держу.add(к);
+        legacyForced.clear();
+        for (long к : моё.getLongArray("держу")) legacyForced.add(к);
+        pendingDestination = null;
+        pendingOwner = null;
+        if (моё.contains("pendingDestination")) {
+            try {
+                Мир saved = Мир.valueOf(моё.getString("pendingDestination"));
+                if (saved != Мир.ВЕРХ) pendingDestination = saved;
+            } catch (IllegalArgumentException ignored) { }
+        }
+        if (pendingDestination != null && моё.containsUuid("pendingOwner")) {
+            pendingOwner = моё.getUuid("pendingOwner");
         }
     }
 
