@@ -17,13 +17,13 @@ def historical(path):
 
 def baseline_dialogues():
     data = subprocess.check_output(
-        ["git", "archive", BASE, "assets/mcfriend/lines", "assets/mcfriend/lines_en"],
+        ["git", "archive", BASE, "assets/assets/mcfriend/lines", "assets/assets/mcfriend/lines_en"],
         cwd=ROOT,
     )
     with tarfile.open(fileobj=BytesIO(data), mode="r:") as archive:
         return {member.name.removeprefix("assets/"): archive.extractfile(member).read()
                 for member in archive.getmembers() if member.isfile()
-                and re.fullmatch(r"assets/mcfriend/lines(?:_en)?/.*\.md", member.name)}
+                and re.fullmatch(r"assets/assets/mcfriend/lines(?:_en)?/.*\.md", member.name)}
 
 
 def registrations(source):
