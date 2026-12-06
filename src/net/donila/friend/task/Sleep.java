@@ -186,7 +186,7 @@ implements Task {
         if (who.isSleeping()) {
             return true;
         }
-        if (who.age % 20 != 0 || !((world = who.getWorld()) instanceof ServerWorld)) {
+        if (who.ordered() || who.age % 20 != 0 || !((world = who.getWorld()) instanceof ServerWorld)) {
             return false;
         }
         ServerWorld мир = (ServerWorld)world;
@@ -219,7 +219,9 @@ implements Task {
         who.кровать().проверить(who);
         who.кровать().изМешка(who, мир);
         BlockPos куда = Sleep.кудаЛечь(мир, who);
-        if (куда == null || this.плохие(мир).contains(куда) || !Sleep.пораСпать(who)) {
+        // пораПоВремени and order state were checked above. Reuse this bed
+        // instead of repeating the same potentially expensive POI search.
+        if (куда == null || this.плохие(мир).contains(куда) || who.ordered()) {
             return false;
         }
         this.найдена = куда;
@@ -491,6 +493,9 @@ implements Task {
                 this.лёгСТобой = false;
             }
             this.тыПоставил = false;
+            this.лёгСухим = this.кровать != null && who.getWorld() instanceof ServerWorld мир
+                    && !BoryaBed.подДождём(мир, this.кровать);
+            this.промок = false;
             who.bubble().спит(true);
             McFriend.LOGGER.info("Боря: сплю дальше");
             return;

@@ -2,6 +2,7 @@
 """Read-only comparison with original release archive; never execute historical code."""
 from pathlib import Path
 from io import BytesIO
+import tarfile
 import re
 import subprocess
 import zipfile
@@ -13,6 +14,17 @@ REPORT = ROOT / "reports/behavior-history.md"
 
 def historical(path):
     return subprocess.check_output(["git", "show", f"{BASE}:{path}"], cwd=ROOT)
+
+def baseline_dialogues():
+    data = subprocess.check_output(
+        ["git", "archive", BASE, "assets/mcfriend/lines", "assets/mcfriend/lines_en"],
+        cwd=ROOT,
+    )
+    with tarfile.open(fileobj=BytesIO(data), mode="r:") as archive:
+        return {member.name.removeprefix("assets/"): archive.extractfile(member).read()
+                for member in archive.getmembers() if member.isfile()
+                and re.fullmatch(r"assets/mcfriend/lines(?:_en)?/.*\.md", member.name)}
+
 
 def registrations(source):
     return set(re.findall(r"\bnew\s+(\w+)\s*\(\s*\)", source))
@@ -40,7 +52,11 @@ def main():
         shared = old_lines & new_lines
         identical = sum(old.read(name) == new.read(name) for name in shared)
         changed = sorted(name for name in shared if old.read(name) != new.read(name))
-        baseline_changed = sorted(name for name in new_lines if historical("assets/" + name) != new.read(name))
+        baseline = baseline_dialogues()
+        baseline_missing = sorted(set(baseline) - new_lines)
+        baseline_extra = sorted(new_lines - set(baseline))
+        baseline_changed = sorted(name for name in new_lines & set(baseline)
+                                  if baseline[name] != new.read(name))
         report = [
             "# Original release comparison", "",
             f"Historical reference: {BASE}. Original archive read as ZIP; no historical code executed.",
@@ -50,7 +66,7 @@ def main():
             f"Additional registered tasks: {', '.join(sorted(current-original)) or 'none'}.",
             f"Original dialogue assets: {len(old_lines)}; current: {len(new_lines)}; shared: {len(shared)}; byte-identical: {identical}.",
             f"Missing original dialogue assets: {len(old_lines-new_lines)}; modified shared assets: {len(changed)}.",
-            f"Dialogue changes versus pre-fork source: {len(baseline_changed)}.",
+            f"Dialogue changes versus pre-fork source: {len(baseline_changed)}; missing: {len(baseline_missing)}; extra: {len(baseline_extra)}.",
             "", "Changed or absent original dialogue resource paths (no contents):",
             *[f"- {name}" for name in sorted(set(changed) | (old_lines-new_lines))],
             "", "Registration and asset checks do not prove behavioral equivalence of compiled methods.",
@@ -60,8 +76,11 @@ def main():
         print("\n".join(report[:8]))
         if missing:
             raise SystemExit("Original registered tasks disappeared")
-        if baseline_changed:
-            raise SystemExit("Dialogue assets changed since pre-fork source: " + ", ".join(baseline_changed))
+        if old_lines - new_lines:
+            raise SystemExit("Original dialogue assets disappeared: " + ", ".join(sorted(old_lines - new_lines)))
+        if baseline_changed or baseline_missing or baseline_extra:
+            raise SystemExit("Dialogue inventory changed since pre-fork source: "
+                             + ", ".join(baseline_changed + baseline_missing + baseline_extra))
 
 if __name__ == "__main__":
     main()

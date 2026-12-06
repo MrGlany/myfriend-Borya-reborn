@@ -124,6 +124,21 @@ public final class Enemies {
             return;
         }
         this.сейчас = who.getWorld().getTime();
+        // No live perception while sleeping or fallen, but timed memories must
+        // still expire. Release entity references and the gaze immediately.
+        if (who.погиб() || who.isSleeping()) {
+            this.злые.clear();
+            this.стережёт = null;
+            this.поглядываетНа = null;
+            this.невидноС = -1L;
+            this.пауза = false;
+            this.тыДрался = false;
+            who.eyes().стеречь(null);
+            if (who.age % КАЖДЫЕ == 0) {
+                this.забыть();
+            }
+            return;
+        }
         for (MobEntity м22 : this.злые) {
             кто = м22.getUuid();
             if (м22.isAlive() && Enemies.шипит(м22)) {
@@ -147,11 +162,6 @@ public final class Enemies {
             this.убит = this.сейчас;
         }
         this.злые.clear();
-        if (who.погиб() || who.isSleeping()) {
-            this.стережёт = null;
-            this.невидноС = -1L;
-            return;
-        }
         for (MobEntity м22 : who.getWorld().getEntitiesByClass(MobEntity.class, who.getBoundingBox().expand(48.0), м -> Enemies.злой(м) && м.squaredDistanceTo((Entity)who) <= 2304.0)) {
             this.злые.add(м22);
             кто = м22.getUuid();

@@ -125,7 +125,8 @@ public final class Tiredness {
     }
 
     public void load(NbtCompound tag) {
-        this.отнялГолод = Math.max(0.0, tag.getDouble("отнялГолод"));
+        double lostToHunger = tag.getDouble("отнялГолод");
+        this.отнялГолод = Double.isFinite(lostToHunger) ? Math.max(0.0, lostToHunger) : 0.0;
         this.отдыхает = tag.getBoolean("отдыхает");
         this.отказалЗаМной = tag.getBoolean("отказалЗаМной");
     }

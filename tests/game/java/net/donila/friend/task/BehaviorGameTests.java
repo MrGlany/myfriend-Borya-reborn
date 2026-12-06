@@ -182,4 +182,101 @@ public final class BehaviorGameTests implements FabricGameTest {
                 "returning owner retained stale transition");
         context.complete();
     }
+
+    private static BlockPos bed(TestContext context) {
+        BlockPos head = context.getAbsolutePos(new BlockPos(3, 1, 2));
+        BlockPos foot = head.west();
+        var state = Blocks.RED_BED.getDefaultState()
+                .with(net.minecraft.block.BedBlock.FACING, net.minecraft.util.math.Direction.EAST);
+        context.getWorld().setBlockState(foot, state.with(net.minecraft.block.BedBlock.PART,
+                net.minecraft.block.enums.BedPart.FOOT));
+        context.getWorld().setBlockState(head, state.with(net.minecraft.block.BedBlock.PART,
+                net.minecraft.block.enums.BedPart.HEAD));
+        return head;
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "bedLifecycle")
+    public void sleepRestoresEnergyAndReleasesBed(TestContext context) {
+        floor(context);
+        BlockPos head = bed(context);
+        BoryaEntity who = companion(context, 1, 2);
+        var world = context.getWorld();
+        long previousTime = world.getTimeOfDay();
+        try {
+            world.setTimeOfDay(1000);
+            who.meters().set(Meters.ЭНЕРГИЯ, 0.8);
+            who.sleep(head);
+            context.assertTrue(who.isSleeping(), "actual bed was not entered");
+            who.tasks().tick(who);
+            context.assertTrue(who.tasks().current() instanceof Sleep, "sleeping entity lost Sleep task");
+            context.assertTrue(who.isSleeping(), "exhausted companion woke before recovery");
+            double before = who.meters().value(Meters.ЭНЕРГИЯ);
+            who.усталость().tick(who);
+            context.assertTrue(who.meters().value(Meters.ЭНЕРГИЯ) > before,
+                    "sleep did not restore energy");
+            who.meters().set(Meters.ЭНЕРГИЯ, 6);
+            who.tasks().tick(who);
+            context.assertFalse(who.isSleeping(), "rested companion did not wake");
+            context.assertTrue(Sleep.свободна(world, head), "bed remained occupied after waking");
+            who.tasks().tick(who);
+            context.assertFalse(who.tasks().current() instanceof Sleep, "finished sleep retained scheduler");
+            context.complete();
+        } finally {
+            if (who.isSleeping()) who.wakeUp();
+            world.setTimeOfDay(previousTime);
+            who.discard();
+        }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 800, batchId = "perceptionExpiry")
+    public void sleepingCompanionForgetsOldThreats(TestContext context) {
+        floor(context);
+        BlockPos head = bed(context);
+        BoryaEntity who = companion(context, 1, 2);
+        var world = context.getWorld();
+        var creeper = net.minecraft.entity.EntityType.CREEPER.create(world);
+        context.assertTrue(creeper != null, "creeper creation failed");
+        BlockPos at = context.getAbsolutePos(new BlockPos(1, 1, 3));
+        creeper.refreshPositionAndAngles(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+        creeper.setFuseSpeed(1);
+        context.assertTrue(world.spawnEntity(creeper), "creeper spawn failed");
+        who.age = 5;
+        who.враги().tick(who);
+        UUID threat = creeper.getUuid();
+        context.assertTrue(who.враги().помнит(threat), "nearby hissing creeper was not heard");
+        who.враги().стеречь(creeper);
+        BoryaEntity other = companion(context, 2, 1);
+        context.assertFalse(other.враги().помнит(threat), "enemy memory leaked between companions");
+        who.sleep(head);
+        who.age = 6;
+        who.враги().tick(who);
+        context.assertTrue(who.враги().злые().isEmpty(), "sleep retained active threats");
+        context.assertFalse(who.враги().настороже(), "sleep retained guard gaze");
+        context.assertTrue(who.враги().помнит(threat), "sleep erased recent memory immediately");
+        creeper.discard();
+        context.runAtTick(620, () -> {
+            who.age = 10;
+            who.враги().tick(who);
+            context.assertFalse(who.враги().помнит(threat), "old threat never expired during sleep");
+            who.wakeUp();
+            who.discard();
+            other.discard();
+            context.complete();
+        });
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "save")
+    public void hungerEnergyDebtRejectsNonFiniteNbt(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        NbtCompound saved = new NbtCompound();
+        for (double invalid : new double[]{Double.NaN, Double.POSITIVE_INFINITY, -2.0}) {
+            saved.putDouble("отнялГолод", invalid);
+            who.усталость().load(saved);
+            context.assertTrue(who.усталость().отнялГолод() == 0.0, "invalid hunger debt survived");
+        }
+        saved.putDouble("отнялГолод", 0.75);
+        who.усталость().load(saved);
+        context.assertTrue(who.усталость().отнялГолод() == 0.75, "valid old hunger debt lost");
+        context.complete();
+    }
 }
