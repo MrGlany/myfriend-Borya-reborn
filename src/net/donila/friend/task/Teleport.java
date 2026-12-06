@@ -6,9 +6,6 @@ package net.donila.friend.task;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import net.donila.friend.McFriend;
 import net.donila.friend.diary.Where;
 import net.donila.friend.entity.BoryaEntity;
@@ -59,11 +56,7 @@ public final class Teleport {
     static final double ОБЗОР = 80.0;
     static final int ПРОВЕРЯТЬ = 20;
     private static final int ПОПЫТОК = 32;
-    private static final Map<UUID, String> ОТКАЗ = new ConcurrentHashMap<UUID, String>();
-    private static final Map<UUID, Long> ОТКАЗ_В = new ConcurrentHashMap<UUID, Long>();
     static final long ОТКАЗ_РАЗ_В = 200L;
-    private static final Map<UUID, ArrayDeque<Был>> ТЫ_БЫЛ = new ConcurrentHashMap<UUID, ArrayDeque<Был>>();
-    private static final Map<UUID, Long> НА_БЕГУ_В = new ConcurrentHashMap<UUID, Long>();
     static final double ЗА_СПИНУ_НЕ_БЛИЖЕ = 1.5;
     private static final int ЗА_СПИНУ_ОБХОД = 300;
     static final int ВЫБРАТЬСЯ_ОТ = 16;
@@ -178,7 +171,7 @@ public final class Teleport {
         who.setVelocity(Vec3d.ZERO);
         who.onLanding();
         if (наБегу) {
-            НА_БЕГУ_В.put(who.getUuid(), мир.getTime());
+            memory(who).runningTeleportTick = мир.getTime();
         }
         McFriend.LOGGER.info("Боря: {} — был в {} бл, стал в {} бл, {}", new Object[]{неДойти ? "дороги нет, телепорт к тебе" : (наБегу ? "ты бежишь, телепорт к тебе" : "телепорт к тебе"), String.format("%.0f", было), String.format("%.1f", Float.valueOf(who.distanceTo((Entity)ты))), куда.toShortString()});
     }
@@ -305,11 +298,13 @@ public final class Teleport {
 
     private static boolean тыБежишь(BoryaEntity who, ServerWorld мир, PlayerEntity ты) {
         long сейчас = мир.getTime();
-        ArrayDeque<Был> было = ТЫ_БЫЛ.computeIfAbsent(who.getUuid(), кто -> new ArrayDeque<Был>());
-        if (!(было.isEmpty() || ((Был)было.peekLast()).кто().equals(ты.getUuid()) && сейчас - ((Был)было.peekLast()).когда() <= 25L)) {
+        ArrayDeque<TeleportMemory.Sample> было = memory(who).samples;
+        TeleportMemory.Sample last = было.peekLast();
+        if (last != null && (!last.player().equals(ты.getUuid())
+                || сейчас < last.tick() || сейчас - last.tick() > 25L)) {
             было.clear();
         }
-        было.addLast(new Был(сейчас, ты.getUuid(), ты.getPos()));
+        было.addLast(new TeleportMemory.Sample(сейчас, ты.getUuid(), ты.getPos()));
         while (было.size() > 4) {
             было.removeFirst();
         }
@@ -317,21 +312,21 @@ public final class Teleport {
             return false;
         }
         Vec3d прошлая = null;
-        for (Был точка : было) {
+        for (TeleportMemory.Sample точка : было) {
             double шаг;
-            if (прошлая != null && ((шаг = Math.hypot(точка.где().x - прошлая.x, точка.где().z - прошлая.z)) < 4.0 || шаг > 12.0)) {
+            if (прошлая != null && ((шаг = Math.hypot(точка.position().x - прошлая.x, точка.position().z - прошлая.z)) < 4.0 || шаг > 12.0)) {
                 return false;
             }
-            прошлая = точка.где();
+            прошлая = точка.position();
         }
-        Vec3d первая = ((Был)было.peekFirst()).где();
-        Vec3d последняя = ((Был)было.peekLast()).где();
+        Vec3d первая = было.getFirst().position();
+        Vec3d последняя = было.getLast().position();
         return Math.hypot(последняя.x - первая.x, последняя.z - первая.z) >= 15.0;
     }
 
     private static boolean наБегуМожно(BoryaEntity who, ServerWorld мир, PlayerEntity ты, boolean бежитСам) {
-        Long был = НА_БЕГУ_В.get(who.getUuid());
-        if (бежитСам && был != null && мир.getTime() - был < 60L) {
+        Long был = memory(who).runningTeleportTick;
+        if (бежитСам && был != null && мир.getTime() >= был && мир.getTime() - был < 60L) {
             return false;
         }
         return !Where.подЗемлёй(мир, ты.getBlockPos()) && !Where.подЗемлёй(мир, who.getBlockPos());
@@ -339,13 +334,14 @@ public final class Teleport {
 
     static void отказ(BoryaEntity who, ServerWorld мир, String почему) {
         long сейчас = мир.getTime();
-        String было = ОТКАЗ.get(who.getUuid());
-        Long когда = ОТКАЗ_В.get(who.getUuid());
-        if (почему.equals(было) && когда != null && сейчас - когда < 200L) {
+        TeleportMemory memory = memory(who);
+        String было = memory.refusal;
+        Long когда = memory.refusalTick;
+        if (почему.equals(было) && когда != null && сейчас >= когда && сейчас - когда < 200L) {
             return;
         }
-        ОТКАЗ.put(who.getUuid(), почему);
-        ОТКАЗ_В.put(who.getUuid(), сейчас);
+        memory.refusal = почему;
+        memory.refusalTick = сейчас;
         McFriend.LOGGER.info("Боря: перенос к тебе не вышел — {}", почему);
     }
 
@@ -615,7 +611,8 @@ public final class Teleport {
     private record Место(BlockPos где, double цена) {
     }
 
-    private record Был(long когда, UUID кто, Vec3d где) {
+    private static TeleportMemory memory(BoryaEntity who) {
+        return who.teleportMemory().forContext(who.getWorld(), who.хозяин());
     }
 }
 
