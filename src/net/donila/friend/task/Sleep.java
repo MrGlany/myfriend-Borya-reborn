@@ -245,7 +245,7 @@ implements Task {
 
     static boolean тыЛёг(ServerWorld мир, BoryaEntity who) {
         for (ServerPlayerEntity игрок : мир.getPlayers()) {
-            if (!игрок.isSleeping() || !(игрок.squaredDistanceTo((Entity)who) <= 2304.0)) continue;
+            if (!who.мой(игрок) || !игрок.isSleeping() || !(игрок.squaredDistanceTo((Entity)who) <= 2304.0)) continue;
             return true;
         }
         return false;
@@ -961,7 +961,7 @@ implements Task {
         BlockPos пара = Sleep.парная(мир, this.кровать);
         boolean рядомНаДвойной = false;
         for (ServerPlayerEntity игрок : мир.getPlayers()) {
-            if (пара == null || !игрок.isSleeping() || !пара.equals(игрок.getSleepingPosition().orElse(null))) continue;
+            if (пара == null || !who.мой(игрок) || !игрок.isSleeping() || !пара.equals(игрок.getSleepingPosition().orElse(null))) continue;
             ты = игрок;
             рядомНаДвойной = true;
             break;
@@ -987,7 +987,7 @@ implements Task {
 
     private static ServerPlayerEntity кому(ServerWorld мир, BoryaEntity who) {
         for (ServerPlayerEntity игрок : мир.getPlayers()) {
-            if (!игрок.isSleeping() || !((double)игрок.distanceTo((Entity)who) <= 16.0)) continue;
+            if (!who.мой(игрок) || !игрок.isSleeping() || !((double)игрок.distanceTo((Entity)who) <= 16.0)) continue;
             return игрок;
         }
         return null;
@@ -1048,7 +1048,7 @@ implements Task {
         double ближе = Double.MAX_VALUE;
         for (ServerPlayerEntity игрок : мир.getPlayers()) {
             double даль = игрок.squaredDistanceTo((Entity)who);
-            if (игрок.isSpectator() || !(даль < ближе)) continue;
+            if (!who.мой(игрок) || игрок.isSpectator() || !(даль < ближе)) continue;
             ближе = даль;
             ближний = игрок;
         }

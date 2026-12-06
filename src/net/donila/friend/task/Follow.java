@@ -456,7 +456,7 @@ implements Task {
      */
     @Override
     public boolean done(BoryaEntity who) {
-        if (this.player == null || who.стройки().первый() != null || who.заказДобычи().активен()) return true;
+        if (!validPlayer(who) || who.стройки().первый() != null || who.заказДобычи().активен()) return true;
         if (who.шахта().нельзяЗаТобой()) {
             return true;
         }
@@ -942,11 +942,24 @@ implements Task {
         return this.trip >= 0 && who.trip() == this.trip && !who.ordered() && !who.fleeing() && !who.выбирается();
     }
 
+    private boolean validPlayer(BoryaEntity who) {
+        return this.player != null && this.player.isAlive() && !this.player.isRemoved()
+                && !this.player.isSpectator() && this.player.getWorld() == who.getWorld()
+                && who.мой(this.player);
+    }
+
     private void look(BoryaEntity who) {
+        if (this.player != null && !validPlayer(who)) {
+            this.player = null;
+            this.nextLook = who.age;
+            this.тыБыл = null;
+            this.тыБылВТоннеле = null;
+        }
         if (who.age < this.nextLook) {
             return;
         }
         this.nextLook = who.age + 10;
+        PlayerEntity previous = this.player;
         this.player = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 64.0, entity -> EntityPredicates.EXCEPT_SPECTATOR.test(entity) && entity.isAlive());
         if (who.хозяин() != null) {
             PlayerEntity хозяин = who.getWorld().getPlayerByUuid(who.хозяин());
@@ -961,6 +974,11 @@ implements Task {
         // к нему вместо хозяина (issue #10).
         if (this.player == null && who.хозяин() == null && !who.былРядом()) {
             this.player = who.свойРядом(-1.0);
+        }
+        if (previous != this.player) {
+            this.тыБыл = null;
+            this.тыБылВТоннеле = null;
+            this.тыШёлТик = who.age - 1000;
         }
         this.тыНаВоде = this.player != null && this.водаНадТобой(who) != null;
         boolean bl = this.подЗемлёй = this.player != null && Теснота.подЗемлёй(who.getWorld(), this.player.getBlockPos());

@@ -43,7 +43,7 @@ implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         if (who.tasks().current() == this) {
-            return this.что != null && this.что.isAlive();
+            return this.что != null && this.что.isAlive() && this.что.getWorld() == who.getWorld();
         }
         return who.подЗемлёй().обронил() != null && ПодЗемлёй.свободен(who);
     }
@@ -64,12 +64,12 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.что == null || !this.что.isAlive()) {
+        if (this.что == null || !this.что.isAlive() || this.что.getWorld() != who.getWorld()) {
             return;
         }
         Gaze.глазами(who, (Entity)this.что);
         if (Pickup.достаёт(who, this.что)) {
-            who.stop();
+            if (this.посылка.идёт(who)) who.stop();
             return;
         }
         this.посылка.к(who, this.что.getBlockPos(), this.что.getPos(), 1.5);
@@ -77,12 +77,13 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.что == null || !this.что.isAlive() || who.age - this.с > 300;
+        return this.что == null || !this.что.isAlive() || this.что.getWorld() != who.getWorld() || who.age - this.с > 300;
     }
 
     @Override
     public void end(BoryaEntity who) {
-        who.stop();
+        if (this.посылка.идёт(who)) who.stop();
+        this.посылка.сброс();
         who.неХочу("твоя руда");
         if (this.что != null) {
             Gaze.отпустить(who, this.что);

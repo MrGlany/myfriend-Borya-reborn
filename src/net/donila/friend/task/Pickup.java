@@ -25,6 +25,7 @@ implements Task {
     private int послалВ;
     private boolean дотянулся;
     private BlockPos куда;
+    private int trip = -1;
 
     @Override
     public String name() {
@@ -39,7 +40,7 @@ implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         ItemEntity e = who.брошеноМне();
-        return e != null && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 && !who.isSleeping() && !who.задумался() && !who.цветокМусор(e);
+        return e != null && e.isAlive() && e.getWorld() == who.getWorld() && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 && !who.isSleeping() && !who.задумался() && !who.цветокМусор(e);
     }
 
     @Override
@@ -49,11 +50,12 @@ implements Task {
         this.послалВ = -1073741824;
         this.дотянулся = false;
         this.куда = null;
+        this.trip = -1;
     }
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.что == null || !this.что.isAlive()) {
+        if (this.что == null || !this.что.isAlive() || this.что.getWorld() != who.getWorld()) {
             return;
         }
         Gaze.глазами(who, (Entity)this.что);
@@ -62,12 +64,14 @@ implements Task {
                 this.дотянулся = true;
                 McFriend.LOGGER.info("Боря: дотянулся до {} — жду, когда можно поднять", this.что.getStack().getName().getString());
             }
-            who.stop();
+            if (trip >= 0 && who.trip() == trip) who.stop();
+            trip = -1;
             return;
         }
-        if (who.age - this.послалВ >= 20 && (who.цельХода() == null || this.куда == null || this.что.getBlockPos().getSquaredDistance((Vec3i)this.куда) > 2.25)) {
+        if (who.age - this.послалВ >= 20 && (trip < 0 || who.trip() != trip || who.цельХода() == null || this.куда == null || this.что.getBlockPos().getSquaredDistance((Vec3i)this.куда) > 2.25)) {
             this.куда = this.что.getBlockPos();
             boolean пошёл = who.WalkTo(this.куда);
+            this.trip = пошёл ? who.trip() : -1;
             this.послалВ = who.age;
             McFriend.LOGGER.info("Боря: иду за {}, до неё {} бл{}", new Object[]{this.что.getStack().getName().getString(), String.format(Locale.ROOT, "%.1f", Float.valueOf(this.что.distanceTo((Entity)who))), пошёл ? "" : " — ноги не пошли"});
         }
@@ -75,7 +79,8 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
-        who.stop();
+        if (trip >= 0 && who.trip() == trip) who.stop();
+        trip = -1;
         Gaze.отпустить(who, this.что);
         if (this.что != null && this.что.isAlive() && who.age - this.с > 200) {
             McFriend.LOGGER.info("Боря: за {} не дошёл за 10 с (до неё {} бл{}), бросаю", new Object[]{this.что.getStack().getName().getString(), String.format(Locale.ROOT, "%.1f", Float.valueOf(this.что.distanceTo((Entity)who))), this.дотянулся ? ", дотягивался" : ""});
@@ -86,7 +91,7 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.что == null || !this.что.isAlive() || who.age - this.с > 200 || (double)this.что.distanceTo((Entity)who) > 12.0;
+        return this.что == null || !this.что.isAlive() || this.что.getWorld() != who.getWorld() || who.age - this.с > 200 || (double)this.что.distanceTo((Entity)who) > 12.0;
     }
 
     @Override

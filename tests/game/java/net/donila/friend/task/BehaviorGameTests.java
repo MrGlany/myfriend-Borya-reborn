@@ -572,4 +572,28 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertFalse(changed.containsUuid("DepartureActorV1"), "old owner intent transferred to new owner");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditIdleNavigation")
+    public void idleRejectsInvalidNavigationTarget(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        NothingToDo idle = new NothingToDo();
+        int before = who.trip();
+        context.assertFalse(idle.walkTo(who, null), "null destination reported accepted");
+        context.assertTrue(who.trip() == before, "rejected destination changed navigation trip");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditReturnIsolation")
+    public void pendingReturnQueuesArePerCompanion(TestContext context) {
+        BoryaEntity first = companion(context, 1, 1), second = companion(context, 2, 2);
+        UUID a = UUID.randomUUID(), b = UUID.randomUUID();
+        var qa = first.снаряжение().returns();
+        var qb = second.снаряжение().returns();
+        var ea = qa.accept(new ItemStack(Items.WOODEN_AXE), a, first.age);
+        var eb = qb.accept(new ItemStack(Items.STONE_AXE), b, second.age);
+        context.assertFalse(qb.deliver(ea, entry -> true), "another companion consumed a reservation");
+        context.assertTrue(qa.contains(ea) && qb.contains(eb), "reservation disappeared");
+        context.assertTrue(qa.deliver(ea, entry -> true) && qb.contains(eb), "first delivery affected second companion");
+        context.complete();
+    }
 }

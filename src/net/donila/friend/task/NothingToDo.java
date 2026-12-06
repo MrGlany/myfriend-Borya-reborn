@@ -596,7 +596,7 @@ implements Task {
             return true;
         }
         if (this.отсюда(who, this.sight)) {
-            who.stop();
+            if (this.walking(who)) who.stop();
             this.trip = -1;
             this.lookAt(who);
             return true;
@@ -1385,8 +1385,7 @@ implements Task {
         this.walked = 0;
         who.hurry(false);
         who.безЛопаты(then == Phase.LOOK_GO);
-        this.walkTo(who, spot);
-        this.trip = who.trip();
+        this.trip = this.walkTo(who, spot) ? who.trip() : -1;
     }
 
     private boolean walking(BoryaEntity who) {
@@ -1411,13 +1410,14 @@ implements Task {
     }
 
     private Walk quit(BoryaEntity who) {
-        who.stop();
+        if (this.walking(who)) who.stop();
         who.hurry(false);
         this.trip = -1;
         return Walk.FAILED;
     }
 
     private boolean reached(BoryaEntity who, BlockPos spot) {
+        if (spot == null) return false;
         double dz;
         double dx = who.getX() - ((double)spot.getX() + 0.5);
         return dx * dx + (dz = who.getZ() - ((double)spot.getZ() + 0.5)) * dz <= 6.25 && Math.abs(who.getY() - (double)spot.getY()) <= 2.0;
@@ -1544,8 +1544,8 @@ implements Task {
         return Sights.around(who.getWorld(), (Entity)who, 12, 4);
     }
 
-    void walkTo(BoryaEntity who, BlockPos spot) {
-        who.WalkTo(spot);
+    boolean walkTo(BoryaEntity who, BlockPos spot) {
+        return who.WalkTo(spot);
     }
 
     static enum Phase {

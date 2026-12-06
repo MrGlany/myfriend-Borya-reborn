@@ -65,6 +65,7 @@ public final class Инструменты {
     static final double ЗЛЫЕ_БЛИЖЕ = 16.0;
     private final List<Подарок> ждут = new ArrayList<Подарок>();
     private final Map<ItemStack, PendingReturns.Entry> некуда = new IdentityHashMap<>();
+    private final Map<Возврат, PendingReturns.Entry> waitingReturns = new IdentityHashMap<>();
     private final List<ItemStack> послеЗагрузки = new ArrayList<ItemStack>();
     private NbtList сырые;
     private final Map<Род, Long> фразаВ = new EnumMap<Род, Long>(Род.class);
@@ -159,6 +160,7 @@ public final class Инструменты {
             this.послеЗагрузки.removeIf(stack -> who.снаряжение().returns().accept(stack, who.хозяин(), who.age) != null);
         }
         this.некуда.entrySet().removeIf(entry -> !who.снаряжение().returns().contains(entry.getValue()));
+        this.waitingReturns.entrySet().removeIf(entry -> !who.снаряжение().returns().contains(entry.getValue()));
         this.делоЗапомнить(who);
         if (who.age % 10 == 5) {
             this.некудаИскать(who);
@@ -409,6 +411,19 @@ public final class Инструменты {
     void принять(BoryaEntity who, Выбор выбор, Режим режим) {
         long сейчас = who.getWorld().getTime();
         this.ждут.removeAll(выбор.пачка());
+        PendingReturns returns = who.снаряжение().returns();
+        for (Возврат item : выбор.обратно()) {
+            if (waitingReturns.containsKey(item)) continue;
+            PendingReturns.Entry entry;
+            if (item.некуда()) {
+                entry = this.некуда.remove(item.что());
+            } else {
+                if (!returns.hasRoom()) continue;
+                ItemStack actual = this.вынуть(who, item.что(), true);
+                entry = returns.accept(actual, выбор.от().getUuid(), who.age + 120);
+            }
+            if (entry != null) waitingReturns.put(item, entry);
+        }
         for (Род р : выбор.роды()) {
             this.фразаВ.put(р, сейчас);
         }
@@ -431,17 +446,7 @@ public final class Инструменты {
     }
 
     private void кинуть(BoryaEntity who, Возврат в, PlayerEntity от) {
-        ItemStack stack = в.что();
-        PendingReturns returns = who.снаряжение().returns();
-        if (в.некуда()) {
-            returns.release(who, this.некуда.remove(stack));
-            return;
-        }
-        if (!returns.hasRoom()) return;
-        ItemStack actual = this.вынуть(who, stack, true);
-        if (actual.isEmpty()) return;
-        PendingReturns.Entry entry = returns.accept(actual, от == null ? null : от.getUuid(), who.age);
-        returns.release(who, entry);
+        who.снаряжение().returns().release(who, waitingReturns.remove(в));
     }
 
     private ItemStack вынуть(BoryaEntity who, ItemStack s, boolean та) {
@@ -491,6 +496,7 @@ public final class Инструменты {
         }
         this.ждут.clear();
         this.некуда.clear();
+        this.waitingReturns.clear();
         this.послеЗагрузки.clear();
         this.сырые = и.contains("Некуда") ? и.getList("Некуда", 10).copy() : null;
     }

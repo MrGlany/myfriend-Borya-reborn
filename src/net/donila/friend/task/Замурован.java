@@ -83,6 +83,7 @@ implements Task {
     static final long ПРОЩАЙ_ДОЛЬШЕ = 400L;
     private Фаза фаза = Фаза.ЖДЁТ;
     private long обидаБыла = -1L;
+    private boolean wallResentment;
     private long с;
     private long ворчалВ;
     private BlockPos цель;
@@ -225,6 +226,7 @@ implements Task {
         if (who.замуровал() != null && who.замуровалКто() != null && !who.замуровал().equals(this.сказалЗа)) {
             this.сказалЗа = who.замуровал();
             this.обидаБыла = who.обиделсяДо();
+            wallResentment = true;
             who.обиделсяЗаСтену(сейчас + 1200L);
             this.ворчать(who, Lines.ЗАМУРОВАН_ЗАЧЕМ);
         }
@@ -293,7 +295,7 @@ implements Task {
                 }
                 if (сейчас - this.ворчалВ < 400L) break;
                 this.ворчалВ = сейчас;
-                who.обиделсяЗаСтену(сейчас + 1200L);
+                if (ты != null) who.обиделсяЗаСтену(сейчас + 1200L);
                 this.ворчать(who, Lines.ЗАМУРОВАН_ЗАЧЕМ);
             }
         }
@@ -316,7 +318,8 @@ implements Task {
     }
 
     private void простил(BoryaEntity who) {
-        who.обиделсяДо(this.обидаБыла);
+        if (wallResentment) who.обиделсяДо(this.обидаБыла);
+        wallResentment = false;
         McFriend.LOGGER.info("Боря: замуровал — ты сам откопал, не злюсь");
     }
 
@@ -614,6 +617,7 @@ implements Task {
             McFriend.LOGGER.info("Боря: замуровал — история со стеной кончилась ({}), предупреждение забыто", почему);
         }
         this.история = false;
+        wallResentment = false;
         this.пробил.clear();
         this.заложено.clear();
         this.предупредилВ = -1L;
@@ -638,7 +642,8 @@ implements Task {
             мир.setBlockBreakingInfo(who.getId(), this.цель, -1);
             this.цель = null;
         }
-        who.обиделсяДо(this.обидаБыла);
+        if (wallResentment) who.обиделсяДо(this.обидаБыла);
+        wallResentment = false;
         who.замуровал(null, null);
         this.сказалЗа = null;
         this.фаза = Фаза.ЖДЁТ;

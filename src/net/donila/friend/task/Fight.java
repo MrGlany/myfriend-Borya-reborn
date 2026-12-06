@@ -120,6 +120,7 @@ implements Task {
     static final int ПЕРЕКЛЮЧЕНИЕ_ЗА_СПИНОЙ = 20;
     private static final Map<ServerWorld, CombatMemory> COMBAT = new HashMap<>();
     private final Map<UUID, Float> мойУрон = new HashMap<UUID, Float>();
+    private final Set<UUID> pendingShots = new java.util.LinkedHashSet<>();
     private final Set<UUID> битые = new HashSet<UUID>();
     private final Set<String> группыБитых = new HashSet<String>();
     private UUID отскокСказанПро;
@@ -213,12 +214,22 @@ implements Task {
             memory.playerHit(mob.getUuid(), player.getUuid(), amount, world.getTime());
         } else if (source.getAttacker() instanceof BoryaEntity who && who != mob && fighting(who, source.getSource())) {
             memory.companionHit(mob.getUuid(), who.getUuid(), who.хозяин(), world.getTime());
+            if (who.tasks().current() instanceof Fight task && source.getSource() instanceof PersistentProjectileEntity projectile) {
+                task.confirmRangedHit(mob, projectile.getUuid(), amount);
+            }
         }
     }
 
+    private static PlayerEntity combatPlayer(BoryaEntity who) {
+        PlayerEntity player = who.хозяин() == null ? who.свойРядом(32.0)
+                : who.getWorld().getPlayerByUuid(who.хозяин());
+        return player != null && player.isAlive() && !player.isSpectator()
+                && player.getWorld() == who.getWorld() && player.squaredDistanceTo(who) <= 1024 ? player : null;
+    }
+
     private static float ownerDamage(BoryaEntity who, MobEntity mob) {
-        if (!(who.getWorld() instanceof ServerWorld world)) return 0;
-        PlayerEntity player = who.хозяин() == null ? who.свойРядом(32.0) : world.getPlayerByUuid(who.хозяин());
+        if (!(who.getWorld() instanceof ServerWorld world) || mob.getWorld() != world) return 0;
+        PlayerEntity player = combatPlayer(who);
         return player == null ? 0 : memory(world).damage(mob.getUuid(), player.getUuid(), world.getTime());
     }
 
@@ -241,8 +252,12 @@ implements Task {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (!(entity instanceof MobEntity mob) || !(mob.getWorld() instanceof ServerWorld world)) return;
             // AFTER_DAMAGE is not guaranteed for lethal blows. Capture the fatal attacker.
-            if (source.getAttacker() instanceof BoryaEntity || source.getAttacker() instanceof PlayerEntity) {
-                record(mob, source, 1f);
+            if (source.getAttacker() instanceof BoryaEntity who && who != mob && fighting(who, source.getSource())) {
+                memory(world).companionHit(mob.getUuid(), who.getUuid(), who.хозяин(), world.getTime());
+                if (who.tasks().current() instanceof Fight task && source.getSource() instanceof PersistentProjectileEntity projectile) {
+                    // Lethal damage may skip AFTER_DAMAGE; record a confirmed hit without inventing its amount.
+                    task.confirmRangedHit(mob, projectile.getUuid(), 0f);
+                }
             }
             CombatMemory.Credit credit = memory(world).death(mob.getUuid(), world.getTime());
             if (credit == null || !(world.getEntity(credit.companion()) instanceof BoryaEntity who)
@@ -388,7 +403,7 @@ implements Task {
         if (who.вПутиДомой() && who.hurtTime > 0 && напал instanceof MobEntity && Enemies.злой(ударил = (MobEntity)напал) && (double)ударил.distanceTo((Entity)who) <= 16.0) {
             return ударил;
         }
-        PlayerEntity ты = who.getWorld().getClosestPlayer((Entity)who, 32.0);
+        PlayerEntity ты = combatPlayer(who);
         if (ты == null || ты.isSpectator()) {
             return null;
         }
@@ -1140,8 +1155,18 @@ implements Task {
             Remark.сказать(who, Lines.БОЙ_СТРЕЛ_НЕТ, this);
         }
 
-        this.побил(м);
-        this.мойУрон.merge(м.getUuid(), Float.valueOf(3.0f), Float::sum);
+        pendingShots.add(стрела.getUuid());
+        while (pendingShots.size() > 64) {
+            var iterator = pendingShots.iterator();
+            iterator.next();
+            iterator.remove();
+        }
+    }
+
+    private void confirmRangedHit(MobEntity mob, UUID projectile, float amount) {
+        if (!pendingShots.remove(projectile)) return;
+        this.побил(mob);
+        if (Float.isFinite(amount) && amount > 0) this.мойУрон.merge(mob.getUuid(), amount, Float::sum);
         this.бил = true;
         ++this.ударов;
     }
@@ -1445,7 +1470,7 @@ implements Task {
     private void вражда(BoryaEntity who, MobEntity м, long сейчас) {
         LivingEntity должен;
         boolean заТобой;
-        PlayerEntity ты = who.свойРядом(32.0);
+        PlayerEntity ты = combatPlayer(who);
         float мой = this.мойУрон.getOrDefault(м.getUuid(), Float.valueOf(0.0f)).floatValue();
         float твой = ты == null ? 0.0f : ownerDamage(who, м);
         boolean bl = заТобой = this.изЗаСпины && ты != null && ты.canTakeDamage();
@@ -1471,7 +1496,8 @@ implements Task {
                 this.переключилВ = сейчас;
             }
         }
-        if (this.наКого != null && this.наКого.isAlive() && м.getTarget() != this.наКого) {
+        if (this.наКого != null && this.наКого.isAlive() && this.наКого.getWorld() == who.getWorld()
+                && м.getTarget() != this.наКого) {
             м.setTarget(this.наКого);
         }
     }
@@ -1538,6 +1564,7 @@ implements Task {
         this.ударов = 0;
         this.наКого = null;
         this.мойУрон.clear();
+        this.pendingShots.clear();
         this.задетьВ = -1L;
         this.фразаДракиВ = -1L;
     }
