@@ -59,7 +59,8 @@ public final class Строит implements Task {
     public boolean claims(BoryaEntity who) {
         World world = who.getWorld();
         return who.стройки().первый() != null && world instanceof ServerWorld
-            && !who.isSleeping() && !who.вОбмороке() && !who.ordered();
+            && !who.isSleeping() && !who.вОбмороке() && !who.ordered()
+            && Поесть.сытость(who) >= 2.0;
     }
 
     @Override

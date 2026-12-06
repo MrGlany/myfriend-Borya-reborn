@@ -492,7 +492,10 @@ public final class Снаряжение {
         }
         long сейчас = who.getWorld().getTime();
         ItemStack вРуке = who.getMainHandStack();
-        if ((Снаряжение.ступеньМеча(вРуке) > 0 || вРуке.isOf(Items.BOW)) && сейчас - this.дракаВ > 40L && !(who.tasks().current() instanceof Fight)) {
+        boolean handsFree = who.tasks().безДела() && !who.ordered() && !who.fleeing()
+                && !who.выбирается() && !who.isSleeping() && !who.вОбмороке() && !who.погиб()
+                && !who.isUsingItem();
+        if (handsFree && (Снаряжение.ступеньМеча(вРуке) > 0 || вРуке.isOf(Items.BOW) || вРуке.isOf(Items.CROSSBOW)) && сейчас - this.дракаВ > 40L && !(who.tasks().current() instanceof Fight)) {
             this.мечДраки = ItemStack.EMPTY;
             Inventory мешок = who.bag();
             for (int i = 0; i < мешок.size(); ++i) {
@@ -502,7 +505,7 @@ public final class Снаряжение {
                 break;
             }
         }
-        if ((вЛевой = who.getOffHandStack()).isOf(Items.SHIELD) && сейчас - this.дракаВ > 40L && !(who.tasks().current() instanceof Fight) && !(who.tasks().current() instanceof Вернуть) && !who.щитПоднят()) {
+        if (handsFree && (вЛевой = who.getOffHandStack()).isOf(Items.SHIELD) && сейчас - this.дракаВ > 40L && !(who.tasks().current() instanceof Fight) && !(who.tasks().current() instanceof Вернуть) && !who.щитПоднят()) {
             Inventory мешок = who.bag();
             for (int i = 0; i < мешок.size(); ++i) {
                 if (!мешок.getStack(i).isEmpty()) continue;

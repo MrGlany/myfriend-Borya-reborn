@@ -46,6 +46,11 @@ public final class Tasks {
         return this.current instanceof Follow;
     }
 
+    public <T extends Task> T find(Class<T> type) {
+        for (Task task : all) if (type.isInstance(task)) return type.cast(task);
+        throw new IllegalArgumentException("Unregistered behavior: " + type.getName());
+    }
+
     public Task current() {
         return this.current;
     }
@@ -90,6 +95,10 @@ public final class Tasks {
         return doing.isEmpty() ? this.current.name() : this.current.name() + " · " + doing;
     }
 
+    public void observeNeeds(BoryaEntity who) {
+        find(Поесть.class).observe(who);
+    }
+
     public void tick(BoryaEntity who) {
         backoff.advance();
         if (who.ordered()) {
@@ -106,6 +115,8 @@ public final class Tasks {
         }
 
         Task ended = checkCompletion(who);
+        // Sleep and other state-dependent priorities must be evaluated live.
+        TaskOrder.refresh(all, Task::rank);
         select(who, ended);
         Task running = current;
         if (running != null) {
@@ -142,7 +153,7 @@ public final class Tasks {
         for (Task candidate : all) {
             if (who.ordered() || who.fleeing() || who.выбирается()) return;
             Task running = current;
-            if (running != null && candidate.rank() <= running.rank()) return;
+            if (running != null && candidate.rank() <= running.rank()) continue;
             if (candidate == ended || !backoff.available(candidate)) continue;
             try {
                 if (!candidate.claims(who)) continue;

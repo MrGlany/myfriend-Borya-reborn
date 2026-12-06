@@ -7,7 +7,17 @@ import java.util.function.ToIntFunction;
 final class TaskOrder {
     private TaskOrder() {}
 
+    static <T> void refresh(List<T> ordered, ToIntFunction<T> rank) {
+        for (int i = 1; i < ordered.size(); i++) {
+            if (rank.applyAsInt(ordered.get(i - 1)) < rank.applyAsInt(ordered.get(i))) {
+                ordered.sort(java.util.Comparator.comparingInt(rank).reversed());
+                return;
+            }
+        }
+    }
+
     static <T> void completed(List<T> ordered, T task, ToIntFunction<T> rank) {
+        refresh(ordered, rank);
         int index = -1;
         for (int i = 0; i < ordered.size(); i++) {
             if (ordered.get(i) == task) {

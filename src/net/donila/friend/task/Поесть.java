@@ -300,11 +300,9 @@ implements Task {
         }
         // /строй важнее будничного перекуса: при сытости 3 и выше Боря не
         // бросает постройку. Совсем голодным (ниже 2) он всё же идёт есть.
-        if (who.стройки().первый() != null && сыт >= 2.0) {
+        if ((who.стройки().первый() != null || who.заказДобычи().активен()) && сыт >= 2.0) {
             return false;
         }
-        this.отложенное(who);
-        this.попутно(who, мир, сыт);
         if (who.голод().кусочекДали() != null) {
             return true;
         }
@@ -1870,6 +1868,14 @@ implements Task {
         return false;
     }
 
+    /** Incidental food reactions are independent of whether the eating task can claim movement. */
+    void observe(BoryaEntity who) {
+        if (!(who.getWorld() instanceof ServerWorld world) || !who.isAlive()
+                || who.погиб() || who.вОбмороке() || who.isSleeping()) return;
+        this.отложенное(who);
+        this.попутно(who, world, Поесть.сытость(who));
+    }
+
     private void попутно(BoryaEntity who, ServerWorld мир, double сыт) {
         ServerPlayerEntity ты;
         ItemStack s;
@@ -1949,6 +1955,12 @@ implements Task {
     private void отложенное(BoryaEntity who) {
         boolean слово;
         if (this.отложено == 0 || this.отложеноКому == null) {
+            return;
+        }
+        if (this.отложеноКому.getWorld() != who.getWorld() || !this.отложеноКому.isAlive()
+                || !who.мой(this.отложеноКому) || this.отложеноКому.isRemoved()) {
+            this.отложено = 0;
+            this.отложеноКому = null;
             return;
         }
         long сейчас = who.getWorld().getTime();
