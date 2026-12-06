@@ -79,6 +79,7 @@ import net.donila.friend.task.Spots;
 import net.donila.friend.task.Task;
 import net.donila.friend.task.Tasks;
 import net.donila.friend.task.Teleport;
+import net.donila.friend.task.TeleportMemory;
 import net.donila.friend.task.TiredTalk;
 import net.donila.friend.task.Watched;
 import net.donila.friend.task.Water;
@@ -405,6 +406,11 @@ Speaks {
     private BlockPos заМнойМесто;
     private long заМнойС;
     private final Tasks tasks;
+    private final TeleportMemory teleportMemory = new TeleportMemory();
+
+    public TeleportMemory teleportMemory() {
+        return teleportMemory;
+    }
     private boolean ordered;
     private int trip;
     private Task movementTask;
@@ -2866,9 +2872,10 @@ Speaks {
         }
         this.очкоБори();
         this.ждётОтвета();
+        // Select the actual behavior before optional follow recovery or long-run dialogue.
+        this.tasks.tick(this);
         Teleport.tick(this);
         this.долгийБег.tick(this);
-        this.tasks.tick(this);
         this.снаряжение.тик(this);
         this.запасБлоков.тик(this);
         this.запасДерева.тик(this);
