@@ -18,7 +18,6 @@ import net.donila.friend.home.Placed;
 import net.donila.friend.skills.OpenSkills;
 import net.donila.friend.task.Роща;
 import net.donila.friend.wheel.Wheel;
-import net.donila.friend.wheel.WheelPick;
 import net.minecraft.block.BedBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -393,7 +392,7 @@ final class ПроверкаРоща {
     }
 
     private static void попросить(Проверка.Сцена с) {
-        Wheel.выбрал(с.ты, new WheelPick("дерево", Long.MIN_VALUE));
+        Wheel.selectForScenario(с.ты, "дерево");
     }
 
     private static ItemStack[] саженцы(Item что, int сколько) {

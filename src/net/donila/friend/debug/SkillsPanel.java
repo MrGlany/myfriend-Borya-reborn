@@ -22,12 +22,57 @@ import net.fabricmc.loader.api.FabricLoader;
 
 public final class SkillsPanel {
     private static boolean включено;
+    private static final java.util.concurrent.ArrayBlockingQueue<Change> CHANGES = new java.util.concurrent.ArrayBlockingQueue<>(64);
+    private static volatile String tiers = "{}";
+    private static volatile String progress = "{}";
+    private record Change(String branch, int level, boolean increase) {}
 
     private SkillsPanel() {
     }
 
     public static void register() {
         включено = net.donila.friend.debug.DebugHttp.enabled();
+        if (включено) {
+            net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(SkillsPanel::tick);
+            net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> resetSession());
+        }
+    }
+
+    private static void resetSession() {
+        CHANGES.clear();
+        tiers = "{}";
+        progress = "{}";
+    }
+
+    private static void tick(net.minecraft.server.MinecraftServer server) {
+        if (server.isDedicated()) return;
+        var host = server.getPlayerManager().getPlayerList().stream()
+                .filter(p -> server.isHost(p.getGameProfile())).findFirst().orElse(null);
+        if (host == null) { resetSession(); return; }
+        net.donila.friend.skills.WorldSkills.под(host.getUuid());
+        try {
+            Change change;
+            for (int i = 0; i < 16 && (change = CHANGES.poll()) != null; i++) {
+                for (String branch : SkillTiers.ВЕТКИ) {
+                    if (!"all".equals(change.branch()) && !branch.equals(change.branch())) continue;
+                    if (change.increase()) SkillTiers.повысить(branch);
+                    else SkillTiers.поставить(branch, change.level());
+                }
+            }
+            if (server.getTicks() % 5 == 0) {
+                StringBuilder t = new StringBuilder("{"), p = new StringBuilder("{");
+                for (String branch : SkillTiers.ВЕТКИ) {
+                    if (t.length() > 1) { t.append(','); p.append(','); }
+                    t.append(Panel.quote(branch)).append(':').append(SkillTiers.ступень(branch));
+                    p.append(Panel.quote(branch)).append(":[").append(SkillTiers.ступень(branch))
+                            .append(',').append(SkillTiers.показано(branch)).append(']');
+                }
+                tiers = t.append('}').toString();
+                progress = p.append('}').toString();
+            }
+        } finally {
+            net.donila.friend.skills.WorldSkills.назад();
+        }
     }
 
     public static void routes(HttpServer server) {
@@ -108,12 +153,7 @@ public final class SkillsPanel {
             SkillsPanel.отдать(обмен, 403, "text/plain; charset=utf-8", "нужен код");
             return;
         }
-        StringBuilder json = new StringBuilder("{");
-        for (int i = 0; i < SkillTiers.ВЕТКИ.length; ++i) {
-            String в = SkillTiers.ВЕТКИ[i];
-            json.append(i == 0 ? "" : ",").append('\"').append(в).append("\":").append(SkillTiers.ступень(в));
-        }
-        SkillsPanel.отдать(обмен, 200, "application/json; charset=utf-8", json.append('}').toString());
+        SkillsPanel.отдать(обмен, 200, "application/json; charset=utf-8", tiers);
     }
 
     private static void поставить(HttpExchange обмен) throws IOException {
@@ -141,10 +181,7 @@ public final class SkillsPanel {
             SkillsPanel.отдать(обмен, 400, "text/plain; charset=utf-8", "не понял: ветка и ступень 1–5");
             return;
         }
-        for (String в : SkillTiers.ВЕТКИ) {
-            if (!"all".equals(ветка) && !в.equals(ветка)) continue;
-            SkillTiers.поставить(в, n);
-        }
+        if (!CHANGES.offer(new Change(ветка, n, false))) { обмен.sendResponseHeaders(429, -1); return; }
         SkillsPanel.отдать(обмен, 200, "text/plain; charset=utf-8", "ок");
     }
 
@@ -172,12 +209,7 @@ public final class SkillsPanel {
             SkillsPanel.отдать(обмен, 403, "text/plain; charset=utf-8", "нужен код");
             return;
         }
-        StringBuilder json = new StringBuilder("{");
-        for (int i = 0; i < SkillTiers.ВЕТКИ.length; ++i) {
-            String в = SkillTiers.ВЕТКИ[i];
-            json.append(i == 0 ? "" : ",").append('\"').append(в).append("\":[").append(SkillTiers.ступень(в)).append(',').append(SkillTiers.показано(в)).append(']');
-        }
-        SkillsPanel.отдать(обмен, 200, "application/json; charset=utf-8", json.append('}').toString());
+        SkillsPanel.отдать(обмен, 200, "application/json; charset=utf-8", progress);
     }
 
     private static void повысить(HttpExchange обмен) throws IOException {
@@ -195,12 +227,8 @@ public final class SkillsPanel {
             SkillsPanel.отдать(обмен, 400, "text/plain; charset=utf-8", "не понял ветку");
             return;
         }
-        int выросло = 0;
-        for (String в : SkillTiers.ВЕТКИ) {
-            if (!"all".equals(ветка) && !в.equals(ветка) || !SkillTiers.повысить(в)) continue;
-            ++выросло;
-        }
-        SkillsPanel.отдать(обмен, 200, "text/plain; charset=utf-8", выросло > 0 ? "ок" : "уже пятая");
+        if (!CHANGES.offer(new Change(ветка, 0, true))) { обмен.sendResponseHeaders(429, -1); return; }
+        SkillsPanel.отдать(обмен, 200, "text/plain; charset=utf-8", "ок");
     }
 
     private static void отдать(HttpExchange обмен, int статус, String тип, String тело) throws IOException {

@@ -33,8 +33,8 @@ public final class BoryaBedSync {
         for (ServerWorld мир : server.getWorlds()) {
             List<ServerPlayerEntity> игроки = мир.getPlayers();
             if (игроки.isEmpty()) continue;
-            long[] кровати = BoryaBedSync.кровати(мир);
             for (ServerPlayerEntity игрок : игроки) {
+                long[] кровати = BoryaBedSync.visibleBeds(мир, игрок);
                 if (Arrays.equals(ПОСЛАНО.get(игрок.getUuid()), кровати) || !ServerPlayNetworking.canSend((ServerPlayerEntity)игрок, BoryaBeds.TYPE)) continue;
                 ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)new BoryaBeds(кровати));
                 ПОСЛАНО.put(игрок.getUuid(), кровати);
@@ -44,6 +44,18 @@ public final class BoryaBedSync {
 
     public static void забыть(ServerPlayerEntity игрок) {
         ПОСЛАНО.remove(игрок.getUuid());
+    }
+
+    private static long[] visibleBeds(ServerWorld world, ServerPlayerEntity player) {
+        // Nearby visible decorations stay available to everyone; do not broadcast distant private bed coordinates.
+        return world.getEntitiesByType(ModEntities.BORYA, LivingEntity::isAlive).stream()
+                .filter(b -> b.кровать().где() != null)
+                .filter(b -> net.donila.friend.net.BoryaAccess.owns(player, b)
+                        || player.squaredDistanceTo(net.minecraft.util.math.Vec3d.ofCenter(b.кровать().где())) <= 64 * 64)
+                .map(b -> b.кровать().где())
+                .filter(pos -> world.canSetBlock(pos) && world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
+                        && BoryaBed.изголовье(world, pos))
+                .mapToLong(BlockPos::asLong).sorted().distinct().toArray();
     }
 
     public static long[] кровати(ServerWorld мир) {

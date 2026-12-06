@@ -47,6 +47,10 @@ public final class TalkCommand {
             старыйИндекс.executes(TalkCommand::answer);
             строка.then(старыйИндекс);
             ответ.then(строка);
+            ответ.then(CommandManager.literal("line")
+                    .then(CommandManager.argument("line", LongArgumentType.longArg(1L))
+                            .then(CommandManager.argument("index", IntegerArgumentType.integer(-1))
+                                    .executes(TalkCommand::answer))));
 
             LiteralArgumentBuilder<ServerCommandSource> корень = CommandManager.literal("mcfriend");
             корень.then(ответ);

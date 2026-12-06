@@ -121,6 +121,7 @@ implements ModInitializer {
                 TalkPanel.stop();
                 net.donila.friend.face.FacePanel.stop();
                 WeatherPanel.resetSession();
+                net.donila.friend.face.EyeWand.forget();
             });
         }
         OwnLoading.register();
@@ -211,6 +212,7 @@ implements ModInitializer {
         ServerTickEvents.END_WORLD_TICK.register(world -> safeTick("злые вокруг Бори", () -> ЗлыеВокругБори.тик(world)));
         ServerTickEvents.START_SERVER_TICK.register(server -> safeTick("замер тиков", () -> TickMeter.begin(server)));
         TalkCommand.register();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> Talk.clear());
         Fight.register();
         WorldSkills.register();
         Появление.register();

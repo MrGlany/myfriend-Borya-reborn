@@ -61,6 +61,7 @@ extends Item {
         if (level.isClient) {
             return ActionResult.SUCCESS;
         }
+        if (context.getPlayer() == null || !context.getPlayer().hasPermissionLevel(2) || context.getPlayer().isSpectator()) return ActionResult.FAIL;
         target = context.getHitPos();
         where = level.getRegistryKey();
         живое = null;
@@ -73,6 +74,7 @@ extends Item {
         if (level.isClient) {
             return ActionResult.SUCCESS;
         }
+        if (!user.hasPermissionLevel(2) || user.isSpectator()) return ActionResult.FAIL;
         живое = entity;
         target = entity.getEyePos();
         where = level.getRegistryKey();
@@ -82,6 +84,7 @@ extends Item {
 
     public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
         if (!world.isClient) {
+            if (!user.hasPermissionLevel(2) || user.isSpectator()) return TypedActionResult.fail(user.getStackInHand(hand));
             EyeWand.forget();
             EyeWand.сказать(user, "[глаза] отпустил, взгляд снова по ползункам");
         }

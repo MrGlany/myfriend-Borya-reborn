@@ -81,13 +81,12 @@ public final class Talk {
     }
 
     private static Text button(String text, long id, int index, Formatting colour) {
-        return Text.literal((String)text).styled(style -> style.withColor(colour).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/mcfriend answer " + index)).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal((String)(index == -1 ? "ответить молчанием" : "ответить так")))));
+        return Text.literal((String)text).styled(style -> style.withColor(colour).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/mcfriend answer line " + id + " " + index)).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal((String)(index == -1 ? "ответить молчанием" : "ответить так")))));
     }
 
     /**
-     * Ответ на самый свежий открытый разговор игрока. Кнопки в чате больше не
-     * тащат внутренний номер строки: игрок мог набрать «/mcfriend answer» и
-     * получал «неизвестная команда», потому что аргументы были обязательны.
+     * Ручная команда без номера строки отвечает на самый свежий разговор.
+     * Кнопки используют точный идентификатор, чтобы старый ответ не попал в новый диалог.
      */
     static Reply answerNewest(int index, ServerPlayerEntity from) {
         Line newest = null;
@@ -113,6 +112,10 @@ public final class Talk {
         if (!line.player.equals(from.getUuid())) {
             return new Reply(false, "спрашивали не тебя");
         }
+        if (!net.donila.friend.net.RequestGuard.connected(from) || !from.isAlive() || from.isSpectator()
+                || from.getServer().getTicks() > line.until
+                || !(from.getServerWorld().getEntity(line.asked) instanceof BoryaEntity borya)
+                || !borya.isAlive() || borya.isRemoved()) return new Reply(false, "этот разговор уже недоступен");
         if (index != -1 && (index < 0 || index >= line.answers.size())) {
             return new Reply(false, "такого ответа нет");
         }
@@ -145,6 +148,8 @@ public final class Talk {
             ++line.until;
         }
     }
+
+    public static void clear() { open.clear(); }
 
     public static void tick(MinecraftServer server) {
         if (open.isEmpty()) {

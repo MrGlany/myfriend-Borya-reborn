@@ -474,12 +474,24 @@ public final class Wheel {
     }
 
     public static void открыть(ServerPlayerEntity игрок, WheelAsk просьба) {
-        BoryaEntity боря = Wheel.ближний(игрок);
-        WheelSession.forget(игрок);
-        if (боря == null) {
-            игрок.sendMessage((Text)Text.literal((String)net.donila.friend.talk.Язык.т("Бори рядом нет")), true);
+        WheelShow show = prepare(игрок, просьба);
+        if (show == null) {
+            игрок.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Бори рядом нет")), true);
             return;
         }
+        ServerPlayNetworking.send(игрок, show);
+    }
+
+    /** Exercise the real session and selection path without sending a UI packet in a debug scenario. */
+    public static boolean selectForScenario(ServerPlayerEntity player, String action) {
+        WheelShow show = prepare(player, new WheelAsk(WheelAsk.НИКУДА));
+        return show != null && выбрал(player, new WheelPick(action, show.кровать(), show.session()));
+    }
+
+    private static WheelShow prepare(ServerPlayerEntity игрок, WheelAsk просьба) {
+        BoryaEntity боря = Wheel.ближний(игрок);
+        WheelSession.forget(игрок);
+        if (боря == null) return null;
         BlockPos кровать = Wheel.кровать(игрок, просьба.смотрю());
         BlockPos цель = кровать != null || просьба.смотрю() == WheelAsk.НИКУДА ? null : BlockPos.fromLong(просьба.смотрю());
         if (цель != null && !validTarget(игрок, цель)) {
@@ -488,7 +500,7 @@ public final class Wheel {
         long поле = кровать != null ? кровать.asLong() : (цель != null ? цель.asLong() : Long.MIN_VALUE);
         List<WheelShow.Ответ> answers = Wheel.ответы(игрок, боря, кровать, цель);
         UUID token = WheelSession.open(игрок, боря, поле, answers);
-        ServerPlayNetworking.send(игрок, new WheelShow(боря.getName().getString(), answers, поле, token));
+        return new WheelShow(боря.getName().getString(), answers, поле, token);
     }
 
     private static boolean validTarget(ServerPlayerEntity player, BlockPos target) {

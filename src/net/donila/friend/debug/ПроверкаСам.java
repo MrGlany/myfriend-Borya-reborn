@@ -27,7 +27,6 @@ import net.donila.friend.task.ЗлойВШахте;
 import net.donila.friend.task.СамВШахту;
 import net.donila.friend.task.СвояШахта;
 import net.donila.friend.wheel.Wheel;
-import net.donila.friend.wheel.WheelPick;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.block.BedBlock;
 import net.minecraft.block.BlockState;
@@ -796,7 +795,7 @@ public final class ПроверкаСам {
             б.requestTeleport((double)боряГде.getX() + 0.5, боряГде.getY(), (double)боряГде.getZ() + 0.5);
             б.кровать().назначить((BoryaEntity)б, изголовье);
             if (попросить) {
-                Проверка.через(40, кто -> Wheel.выбрал(с.ты, new WheelPick("в_шахту", Long.MIN_VALUE)));
+                Проверка.через(40, кто -> Wheel.selectForScenario(с.ты, "в_шахту"));
             }
         });
     }
