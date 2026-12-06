@@ -279,4 +279,56 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(who.усталость().отнялГолод() == 0.75, "valid old hunger debt lost");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "garden")
+    public void gardenPlantsBeetrootOnlyOnSuccessfulPlacement(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        BlockPos farmland = context.getAbsolutePos(new BlockPos(2, 0, 2));
+        world.setBlockState(farmland, Blocks.FARMLAND.getDefaultState());
+        world.setBlockState(farmland.up().east(), Blocks.GLOWSTONE.getDefaultState());
+        who.bag().setStack(0, new ItemStack(Items.BEETROOT_SEEDS, 2));
+        world.setBlockState(farmland.up(), Blocks.STONE.getDefaultState());
+        context.assertFalse(Земледелие.посадить(world, who, farmland, 0, true), "plant overwrote occupied space");
+        context.assertTrue(who.bag().getStack(0).getCount() == 2, "failed planting consumed seeds");
+        // Recreate farmland after the obstructing block may have trampled it.
+        world.setBlockState(farmland.up(), Blocks.AIR.getDefaultState());
+        world.setBlockState(farmland, Blocks.FARMLAND.getDefaultState());
+        context.assertTrue(Земледелие.посадить(world, who, farmland, 0, true), "beetroot planting failed");
+        context.assertTrue(world.getBlockState(farmland.up()).isOf(Blocks.BEETROOTS), "wrong crop planted");
+        context.assertTrue(who.bag().getStack(0).getCount() == 1, "planting did not consume exactly one seed");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "herd")
+    public void herdRequiresTwoCompatibleFoodItemsAndAdultAnimals(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        var cow = net.minecraft.entity.EntityType.COW.create(world);
+        var other = net.minecraft.entity.EntityType.COW.create(world);
+        var chicken = net.minecraft.entity.EntityType.CHICKEN.create(world);
+        context.assertTrue(cow != null && other != null && chicken != null, "animal creation failed");
+        cow.setBreedingAge(0);
+        other.setBreedingAge(0);
+        chicken.setBreedingAge(0);
+        java.util.List<net.minecraft.entity.passive.AnimalEntity> animals = java.util.List.of(cow, chicken, other);
+        who.bag().setStack(0, new ItemStack(Items.WHEAT_SEEDS, 3));
+        context.assertTrue(AnimalPairFeeding.find(who, animals) == null, "chicken food selected for cows");
+        who.bag().setStack(1, new ItemStack(Items.WHEAT, 1));
+        context.assertTrue(AnimalPairFeeding.find(who, animals) == null, "one wheat fed two cows");
+        who.bag().setStack(2, new ItemStack(Items.WHEAT, 1));
+        other.setBreedingAge(-100);
+        context.assertTrue(AnimalPairFeeding.find(who, animals) == null, "baby selected for breeding");
+        other.setBreedingAge(0);
+        var pair = AnimalPairFeeding.find(who, animals);
+        context.assertTrue(pair != null && AnimalPairFeeding.feed(who, pair, null), "adult pair not fed");
+        context.assertTrue(cow.isInLove() && other.isInLove() && cow.canBreedWith(other),
+                "fed cows did not become a valid vanilla breeding pair");
+        context.assertFalse(chicken.isInLove(), "unrelated chicken fed");
+        context.assertTrue(who.bag().getStack(1).isEmpty() && who.bag().getStack(2).isEmpty()
+                && who.bag().getStack(0).getCount() == 3, "incorrect food accounting");
+        context.assertTrue(AnimalPairFeeding.find(who, animals) == null, "already fed pair selected again");
+        context.complete();
+    }
 }

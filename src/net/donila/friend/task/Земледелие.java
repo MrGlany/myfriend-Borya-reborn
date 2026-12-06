@@ -12,7 +12,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.CropBlock;
 import net.minecraft.block.FarmlandBlock;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.Registries;
@@ -27,6 +26,7 @@ public final class Земледелие implements Task {
     private long следующая;
     private int начал;
     private int сделано;
+    private boolean исчерпал;
 
     @Override
     public String name() {
@@ -47,7 +47,7 @@ public final class Земледелие implements Task {
         if (world.getTime() < this.следующая) {
             return false;
         }
-        PlayerEntity ты = world.getClosestPlayer((Entity)who, this.дальность());
+        PlayerEntity ты = who.свойРядом(дальность());
         ServerWorld мир = (ServerWorld)world;
         BlockPos центр;
         if (ты != null && !ты.isSpectator()) {
@@ -63,7 +63,9 @@ public final class Земледелие implements Task {
         if (this.найти(мир, центр, true) != null) {
             return true;
         }
-        return this.семена(who) >= 0 && this.найти(мир, центр, false) != null;
+        if (this.семена(who) >= 0 && this.найти(мир, центр, false) != null) return true;
+        this.следующая = мир.getTime() + 20L;
+        return false;
     }
 
     private static int уровень() {
@@ -78,45 +80,38 @@ public final class Земледелие implements Task {
     public void begin(BoryaEntity who) {
         this.начал = who.age;
         this.сделано = 0;
+        this.исчерпал = false;
     }
 
     @Override
     public void tick(BoryaEntity who) {
-        ServerWorld мир = (ServerWorld)who.getWorld();
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, this.дальность());
+        if (!(who.getWorld() instanceof ServerWorld мир) || мир.getTime() < this.следующая) return;
+        PlayerEntity ты = who.свойРядом(дальность());
+        if ((ты == null || ты.isSpectator()) && !(who.дружит() && who.уДома())) {
+            this.исчерпал = true;
+            return;
+        }
         BlockPos центр = ты != null && !ты.isSpectator() ? ты.getBlockPos() : who.getBlockPos();
         BlockPos цель = this.найти(мир, центр, true);
-        if (цель == null) {
+        int слот = this.семена(who);
+        if (цель == null && слот >= 0) {
             цель = this.найти(мир, центр, false);
         }
         if (цель == null) {
+            this.исчерпал = true;
+            this.следующая = мир.getTime() + 20L;
             return;
         }
         BlockState state = мир.getBlockState(цель);
         boolean убрал = false;
         if (state.getBlock() instanceof CropBlock && ((CropBlock)state.getBlock()).isMature(state)) {
-            мир.breakBlock(цель, true, who, 0);
-            убрал = true;
-        } else {
-            BlockPos над = цель.up();
-            if (мир.getBlockState(над).isAir()) {
-                int слот = this.семена(who);
-                if (слот >= 0) {
-                    ItemStack семена = who.bag().getStack(слот);
-                    Block культура = this.культура(семена);
-                    if (культура != null) {
-                        мир.setBlockState(над, культура.getDefaultState().with(CropBlock.AGE, 0), 3);
-                        // Прокачка «Садовничество»: с 4-й ступени Боря иногда
-                        // сажает семечко, не расходуя его (удача Бори).
-                        int ур = уровень();
-                        boolean неТратит = BranchPerks.есть("garden", "netherite_hoe") && мир.random.nextFloat() < 0.25f;
-                        if (!неТратит && (ур < 4 || мир.random.nextFloat() >= 0.15f * (ур - 3))) {
-                            who.bag().removeStack(слот, 1);
-                        }
-                        убрал = true;
-                    }
-                }
-            }
+            убрал = мир.breakBlock(цель, true, who, 0);
+        } else if (слот >= 0) {
+            // The perk can waive the cost, never the successful placement check.
+            int ур = уровень();
+            boolean неТратит = BranchPerks.есть("garden", "netherite_hoe") && мир.random.nextFloat() < 0.25f;
+            boolean расход = !неТратит && (ур < 4 || мир.random.nextFloat() >= 0.15f * (ур - 3));
+            убрал = посадить(мир, who, цель, слот, расход);
         }
         if (убрал) {
             ++this.сделано;
@@ -142,7 +137,8 @@ public final class Земледелие implements Task {
             for (int dz = -р; dz <= р; ++dz) {
                 for (int dy = -3; dy <= 1; ++dy) {
                     к.set(ноги.getX() + dx, ноги.getY() + dy, ноги.getZ() + dz);
-                    BlockState state = мир.getBlockState((BlockPos)к);
+                    if (!мир.isChunkLoaded(к.getX() >> 4, к.getZ() >> 4)) continue;
+                    BlockState state = мир.getBlockState(к);
                     if (!(state.getBlock() instanceof FarmlandBlock)) {
                         continue;
                     }
@@ -169,11 +165,29 @@ public final class Земледелие implements Task {
         return -1;
     }
 
-    private Block культура(ItemStack stack) {
+    static boolean посадить(ServerWorld мир, BoryaEntity who, BlockPos грядка, int слот, boolean расход) {
+        if (слот < 0 || слот >= who.bag().size()
+                || !мир.isChunkLoaded(грядка.getX() >> 4, грядка.getZ() >> 4)
+                || !(мир.getBlockState(грядка).getBlock() instanceof FarmlandBlock)) return false;
+        BlockPos над = грядка.up();
+        if (!мир.getBlockState(над).isAir()) return false;
+        Block культура = культура(who.bag().getStack(слот));
+        if (культура == null) return false;
+        // Beetroot, stems and pitcher crops do not share one universal AGE property.
+        BlockState росток = культура.getDefaultState();
+        if (!росток.canPlaceAt(мир, над) || !мир.setBlockState(над, росток, 3)
+                || !мир.getBlockState(над).isOf(культура)) return false;
+        if (расход) who.bag().removeStack(слот, 1);
+        return true;
+    }
+
+    private static Block культура(ItemStack stack) {
         if (stack.isEmpty()) {
             return null;
         }
-        String путь = Registries.ITEM.getId(stack.getItem()).getPath();
+        Identifier id = Registries.ITEM.getId(stack.getItem());
+        if (!"minecraft".equals(id.getNamespace())) return null;
+        String путь = id.getPath();
         String имя = switch (путь) {
             case "wheat_seeds" -> "wheat";
             case "carrot" -> "carrots";
@@ -196,6 +210,6 @@ public final class Земледелие implements Task {
     public boolean done(BoryaEntity who) {
         // Раньше хватало одного действия: Боря собрал одну грядку и бросил.
         // Чем выше садовничество, тем больше грядок за один заход.
-        return this.сделано >= 3 + уровень() || who.age - this.начал > 1200;
+        return this.исчерпал || this.сделано >= 3 + уровень() || who.age - this.начал > 1200;
     }
 }

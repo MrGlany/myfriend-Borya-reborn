@@ -10,10 +10,8 @@ import net.donila.friend.skills.SkillTiers;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.task.Task;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
@@ -24,6 +22,7 @@ public final class Животноводство implements Task {
     private long следующая;
     private int начал;
     private int сделано;
+    private boolean исчерпал;
 
     @Override
     public String name() {
@@ -44,12 +43,14 @@ public final class Животноводство implements Task {
         if (world.getTime() < this.следующая) {
             return false;
         }
-        PlayerEntity ты = world.getClosestPlayer((Entity)who, this.дальность());
+        PlayerEntity ты = who.свойРядом(дальность());
         if (ты == null || ты.isSpectator()) {
             return false;
         }
         List<AnimalEntity> звери = this.рядом((ServerWorld)world, ты);
-        return this.пара(звери) != null && this.еда(who, звери) >= 0;
+        if (AnimalPairFeeding.find(who, звери) != null) return true;
+        this.следующая = world.getTime() + 40L;
+        return false;
     }
 
     private static int уровень() {
@@ -64,6 +65,7 @@ public final class Животноводство implements Task {
     public void begin(BoryaEntity who) {
         this.начал = who.age;
         this.сделано = 0;
+        this.исчерпал = false;
     }
 
     @Override
@@ -72,8 +74,10 @@ public final class Животноводство implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)who.getWorld();
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, this.дальность());
+        if (мир.getTime() < this.следующая) return;
+        PlayerEntity ты = who.свойРядом(дальность());
         if (ты == null || ты.isSpectator()) {
+            this.исчерпал = true;
             return;
         }
         List<AnimalEntity> звери = this.рядом(мир, ты);
@@ -85,25 +89,21 @@ public final class Животноводство implements Task {
         }
         boolean накормил = false;
         for (int i = 0; i < пар; ++i) {
-            AnimalEntity[] пара = this.пара(звери);
-            int слот = this.еда(who, звери);
-            if (пара == null || слот < 0) {
+            AnimalPairFeeding.Pair пара = AnimalPairFeeding.find(who, звери);
+            if (!AnimalPairFeeding.feed(who, пара, ты)) {
+                this.исчерпал = true;
                 break;
             }
-            who.bag().removeStack(слот, 1);
-            пара[0].lovePlayer(ты);
-            пара[1].lovePlayer(ты);
-            звери.remove(пара[0]);
-            звери.remove(пара[1]);
+            звери.remove(пара.first());
+            звери.remove(пара.second());
             ++this.сделано;
+            if (this.сделано % 2 == 0) BranchPoints.заработать(who, "herd", 1);
             накормил = true;
-            McFriend.LOGGER.info("Боря: звери — подкормил пару {} в {}", пара[0].getType().getUntranslatedName(), ты.getBlockPos().toShortString());
+            McFriend.LOGGER.info("Боря: звери — подкормил пару {} в {}", пара.first().getType().getUntranslatedName(), ты.getBlockPos().toShortString());
         }
         if (!накормил) {
+            this.следующая = мир.getTime() + 40L;
             return;
-        }
-        if (this.сделано % 2 == 0) {
-            BranchPoints.заработать(who, "herd", 1);
         }
         Remark.сказать(who, Lines.ЖИВОТНОВОДСТВО, this);
         long пауза = Math.max(50L, 200L - (long)уровень() * 30L);
@@ -116,35 +116,7 @@ public final class Животноводство implements Task {
     }
 
     private List<AnimalEntity> рядом(ServerWorld мир, PlayerEntity ты) {
-        return new ArrayList<AnimalEntity>(мир.getEntitiesByClass(AnimalEntity.class, new Box(ты.getBlockPos()).expand(this.дальность()), з -> з.isAlive() && !з.isInLove()));
-    }
-
-    private AnimalEntity[] пара(List<AnimalEntity> звери) {
-        for (int i = 0; i < звери.size(); ++i) {
-            for (int j = i + 1; j < звери.size(); ++j) {
-                AnimalEntity а = звери.get(i);
-                AnimalEntity б = звери.get(j);
-                if (а.getType() == б.getType() && а.canBreedWith(б)) {
-                    return new AnimalEntity[]{а, б};
-                }
-            }
-        }
-        return null;
-    }
-
-    private int еда(BoryaEntity who, List<AnimalEntity> звери) {
-        for (int i = 0; i < who.bag().size(); ++i) {
-            ItemStack еда = who.bag().getStack(i);
-            if (еда.isEmpty()) {
-                continue;
-            }
-            for (AnimalEntity з : звери) {
-                if (з.isBreedingItem(еда)) {
-                    return i;
-                }
-            }
-        }
-        return -1;
+        return new ArrayList<AnimalEntity>(мир.getEntitiesByClass(AnimalEntity.class, new Box(ты.getBlockPos()).expand(дальность()), AnimalPairFeeding::eligible));
     }
 
     @Override
@@ -153,6 +125,6 @@ public final class Животноводство implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.сделано >= 1 + уровень() / 2 || who.age - this.начал > 400;
+        return this.исчерпал || this.сделано >= 1 + уровень() / 2 || who.age - this.начал > 400;
     }
 }
