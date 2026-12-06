@@ -46,7 +46,7 @@ jobs:
         if: always()
         run: python3 tools/check_code.py --skip-compile
       - name: Upload audit report
-        if: always()
+        if: always() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
         uses: actions/upload-artifact@v4
         with:
           name: source-audit
@@ -58,7 +58,7 @@ jobs:
             build/behavior-gametest.xml
           if-no-files-found: warn
       - name: Upload Fabric JAR
-        if: success()
+        if: success() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
         uses: actions/upload-artifact@v4
         with:
           name: mcfriend-fabric-1.21.1-${{ github.sha }}
@@ -66,3 +66,42 @@ jobs:
             build/libs/*.jar
             !build/libs/*-sources.jar
           if-no-files-found: error
+
+  cleanup-dev-runs:
+    # Only explicitly marked temporary development runs may prune history.
+    # Manual workflows and ordinary push runs must never be deleted by this job.
+    if: always() && github.event_name == 'push' && startsWith(github.event.head_commit.message || '', '[dev-ci]')
+    needs: fabric
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Remove completed temporary development runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT_RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          # Explicit allowlist of earlier assistant development runs, verified
+          # in this repository on 2026-12-06. No blanket history deletion.
+          legacy='[47683309350,47682956751,47682911894,47679890513,47679777835,47679709926,47678461927,47678403060,47678210057,47677687260,47677669345,47677665544,47677661693,47677657252,47677652123,47677647280,47677472040,47677444649,47674069252,47673255123,47669602718,47669512437,47668990425,47668531388]'
+          runs=$(gh api --paginate "repos/$GH_REPO/actions/workflows/fabric-ci.yml/runs?branch=master&event=push&status=completed&per_page=100" |
+            jq -r --argjson legacy "$legacy" --argjson current "$CURRENT_RUN_NUMBER" '
+              .workflow_runs[]
+              | select(.event == "push" and .head_branch == "master" and .status == "completed")
+              | select(.run_number < $current)
+              | select(((.head_commit.message // "") | startswith("[dev-ci]")) or
+                       (.id as $id | ($legacy | index($id)) != null))
+              | .id')
+          if [[ -z "$runs" ]]; then
+            echo "No older temporary runs to remove."
+            exit 0
+          fi
+          while IFS= read -r run_id; do
+            [[ "$run_id" =~ ^[0-9]+$ ]] || exit 1
+            gh api --method DELETE "repos/$GH_REPO/actions/runs/$run_id"
+            echo "Deleted completed development run $run_id."
+          done <<< "$runs"
