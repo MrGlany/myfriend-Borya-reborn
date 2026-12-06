@@ -34,7 +34,7 @@ public final class Оффлайн implements Task {
     private static boolean игрокРядом(BoryaEntity who) {
         World world = who.getWorld();
         for (PlayerEntity p : world.getPlayers()) {
-            if (!p.isSpectator() && p.isAlive() && p.squaredDistanceTo(who) <= 4096.0) {
+            if (who.мой(p) && !p.isSpectator() && p.isAlive() && p.squaredDistanceTo(who) <= 4096.0) {
                 return true;
             }
         }

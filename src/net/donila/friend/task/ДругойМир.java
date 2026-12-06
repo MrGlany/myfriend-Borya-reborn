@@ -98,7 +98,8 @@ public final class ДругойМир {
     private boolean mayTransition(BoryaEntity who) {
         return !who.ordered() && !who.fleeing() && !who.выбирается()
                 && who.isAlive() && !who.погиб() && !who.isSleeping() && !who.вОбмороке()
-                && (FollowMovement.followTask(who) || who.tasks().current() instanceof ДомойПешком);
+                && (FollowMovement.followTask(who) || who.tasks().current() instanceof ДомойПешком
+                    || who.tasks().current() instanceof Оффлайн);
     }
 
     private void applyPending(ServerWorld world, BoryaEntity who) {

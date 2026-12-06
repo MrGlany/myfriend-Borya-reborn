@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.food.Food;
@@ -55,7 +54,11 @@ implements Task {
     static final int ПОТОМ_РАЗ_ИЗ = 3;
     static final int СТОЛБ_ДО = 6;
     static final long НЕ_ДОСТАТЬ_ТИКОВ = 1200L;
-    private static final Map<BlockPos, Long> НЕ_ДОСТАТЬ = new HashMap<BlockPos, Long>();
+    private final Map<BlockPos, Long> недоступные = new HashMap<>();
+    private World rememberedWorld;
+    private java.util.UUID rememberedOwner;
+    private int nearbyAt = Integer.MIN_VALUE;
+    private boolean nearby;
     private Шаг шаг = Шаг.ИДЁТ;
     private BlockPos лоза;
     private PlayerEntity ты;
@@ -86,7 +89,6 @@ implements Task {
     private int пауза;
     private int жевал;
     private int жевать;
-    private static final Map<BoryaEntity, long[]> РЯДОМ = new WeakHashMap<BoryaEntity, long[]>();
     private int искалВ = -1073741824;
     private boolean нашёл;
 
@@ -131,17 +133,17 @@ implements Task {
         if (!Ягоды.голоден(who) || !Теснота.подЗемлёй((World)мир, who.getBlockPos())) {
             return false;
         }
-        long[] было = РЯДОМ.get(who);
-        if (было != null && (long)who.age - было[0] < 10L && (long)who.age >= было[0]) {
-            return было[1] != 0L;
-        }
-        boolean есть = Ягоды.лоза(мир, who) != null;
-        РЯДОМ.put(who, new long[]{who.age, есть ? 1L : 0L});
-        return есть;
+        Ягоды task = who.tasks().find(Ягоды.class);
+        task.checkContext(who);
+        if ((long)who.age - task.nearbyAt < 10L && who.age >= task.nearbyAt) return task.nearby;
+        task.nearby = Ягоды.лоза(мир, who) != null;
+        task.nearbyAt = who.age;
+        return task.nearby;
     }
 
     @Override
     public boolean claims(BoryaEntity who) {
+        checkContext(who);
         boolean попробовать;
         ServerWorld мир;
         if (who.tasks().current() == this) {
@@ -166,9 +168,22 @@ implements Task {
         return this.нашёл;
     }
 
+    private void checkContext(BoryaEntity who) {
+        if (rememberedWorld != who.getWorld() || !java.util.Objects.equals(rememberedOwner, who.хозяин())) {
+            rememberedWorld = who.getWorld();
+            rememberedOwner = who.хозяин();
+            недоступные.clear();
+            nearbyAt = Integer.MIN_VALUE;
+            искалВ = -1073741824;
+            нашёл = false;
+        }
+    }
+
     static BlockPos лоза(ServerWorld мир, BoryaEntity who) {
+        Ягоды task = who.tasks().find(Ягоды.class);
+        task.checkContext(who);
         long сейчас = мир.getTime();
-        НЕ_ДОСТАТЬ.values().removeIf(до -> до <= сейчас);
+        task.недоступные.values().removeIf(до -> до <= сейчас || до > сейчас + НЕ_ДОСТАТЬ_ТИКОВ);
         BlockPos я = who.getBlockPos();
         Vec3d глаза = who.getEyePos();
         BlockPos лучшая = null;
@@ -177,7 +192,7 @@ implements Task {
             Vec3d ягода;
             double даль;
             BlockState что = мир.getBlockState(к);
-            if (!(что.getBlock() instanceof CaveVines) || !CaveVines.hasBerries((BlockState)что) || НЕ_ДОСТАТЬ.containsKey(к) || (даль = (ягода = Vec3d.ofCenter((Vec3i)к)).squaredDistanceTo(глаза)) >= ближе || мир.raycast(new RaycastContext(глаза, ягода, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, (Entity)who)).getType() != HitResult.Type.MISS) continue;
+            if (!(что.getBlock() instanceof CaveVines) || !CaveVines.hasBerries((BlockState)что) || task.недоступные.containsKey(к) || (даль = (ягода = Vec3d.ofCenter((Vec3i)к)).squaredDistanceTo(глаза)) >= ближе || мир.raycast(new RaycastContext(глаза, ягода, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, (Entity)who)).getType() != HitResult.Type.MISS) continue;
             ближе = даль;
             лучшая = к.toImmutable();
         }
@@ -392,7 +407,8 @@ implements Task {
     }
 
     private void недостать(BoryaEntity who, ServerWorld мир, String почему) {
-        НЕ_ДОСТАТЬ.put(this.лоза, мир.getTime() + 1200L);
+        checkContext(who);
+        недоступные.put(this.лоза.toImmutable(), мир.getTime() + НЕ_ДОСТАТЬ_ТИКОВ);
         McFriend.LOGGER.info("Боря: до ягод в {} не достать — {}", this.лоза.toShortString(), почему);
         if (this.столб != null && !this.столб.блоки.isEmpty()) {
             this.шаг = Шаг.РАЗБИРАЕТ;

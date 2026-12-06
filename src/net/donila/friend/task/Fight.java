@@ -12,8 +12,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import net.donila.friend.McFriend;
+import net.donila.friend.skills.WorldSkills;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.donila.friend.debug.ActionLog;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.meter.Tiredness;
@@ -114,15 +118,13 @@ implements Task {
     static final int ФРАЗА_ЧЕРЕЗ = 10;
     static final int ПЕРЕКЛЮЧЕНИЕ = 100;
     static final int ПЕРЕКЛЮЧЕНИЕ_ЗА_СПИНОЙ = 20;
-    private static final Map<UUID, BoryaEntity> БОРЯ_БИЛ;
-    private static final Map<UUID, Float> ТВОЙ_УРОН;
+    private static final Map<ServerWorld, CombatMemory> COMBAT = new HashMap<>();
     private final Map<UUID, Float> мойУрон = new HashMap<UUID, Float>();
     private final Set<UUID> битые = new HashSet<UUID>();
     private final Set<String> группыБитых = new HashSet<String>();
     private UUID отскокСказанПро;
     private UUID щитСказанПро;
     private boolean криперРванул;
-    private static final Map<UUID, Long> КРИПЕР_ДРАКИ;
     private final Map<UUID, PersistentProjectileEntity> летятВБорю = new HashMap<UUID, PersistentProjectileEntity>();
     public static final int ИЗРЕДКА = 3;
     private MobEntity цель;
@@ -188,31 +190,69 @@ implements Task {
     }
 
     public static boolean ждалВзрыва(Entity кто, long когда) {
-        Long был = кто == null ? null : КРИПЕР_ДРАКИ.get(кто.getUuid());
-        return был != null && когда - был <= 100L;
+        return кто != null && кто.getWorld() instanceof ServerWorld world
+                && memory(world).expectedExplosion(кто.getUuid(), когда);
     }
 
     boolean доСмерти() {
         return this.доСмерти;
     }
 
+    private static CombatMemory memory(ServerWorld world) {
+        return COMBAT.computeIfAbsent(world, ignored -> new CombatMemory());
+    }
+
+    private static boolean fighting(BoryaEntity who, Entity source) {
+        return who.tasks().current() instanceof Fight || source instanceof PersistentProjectileEntity;
+    }
+
+    private static void record(MobEntity mob, net.minecraft.entity.damage.DamageSource source, float amount) {
+        if (!(mob.getWorld() instanceof ServerWorld world) || !Float.isFinite(amount) || amount <= 0) return;
+        CombatMemory memory = memory(world);
+        if (source.getAttacker() instanceof PlayerEntity player) {
+            memory.playerHit(mob.getUuid(), player.getUuid(), amount, world.getTime());
+        } else if (source.getAttacker() instanceof BoryaEntity who && who != mob && fighting(who, source.getSource())) {
+            memory.companionHit(mob.getUuid(), who.getUuid(), who.хозяин(), world.getTime());
+        }
+    }
+
+    private static float ownerDamage(BoryaEntity who, MobEntity mob) {
+        if (!(who.getWorld() instanceof ServerWorld world)) return 0;
+        PlayerEntity player = who.хозяин() == null ? who.свойРядом(32.0) : world.getPlayerByUuid(who.хозяин());
+        return player == null ? 0 : memory(world).damage(mob.getUuid(), player.getUuid(), world.getTime());
+    }
+
     public static void register() {
-        ServerLivingEntityEvents.AFTER_DAMAGE.register((кто, откуда, база, сколько, блок) -> {
-            if (кто instanceof MobEntity && откуда.getAttacker() instanceof PlayerEntity) {
-                if (ТВОЙ_УРОН.size() > 256) {
-                    ТВОЙ_УРОН.clear();
-                }
-                ТВОЙ_УРОН.merge(кто.getUuid(), Float.valueOf(сколько), Float::sum);
-            }
+        ServerWorldEvents.UNLOAD.register((server, world) -> COMBAT.remove(world));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> COMBAT.clear());
+        ServerTickEvents.END_WORLD_TICK.register(world -> {
+            CombatMemory memory = COMBAT.get(world);
+            if (memory != null && world.getTime() % 200 == 0) memory.expire(world.getTime());
         });
-        ServerLivingEntityEvents.AFTER_DEATH.register((кто, откуда) -> {
-            if (кто instanceof MobEntity) {
-                MobEntity м = (MobEntity)кто;
-                BoryaEntity боря = БОРЯ_БИЛ.remove(м.getUuid());
-                ТВОЙ_УРОН.remove(м.getUuid());
-                if (боря != null && боря.isAlive()) {
-                    Fight.опыт(боря, м);
-                }
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, world) -> {
+            CombatMemory memory = COMBAT.get(world);
+            // Death keeps short-lived damage attribution for the concluding dialogue.
+            if (memory != null && entity instanceof MobEntity
+                    && entity.getRemovalReason() != Entity.RemovalReason.KILLED) memory.forget(entity.getUuid());
+        });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, amount, blocked) -> {
+            if (entity instanceof MobEntity mob && !blocked) record(mob, source, amount);
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (!(entity instanceof MobEntity mob) || !(mob.getWorld() instanceof ServerWorld world)) return;
+            // AFTER_DAMAGE is not guaranteed for lethal blows. Capture the fatal attacker.
+            if (source.getAttacker() instanceof BoryaEntity || source.getAttacker() instanceof PlayerEntity) {
+                record(mob, source, 1f);
+            }
+            CombatMemory.Credit credit = memory(world).death(mob.getUuid(), world.getTime());
+            if (credit == null || !(world.getEntity(credit.companion()) instanceof BoryaEntity who)
+                    || !who.isAlive() || who.isRemoved()
+                    || !java.util.Objects.equals(credit.owner(), who.хозяин())) return;
+            WorldSkills.под(credit.owner());
+            try {
+                Fight.опыт(who, mob);
+            } finally {
+                WorldSkills.назад();
             }
         });
     }
@@ -492,11 +532,8 @@ implements Task {
             if (!крипер2.isAlive() && крипер2.getHealth() > 0.0f && !this.криперРванул) {
                 this.рванул(who, крипер2, тик);
             } else if (крипер2.isAlive()) {
-                КРИПЕР_ДРАКИ.put(крипер2.getUuid(), тик);
+                if (who.getWorld() instanceof ServerWorld world) memory(world).creeper(крипер2.getUuid(), тик);
             }
-        }
-        if (тик % 200L == 0L) {
-            КРИПЕР_ДРАКИ.values().removeIf(когда -> тик - когда > 200L);
         }
         this.мимо(who);
         MobEntity м = this.кого(who);
@@ -1099,7 +1136,7 @@ implements Task {
             McFriend.LOGGER.info("Боря: стрелы кончились");
             Remark.сказать(who, Lines.БОЙ_СТРЕЛ_НЕТ, this);
         }
-        БОРЯ_БИЛ.put(м.getUuid(), who);
+
         this.побил(м);
         this.мойУрон.merge(м.getUuid(), Float.valueOf(3.0f), Float::sum);
         this.бил = true;
@@ -1251,7 +1288,7 @@ implements Task {
         } else if (вПрыжке) {
             урон = сила * 1.5f;
         }
-        БОРЯ_БИЛ.put(м.getUuid(), who);
+
         boolean крипер = м instanceof CreeperEntity;
         if (крипер) {
             this.отскокДо = сейчас + 30L;
@@ -1345,7 +1382,7 @@ implements Task {
             LivingEntity на = Threat.наКого(другой2);
             if (на != who && !(на instanceof PlayerEntity) || who.squaredDistanceTo((Entity)другой2) > 9.0) continue;
             float было = другой2.getHealth();
-            БОРЯ_БИЛ.put(другой2.getUuid(), who);
+
             LivingEntity livingEntity = Threat.наКого(другой2);
             PlayerEntity playerEntity = другойНа = livingEntity instanceof PlayerEntity ? (тот = (PlayerEntity)livingEntity) : null;
             if (!другой2.damage(who.getDamageSources().mobAttack((LivingEntity)who), сила / 2.0f)) continue;
@@ -1405,9 +1442,9 @@ implements Task {
     private void вражда(BoryaEntity who, MobEntity м, long сейчас) {
         LivingEntity должен;
         boolean заТобой;
-        PlayerEntity ты = who.getWorld().getClosestPlayer((Entity)who, 32.0);
+        PlayerEntity ты = who.свойРядом(32.0);
         float мой = this.мойУрон.getOrDefault(м.getUuid(), Float.valueOf(0.0f)).floatValue();
-        float твой = ты == null ? 0.0f : ТВОЙ_УРОН.getOrDefault(м.getUuid(), Float.valueOf(0.0f)).floatValue();
+        float твой = ты == null ? 0.0f : ownerDamage(who, м);
         boolean bl = заТобой = this.изЗаСпины && ты != null && ты.canTakeDamage();
         if (мой <= 0.0f && твой <= 0.0f && !заТобой) {
             this.наКого = Threat.наКого(м);
@@ -1441,7 +1478,7 @@ implements Task {
         boolean ещё = this.изЗаСпины && !Fight.злыхНет(who);
         double былоТруднее = this.труднее;
         if (this.бил && !this.криперРванул) {
-            boolean вместе = this.цель != null && ТВОЙ_УРОН.containsKey(this.цель.getUuid());
+            boolean вместе = this.цель != null && ownerDamage(who, this.цель) > 0;
             McFriend.LOGGER.info("Боря: драка кончилась, ударов {}, злых {}, здоровье {}{}", new Object[]{this.ударов, this.битые.size(), String.format(Locale.ROOT, "%.1f", Float.valueOf(who.getHealth())), вместе ? ", вместе с тобой" : ""});
             HashSet<String> метки = new HashSet<String>();
             метки.add(Уверенность.тон(this.труднее));
@@ -1478,7 +1515,7 @@ implements Task {
         this.бежитЗаСпинуС = сейчас;
         HashSet<String> метки = new HashSet<String>(Enemies.про(м));
         метки.add(отУдара || who.getHealth() < who.getMaxHealth() * 0.6f ? "ранен" : "ещё");
-        boolean помогал = this.бил && ТВОЙ_УРОН.containsKey(м.getUuid());
+        boolean помогал = this.бил && ownerDamage(who, м) > 0;
         McFriend.LOGGER.info("Боря: бросаю драку — сумма {} из {}, здоровье {}", new Object[]{String.format(Locale.ROOT, "%.1f", Уверенность.сумма(who, м)), String.format(Locale.ROOT, "%.1f", Уверенность.запас(who)), String.format(Locale.ROOT, "%.1f", Float.valueOf(who.getHealth()))});
         Remark.сказать(who, помогал ? Lines.БОЙ_ИЗВИНИ : Lines.БОЙ_БРОСАЮ, this, метки);
         double былоТруднее = Math.min(this.труднее, Уверенность.сильнее(who, м));
@@ -1524,11 +1561,6 @@ implements Task {
         }
     }
 
-    static {
-        БОРЯ_БИЛ = new ConcurrentHashMap<UUID, BoryaEntity>();
-        ТВОЙ_УРОН = new ConcurrentHashMap<UUID, Float>();
-        КРИПЕР_ДРАКИ = new ConcurrentHashMap<UUID, Long>();
-    }
 
     private static enum Бок {
         НЕЛЬЗЯ,
