@@ -814,9 +814,7 @@ implements Task {
         who.строить(!this.тыНаВоде);
         boolean bl2 = наХоду = this.walking && this.mine(who) && who.перецелиться(spot, столбом);
         if (!наХоду && !(столбом ? who.sendToExact(spot) : who.WalkTo(spot))) {
-            this.walking = false;
-            this.trip = -1;
-            this.aim = null;
+            this.pause(who);
             this.nextCheck = who.age + 10;
             return;
         }

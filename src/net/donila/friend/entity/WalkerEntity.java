@@ -141,6 +141,16 @@ extends PathAwareEntity {
     private BlockPos goal;
     private BlockPos выходНаверх;
     private boolean выходИщу;
+    private long navigationRevision;
+
+    public final long navigationRevision() { return navigationRevision; }
+    protected final boolean exactNavigationRequest() { return this.точно; }
+
+    private void invalidateSurfaceSearch() {
+        navigationRevision++;
+        this.выходИщу = false;
+        this.наверхПотом = false;
+    }
     private boolean наверхПоход;
     private boolean наверхЗаказ;
     private boolean выходаНет;
@@ -557,7 +567,6 @@ extends PathAwareEntity {
 
     public boolean sendTo(BlockPos destination, PlayerEntity owner) {
         if (!validDestination(destination)) return false;
-        retrySearchAt = -1;
         destination = destination.toImmutable();
         if (!this.getWorld().isClient && !this.точно) {
             destination = Terrain.footing((BlockView)this.getWorld(), destination, this.body().height());
@@ -565,6 +574,20 @@ extends PathAwareEntity {
         if (owner == null && !this.getWorld().isClient) {
             destination = this.cooler(destination);
         }
+        if (!validDestination(destination)) return false;
+        retrySearchAt = -1;
+        invalidateSurfaceSearch();
+        this.resumeGoal = null;
+        this.resumeOwner = null;
+        // A new order must not continue a previous route while looking for an exit.
+        if (this.thinking != null) { this.thinking.drop(); this.thinking = null; }
+        this.stopDigging();
+        this.leaping = false;
+        this.route = Route.NONE;
+        this.next = Route.NONE;
+        this.step = 0;
+        this.rejoinAt = -1;
+        this.ждуЗапасС = -1;
         this.goal = destination;
         this.выходНаверх = null;
         this.выходаНет = false;
@@ -654,6 +677,15 @@ extends PathAwareEntity {
         }
         BlockPos куда = точно ? destination : Terrain.footing((BlockView)this.getWorld(), destination, this.body().height());
         куда = this.cooler(куда);
+        if (!validDestination(куда)) return false;
+        this.заказЦель = destination.toImmutable();
+        boolean pendingExit = this.выходИщу;
+        invalidateSurfaceSearch();
+        if (pendingExit) {
+            this.goal = куда;
+            this.выходаНет = false;
+            return this.replan();
+        }
         BlockPos тут = this.getBlockPos();
         long dx = тут.getX() - куда.getX();
         long dz = тут.getZ() - куда.getZ();
@@ -712,6 +744,10 @@ extends PathAwareEntity {
     }
 
     public void stop() {
+        invalidateSurfaceSearch();
+        this.orderedBy = null;
+        this.resumeGoal = null;
+        this.resumeOwner = null;
         this.retrySearchAt = -1;
         this.заказЦель = null;
         this.goal = null;
@@ -737,6 +773,7 @@ extends PathAwareEntity {
 
     @Override
     public void remove(Entity.RemovalReason reason) {
+        invalidateSurfaceSearch();
         if (this.thinking != null) { this.thinking.drop(); this.thinking = null; }
         retrySearchAt = -1;
         super.remove(reason);
@@ -747,7 +784,7 @@ extends PathAwareEntity {
     }
 
     public boolean ищетДорогу() {
-        return this.thinking != null || this.retrySearchAt >= 0;
+        return this.thinking != null || this.retrySearchAt >= 0 || this.выходИщу || this.наверхПотом;
     }
 
     public BlockPos цельХода() {
@@ -1156,13 +1193,15 @@ extends PathAwareEntity {
         }
         this.выходИщу = true;
         BlockPos цель = this.goal;
+        long revision = navigationRevision;
         McFriend.LOGGER.info(this.ярлык() + "Ходок: под землёй, цель далеко — ищу выход наверх по карте мира");
-        Surface.farLater(server, from).thenAcceptAsync(дальний -> {
+        Surface.farLater(server, from).whenCompleteAsync((дальний, failure) -> {
+            if (!net.donila.friend.move.MovementOwnership.sameRevision(revision, navigationRevision)
+                    || this.isRemoved() || !this.isAlive() || this.getWorld() != server
+                    || this.goal == null || !this.goal.equals(цель)) return;
             this.выходИщу = false;
-            if (this.goal == null || !this.goal.equals(цель)) {
-                return;
-            }
-            if (дальний == null) {
+            if (failure != null) McFriend.LOGGER.warn("Surface search failed", failure);
+            if (failure != null || дальний == null) {
                 McFriend.LOGGER.info(this.ярлык() + "Ходок: выхода наверх нет и по карте — иду к цели как есть");
                 this.выходаНет = true;
             } else {
@@ -3633,7 +3672,7 @@ extends PathAwareEntity {
             }
             return false;
         }
-        if (this.goal != null && this.orderedBy != null) {
+        if (!this.fleeing && this.goal != null && this.orderedBy != null) {
             this.resumeGoal = this.goal;
             this.resumeOwner = this.orderedBy;
         }
@@ -3645,6 +3684,7 @@ extends PathAwareEntity {
         this.stopDigging();
         this.rejoinAt = -1;
         this.retrySearchAt = -1;
+        invalidateSurfaceSearch();
         this.fleeing = true;
         this.goal = escape.moves().get(escape.moves().size() - 1).to();
         this.route = escape;
@@ -3677,7 +3717,7 @@ extends PathAwareEntity {
         if (goal != null) {
             PlayerEntity who = owner == null ? null : this.getWorld().getPlayerByUuid(owner);
             McFriend.LOGGER.info(this.ярлык() + "Ходок: продолжаю путь к {}", goal.toShortString());
-            this.sendTo(goal, who);
+            if (owner == null || who != null) this.sendTo(goal, who);
         }
     }
 

@@ -55,7 +55,7 @@ public final class ДругойМир {
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((ты, откуда, куда) -> {
             for (ServerWorld мир : ты.server.getWorlds()) {
                 if (!ДругойМир.верхний((World)мир)) continue;
-                for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive())) {
+                for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && б.мой(ты))) {
                     боря.другойМир().тыПерешёл(боря, Мир.какой((World)откуда), Мир.какой((World)куда));
                 }
             }
@@ -84,7 +84,7 @@ public final class ДругойМир {
             }
             return;
         }
-        if (откуда != Мир.ВЕРХ) {
+        if (откуда != Мир.ВЕРХ || who.ordered() || who.fleeing() || who.выбирается()) {
             return;
         }
         boolean кнопка = who.switched("ходить за мной");
@@ -157,7 +157,7 @@ public final class ДругойМир {
         if (who.isSleeping() || who.вОбмороке()) {
             return;
         }
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, 10.0);
+        PlayerEntity ты = who.свойРядом(10.0);
         if (ты == null || ты.isSpectator() || !ты.isAlive() || !who.canSee((Entity)ты)) {
             return;
         }
@@ -169,6 +169,7 @@ public final class ДругойМир {
     }
 
     private void дорогаДомой(ServerWorld мир, BoryaEntity who) {
+        if (who.ordered() || who.fleeing() || who.выбирается() || !(who.tasks().current() instanceof ДомойПешком)) return;
         double dz;
         if (this.куда == null) {
             this.домойПешком = false;
@@ -185,7 +186,7 @@ public final class ДругойМир {
         if (!this.тыВернулся) {
             return;
         }
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, 10.0);
+        PlayerEntity ты = who.свойРядом(10.0);
         if (ты == null || ты.isSpectator() || !ты.isAlive() || !who.canSee((Entity)ты)) {
             return;
         }

@@ -75,6 +75,7 @@ public final class Tasks {
     private final List<Task> all;
     private Task current;
     private Task ending;
+    private Task executing;
     private Task вытесняет;
     private int broken;
 
@@ -112,12 +113,23 @@ public final class Tasks {
     }
 
     public Task ending() { return ending; }
+    public Task movementRequester() { return ending != null ? ending : executing; }
+
+    private void execute(Task task, Runnable action) {
+        Task previous = executing;
+        executing = task;
+        try { action.run(); }
+        finally { executing = previous; }
+    }
 
     private void finish(BoryaEntity who, Task task) {
         Task previous = ending;
         ending = task;
         try { task.end(who); }
-        finally { ending = previous; }
+        finally {
+            try { who.finishMovement(task); }
+            finally { ending = previous; }
+        }
     }
 
     public Task вытесняет() {
@@ -188,11 +200,12 @@ public final class Tasks {
             }
             this.current = task;
             McFriend.LOGGER.info("Боря: взялся за «{}»", task.name());
-            task.begin(who);
+            execute(task, () -> task.begin(who));
             break;
         }
         if (this.current != null) {
-            this.current.tick(who);
+            Task task = this.current;
+            execute(task, () -> task.tick(who));
         }
     }
 

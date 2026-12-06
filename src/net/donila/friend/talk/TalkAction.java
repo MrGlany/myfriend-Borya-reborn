@@ -170,7 +170,11 @@ implements Action {
     }
 
     private void aim(BoryaEntity who) {
-        who.WalkTo(this.fetching.getBlockPos());
+        if (!who.WalkTo(this.fetching.getBlockPos())) {
+            this.giveUp(who, "маршрут не принят");
+            this.nextLook = who.age + 20;
+            return;
+        }
         this.aimedAt = this.fetching.getPos();
         this.trip = who.trip();
         this.walked = 0;
@@ -206,7 +210,7 @@ implements Action {
     }
 
     private boolean mine(BoryaEntity who) {
-        return this.trip >= 0 && who.trip() == this.trip;
+        return this.trip >= 0 && who.trip() == this.trip && !who.ordered() && !who.fleeing() && !who.выбирается();
     }
 
     private boolean within(BoryaEntity who, ItemEntity what) {

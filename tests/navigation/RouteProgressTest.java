@@ -15,7 +15,9 @@ public final class RouteProgressTest {
         profiles();
         corridor();
         ownership();
-        System.out.println("Navigation: 10 scenarios passed");
+        requestsAndRetargets();
+        staleCompletion();
+        System.out.println("Navigation: 12 scenarios passed");
     }
 
     private static void stationaryOwnerAndCat() {
@@ -102,8 +104,28 @@ public final class RouteProgressTest {
         Object old = new Object(), next = new Object();
         check(MovementOwnership.mayChange(old, old, false, true), "own cleanup");
         check(!MovementOwnership.mayChange(old, next, false, true), "new task protected");
+        check(!MovementOwnership.mayChange(old, null, false, true), "external route protected");
         check(!MovementOwnership.mayChange(old, null, true, true), "explicit/emergency route protected");
         check(MovementOwnership.mayChange(null, next, true, true), "normal movement update");
+    }
+
+    private static void requestsAndRetargets() {
+        Object old = new Object(), next = new Object();
+        check(!MovementOwnership.mayRequest(null, old, old, false, false, true), "external caller must not steal active task route");
+        check(!MovementOwnership.mayRequest(old, null, old, false, true, true), "autonomous caller must not replace explicit order");
+        check(MovementOwnership.mayRequest(null, old, old, true, false, true), "explicit order may replace autonomous route");
+        check(MovementOwnership.mayRequest(old, old, old, false, false, true), "own request");
+        check(MovementOwnership.mayRequest(next, old, next, false, false, true), "active successor may replace a retired route with a new trip");
+        check(MovementOwnership.mayRequest(next, null, next, false, false, false), "new task after cleanup");
+        check(!MovementOwnership.mayRetarget(old, next, false), "retarget cannot steal another task route");
+        check(!MovementOwnership.mayRetarget(null, null, true), "retarget cannot replace an explicit order");
+        check(MovementOwnership.mayRetarget(old, old, false), "own retarget");
+    }
+
+    private static void staleCompletion() {
+        check(MovementOwnership.sameRevision(8L, 8L), "current completion");
+        check(!MovementOwnership.sameRevision(8L, 9L), "cancelled search cannot be applied");
+        check(!MovementOwnership.sameRevision(8L, 10L), "same destination on a newer request is still a new trip");
     }
 
     private static void check(boolean condition, String message) {

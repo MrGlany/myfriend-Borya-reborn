@@ -408,6 +408,7 @@ Speaks {
     private boolean ordered;
     private int trip;
     private Task movementTask;
+    private boolean movementExact;
     private boolean hurry;
     private boolean догоняет;
     private boolean удирает;
@@ -3035,11 +3036,14 @@ Speaks {
     @Override
     public boolean sendTo(BlockPos destination, PlayerEntity owner) {
         if (!validDestination(destination) || this.fleeing() || this.выбирается() || !this.mayChangeEndingRoute()) return false;
-        Task requester = owner == null && tasks != null ? (tasks.ending() != null ? tasks.ending() : tasks.current()) : null;
+        if (owner != null && (owner.getWorld() != this.getWorld() || !owner.isAlive() || owner.isSpectator())) return false;
+        Task requester = owner == null && tasks != null ? tasks.movementRequester() : null;
+        if (!net.donila.friend.move.MovementOwnership.mayRequest(requester, movementTask,
+                tasks == null ? null : tasks.current(), owner != null, this.ordered, this.цельХода() != null)) return false;
         // Задачи зовут WalkTo чуть ли не каждый тик. Если цель та же и дорога
         // уже считается (или есть), новый поиск начинать нельзя: он сбрасывает
         // предыдущий до ответа, и Боря «вечно строит маршрут», стоя на месте.
-        if (owner == null && movementTask == requester && !this.ordered && this.цельХода() != null && destination.equals(this.заказЦель)
+        if (owner == null && movementTask == requester && movementExact == exactNavigationRequest() && !this.ordered && this.цельХода() != null && destination.equals(this.заказЦель)
                 && (this.ищетДорогу() || this.planStep() < this.plan().size())) {
             return true;
         }
@@ -3054,6 +3058,7 @@ Speaks {
         this.заказЦель = destination.toImmutable();
         this.ordered = owner != null;
         this.movementTask = requester;
+        this.movementExact = exactNavigationRequest();
         this.digging = false;
         this.подСебя = false;
         this.подЗемлёйКопает = false;
@@ -3063,6 +3068,22 @@ Speaks {
         boolean accepted = super.sendTo(destination, owner);
         if (!accepted) this.stop();
         return accepted;
+    }
+
+    @Override
+    public boolean перецелиться(BlockPos destination, boolean exact) {
+        Task requester = tasks == null ? null : tasks.movementRequester();
+        if (!mayChangeEndingRoute() || !net.donila.friend.move.MovementOwnership.mayRetarget(
+                requester, movementTask, this.ordered || this.fleeing() || this.выбирается())) return false;
+        boolean accepted = super.перецелиться(destination, exact);
+        if (accepted) movementExact = exact;
+        return accepted;
+    }
+
+    /** Stop only the route still owned by the task whose cleanup just finished. */
+    public void finishMovement(Task task) {
+        if (task != null && movementTask == task
+                && !ordered && !fleeing() && !выбирается()) stop();
     }
 
     private boolean mayChangeEndingRoute() {
@@ -3075,6 +3096,7 @@ Speaks {
         if (!mayChangeEndingRoute()) return;
         super.stop();
         this.movementTask = null;
+        this.movementExact = false;
         this.ordered = false;
         this.digging = false;
         this.подСебя = false;

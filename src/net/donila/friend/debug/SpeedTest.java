@@ -187,7 +187,11 @@ public final class SpeedTest {
         this.last = this.subject().getPos();
         Leg leg = Leg.values()[this.legIndex];
         if (SpeedTest.isWalker(leg)) {
-            this.walker.WalkTo(this.finishPos);
+            if (!this.walker.WalkTo(this.finishPos, this.player)) {
+                SpeedTest.say(this.player, "Маршрут теста не принят");
+                this.finish();
+                return;
+            }
         } else {
             ServerPlayNetworking.send((ServerPlayerEntity)this.player, (CustomPayload)new HoldKeys(true, leg == Leg.PLAYER_SPRINT, false));
         }

@@ -184,6 +184,7 @@ public final class Teleport {
     }
 
     public static boolean поближе(BoryaEntity who, PlayerEntity ты) {
+        if (ты == null || !who.мой(ты) || who.ordered() || who.fleeing() || who.выбирается()) return false;
         ServerWorld мир;
         block7: {
             block6: {
@@ -349,6 +350,7 @@ public final class Teleport {
     }
 
     public static boolean домой(BoryaEntity who, HomeMemory.Дом дом) {
+        if (who.ordered() || who.fleeing() || who.выбирается()) return false;
         ServerWorld мир;
         block5: {
             block4: {
@@ -367,6 +369,7 @@ public final class Teleport {
     }
 
     public static boolean вМир(BoryaEntity who, BlockPos около, String почему) {
+        if (who.ordered() || who.fleeing() || who.выбирается()) return false;
         World world = who.getWorld();
         if (!(world instanceof ServerWorld)) {
             return false;

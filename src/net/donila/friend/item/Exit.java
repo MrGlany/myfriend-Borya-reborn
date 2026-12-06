@@ -46,15 +46,16 @@ extends Item {
         }
         Surface.Exit exit = Surface.near((ServerWorld)world, where);
         if (exit != null) {
-            Exit.go(walker, user, where, exit);
-            return TypedActionResult.success(held);
+            return Exit.go(walker, user, where, exit) ? TypedActionResult.success(held) : TypedActionResult.fail(held);
         }
         Exit.say(user, "Рядом выхода нет — ищу сушу по карте мира…");
-        Surface.farLater((ServerWorld)world, where).thenAcceptAsync(far -> {
-            if (!walker.isAlive() || user.isRemoved() || !user.hasPermissionLevel(2) || user.getWorld() != walker.getWorld()) {
+        long revision = walker.navigationRevision();
+        Surface.farLater((ServerWorld)world, where).whenCompleteAsync((far, failure) -> {
+            if (!walker.isAlive() || walker.isRemoved() || user.isRemoved() || !user.isAlive() || user.isSpectator() || !user.hasPermissionLevel(2)
+                    || user.getWorld() != world || walker.getWorld() != world || walker.navigationRevision() != revision) {
                 return;
             }
-            if (far == null) {
+            if (failure != null || far == null) {
                 Exit.say(user, "Выхода наверх не нашёл даже по карте мира — вокруг вода");
                 return;
             }
@@ -63,10 +64,14 @@ extends Item {
         return TypedActionResult.success(held);
     }
 
-    private static void go(WalkerEntity walker, PlayerEntity player, BlockPos where, Surface.Exit exit) {
+    private static boolean go(WalkerEntity walker, PlayerEntity player, BlockPos where, Surface.Exit exit) {
         BlockPos top = exit.feet();
-        walker.WalkTo(top, player);
+        if (!walker.WalkTo(top, player)) {
+            Exit.say(player, "Маршрут не принят: цель недоступна или Ходок занят");
+            return false;
+        }
         Exit.say(player, "Наверх, до " + top.toShortString() + " (" + (top.getY() - where.getY()) + " блоков вверх, " + exit.how() + ")");
+        return true;
     }
 
     private static void say(PlayerEntity player, String text) {

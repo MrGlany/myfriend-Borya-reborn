@@ -236,7 +236,7 @@ public final class Строит implements Task {
         who.стройки().убрать(проект);
         BranchPoints.заработать(who, BuildSkills.ВЕТКА, 1);
         Remark.сказать(who, Lines.СТРОЙ_ГОТОВО, null);
-        who.stop();
+        stopOwned(who);
         this.trip = -1;
         this.проверкаВ = -1L;
         this.починок = 0;
