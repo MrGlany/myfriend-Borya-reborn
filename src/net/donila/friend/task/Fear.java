@@ -79,7 +79,7 @@ implements Task {
             return false;
         }
         Task сейчас;
-        if (this.испугалсяКого != null && (!this.испугалсяКого.isAlive() || (double)this.испугалсяКого.distanceTo((Entity)who) > 6.0)) {
+        if (this.испугалсяКого != null && (!this.испугалсяКого.isAlive() || this.испугалсяКого.isRemoved() || this.испугалсяКого.getWorld() != who.getWorld() || (double)this.испугалсяКого.distanceTo((Entity)who) > 6.0)) {
             this.испугалсяКого = null;
         }
         if (!((сейчас = who.tasks().current()) == null || сейчас instanceof NothingToDo || сейчас instanceof Afar || сейчас instanceof Tell || сейчас instanceof Wood || сейчас instanceof HomeIdle)) {
@@ -105,7 +105,7 @@ implements Task {
             return;
         }
         Entity он = this.страшный;
-        if (он == null || !он.isAlive() || он.isRemoved() || (double)он.distanceTo((Entity)who) > 24.0 || Threat.угроза(он)) {
+        if (он == null || !он.isAlive() || он.isRemoved() || он.getWorld() != who.getWorld() || (double)он.distanceTo((Entity)who) > 24.0 || Threat.угроза(он)) {
             this.кончить(who);
             return;
         }

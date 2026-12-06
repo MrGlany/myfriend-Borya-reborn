@@ -596,4 +596,39 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(qa.deliver(ea, entry -> true) && qb.contains(eb), "first delivery affected second companion");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditWakeLifecycle")
+    public void savedTicketSurvivesLookupAndIsRemovedOnDiscard(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        UUID id = who.getUuid();
+        context.assertTrue(context.getWorld().spawnEntity(who), "spawn failed");
+        context.assertTrue(net.donila.friend.entity.OwnLoading.requestWake(context.getWorld().getServer(), id),
+                "loaded companion has no persisted location");
+        who.discard();
+        context.assertFalse(net.donila.friend.entity.OwnLoading.requestWake(context.getWorld().getServer(), id),
+                "destroyed companion still has a saved location");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPartialShelter")
+    public void cleanupIncludesConfirmedBlocksOutsideOldExitPlan(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        BlockPos first = context.getAbsolutePos(new BlockPos(1, 1, 2));
+        BlockPos extra = context.getAbsolutePos(new BlockPos(3, 1, 2));
+        BlockPos foreign = context.getAbsolutePos(new BlockPos(2, 1, 3));
+        context.getWorld().setBlockState(first, Blocks.DIRT.getDefaultState());
+        context.getWorld().setBlockState(extra, Blocks.DIRT.getDefaultState());
+        context.getWorld().setBlockState(foreign, Blocks.STONE.getDefaultState());
+        who.shelterMemory().record(context.getWorld(), first);
+        who.нораОткрыть(java.util.List.of(first, foreign));
+        who.shelterMemory().record(context.getWorld(), extra);
+        Burrow.cleanup(who, context.getWorld());
+        context.assertTrue(context.getWorld().getBlockState(first).isAir(), "planned temporary block left");
+        context.assertTrue(context.getWorld().getBlockState(extra).isAir(), "partial repair block left");
+        context.assertTrue(context.getWorld().getBlockState(foreign).isOf(Blocks.STONE), "unconfirmed block removed");
+        context.complete();
+    }
+
 }

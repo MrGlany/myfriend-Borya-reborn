@@ -98,6 +98,7 @@ extends PersistentState {
     }
 
     public static void register() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> ЗАГРУЖЕНЫ.clear());
         ServerPlayConnectionEvents.JOIN.register((связь, отправитель, сервер) -> {
             boolean былАнглийский = Язык.английский();
             Язык.установить(связь.getPlayer().getClientOptions().language());
@@ -137,7 +138,7 @@ extends PersistentState {
         }
         ItemStack яйцо = new ItemStack((ItemConvertible)net.donila.friend.item.ModItems.BORYA_EGG);
         if (!игрок.getInventory().contains(яйцо)) {
-            игрок.getInventory().insertStack(яйцо);
+            if (!игрок.getInventory().insertStack(яйцо)) return;
             игрок.sendMessage((net.minecraft.text.Text)net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т("Боря: яйцо снова у тебя — можешь позвать меня.")), false);
             McFriend.LOGGER.info("Боря: яйцо возвращено после смерти игроку {}", игрок.getName().getString());
         }
@@ -232,7 +233,7 @@ extends PersistentState {
         // Раньше проверка смотрела только загруженные сущности и спавнила второго.
         if (известный != null) {
             BoryaEntity боря = Появление.найти(сервер, известный);
-            if (боря != null) {
+            if (боря != null && (боря.хозяин() == null || игрок.getUuid().equals(боря.хозяин()))) {
                 боря.хозяин(игрок.getUuid());
                 Появление.назвать(боря, игрок);
                 if (боря.getWorld() == мир) {
@@ -242,8 +243,16 @@ extends PersistentState {
                 память.markDirty();
                 return;
             }
-            // Боря исчез (погиб/не загрузился). Не спавним сразу — ждём 5 минут,
-            // чтобы не плодить копии при каждом реконнекте.
+            // A recorded location is stronger evidence than a wall-clock timeout.
+            // A stale association must never steal a companion already owned by someone else.
+            if (боря == null) {
+                try {
+                    if (OwnLoading.requestWake(сервер, UUID.fromString(известный))) return;
+                } catch (IllegalArgumentException ignored) {
+                    // Invalid legacy UUID: use the existing recovery path below.
+                }
+            }
+            // Legacy associations without a saved ticket retain the old grace period.
             Long с = память.ждалБорю.get(ключ);
             if (с == null) {
                 память.ждалБорю.put(ключ, Long.valueOf(сервер.getOverworld().getTime()));
@@ -258,6 +267,15 @@ extends PersistentState {
             память.markDirty();
         }
 
+        // Старое сохранение без записи хозяина: ищем своего Борю во всех мирах.
+        BoryaEntity свой = Появление.найтиПоХозяину(сервер, игрок.getUuid());
+        if (свой != null) {
+            память.владельцы.put(ключ, свой.getUuid().toString());
+            память.ждалБорю.remove(ключ);
+            память.markDirty();
+            return;
+        }
+
         // Подхватываем ничейного Борю рядом, только если он ещё никому не принадлежит.
         for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && б.хозяин() == null && б.squaredDistanceTo((Entity)игрок) <= 4096.0)) {
             боря.хозяин(игрок.getUuid());
@@ -266,15 +284,6 @@ extends PersistentState {
             память.markDirty();
             Появление.назвать(боря, игрок);
             боря.поздороваться(true);
-            return;
-        }
-
-        // Старое сохранение без записи хозяина: ищем своего Борю во всех мирах.
-        BoryaEntity свой = Появление.найтиПоХозяину(сервер, игрок.getUuid());
-        if (свой != null) {
-            память.владельцы.put(ключ, свой.getUuid().toString());
-            память.ждалБорю.remove(ключ);
-            память.markDirty();
             return;
         }
 
@@ -288,7 +297,7 @@ extends PersistentState {
         // Вместо авто-спавна игрок получает яйцо и решает сам — нужен Боря или нет.
         ItemStack яйцо = new ItemStack((ItemConvertible)net.donila.friend.item.ModItems.BORYA_EGG);
         if (!игрок.getInventory().contains(яйцо)) {
-            игрок.getInventory().insertStack(яйцо);
+            if (!игрок.getInventory().insertStack(яйцо)) return;
             игрок.sendMessage((net.minecraft.text.Text)net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т("Боря: решишь позвать меня — используй яйцо Бори.")), false);
             McFriend.LOGGER.info("Боря: выдано яйцо игроку {}", игрок.getName().getString());
         }
@@ -307,17 +316,11 @@ extends PersistentState {
         }
         Появление память = Появление.память(сервер);
         String uuid = боря.getUuid().toString();
-        boolean изменено = память.владельцы.entrySet().removeIf(запись -> uuid.equals(запись.getValue()));
-        if (боря.хозяин() != null) {
-            String хозяин = боря.хозяин().toString();
-            if (uuid.equals(память.владельцы.get(хозяин))) {
-                память.владельцы.remove(хозяин);
-                изменено = true;
-            }
-            if (память.ждалБорю.remove(хозяин) != null) {
-                изменено = true;
-            }
-        }
+        boolean изменено = память.владельцы.entrySet().removeIf(запись -> {
+            if (!uuid.equals(запись.getValue())) return false;
+            память.ждалБорю.remove(запись.getKey());
+            return true;
+        });
         if (изменено) {
             память.markDirty();
             McFriend.LOGGER.info("Боря: погиб по-настоящему, запись хозяина снята ({})", uuid);
@@ -349,7 +352,7 @@ extends PersistentState {
             net.minecraft.util.Formatting.GREEN, net.minecraft.util.Formatting.AQUA,
             net.minecraft.util.Formatting.LIGHT_PURPLE, net.minecraft.util.Formatting.RED,
             net.minecraft.util.Formatting.BLUE, net.minecraft.util.Formatting.DARK_GREEN};
-        net.minecraft.util.Formatting цвет = цвета[Math.abs(игрок.getUuid().hashCode()) % цвета.length];
+        net.minecraft.util.Formatting цвет = цвета[Math.floorMod(игрок.getUuid().hashCode(), цвета.length)];
         net.minecraft.text.Text имя = net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т("Боря") + " · " + игрок.getName().getString())
             .copy().withColor(цвет.getColorValue().intValue());
         боря.setCustomName(имя);
@@ -409,7 +412,7 @@ extends PersistentState {
         боря.refreshPositionAndAngles(где.x, где.y, где.z, поворот, 0.0f);
         боря.setHeadYaw(поворот);
         боря.initialize((ServerWorldAccess)мир, мир.getLocalDifficulty(боря.getBlockPos()), SpawnReason.COMMAND, null);
-        мир.spawnEntity((Entity)боря);
+        if (!мир.spawnEntity((Entity)боря)) return null;
         McFriend.LOGGER.info("Боря: новый мир — появился рядом с тобой, {}", боря.getBlockPos().toShortString());
         return боря;
     }

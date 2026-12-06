@@ -648,8 +648,9 @@ public final class Burrow {
 
     /** Interruptions may remove only confirmed shelter blocks, not planned cells. */
     static void cleanup(BoryaEntity who, ServerWorld world) {
-        List<BlockPos> planned = who.нораОткрыть();
-        List<BlockPos> positions = planned.isEmpty() ? who.shelterMemory().positions(world) : planned;
+        // A partial repair can record new blocks before the exit plan is updated.
+        // Confirmed placement memory, not the plan, is the authority for cleanup.
+        List<BlockPos> positions = who.shelterMemory().positions(world);
         for (BlockPos pos : positions) {
             if (pos.getSquaredDistance(who.getBlockPos()) > 64 || !BehaviorMining.canChange(world, pos)
                     || !who.shelterMemory().matches(world, pos)) continue;

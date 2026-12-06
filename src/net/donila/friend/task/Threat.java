@@ -58,10 +58,14 @@ public final class Threat {
 
     private static LivingEntity цель(MobEntity кто) {
         LivingEntity цель = кто.getTarget();
-        if (цель != null && цель.isAlive()) {
-            return цель;
-        }
-        return Threat.память(кто.getBrain(), MemoryModuleType.ATTACK_TARGET).filter(LivingEntity::isAlive).orElse(null);
+        if (validTarget(кто, цель)) return цель;
+        return Threat.память(кто.getBrain(), MemoryModuleType.ATTACK_TARGET)
+                .filter(target -> validTarget(кто, target)).orElse(null);
+    }
+
+    private static boolean validTarget(MobEntity mob, LivingEntity target) {
+        return target != null && target.isAlive() && !target.isRemoved()
+                && target.getWorld() == mob.getWorld() && !target.isSpectator();
     }
 
     private static <U> Optional<U> память(Brain<?> мозг, MemoryModuleType<U> какая) {
@@ -69,7 +73,8 @@ public final class Threat {
     }
 
     private static boolean наНас(Entity кто) {
-        return кто instanceof PlayerEntity || кто instanceof BoryaEntity;
+        return кто != null && кто.isAlive() && !кто.isRemoved() && !кто.isSpectator()
+                && (кто instanceof PlayerEntity || кто instanceof BoryaEntity);
     }
 }
 

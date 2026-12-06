@@ -2185,6 +2185,7 @@ implements Task {
     private void прячется(BoryaEntity who, ServerWorld мир) {
         MobEntity нацелился = who.враги().нацелился(who);
         if (нацелился != null && (double)нацелился.distanceTo((Entity)who) < 2.0 && !this.нора.лёг && !this.загнан) {
+            Burrow.cleanup(who, мир);
             this.нора = null;
             this.моб = нацелился;
             if (this.наСтолб(who, мир, нацелился)) {
@@ -2201,6 +2202,7 @@ implements Task {
         }
         if (!this.нора.tick(who, мир)) {
             McFriend.LOGGER.info("Боря: спрятаться не вышло — {}", this.нора);
+            Burrow.cleanup(who, мир);
             this.нора = null;
             this.нораСноваВ = мир.getTime() + 100L;
             this.прочь(who);
@@ -2292,6 +2294,7 @@ implements Task {
         if (!this.коробка.наМесте(who) || !this.коробка.строить(who, мир)) {
             McFriend.LOGGER.info("Боря: коробка не вышла — поставил {}", this.коробка.поставлено.size());
             this.толкнул = this.коробка.толкнул;
+            Burrow.cleanup(who, мир);
             this.коробка = null;
             MobEntity нацелился2 = who.враги().нацелился(who);
             if (нацелился2 == null || !this.наСтолб(who, мир, нацелился2)) {

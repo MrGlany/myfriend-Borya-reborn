@@ -94,13 +94,25 @@ public final class OwnLoading extends PersistentState {
             Wake wake = entry.getValue();
             if (now - wake.deadline < 0) continue;
             data.finishWake(world, id);
-            // Do not erase a saved location merely because generation/loading timed out.
-            if (world.isChunkLoaded(wake.pos.x, wake.pos.z) && world.getEntity(id) == null) {
-                if (data.где.remove(id, wake.pos.toLong())) data.markDirty();
-            } else {
-                McFriend.LOGGER.warn("Borya {} wake timed out in {}; saved location retained", id, world.getRegistryKey().getValue());
+            // Terrain being loaded does not prove that the entity storage has finished loading.
+            // Only explicit removal may erase this location; a reconnect can request another wake.
+            McFriend.LOGGER.warn("Borya {} wake timed out in {}; saved location retained", id, world.getRegistryKey().getValue());
+        }
+    }
+
+    /** A recorded companion may still be waiting for entity storage, even if terrain is loaded. */
+    public static boolean requestWake(MinecraftServer server, UUID id) {
+        boolean recorded = false;
+        for (ServerWorld world : server.getWorlds()) {
+            OwnLoading data = of(world);
+            Long pos = data.где.get(id);
+            if (pos == null) continue;
+            recorded = true;
+            if (world.getEntity(id) == null && !data.waking.containsKey(id)) {
+                data.waiting.putIfAbsent(id, pos);
             }
         }
+        return recorded;
     }
 
     private void finishWake(ServerWorld world, UUID id) {
@@ -201,7 +213,11 @@ public final class OwnLoading extends PersistentState {
         OwnLoading data = new OwnLoading();
         NbtCompound all = tag.getCompound("borya");
         for (String key : all.getKeys()) {
-            try { data.где.put(UUID.fromString(key), all.getLong(key)); }
+            try {
+                if (all.contains(key, net.minecraft.nbt.NbtElement.LONG_TYPE)) {
+                    data.где.put(UUID.fromString(key), all.getLong(key));
+                }
+            }
             catch (IllegalArgumentException ignored) {}
         }
         return data;

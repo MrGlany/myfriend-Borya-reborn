@@ -3574,6 +3574,7 @@ Speaks {
             OwnLoading.отпустить(this, reason);
             if (reason.shouldDestroy()) {
                 this.другойМир.отпустить(this);
+                Появление.забыть(this);
             }
         }
         super.remove(reason);

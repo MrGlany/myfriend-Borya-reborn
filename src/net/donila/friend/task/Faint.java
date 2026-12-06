@@ -190,12 +190,14 @@ implements Task {
     private void прятаться(BoryaEntity who, ServerWorld мир, MobEntity угроза) {
         if (угроза != null && (double)угроза.distanceTo((Entity)who) < 2.0 && !this.нора.лёг) {
             McFriend.LOGGER.info("Боря: прятался — {} настиг, бегу", угроза.getType().getName().getString());
+            Burrow.cleanup(who, мир);
             this.нора = null;
             this.прочь(who, угроза);
             return;
         }
         if (!this.нора.tick(who, мир)) {
             McFriend.LOGGER.info("Боря: спрятаться не вышло — {}", this.нора);
+            Burrow.cleanup(who, мир);
             this.нора = null;
             this.неСпрятаться = true;
             who.stop();
