@@ -1,6 +1,3 @@
-/*
- * Decompiled with CFR 0.152.
- */
 package net.donila.friend.task;
 
 import java.util.ArrayList;
@@ -8,76 +5,17 @@ import java.util.Comparator;
 import java.util.List;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
-import net.donila.friend.task.Afar;
-import net.donila.friend.task.Ashore;
-import net.donila.friend.task.BedCarry;
-import net.donila.friend.task.Boom;
-import net.donila.friend.task.Faint;
-import net.donila.friend.task.Fallen;
-import net.donila.friend.task.Fear;
-import net.donila.friend.task.Fight;
-import net.donila.friend.task.Foe;
-import net.donila.friend.task.Follow;
-import net.donila.friend.task.Grumble;
-import net.donila.friend.task.Hide;
-import net.donila.friend.task.HomeIdle;
-import net.donila.friend.task.NothingToDo;
-import net.donila.friend.task.Pickup;
-import net.donila.friend.task.Sleep;
-import net.donila.friend.task.Task;
-import net.donila.friend.task.Tell;
-import net.donila.friend.task.Wood;
-import net.donila.friend.task.Блоки;
-import net.donila.friend.task.Вернуть;
-import net.donila.friend.task.ГрустьОКирке;
-import net.donila.friend.task.ДелаетВещи;
-import net.donila.friend.task.ДержитРыбу;
-import net.donila.friend.task.ДержитЦенное;
-import net.donila.friend.task.Добывает;
-import net.donila.friend.task.ДомойПешком;
-import net.donila.friend.task.ЗаПодарком;
-import net.donila.friend.task.ЗаСаженцами;
-import net.donila.friend.task.Замурован;
-import net.donila.friend.task.ИграетСКристаллами;
-import net.donila.friend.task.Инструмент;
-import net.donila.friend.task.КопаетКамень;
-import net.donila.friend.task.НоваяКирка;
-import net.donila.friend.task.ОтдаётРуду;
-import net.donila.friend.task.ПодбираетРуду;
-import net.donila.friend.task.Поесть;
-import net.donila.friend.task.ПоказываетРуду;
-import net.donila.friend.task.Получил;
-import net.donila.friend.task.ПослеСна;
-import net.donila.friend.task.Прислушивается;
-import net.donila.friend.task.ПроситКусочек;
-import net.donila.friend.task.ПроситсяВШахту;
-import net.donila.friend.task.ПроситсяДнём;
-import net.donila.friend.task.ПроситсяНочью;
-import net.donila.friend.task.Разглядывает;
-import net.donila.friend.task.Разгрузиться;
-import net.donila.friend.task.Разгрузка;
-import net.donila.friend.task.Разобрать;
-import net.donila.friend.task.РудаВСундук;
-import net.donila.friend.task.РудуТебе;
-import net.donila.friend.task.СажаетРощу;
-import net.donila.friend.task.СаженцыВСундук;
-import net.donila.friend.task.СамВШахту;
-import net.donila.friend.task.Тушится;
-import net.donila.friend.task.УВхода;
-import net.donila.friend.task.Уступает;
-import net.donila.friend.task.УчитсяКопать;
-import net.donila.friend.task.Цветок;
-import net.donila.friend.task.Ягоды;
 
 public final class Tasks {
-    // Раньше один сбой в задаче парализовал Борю на 30 секунд — выглядело как «застрял».
-    private static final int BROKEN_TICKS = 40;
+    private static final int RETRY_TICKS = 40;
+    private static final int URGENT_RETRY_TICKS = 10;
+    private static final int UNINTERRUPTIBLE_RANK = 60;
+    private final TaskBackoff<Task> backoff = new TaskBackoff<>();
     private final List<Task> all;
     private Task current;
     private Task ending;
     private Task executing;
     private Task вытесняет;
-    private int broken;
 
     private Tasks(List<Task> tasks) {
         this.all = new ArrayList<Task>(tasks);
@@ -153,99 +91,128 @@ public final class Tasks {
     }
 
     public void tick(BoryaEntity who) {
-        if (this.broken > 0) {
-            --this.broken;
-            return;
-        }
-        try {
-            this.step(who);
-        }
-        catch (RuntimeException fault) {
-            this.fault(who, fault);
-        }
-    }
-
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
-    private void step(BoryaEntity who) {
+        backoff.advance();
         if (who.ordered()) {
-            this.drop(who, "приказ человека", true);
+            drop(who, "приказ человека", true);
             return;
         }
         if (who.fleeing()) {
-            this.drop(who, "жар — отходит", true);
+            drop(who, "жар — отходит", true);
             return;
         }
         if (who.выбирается()) {
-            this.drop(who, "застрял — выбирается", true);
+            drop(who, "застрял — выбирается", true);
             return;
         }
-        Task ended = null;
-        if (this.current != null && this.current.done(who)) {
-            ended = this.current;
-            this.drop(who, "кончилось само", false);
-            who.освободился();
-        }
-        for (Task task : this.all) {
-            if (this.current != null && task.rank() <= this.current.rank()) break;
-            if (task == ended || !task.claims(who)) continue;
-            if (this.current != null && this.current.держит(who) && task.rank() < 60) break;
-            this.вытесняет = task;
+
+        Task ended = checkCompletion(who);
+        select(who, ended);
+        Task running = current;
+        if (running != null) {
             try {
-                this.drop(who, "важнее «" + task.name() + "»", true);
+                execute(running, () -> running.tick(who));
+            } catch (RuntimeException fault) {
+                failed(who, running, "tick", fault);
             }
-            finally {
-                this.вытесняет = null;
-            }
-            this.current = task;
-            McFriend.LOGGER.info("Боря: взялся за «{}»", task.name());
-            execute(task, () -> task.begin(who));
-            break;
         }
-        if (this.current != null) {
-            Task task = this.current;
-            execute(task, () -> task.tick(who));
+    }
+
+    private Task checkCompletion(BoryaEntity who) {
+        Task running = current;
+        if (running == null) return null;
+        final boolean done;
+        try {
+            done = running.done(who);
+        } catch (RuntimeException fault) {
+            failed(who, running, "done", fault);
+            return running;
+        }
+        if (!done || current != running) return null;
+        drop(who, "кончилось само", false);
+        TaskOrder.completed(all, running, Task::rank);
+        try {
+            who.освободился();
+        } catch (RuntimeException fault) {
+            failed(who, running, "release", fault);
+        }
+        return running;
+    }
+
+    private void select(BoryaEntity who, Task ended) {
+        for (Task candidate : all) {
+            if (who.ordered() || who.fleeing() || who.выбирается()) return;
+            Task running = current;
+            if (running != null && candidate.rank() <= running.rank()) return;
+            if (candidate == ended || !backoff.available(candidate)) continue;
+            try {
+                if (!candidate.claims(who)) continue;
+            } catch (RuntimeException fault) {
+                // A failed predicate has not started: do not end it or drop an unrelated task.
+                failed(who, candidate, "claims", fault);
+                continue;
+            }
+            if (current != running) return;
+            if (running != null && candidate.rank() < UNINTERRUPTIBLE_RANK) {
+                try {
+                    if (running.держит(who)) return;
+                } catch (RuntimeException fault) {
+                    failed(who, running, "holds", fault);
+                    return;
+                }
+            }
+
+            вытесняет = candidate;
+            try {
+                drop(who, "важнее «" + candidate.name() + "»", true);
+            } finally {
+                вытесняет = null;
+            }
+            if (current != null || who.ordered() || who.fleeing() || who.выбирается()) return;
+            current = candidate;
+            McFriend.LOGGER.info("Боря: взялся за «{}»", candidate.name());
+            try {
+                execute(candidate, () -> candidate.begin(who));
+            } catch (RuntimeException fault) {
+                failed(who, candidate, "begin", fault);
+            }
+            return;
         }
     }
 
     public void прервать(BoryaEntity who, String why) {
-        try {
-            this.drop(who, why, true);
-        }
-        catch (RuntimeException fault) {
-            this.fault(who, fault);
-        }
+        drop(who, why, true);
     }
 
-    private void drop(BoryaEntity who, String why, boolean прервали) {
-        if (this.current == null) {
-            return;
-        }
-        Task was = this.current;
-        this.current = null;
+    private void drop(BoryaEntity who, String why, boolean interrupted) {
+        Task was = current;
+        if (was == null) return;
+        // Detach before callbacks: a reentrant interrupt cannot end the same task twice.
+        current = null;
         McFriend.LOGGER.info("Боря: бросил «{}» — {}", was.name(), why);
-        if (!(!прервали || was instanceof Foe && this.вытесняет instanceof Fight)) {
-            who.bubble().оборвать(was);
+        try {
+            if (interrupted && !(was instanceof Foe && вытесняет instanceof Fight)) {
+                who.bubble().оборвать(was);
+            }
+        } catch (RuntimeException fault) {
+            recordFailure(was, "bubble cleanup", fault);
+        } finally {
+            try {
+                finish(who, was);
+            } catch (RuntimeException fault) {
+                recordFailure(was, "end", fault);
+            }
         }
-        finish(who, was);
     }
 
-    private void fault(BoryaEntity who, RuntimeException fault) {
-        Task was = this.current;
-        this.current = null;
-        this.broken = BROKEN_TICKS;
-        McFriend.LOGGER.error("Боря: ДЕЛО УПАЛО{} — дела стоят {} с", new Object[]{was == null ? "" : " в «" + was.name() + "»", BROKEN_TICKS / 20, fault});
-        if (was == null) {
-            return;
-        }
-        who.bubble().оборвать(was);
-        try {
-            finish(who, was);
-        }
-        catch (RuntimeException again) {
-            McFriend.LOGGER.error("Боря: и убрать за делом не вышло", (Throwable)again);
-        }
+    private void failed(BoryaEntity who, Task task, String phase, RuntimeException fault) {
+        recordFailure(task, phase, fault);
+        if (current == task) drop(who, "сбой " + phase, true);
+    }
+
+    private void recordFailure(Task task, String phase, RuntimeException fault) {
+        int delay = task.rank() >= 50 ? URGENT_RETRY_TICKS : RETRY_TICKS;
+        backoff.failed(task, delay);
+        McFriend.LOGGER.error("Боря: сбой задачи {} ({}), повтор через {} тиков",
+                task.getClass().getSimpleName(), phase, delay, fault);
     }
 }
-
