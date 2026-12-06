@@ -99,7 +99,7 @@ public final class Строит implements Task {
     public void tick(BoryaEntity who) {
         ServerWorld мир = (ServerWorld)who.getWorld();
         Проект проект = who.стройки().первый();
-        if (проект == null || !мир.isChunkLoaded(проект.место().getX() >> 4, проект.место().getZ() >> 4)) {
+        if (проект == null || проект.хозяин() == null || !проект.хозяин().equals(who.хозяин()) || мир.getServer().getPlayerManager().getPlayer(проект.хозяин()) == null || !мир.isChunkLoaded(проект.место().getX() >> 4, проект.место().getZ() >> 4)) {
             return;
         }
         Чертёж чертёж = Чертёж.of(проект.вид());
@@ -125,6 +125,7 @@ public final class Строит implements Task {
         BlockPos центр = проект.место().up();
         Чертёж.Элемент э = элементы.get(проект.шаг());
         BlockPos где = проект.место().add(э.смещение());
+        if (!net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), где)) return;
         // Ставим только то, до чего реально дотягивается рука (4.5 блока).
         // Раньше проверялось расстояние до центра стройки, поэтому Боря
         // «как в креативе» ставил блоки через шесть блоков от себя.
@@ -192,11 +193,11 @@ public final class Строит implements Task {
      * в один сундук и говорил «пусто», хотя материалы лежали в соседнем.
      */
     private Inventory ящикДля(ServerWorld мир, Проект проект, Item item) {
-        Inventory основной = проект.сундук() == null ? null : Строит.сундук(мир, проект.сундук());
+        Inventory основной = !net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), проект.сундук()) ? null : Строит.сундук(мир, проект.сундук());
         if (item == null || Строит.счёт(основной, item) > 0) {
             return основной;
         }
-        if (this.найденГде != null && this.найденПредмет == item) {
+        if (this.найденГде != null && this.найденПредмет == item && net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), this.найденГде)) {
             Inventory кэш = Строит.сундук(мир, this.найденГде);
             if (Строит.счёт(кэш, item) > 0) {
                 return кэш;
@@ -208,7 +209,7 @@ public final class Строит implements Task {
         }
         this.искалСундукВ = сейчас;
         int даль = BuildSkills.склад() ? 32 : 20;
-        BlockPos где = Строит.гдеЕсть(мир, проект.место(), даль, item);
+        BlockPos где = Строит.гдеЕсть(мир, проект, даль, item);
         if (где != null) {
             this.найденГде = где;
             this.найденПредмет = item;
@@ -273,7 +274,7 @@ public final class Строит implements Task {
                 for (int dy = -4; dy <= 4; ++dy) {
                     for (int dz = -8; dz <= 8; ++dz) {
                         BlockPos где = центр.add(dx, dy, dz);
-                        if (!мир.isChunkLoaded(где.getX() >> 4, где.getZ() >> 4)) {
+                        if (!net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), где)) {
                             continue;
                         }
                         if (мир.getBlockState(где).getBlock() != блок || отметки.есть(где)) {
@@ -288,7 +289,7 @@ public final class Строит implements Task {
             }
         }
         int даль = BuildSkills.склад() ? 32 : 20;
-        BlockPos где = Строит.гдеЕсть(мир, проект.место(), даль, item);
+        BlockPos где = Строит.гдеЕсть(мир, проект, даль, item);
         if (где == null) {
             return false;
         }
@@ -306,7 +307,8 @@ public final class Строит implements Task {
      * звался Box.at (2-3 чтения блока). Теперь идём по готовому списку
      * блок-сущностей загруженных кусков — их в разы меньше.
      */
-    private static BlockPos гдеЕсть(ServerWorld мир, BlockPos центр, int радиус, Item item) {
+    private static BlockPos гдеЕсть(ServerWorld мир, Проект проект, int радиус, Item item) {
+        BlockPos центр = проект.место();
         int кусков = (радиус >> 4) + 1;
         int cx = центр.getX() >> 4;
         int cz = центр.getZ() >> 4;
@@ -328,6 +330,7 @@ public final class Строит implements Task {
                     if (!(блок instanceof ChestBlock) && !(блок instanceof BarrelBlock)) {
                         continue;
                     }
+                    if (!net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), где)) continue;
                     Inventory ящик = Строит.сундук(мир, где);
                     if (ящик == null || Строит.счёт(ящик, item) <= 0) {
                         continue;

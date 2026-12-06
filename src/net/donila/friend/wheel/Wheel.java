@@ -114,7 +114,7 @@ public final class Wheel {
         }
         BlockPos где = BlockPos.fromLong((long)смотрю);
         ServerWorld мир = игрок.getServerWorld();
-        if (!мир.isChunkLoaded(где.getX() >> 4, где.getZ() >> 4) || !мир.canSetBlock(где) || игрок.getEyePos().distanceTo(где.toCenterPos()) > 6.0) {
+        if (!мир.isChunkLoaded(где.getX() >> 4, где.getZ() >> 4) || !мир.canSetBlock(где) || !мир.canPlayerModifyAt(игрок, где) || игрок.getEyePos().distanceTo(где.toCenterPos()) > 6.0) {
             return null;
         }
         BlockState s = мир.getBlockState(где);

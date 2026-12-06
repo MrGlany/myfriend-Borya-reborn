@@ -103,12 +103,7 @@ public class Settings {
                 Settings loaded = GSON.fromJson(data, Settings.class);
                 if (loaded != null) {
                     // Удаляем устаревшие поля внешнего диалога из существующего конфига.
-                    boolean legacy = false;
-                    for (String key : new String[]{"url", "apiKey", "model", "temperature", "maxTokens",
-                            "timeoutSeconds", "enabled", "boryaAi", "aiPauseSeconds"}) {
-                        if (data.remove(key) != null) legacy = true;
-                    }
-                    if (legacy) loaded.save();
+                    if (removeLegacyFields(data)) loaded.save();
                     McFriend.LOGGER.info("Настройки прочитаны: {}", path);
                     return loaded;
                 }
@@ -120,6 +115,15 @@ public class Settings {
         Settings fresh = new Settings();
         fresh.save();
         return fresh;
+    }
+
+    static boolean removeLegacyFields(JsonObject data) {
+        boolean changed = false;
+        for (String key : new String[]{"url", "apiKey", "model", "temperature", "maxTokens",
+                "timeoutSeconds", "enabled", "boryaAi", "aiPauseSeconds"}) {
+            if (data.remove(key) != null) changed = true;
+        }
+        return changed;
     }
 
     public synchronized void save() {

@@ -144,6 +144,7 @@ public class ModItems {
                 return ActionResult.SUCCESS;
             }
             PlayerEntity player = context.getPlayer();
+            if (player == null || !player.hasPermissionLevel(2) || player.isSpectator()) return ActionResult.FAIL;
             BlockPos spot = Terrain.footing((BlockView)level, context.getBlockPos().offset(context.getSide()), 1.8);
             if (player != null && player.isSneaking()) {
                 return this.plan(context, player, spot);
@@ -156,6 +157,7 @@ public class ModItems {
             if (world.isClient) {
                 return TypedActionResult.success(held);
             }
+            if (!user.hasPermissionLevel(2) || user.isSpectator()) return TypedActionResult.fail(held);
             if (!user.isSneaking()) {
                 return TypedActionResult.pass(held);
             }

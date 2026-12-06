@@ -22,6 +22,7 @@ extends Item {
 
     public TypedActionResult<ItemStack> use(World world, PlayerEntity user, Hand hand) {
         ItemStack held = user.getStackInHand(hand);
+        if (!world.isClient && (!user.hasPermissionLevel(2) || user.isSpectator())) return TypedActionResult.fail(held);
         if (!world.isClient) {
             ChiselTest.toggle(user);
         }
@@ -29,6 +30,8 @@ extends Item {
     }
 
     public ActionResult useOnBlock(ItemUsageContext context) {
+        if (!context.getWorld().isClient && (context.getPlayer() == null
+                || !context.getPlayer().hasPermissionLevel(2) || context.getPlayer().isSpectator())) return ActionResult.FAIL;
         PlayerEntity player = context.getPlayer();
         if (context.getWorld().isClient || player == null) {
             return ActionResult.SUCCESS;

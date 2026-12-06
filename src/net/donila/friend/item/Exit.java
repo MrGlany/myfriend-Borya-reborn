@@ -31,6 +31,7 @@ extends Item {
         if (world.isClient) {
             return TypedActionResult.success(held);
         }
+        if (!user.hasPermissionLevel(2) || user.isSpectator()) return TypedActionResult.fail(held);
         List<WalkerEntity> walkers = world.getNonSpectatingEntities(WalkerEntity.class, user.getBoundingBox().expand(256.0));
         if (walkers.isEmpty()) {
             Exit.say(user, "Ходока рядом нет");
@@ -50,7 +51,7 @@ extends Item {
         }
         Exit.say(user, "Рядом выхода нет — ищу сушу по карте мира…");
         Surface.farLater((ServerWorld)world, where).thenAcceptAsync(far -> {
-            if (!walker.isAlive() || user.isRemoved()) {
+            if (!walker.isAlive() || user.isRemoved() || !user.hasPermissionLevel(2) || user.getWorld() != walker.getWorld()) {
                 return;
             }
             if (far == null) {

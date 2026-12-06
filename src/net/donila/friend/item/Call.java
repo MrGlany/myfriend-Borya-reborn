@@ -34,6 +34,7 @@ extends Item {
         if (world.isClient) {
             return TypedActionResult.success(held);
         }
+        if (!user.hasPermissionLevel(2) || user.isSpectator()) return TypedActionResult.fail(held);
         List<WalkerEntity> walkers = world.getNonSpectatingEntities(WalkerEntity.class, user.getBoundingBox().expand(1024.0));
         if (walkers.isEmpty()) {
             Call.say(user, "Ходока поблизости нет — может, кусок мира не загружен");

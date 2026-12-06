@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import sys
+import zipfile
 
 root = Path(__file__).resolve().parent.parent
 src = root / "src"
@@ -18,6 +19,26 @@ for path in src.rglob("*.java"):
         errors.append(f"{relative}: debug server binds to all interfaces")
     if re.search(r'\b(?:apiKey|KEY)\s*=\s*"[^"\n]+"', data):
         errors.append(f"{relative}: possible embedded credential")
+if "--jar" in sys.argv:
+    jars = [p for p in (root / "build/libs").glob("*.jar")
+            if not p.name.endswith("-sources.jar")]
+    if not jars:
+        errors.append("No compiled Fabric JAR found")
+    for jar in jars:
+        with zipfile.ZipFile(jar) as archive:
+            names = archive.namelist()
+            if any(n.endswith(("/Llm.class", "/ChatWithBorya.class")) for n in names):
+                errors.append(f"{jar.name}: external dialogue class found")
+            dialogue = [n for n in names if re.match(r"assets/mcfriend/lines(?:_en)?/.*\\.md$", n)]
+            if not dialogue:
+                errors.append(f"{jar.name}: built-in dialogue resources missing")
+            else:
+                print(f"{jar.name}: {len(dialogue)} dialogue resources")
+    # Inventory all custom server packet receivers and command registrations for review.
+    for path in sorted(src.rglob("*.java")):
+        data = path.read_text(encoding="utf-8")
+        if "ServerPlayNetworking.registerGlobalReceiver" in data or "CommandRegistrationCallback.EVENT.register" in data:
+            print("Server entrypoint:", path.relative_to(root))
 if errors:
     print("\n".join(errors), file=sys.stderr)
     sys.exit(1)

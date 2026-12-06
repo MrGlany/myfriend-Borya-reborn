@@ -37,6 +37,8 @@ extends Item {
     }
 
     public ActionResult useOnBlock(ItemUsageContext context) {
+        if (!context.getWorld().isClient && (context.getPlayer() == null
+                || !context.getPlayer().hasPermissionLevel(2) || context.getPlayer().isSpectator())) return ActionResult.FAIL;
         if (context.getWorld().isClient) {
             return ActionResult.SUCCESS;
         }

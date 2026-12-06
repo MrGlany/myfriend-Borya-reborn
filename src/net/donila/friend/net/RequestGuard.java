@@ -22,8 +22,11 @@ public final class RequestGuard {
         int now = player.getServer().getTicks();
         var times = LAST.computeIfAbsent(player, ignored -> new EnumMap<>(Action.class));
         Integer previous = times.get(action);
-        if (previous != null && now - previous >= 0 && now - previous < action.ticks) return false;
+        if (!elapsed(previous, now, action.ticks)) return false;
         times.put(action, now);
         return true;
+    }
+    static boolean elapsed(Integer previous, int now, int interval) {
+        return previous == null || now - previous < 0 || now - previous >= interval;
     }
 }

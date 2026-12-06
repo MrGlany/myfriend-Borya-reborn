@@ -48,7 +48,7 @@ public final class СтройкаКоманда {
     private static int заказать(ServerCommandSource источник, String слово) {
         ServerWorld мир = источник.getWorld();
         PlayerEntity игрок = источник.getPlayer();
-        if (игрок == null) {
+        if (игрок == null || игрок.isSpectator() || !игрок.isAlive()) {
             источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Команду можно вызвать только в игре.")));
             return 0;
         }
@@ -75,7 +75,7 @@ public final class СтройкаКоманда {
             return 0;
         }
         Чертёж чертёж = Чертёж.of(вид);
-        BlockPos сундук = СтройкаКоманда.сундук(мир, игрок.getBlockPos(), чертёж);
+        BlockPos сундук = СтройкаКоманда.сундук(мир, игрок, чертёж);
         if (сундук == null) {
             источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Положи рядом сундук с материалами (в радиусе 10 блоков). Нужно для «") + net.donila.friend.talk.Язык.т(вид.ключ) + net.donila.friend.talk.Язык.т("»: ") + СтройкаКоманда.материалы(чертёж)));
             return 0;
@@ -118,7 +118,7 @@ public final class СтройкаКоманда {
         for (int даль = 4; даль <= 10; ++даль) {
             for (Direction сторона : стороны) {
                 BlockPos центр = ноги.offset(сторона, даль);
-                if (СтройкаКоманда.свободно(мир, центр, чертёж)) {
+                if (СтройкаКоманда.свободно(мир, игрок, центр, чертёж)) {
                     return центр;
                 }
             }
@@ -126,12 +126,13 @@ public final class СтройкаКоманда {
         return null;
     }
 
-    private static boolean свободно(ServerWorld мир, BlockPos центр, Чертёж чертёж) {
-        if (!мир.getBlockState(центр.down()).isSolidBlock(мир, центр.down())) {
+    private static boolean свободно(ServerWorld мир, PlayerEntity игрок, BlockPos центр, Чертёж чертёж) {
+        if (!мир.isChunkLoaded(центр.getX() >> 4, центр.getZ() >> 4) || !мир.getBlockState(центр.down()).isSolidBlock(мир, центр.down())) {
             return false;
         }
         for (Чертёж.Элемент э : чертёж.элементы()) {
             BlockPos где = центр.add(э.смещение());
+            if (!net.donila.friend.net.BoryaAccess.canModify(мир, игрок.getUuid(), где)) return false;
             BlockState состояние = мир.getBlockState(где);
             if (состояние.isAir() || состояние.isReplaceable()) {
                 continue;
@@ -168,14 +169,15 @@ public final class СтройкаКоманда {
         return null;
     }
 
-    private static BlockPos сундук(ServerWorld мир, BlockPos центр, Чертёж чертёж) {
+    private static BlockPos сундук(ServerWorld мир, PlayerEntity игрок, Чертёж чертёж) {
+        BlockPos центр = игрок.getBlockPos();
         BlockPos ближайший = null;
         double ближайшее = Double.MAX_VALUE;
         BlockPos сМатериалами = null;
         int лучшаяПольза = 0;
         double лучшееРасстояние = Double.MAX_VALUE;
         for (BlockPos где : BlockPos.iterate(центр.getX() - 10, центр.getY() - 5, центр.getZ() - 10, центр.getX() + 10, центр.getY() + 5, центр.getZ() + 10)) {
-            if (!мир.isChunkLoaded(где.getX() >> 4, где.getZ() >> 4)) {
+            if (!net.donila.friend.net.BoryaAccess.canModify(мир, игрок.getUuid(), где)) {
                 continue;
             }
             net.minecraft.block.Block блок = мир.getBlockState(где).getBlock();
@@ -189,7 +191,7 @@ public final class СтройкаКоманда {
             double d = где.getSquaredDistance(центр);
             if (d < ближайшее) {
                 ближайшее = d;
-                ближайший = где;
+                ближайший = где.toImmutable();
             }
             // Раньше брался просто ближайший сундук. Если рядом стоял пустой
             // декоративный сундук, Боря говорил «сундук пуст», хотя материалы
@@ -202,7 +204,7 @@ public final class СтройкаКоманда {
             if (польза > 0 && (польза > лучшаяПольза || (польза == лучшаяПольза && d < лучшееРасстояние))) {
                 лучшаяПольза = польза;
                 лучшееРасстояние = d;
-                сМатериалами = где;
+                сМатериалами = где.toImmutable();
             }
         }
         return сМатериалами != null ? сМатериалами : ближайший;

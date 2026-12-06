@@ -78,7 +78,7 @@ public final class ЗаказДобычиМеню extends ScreenHandler {
     @Override
     public void onClosed(PlayerEntity игрок) {
         if (!игрок.getWorld().isClient && !this.образец.getStack(0).isEmpty()) {
-            игрок.getInventory().offerOrDrop(this.образец.getStack(0));
+            игрок.getInventory().offerOrDrop(this.образец.removeStack(0));
         }
         super.onClosed(игрок);
     }

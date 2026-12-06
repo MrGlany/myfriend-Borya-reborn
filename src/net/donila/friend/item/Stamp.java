@@ -54,6 +54,7 @@ extends Item {
         if (level.isClient || player == null) {
             return ActionResult.SUCCESS;
         }
+        if (!player.hasPermissionLevel(2) || player.isSpectator()) return ActionResult.FAIL;
         List<Path> worlds = Stamp.worlds(player);
         if (worlds.isEmpty()) {
             return ActionResult.SUCCESS;
@@ -71,6 +72,7 @@ extends Item {
         if (world.isClient) {
             return TypedActionResult.success(held);
         }
+        if (!user.hasPermissionLevel(2) || user.isSpectator()) return TypedActionResult.fail(held);
         List<Path> worlds = Stamp.worlds(user);
         if (worlds.isEmpty()) {
             return TypedActionResult.success(held);

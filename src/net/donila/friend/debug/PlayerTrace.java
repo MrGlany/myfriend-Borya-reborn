@@ -49,7 +49,7 @@ public final class PlayerTrace {
     }
 
     public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((LiteralArgumentBuilder)CommandManager.literal((String)"запись").executes(c -> {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((LiteralArgumentBuilder)CommandManager.literal((String)"запись").requires(src -> src.hasPermissionLevel(2)).executes(c -> {
             ServerPlayerEntity кто = ((ServerCommandSource)c.getSource()).getPlayerOrThrow();
             ((ServerCommandSource)c.getSource()).sendFeedback(() -> Text.literal((String)PlayerTrace.переключить(кто)), false);
             return 1;

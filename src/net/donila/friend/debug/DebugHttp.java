@@ -19,7 +19,7 @@ public final class DebugHttp {
     public static void route(HttpServer server, String path, HttpHandler handler) {
         server.createContext(path, exchange -> {
             try {
-                if (!allowed(exchange)) {
+                if (!allowed(exchange, path)) {
                     exchange.sendResponseHeaders(403, -1);
                     return;
                 }
@@ -33,7 +33,7 @@ public final class DebugHttp {
         });
     }
 
-    private static boolean allowed(HttpExchange exchange) {
+    private static boolean allowed(HttpExchange exchange, String path) {
         if (!enabled() || !exchange.getRemoteAddress().getAddress().isLoopbackAddress()) return false;
         String host = exchange.getRequestHeaders().getFirst("Host");
         int port = exchange.getLocalAddress().getPort();
@@ -42,7 +42,13 @@ public final class DebugHttp {
         String site = exchange.getRequestHeaders().getFirst("Sec-Fetch-Site");
         if (origin != null && !origin.equals("http://" + host)) return false;
         if (site != null && !site.equals("same-origin") && !site.equals("none")) return false;
+        if (!path.equals(exchange.getRequestURI().getPath())) return false;
         String method = exchange.getRequestMethod();
+        boolean page = path.equals("/") || path.equals("/живое") || path.equals("/шкура")
+                || path.equals("/pogoda") || path.equals("/navyki") || path.equals("/povyshenie");
+        if (!(page && method.equals("GET")) && !"same-origin".equals(site)
+                && !("http://" + host).equals(origin)
+                && !"1".equals(exchange.getRequestHeaders().getFirst("X-McFriend-Debug"))) return false;
         if (!method.equals("GET") && !method.equals("POST")) return false;
         if (exchange.getRequestHeaders().getFirst("Transfer-Encoding") != null) return false;
         String length = exchange.getRequestHeaders().getFirst("Content-Length");

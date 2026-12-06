@@ -107,7 +107,7 @@ public final class BugReport {
         Path gameDir = FabricLoader.getInstance().getGameDir();
         String версия = BugReport.версия();
         String состояние = BugReport.состояние(источник);
-        String полный = BugReport.тело(текст, версия, состояние, BugReport.конфиг(gameDir),
+        String полный = BugReport.тело(спрятать(текст), версия, состояние, BugReport.конфиг(gameDir),
             BugReport.хвостЛога(gameDir), true);
 
         try {
@@ -122,11 +122,12 @@ public final class BugReport {
             источник.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т("Отчёт сохранён: config/mcfriend-last-bugreport.md (сервер без браузера)")), false);
             return 1;
         }
-        String url = BugReport.ссылка(текст, версия, состояние, gameDir);
+        // Do not put logs, UUIDs, coordinates or user text into an external URL.
+        String url = РЕПО;
         try {
             Util.getOperatingSystem().open(URI.create(url));
             источник.sendFeedback(() -> Text.literal(
-                "Открыл короткую форму GitHub. Полный отчёт: config/mcfriend-last-bugreport.md, "
+                "Открыл форму GitHub. Проверь локальный отчёт перед публикацией: config/mcfriend-last-bugreport.md, "
                     + "лог: logs/latest.log — перетащи оба файла в issue."), false);
         } catch (Exception e) {
             источник.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т("Не смог открыть браузер: ") + e.getMessage() + net.donila.friend.talk.Язык.т(" — скопируй файл вручную")), false);

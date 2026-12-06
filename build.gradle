@@ -73,3 +73,12 @@ tasks.withType(JavaCompile).configureEach {
     // Декомпилированные исходники: показывать сразу все ошибки типизации.
     options.compilerArgs += ['-Xmaxerrs', '1000']
 }
+
+// Dependency-free regression scenarios for security and migration.
+sourceSets.test.java.srcDir 'tests/security'
+tasks.register('securityRegression', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'net.donila.friend.mind.SecurityRegression'
+}
+tasks.named('check') { dependsOn tasks.named('securityRegression') }

@@ -144,7 +144,7 @@ The internal mod ID remains `mcfriend`. Do not install the fork alongside the or
 
 Controls are configurable. Some commands require operator privileges. Building uses nearby material storage; complex items still need to be supplied by the player.
 
-To disable external AI dialogue, set `"boryaAi": false` (or `"enabled": false`) in `config/mcfriend.json`. Built-in dialogue and ordinary behavior remain. The inherited implementation uses an external service and embedded connection settings; review logs and configuration before sharing them.
+Borya works offline: the external language-model integration has been removed. Built-in dialogue and original behavior remain; obsolete dialogue settings are removed on configuration load.
 
 ---
 

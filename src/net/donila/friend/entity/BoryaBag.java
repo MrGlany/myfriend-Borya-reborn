@@ -129,6 +129,11 @@ extends ScreenHandler {
         }
     }
 
+    @Override
+    public void onSlotClick(int slot, int button, net.minecraft.screen.slot.SlotActionType action, PlayerEntity player) {
+        if (canUse(player)) super.onSlotClick(slot, button, action, player);
+    }
+
     public ItemStack quickMove(PlayerEntity player, int slot) {
         if (!canUse(player) || slot < 0 || slot >= this.slots.size()) return ItemStack.EMPTY;
         Slot slot2 = (Slot)this.slots.get(slot);

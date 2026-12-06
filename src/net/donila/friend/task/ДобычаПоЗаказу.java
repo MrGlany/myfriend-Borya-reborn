@@ -112,6 +112,10 @@ public final class ДобычаПоЗаказу implements Task {
         if (!заказ.активен() || !(who.getWorld() instanceof ServerWorld мир)) {
             return;
         }
+        if (заказ.хозяин() == null || !заказ.хозяин().equals(who.хозяин()) || владелец(who) == null) {
+            this.последнийДобыт = мир.getTime();
+            return;
+        }
         long сейчас = мир.getTime();
         // Заказ не может длиться бесконечно: если за отведённое время Боря так
         // и не выкопал ни одного блока — сдаёмся, а не стоим афк (issue #5).
@@ -143,7 +147,7 @@ public final class ДобычаПоЗаказу implements Task {
             }
         }
         BlockPos цель = this.цели.get(0);
-        if (мир.getBlockState(цель).getBlock() != нужный) {
+        if (!net.donila.friend.net.BoryaAccess.canModify(мир, заказ.хозяин(), цель) || мир.getBlockState(цель).getBlock() != нужный) {
             this.убратьЦель(who);
             this.сброситьУдар();
             return;
@@ -297,7 +301,7 @@ public final class ДобычаПоЗаказу implements Task {
         int просканировано = 0;
         while (this.сканер != null && this.сканер.hasNext() && просканировано++ < СКАНИРОВАНИЕ_ЗА_ТИК) {
             BlockPos где = this.сканер.next();
-            if (отметки.есть(где) || !мир.isChunkLoaded(где.getX() >> 4, где.getZ() >> 4)) {
+            if (отметки.есть(где) || !net.donila.friend.net.BoryaAccess.canModify(мир, who.заказДобычи().хозяин(), где)) {
                 continue;
             }
             if (рядом != null && где.getSquaredDistance(рядом) > 1024.0) {

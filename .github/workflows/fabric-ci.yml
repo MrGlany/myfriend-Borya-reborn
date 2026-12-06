@@ -30,6 +30,8 @@ jobs:
         run: bash tools/test_route_progress.sh
       - name: Build Fabric
         run: bash gradlew build --no-daemon --console=plain
+      - name: Verify packaged offline dialogue
+        run: python3 tools/check_security.py --jar
       - name: Scan sources
         if: always()
         run: python3 tools/check_code.py --skip-compile
