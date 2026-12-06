@@ -55,7 +55,7 @@ public final class ОкноБориСервер {
     }
 
     public static BoryaEntity чей(ServerPlayerEntity игрок) {
-        BoryaEntity тут = игрок.getServerWorld().getEntitiesByType(ModEntities.BORYA, б -> б.isAlive()).stream().min(Comparator.comparingDouble(arg_0 -> ((ServerPlayerEntity)игрок).squaredDistanceTo(arg_0))).orElse(null);
+        BoryaEntity тут = игрок.getServerWorld().getEntitiesByType(ModEntities.BORYA, б -> net.donila.friend.net.BoryaAccess.owns(игрок, б)).stream().min(Comparator.comparingDouble(arg_0 -> ((ServerPlayerEntity)игрок).squaredDistanceTo(arg_0))).orElse(null);
         if (тут == null && !ДругойМир.верхний((World)игрок.getServerWorld())) {
             for (ServerWorld мир : игрок.server.getWorlds()) {
                 if (тут != null || !ДругойМир.верхний((World)мир)) continue;
@@ -66,6 +66,7 @@ public final class ОкноБориСервер {
     }
 
     static void открыть(ServerPlayerEntity игрок) {
+        if (!net.donila.friend.net.RequestGuard.allow(игрок, net.donila.friend.net.RequestGuard.Action.REMOTE_WINDOW)) return;
         BoryaEntity боря = ОкноБориСервер.чей(игрок);
         if (боря == null) {
             игрок.sendMessage((Text)Text.literal((String)"Бори в этом мире нет"), true);
@@ -83,6 +84,7 @@ public final class ОкноБориСервер {
     }
 
     static void послатьМир(ServerPlayerEntity игрок, ОкноБори окно) {
+        if (!окно.canUse(игрок)) return;
         ОкноБориМир мир;
         ОкноБориМир окноБориМир = мир = окно.чей() == null ? null : МирВокругБори.что(окно.мир, окно.чей());
         if (мир != null) {
@@ -108,7 +110,9 @@ public final class ОкноБориСервер {
         ScreenHandler screenHandler;
         for (ServerPlayerEntity игрок : сервер.getPlayerManager().getPlayerList()) {
             screenHandler = игрок.currentScreenHandler;
-            if (!(screenHandler instanceof ОкноБори) || ((ОкноБори)((окно = (ОкноБори)screenHandler))).чей() == null) continue;
+            if (!(screenHandler instanceof ОкноБори)) continue;
+            окно = (ОкноБори)screenHandler;
+            if (!((ОкноБори)окно).canUse(игрок)) { игрок.closeHandledScreen(); continue; }
             ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориФигура.из(((ОкноБори)(окно)).чей()));
             ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСущества.из(((ОкноБори)(окно)).чей()));
         }
@@ -135,7 +139,9 @@ public final class ОкноБориСервер {
         }
         for (ServerPlayerEntity игрок : сервер.getPlayerManager().getPlayerList()) {
             screenHandler = игрок.currentScreenHandler;
-            if (!(screenHandler instanceof ОкноБори) || ((ОкноБори)((окно = (ОкноБори)screenHandler))).чей() == null) continue;
+            if (!(screenHandler instanceof ОкноБори)) continue;
+            окно = (ОкноБори)screenHandler;
+            if (!((ОкноБори)окно).canUse(игрок)) { игрок.closeHandledScreen(); continue; }
             ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСостояние.из(((ОкноБори)(окно)).чей()));
         }
     }

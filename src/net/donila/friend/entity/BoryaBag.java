@@ -50,7 +50,7 @@ extends ScreenHandler {
 
     public static void register() {
         AttackEntityCallback.EVENT.register((игрок, мир, рука, кто, попал) -> {
-            if (кто instanceof BoryaEntity && BoryaBag.можно(игрок) && !миромКлиент(мир)) {
+            if (кто instanceof BoryaEntity && BoryaBag.можно(игрок) && !миромКлиент(мир) && net.donila.friend.net.BoryaAccess.near(игрок, (BoryaEntity)кто)) {
                 BoryaBag.открыть(игрок, (BoryaEntity)кто);
                 return ActionResult.SUCCESS;
             }
@@ -62,6 +62,7 @@ extends ScreenHandler {
                 return ActionResult.PASS;
             }
             if (!миромКлиент(мир)) {
+                if (!net.donila.friend.net.BoryaAccess.near(игрок, (BoryaEntity)кто)) return ActionResult.PASS;
                 игрок.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
                     (id, твой, игрок2) -> new ЗаказДобычиМеню(id, твой, (BoryaEntity)кто),
                     Text.literal(net.donila.friend.talk.Язык.т("Заказ добычи Боре"))));
@@ -81,6 +82,7 @@ extends ScreenHandler {
     }
 
     public static void открыть(PlayerEntity игрок, BoryaEntity боря) {
+        if (!net.donila.friend.net.BoryaAccess.near(игрок, боря)) return;
         игрок.openHandledScreen((NamedScreenHandlerFactory)new SimpleNamedScreenHandlerFactory((id, твой, кто) -> new BoryaBag(id, твой, боря), (Text)Text.literal((String)"Мешок Бори")));
     }
 
@@ -128,6 +130,7 @@ extends ScreenHandler {
     }
 
     public ItemStack quickMove(PlayerEntity player, int slot) {
+        if (!canUse(player) || slot < 0 || slot >= this.slots.size()) return ItemStack.EMPTY;
         Slot slot2 = (Slot)this.slots.get(slot);
         if (slot2 == null || !slot2.hasStack()) {
             return ItemStack.EMPTY;
@@ -146,7 +149,7 @@ extends ScreenHandler {
     }
 
     public boolean canUse(PlayerEntity player) {
-        return this.чей == null || this.чей.isAlive() && player.squaredDistanceTo((Entity)this.чей) <= 64.0 && !player.isSpectator();
+        return player.getWorld().isClient || net.donila.friend.net.BoryaAccess.near(player, this.чей);
     }
 
     public void onClosed(PlayerEntity player) {

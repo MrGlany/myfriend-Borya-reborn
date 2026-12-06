@@ -1,7 +1,10 @@
 package net.donila.friend.net;
 
 import net.donila.friend.McFriend;
-import net.minecraft.entity.player.PlayerEntity;
+import net.donila.friend.entity.ЗаказДобычиМеню;
+import net.minecraft.block.Blocks;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
@@ -24,21 +27,25 @@ public record ЗаказДобычиПакет(String блок, int надо, bo
     }
 
     private static ЗаказДобычиПакет read(PacketByteBuf buf) {
-        return new ЗаказДобычиПакет(buf.readString(), buf.readVarInt(), buf.readBoolean());
+        return new ЗаказДобычиПакет(buf.readString(256), buf.readVarInt(), buf.readBoolean());
     }
 
     public static void принять(ЗаказДобычиПакет пакет, ServerPlayerEntity игрок) {
-        if (!(игрок.getWorld() instanceof ServerWorld мир)) {
+        if (!RequestGuard.allow(игрок, RequestGuard.Action.MINING_ORDER)) return;
+        if (!(игрок.currentScreenHandler instanceof ЗаказДобычиМеню menu) || !menu.canUse(игрок)) return;
+        var боря = menu.target();
+        if (!BoryaAccess.near(игрок, боря)) return;
+        if (пакет.отмена()) {
+            боря.заказДобычи().сбросить();
             return;
         }
-        for (net.donila.friend.entity.BoryaEntity боря : мир.getEntitiesByType(net.donila.friend.entity.ModEntities.BORYA,
-                б -> б.isAlive() && б.хозяин() != null && б.хозяин().equals(игрок.getUuid()))) {
-            if (пакет.отмена()) {
-                боря.заказДобычи().сбросить();
-            } else {
-                боря.заказДобычи().начать(игрок.getUuid(), пакет.блок(), пакет.надо());
-            }
-            return;
-        }
+        if (пакет.надо() < 1 || пакет.надо() > 128) return;
+        String raw = menu.естьОбразец() ? menu.блок() : пакет.блок();
+        if (raw == null || raw.isBlank() || raw.length() > 256) return;
+        Identifier id = Identifier.tryParse(raw);
+        if (id == null || !Registries.BLOCK.containsId(id) || Registries.BLOCK.get(id) == Blocks.AIR) return;
+        // Не позволяем новым пакетам перезаписать незавершённый заказ.
+        if (боря.заказДобычи().активен()) return;
+        боря.заказДобычи().начать(игрок.getUuid(), id.toString(), пакет.надо());
     }
 }

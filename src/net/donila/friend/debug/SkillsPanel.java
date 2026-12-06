@@ -27,19 +27,19 @@ public final class SkillsPanel {
     }
 
     public static void register() {
-        включено = FabricLoader.getInstance().isDevelopmentEnvironment();
+        включено = net.donila.friend.debug.DebugHttp.enabled();
     }
 
     public static void routes(HttpServer server) {
         if (!включено) {
             return;
         }
-        server.createContext("/navyki", SkillsPanel::страница);
-        server.createContext("/navyki/data", SkillsPanel::данные);
-        server.createContext("/navyki/set", SkillsPanel::поставить);
-        server.createContext("/povyshenie", SkillsPanel::страницаПовышения);
-        server.createContext("/povyshenie/data", SkillsPanel::данныеПовышения);
-        server.createContext("/povyshenie/up", SkillsPanel::повысить);
+        net.donila.friend.debug.DebugHttp.route(server, "/navyki", SkillsPanel::страница);
+        net.donila.friend.debug.DebugHttp.route(server, "/navyki/data", SkillsPanel::данные);
+        net.donila.friend.debug.DebugHttp.route(server, "/navyki/set", SkillsPanel::поставить);
+        net.donila.friend.debug.DebugHttp.route(server, "/povyshenie", SkillsPanel::страницаПовышения);
+        net.donila.friend.debug.DebugHttp.route(server, "/povyshenie/data", SkillsPanel::данныеПовышения);
+        net.donila.friend.debug.DebugHttp.route(server, "/povyshenie/up", SkillsPanel::повысить);
     }
 
     public static void адреса(int port, List<String> сети) {

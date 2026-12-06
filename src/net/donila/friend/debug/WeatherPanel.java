@@ -59,7 +59,7 @@ public final class WeatherPanel {
     }
 
     public static void register() {
-        if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
+        if (!net.donila.friend.debug.DebugHttp.enabled()) {
             return;
         }
         включено = true;
@@ -71,9 +71,9 @@ public final class WeatherPanel {
         if (!включено) {
             return;
         }
-        server.createContext("/pogoda", WeatherPanel::страница);
-        server.createContext("/pogoda/data", WeatherPanel::данные);
-        server.createContext("/pogoda/set", WeatherPanel::кнопка);
+        net.donila.friend.debug.DebugHttp.route(server, "/pogoda", WeatherPanel::страница);
+        net.donila.friend.debug.DebugHttp.route(server, "/pogoda/data", WeatherPanel::данные);
+        net.donila.friend.debug.DebugHttp.route(server, "/pogoda/set", WeatherPanel::кнопка);
     }
 
     public static void адреса(int port, List<String> сети) {

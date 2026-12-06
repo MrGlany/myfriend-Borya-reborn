@@ -103,7 +103,7 @@ public final class Wheel {
 
     public static BoryaEntity ближний(ServerPlayerEntity игрок) {
         List<BoryaEntity> все = new ArrayList<BoryaEntity>(игрок.getServerWorld().getEntitiesByType(ModEntities.BORYA,
-            б -> б.isAlive() && б.мой(игрок) && б.squaredDistanceTo((Entity)игрок) <= 16384.0));
+            б -> net.donila.friend.net.BoryaAccess.owns(игрок, б) && б.squaredDistanceTo((Entity)игрок) <= 16384.0));
         Comparator<BoryaEntity> поБлилости = Comparator.comparingDouble(б -> игрок.squaredDistanceTo((Entity)б));
         return все.stream().min(поБлилости).orElse(null);
     }
@@ -114,7 +114,7 @@ public final class Wheel {
         }
         BlockPos где = BlockPos.fromLong((long)смотрю);
         ServerWorld мир = игрок.getServerWorld();
-        if (!мир.canSetBlock(где) || игрок.getEyePos().distanceTo(где.toCenterPos()) > 6.0) {
+        if (!мир.isChunkLoaded(где.getX() >> 4, где.getZ() >> 4) || !мир.canSetBlock(где) || игрок.getEyePos().distanceTo(где.toCenterPos()) > 6.0) {
             return null;
         }
         BlockState s = мир.getBlockState(где);
@@ -493,6 +493,7 @@ public final class Wheel {
         }
         BlockPos кровать = выбор.кровать() == Long.MIN_VALUE ? null : Wheel.кровать(игрок, выбор.кровать());
         BlockPos цель = выбор.кровать() == Long.MIN_VALUE || кровать != null ? null : BlockPos.fromLong(выбор.кровать());
+        if (цель != null && (!игрок.getServerWorld().canSetBlock(цель) || игрок.getEyePos().distanceTo(цель.toCenterPos()) > 32.0 || !игрок.getServerWorld().isChunkLoaded(цель.getX() >> 4, цель.getZ() >> 4))) return false;
         WheelShow.Ответ ответ = Wheel.ответы(игрок, боря, кровать, цель).stream().filter(о -> о.id().equals(выбор.id())).findFirst().orElse(null);
         if (ответ == null || !ответ.можно()) {
             McFriend.LOGGER.info("Боря: колесо — «{}» уже нельзя", выбор.id());

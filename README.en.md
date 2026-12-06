@@ -75,7 +75,7 @@ Borya builds from blueprints, looks for supplies, stores resources and takes car
 
 ### 💬 A personality
 
-Built-in dialogue, gifts, emotions and relationships. Optional responses via an external language model are also available.
+
 
 </td>
 <td valign="top">
@@ -193,7 +193,7 @@ python3 tools/check_code.py
 | `src/net/donila/friend/move/` | Navigation and movement |
 | `src/net/donila/friend/skills/` | Skills and progression |
 | `src/net/donila/friend/client/` | UI, rendering and controls |
-| `src/net/donila/friend/mind/` | Language model integration |
+| `src/net/donila/friend/mind/` | Behavior settings |
 | `assets/` | Textures, translations, dialogue and assets |
 | `tools/` | Build and diagnostic tools |
 
@@ -207,7 +207,7 @@ See the [original technical documentation](https://github.com/MrGlany/myfriend-B
 
 ## 🐛 Reporting bugs
 
-Open an [issue in this fork](https://github.com/MrGlany/myfriend-Borya-reborn/issues/new). Include the mod version, Minecraft version, loader, reproduction steps and relevant `logs/latest.log` or `config/mcfriend-last-bugreport.md` after removing personal data and secrets. The inherited in-game bug report command may still open upstream.
+Open an [issue in this fork](https://github.com/MrGlany/myfriend-Borya-reborn/issues/new). Include the mod version, Minecraft version, loader, reproduction steps and relevant `logs/latest.log` or `config/mcfriend-last-bugreport.md` after removing personal data and secrets. 
 
 ---
 

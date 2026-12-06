@@ -51,13 +51,12 @@ public final class BoryaCommand {
     private static final int РАЗБРОС_БЛОКОВ = 3;
     private static final int ЖРЕБИЕВ = 24;
     private static final double НЕ_ВПЛОТНУЮ = 1.5;
-    private static final boolean ДЛЯ_РЕБЯТ = BoryaCommand.class.getResource("/mcfriend-dlya-rebyat.txt") != null;
 
     private BoryaCommand() {
     }
 
     public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal((String)"боря").requires(кто -> ДЛЯ_РЕБЯТ || кто.hasPermissionLevel(2))).then(CommandManager.literal((String)"очнись").executes(c -> BoryaCommand.очнись((ServerCommandSource)c.getSource())))).then(((LiteralArgumentBuilder)CommandManager.literal((String)"моб").requires(кто -> кто.hasPermissionLevel(2))).then(((RequiredArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"кто", (ArgumentType)RegistryEntryReferenceArgumentType.registryEntry((CommandRegistryAccess)registry, (RegistryKey)RegistryKeys.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES), false).then(BoryaCommand.слово("дома", false, Где.ДОМА))).then((ArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"блоков", (ArgumentType)IntegerArgumentType.integer((int)1, (int)64)), true))))));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal((String)"боря").requires(кто -> кто.hasPermissionLevel(2))).then(CommandManager.literal((String)"очнись").executes(c -> BoryaCommand.очнись((ServerCommandSource)c.getSource())))).then(((LiteralArgumentBuilder)CommandManager.literal((String)"моб").requires(кто -> кто.hasPermissionLevel(2))).then(((RequiredArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"кто", (ArgumentType)RegistryEntryReferenceArgumentType.registryEntry((CommandRegistryAccess)registry, (RegistryKey)RegistryKeys.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES), false).then(BoryaCommand.слово("дома", false, Где.ДОМА))).then((ArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"блоков", (ArgumentType)IntegerArgumentType.integer((int)1, (int)64)), true))))));
     }
 
     private static <T extends ArgumentBuilder<ServerCommandSource, T>> T места(T узел, boolean сЧислом) {

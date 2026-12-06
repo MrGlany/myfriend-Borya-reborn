@@ -84,20 +84,20 @@ public final class TalkPanel {
     }
 
     public static void start() {
-        if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
+        if (!net.donila.friend.debug.DebugHttp.enabled()) {
             return;
         }
         for (int step = 0; step < 20 && server == null; ++step) {
             try {
-                HttpServer fresh = HttpServer.create(new InetSocketAddress("0.0.0.0", 7670 + step), 0);
-                fresh.createContext("/", TalkPanel::page);
-                fresh.createContext("/сказать", TalkPanel::say);
-                fresh.createContext("/выключатель", TalkPanel::flip);
-                fresh.createContext("/живое", TalkPanel::alivePage);
-                fresh.createContext("/звери", TalkPanel::alive);
-                fresh.createContext("/внимание", TalkPanel::notice);
-                fresh.createContext("/забыть", TalkPanel::forget);
-                fresh.createContext("/сбросить-встречи", TalkPanel::resetMet);
+                HttpServer fresh = HttpServer.create(new InetSocketAddress("127.0.0.1", 7670 + step), 0);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/", TalkPanel::page);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/сказать", TalkPanel::say);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/выключатель", TalkPanel::flip);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/живое", TalkPanel::alivePage);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/звери", TalkPanel::alive);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/внимание", TalkPanel::notice);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/забыть", TalkPanel::forget);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/сбросить-встречи", TalkPanel::resetMet);
                 WeatherPanel.routes(fresh);
                 SkillsPanel.routes(fresh);
                 fresh.setExecutor(null);
@@ -115,11 +115,9 @@ public final class TalkPanel {
             return;
         }
         McFriend.LOGGER.info("Речь, окно на этом компьютере: http://127.0.0.1:{}/", port);
-        for (String host : TalkPanel.lan()) {
-            McFriend.LOGGER.info("Речь, окно с телефона (тот же вайфай): http://{}:{}/", host, port);
-        }
-        WeatherPanel.адреса(port, TalkPanel.lan());
-        SkillsPanel.адреса(port, TalkPanel.lan());
+
+        WeatherPanel.адреса(port, List.of());
+        SkillsPanel.адреса(port, List.of());
     }
 
     public static void stop() {

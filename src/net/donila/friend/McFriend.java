@@ -47,7 +47,6 @@ import net.donila.friend.place.Watch;
 import net.donila.friend.place.ЦелитсяВБорю;
 import net.donila.friend.skills.WorldSkills;
 import net.donila.friend.skills.ОкноШахты;
-import net.donila.friend.talk.ChatWithBorya;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Sounds;
 import net.donila.friend.talk.Talk;
@@ -105,7 +104,7 @@ implements ModInitializer {
         Peepers.register();
         Sounds.register();
         boolean client = FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT;
-        if (client) {
+        if (client && net.donila.friend.debug.DebugHttp.enabled()) {
             // Отладочные HTTP-панели и браузер — только на клиенте:
             // на выделенном сервере нет Desktop и зачастую нет jdk.httpserver.
             WeatherPanel.register();
@@ -122,7 +121,6 @@ implements ModInitializer {
         net.donila.friend.build.СтройкаКоманда.register();
         BugReport.register();
         Lines.load();
-        ChatWithBorya.register();
         PayloadTypeRegistry.playS2C().register(PathReport.TYPE, PathReport.CODEC);
         PayloadTypeRegistry.playS2C().register(RouteReport.TYPE, RouteReport.CODEC);
         PayloadTypeRegistry.playS2C().register(HoldKeys.TYPE, HoldKeys.CODEC);
@@ -135,10 +133,12 @@ implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(HomeZones.TYPE, HomeZones.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(PlacedAsk.TYPE, (ask, context) -> context.server().execute(() -> {
             ServerPlayerEntity игрок = context.player();
+            if (!net.donila.friend.net.RequestGuard.allow(игрок, net.donila.friend.net.RequestGuard.Action.PLACED)) return;
+            if (!игрок.hasPermissionLevel(2)) return;
             int радиус = Math.max(8, Math.min(64, ask.radius()));
             long[] клетки = Placed.of(игрок.getServerWorld()).рядом(игрок.getBlockPos(), радиус);
             ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)new PlacedMarks(клетки));
-            BoryaEntity боря = игрок.getServerWorld().getNonSpectatingEntities(BoryaEntity.class, игрок.getBoundingBox().expand(64.0)).stream().min(Comparator.comparingDouble(arg_0 -> ((ServerPlayerEntity)игрок).squaredDistanceTo(arg_0))).orElse(null);
+            BoryaEntity боря = игрок.getServerWorld().getNonSpectatingEntities(BoryaEntity.class, игрок.getBoundingBox().expand(64.0)).stream().filter(б -> net.donila.friend.net.BoryaAccess.owns(игрок, б)).min(Comparator.comparingDouble(arg_0 -> ((ServerPlayerEntity)игрок).squaredDistanceTo(arg_0))).orElse(null);
             ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)HomeZones.из(HomeGuess.оценить(игрок.getServerWorld(), игрок.getBlockPos(), радиус, игрок), боря == null ? null : боря.дом().дом()));
         }));
         ServerTickEvents.START_SERVER_TICK.register(server -> safeTick("разметка", () -> Placed.сброс()));
@@ -147,6 +147,7 @@ implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(WheelShow.TYPE, WheelShow.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(WheelAsk.TYPE, (просьба, context) -> context.server().execute(() -> {
             // Колесо смотрит навыки хозяина, который его крутит.
+            if (!net.donila.friend.net.RequestGuard.allow(context.player(), net.donila.friend.net.RequestGuard.Action.WHEEL_OPEN)) return;
             WorldSkills.под(context.player().getUuid());
             try {
                 Wheel.открыть(context.player(), просьба);
@@ -156,6 +157,7 @@ implements ModInitializer {
             }
         }));
         ServerPlayNetworking.registerGlobalReceiver(WheelPick.TYPE, (выбор, context) -> context.server().execute(() -> {
+            if (!net.donila.friend.net.RequestGuard.allow(context.player(), net.donila.friend.net.RequestGuard.Action.WHEEL_PICK)) return;
             WorldSkills.под(context.player().getUuid());
             try {
                 Wheel.выбрал(context.player(), выбор);
@@ -222,7 +224,7 @@ implements ModInitializer {
         ДругойМир.подключить();
         Кирка.подключить();
         PayloadTypeRegistry.playS2C().register(ОкноШахты.TYPE, ОкноШахты.CODEC);
-        if (client && Settings.get().panelOpen) {
+        if (client && net.donila.friend.debug.DebugHttp.enabled() && Settings.get().panelOpen) {
             Panel.start(true);
         }
         LOGGER.info("Мод готов: environment={}", client ? "client" : "server");

@@ -48,18 +48,18 @@ public final class Panel {
     }
 
     public static void start(boolean openBrowser) {
-        if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
+        if (!net.donila.friend.debug.DebugHttp.enabled()) {
             return;
         }
         for (int step = 0; step < 5 && server == null; ++step) {
             try {
                 HttpServer fresh = HttpServer.create(new InetSocketAddress("127.0.0.1", 7654 + step), 0);
-                fresh.createContext("/", Panel::page);
-                fresh.createContext("/данные", Panel::data);
-                fresh.createContext("/правка", Panel::edit);
-                fresh.createContext("/выключатель", Panel::flip);
-                fresh.createContext("/забыть", Panel::forget);
-                fresh.createContext("/сброс", Panel::сброс);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/", Panel::page);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/данные", Panel::data);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/правка", Panel::edit);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/выключатель", Panel::flip);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/забыть", Panel::forget);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/сброс", Panel::сброс);
                 fresh.setExecutor(null);
                 fresh.start();
                 server = fresh;

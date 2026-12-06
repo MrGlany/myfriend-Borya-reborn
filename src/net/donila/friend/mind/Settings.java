@@ -5,6 +5,10 @@ package net.donila.friend.mind;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -16,18 +20,6 @@ import net.donila.friend.McFriend;
 import net.fabricmc.loader.api.FabricLoader;
 
 public class Settings {
-    // AI-настройки зашиты в мод. При загрузке url/ключ/модель принудительно
-    // перезаписываются значениями из Llm — даже если в старом конфиге был
-    // адрес локального Ollama.
-    public String url = Llm.URL;
-    public String apiKey = Llm.KEY;
-    public String model = Llm.MODEL;
-    public double temperature = 0.7;
-    public int maxTokens = 160;
-    public int timeoutSeconds = 30;
-    public boolean enabled = true;
-    public boolean boryaAi = true;
-    public int aiPauseSeconds = 90;
     public double hearingRange = 16.0;
     public boolean explain = true;
     public boolean showPaths = true;
@@ -40,7 +32,7 @@ public class Settings {
     public int eatPause = 6;
     public int talkPause = 30;
     public double pickupReach = 1.5;
-    public boolean panelOpen = true;
+    public boolean panelOpen = false;
     /**
      * Боря слушается только хозяина: чужие игроки не уводят его с задания,
      * не «крадут» взгляд и не разгружают его мешок (issue #10, #11).
@@ -50,7 +42,7 @@ public class Settings {
     // Лёгкая графика для слабых ПК: без blur/framebuffer и тяжёлого шейдера окна.
     public boolean lowGraphics = false;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static Settings current;
+    private static volatile Settings current;
     public double idleStandMinSeconds = 4.0;
     public double idleStandMaxSeconds = 15.0;
     public double idleStandAgainChance = 0.4;
@@ -91,7 +83,7 @@ public class Settings {
         return Math.max(0.0, Math.min(8.0, this.pickupReach));
     }
 
-    public static Settings get() {
+    public static synchronized Settings get() {
         if (current == null) {
             current = Settings.load();
         }
@@ -107,18 +99,22 @@ public class Settings {
         if (Files.exists(path, new LinkOption[0])) {
             try {
                 String json = Files.readString(path, StandardCharsets.UTF_8);
-                Settings loaded = (Settings)GSON.fromJson(json, Settings.class);
+                JsonObject data = JsonParser.parseString(json).getAsJsonObject();
+                Settings loaded = GSON.fromJson(data, Settings.class);
                 if (loaded != null) {
-                    // Ключ, endpoint и модель — часть мода, а не пользовательский конфиг.
-                    loaded.url = Llm.URL;
-                    loaded.apiKey = Llm.KEY;
-                    loaded.model = Llm.MODEL;
+                    // Удаляем устаревшие поля внешнего диалога из существующего конфига.
+                    boolean legacy = false;
+                    for (String key : new String[]{"url", "apiKey", "model", "temperature", "maxTokens",
+                            "timeoutSeconds", "enabled", "boryaAi", "aiPauseSeconds"}) {
+                        if (data.remove(key) != null) legacy = true;
+                    }
+                    if (legacy) loaded.save();
                     McFriend.LOGGER.info("Настройки прочитаны: {}", path);
                     return loaded;
                 }
             }
             catch (Exception e) {
-                McFriend.LOGGER.warn("Не смог прочитать {}, беру значения по умолчанию: {}", path, e.getMessage());
+                McFriend.LOGGER.warn("Не смог прочитать {}, беру значения по умолчанию: {}", path, e.getClass().getSimpleName());
             }
         }
         Settings fresh = new Settings();
@@ -126,11 +122,21 @@ public class Settings {
         return fresh;
     }
 
-    public void save() {
+    public synchronized void save() {
         Path path = Settings.file();
         try {
             Files.createDirectories(path.getParent(), new FileAttribute[0]);
-            Files.writeString(path, (CharSequence)GSON.toJson(this), StandardCharsets.UTF_8, new OpenOption[0]);
+            Path temp = Files.createTempFile(path.getParent(), "mcfriend-", ".tmp");
+            try {
+                Files.writeString(temp, GSON.toJson(this), StandardCharsets.UTF_8);
+                try {
+                    Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException unsupported) {
+                    Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(temp);
+            }
             McFriend.LOGGER.info("Настройки записаны: {}", path);
         }
         catch (IOException e) {

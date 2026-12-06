@@ -50,7 +50,7 @@ public final class TalkCommand {
 
             LiteralArgumentBuilder<ServerCommandSource> корень = CommandManager.literal("mcfriend");
             корень.then(ответ);
-            корень.then(CommandManager.literal("talk").executes(TalkCommand::test));
+            корень.then(CommandManager.literal("talk").requires(src -> src.hasPermissionLevel(2)).executes(TalkCommand::test));
             dispatcher.register(корень);
         });
     }
@@ -74,6 +74,7 @@ public final class TalkCommand {
         BoryaEntity who = null;
         double best = 1024.0;
         for (BoryaEntity one : player.getServerWorld().getNonSpectatingEntities(BoryaEntity.class, player.getBoundingBox().expand(32.0))) {
+            if (!net.donila.friend.net.BoryaAccess.owns(player, one)) continue;
             double distance = one.squaredDistanceTo((Entity)player);
             if (!(distance < best)) continue;
             best = distance;
@@ -84,7 +85,7 @@ public final class TalkCommand {
             return 0;
         }
         BoryaEntity speaker = who;
-        Talk.Line line = Talk.begin(speaker, player, "проверка", "Проверка разговора. Выбери ответ или промолчи.", List.of("да", "нет", "не знаю"), true, 20, speaker.switched("говорить через ЛЛМ"), null);
+        Talk.Line line = Talk.begin(speaker, player, "проверка", "Проверка разговора. Выбери ответ или промолчи.", List.of("да", "нет", "не знаю"), true, 20, false, null);
         line.then = answer -> player.sendMessage((Text)Text.literal((String)("<" + speaker.getName().getString() + "> понял: «" + answer + "»")));
         return 1;
     }

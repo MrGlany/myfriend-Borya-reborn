@@ -115,18 +115,18 @@ public final class FacePanel {
     }
 
     public static void start() {
-        if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
+        if (!net.donila.friend.debug.DebugHttp.enabled()) {
             return;
         }
         for (int step = 0; step < 5 && server == null; ++step) {
             try {
-                HttpServer fresh = HttpServer.create(new InetSocketAddress("0.0.0.0", 7660 + step), 0);
-                fresh.createContext("/", FacePanel::page);
-                fresh.createContext("/лицо", FacePanel::read);
-                fresh.createContext("/правка", FacePanel::edit);
-                fresh.createContext("/моргнуть", FacePanel::blink);
-                fresh.createContext("/шкура", FacePanel::skinPage);
-                fresh.createContext("/шкура.png", FacePanel::skinFile);
+                HttpServer fresh = HttpServer.create(new InetSocketAddress("127.0.0.1", 7660 + step), 0);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/", FacePanel::page);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/лицо", FacePanel::read);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/правка", FacePanel::edit);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/моргнуть", FacePanel::blink);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/шкура", FacePanel::skinPage);
+                net.donila.friend.debug.DebugHttp.route(fresh, "/шкура.png", FacePanel::skinFile);
                 fresh.setExecutor(null);
                 fresh.start();
                 server = fresh;
@@ -142,9 +142,7 @@ public final class FacePanel {
             return;
         }
         McFriend.LOGGER.info("Глаза, окно на этом компьютере: http://127.0.0.1:{}/", port);
-        for (String host : FacePanel.lanAddresses()) {
-            McFriend.LOGGER.info("Глаза, окно с телефона (тот же вайфай): http://{}:{}/", host, port);
-        }
+
     }
 
     public static void stop() {

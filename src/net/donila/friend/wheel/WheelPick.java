@@ -23,7 +23,7 @@ public record WheelPick(String id, long кровать) implements CustomPayload
     }
 
     private static WheelPick read(PacketByteBuf buf) {
-        return new WheelPick(buf.readString(), buf.readLong());
+        return new WheelPick(buf.readString(64), buf.readLong());
     }
 }
 

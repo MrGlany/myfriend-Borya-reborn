@@ -22,7 +22,7 @@ import net.minecraft.server.world.ServerWorld;
  * готовый GitHub Issue в браузере. Копию body сохраняет в config/.
  */
 public final class BugReport {
-    private static final String РЕПО = "https://github.com/Serj-Kir/mcfriend-remake/issues/new";
+    private static final String РЕПО = "https://github.com/MrGlany/myfriend-Borya-reborn/issues/new";
     // GitHub не принимает issue-ссылку с гигантским body: браузер отдаёт 404.
     // Полный отчёт остаётся в config/, а в ссылку кладём только короткую шапку.
     private static final int МАКС_ССЫЛКА = 7000;

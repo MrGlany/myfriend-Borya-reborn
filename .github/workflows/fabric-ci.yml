@@ -24,6 +24,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Offline dialogue and security source checks
+        run: python3 tools/check_security.py
       - name: Navigation regression tests
         run: bash tools/test_route_progress.sh
       - name: Build Fabric

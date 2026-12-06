@@ -485,7 +485,6 @@ Speaks {
         this.switches = new LinkedHashMap<String, Boolean>();
         this.switches.put(ЗА_МНОЙ, false);
         this.switches.put(ИЗ_СУНДУКОВ, false);
-        this.switches.put(ЛЛМ, false);
         this.tasks = Tasks.forBorya();
         this.целишьсяКогда = -1L;
         this.сломалКогда = -1L;

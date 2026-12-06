@@ -61,9 +61,6 @@ public final class Talk {
         long until = wait ? (long)server.getTicks() + 20L * (long)Math.max(1, Math.min(600, seconds)) : Long.MAX_VALUE;
         Line line = new Line(nextId++, to.getUuid(), who.getUuid(), own, wait && wantsGift, until);
         Talk.prompt(who, name, task, own, wait, line.wantsGift, line.id);
-        if (llm) {
-            to.sendMessage((Text)Text.literal((String)"[ЛЛМ ещё не подключена — говорю по-тестовому]").formatted(Formatting.DARK_GRAY));
-        }
         who.bubble().сказать(task, "спокойно", чья);
         if (!wait) {
             line.answer = "";

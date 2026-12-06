@@ -1,2 +1,1 @@
-McFriend (MyFriend Borya) — Minecraft 1.21.1, Fabric, Java 21.
-Архивная сборка upstream: не является проверенным релизом форка. Актуальные тестовые сборки — в GitHub Actions. Установить Fabric API и поместить JAR в mods/. Перед обновлением сделать резервную копию мира.
+Старый JAR удалён из рабочего дерева: содержал устаревшую интеграцию внешнего диалога. Использовать только проверенные сборки из GitHub Actions / Releases. Для локальной сборки: ./gradlew build && bash prepare_publish.sh.

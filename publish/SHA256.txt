@@ -1,1 +1,0 @@
-558786360c5f2da6f043942ca453be901ef3a83a1c3e29d9288a6bb3feaf0570  mcfriend-1.5.17-1.21.1-fabric.jar

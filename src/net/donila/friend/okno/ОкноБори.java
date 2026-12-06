@@ -66,7 +66,7 @@ extends ScreenHandler {
     }
 
     public boolean canUse(PlayerEntity player) {
-        return this.чей == null || this.чей.isAlive() && !this.чей.isRemoved();
+        return player.getWorld().isClient || net.donila.friend.net.BoryaAccess.owns(player, this.чей);
     }
 
     public static final class Броня

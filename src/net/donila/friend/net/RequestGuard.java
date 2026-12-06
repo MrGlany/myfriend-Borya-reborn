@@ -1,0 +1,29 @@
+package net.donila.friend.net;
+
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.WeakHashMap;
+import net.minecraft.server.network.ServerPlayerEntity;
+
+/** Per-connection, per-action throttling; called only on the server thread. */
+public final class RequestGuard {
+    public enum Action {
+        PLACED(10), WHEEL_OPEN(4), WHEEL_PICK(4), MINING_ORDER(10), REMOTE_WINDOW(10);
+        final int ticks;
+        Action(int ticks) { this.ticks = ticks; }
+    }
+
+    private static final Map<ServerPlayerEntity, EnumMap<Action, Integer>> LAST = new WeakHashMap<>();
+    private RequestGuard() {}
+
+    public static boolean allow(ServerPlayerEntity player, Action action) {
+        if (player == null || !player.isAlive() || player.isSpectator() || player.getServer() == null
+                || player.getServer().getPlayerManager().getPlayer(player.getUuid()) != player) return false;
+        int now = player.getServer().getTicks();
+        var times = LAST.computeIfAbsent(player, ignored -> new EnumMap<>(Action.class));
+        Integer previous = times.get(action);
+        if (previous != null && now - previous >= 0 && now - previous < action.ticks) return false;
+        times.put(action, now);
+        return true;
+    }
+}

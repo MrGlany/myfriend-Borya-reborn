@@ -60,13 +60,15 @@ public final class ЗаказДобычиМеню extends ScreenHandler {
         if (s.isEmpty() || !(s.getItem() instanceof BlockItem)) {
             return "stone";
         }
-        return Registries.BLOCK.getId(((BlockItem)s.getItem()).getBlock()).getPath();
+        return Registries.BLOCK.getId(((BlockItem)s.getItem()).getBlock()).toString();
     }
 
     @Override
     public boolean canUse(PlayerEntity игрок) {
-        return this.боря == null || (игрок.isAlive() && !игрок.isSpectator() && игрок.squaredDistanceTo(this.боря) <= 64.0);
+        return игрок.getWorld().isClient || net.donila.friend.net.BoryaAccess.near(игрок, this.боря);
     }
+
+    public BoryaEntity target() { return this.боря; }
 
     @Override
     public ItemStack quickMove(PlayerEntity игрок, int индекс) {
@@ -82,6 +84,7 @@ public final class ЗаказДобычиМеню extends ScreenHandler {
     }
 
     public static void заказать(ServerPlayerEntity игрок, BoryaEntity боря, String блок, int надо, boolean отмена) {
+        if (!net.donila.friend.net.BoryaAccess.near(игрок, боря)) return;
         if (отмена) {
             боря.заказДобычи().сбросить();
         } else {
