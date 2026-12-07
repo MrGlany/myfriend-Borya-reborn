@@ -583,8 +583,7 @@ public final class Burrow {
         }
         мир.setBlockBreakingInfo(who.getId(), где, -1);
         ХОДЫ.remove(чей);
-        if (!BehaviorMining.breakExpected(who, мир, где, s, true)) return false;
-        who.подобрать(где);
+        if (!BehaviorMining.digExpected(who, мир, где, s, true)) return false;
         return true;
     }
 
@@ -631,7 +630,7 @@ public final class Burrow {
         }
         BlockState s = ((BlockItem)чем.getItem()).getBlock().getDefaultState();
         if (who.getWorld() != мир || !BehaviorMining.canChange(мир, где)
-                || net.donila.friend.home.Placed.of(мир).есть(где) || !мир.getBlockState(где).isReplaceable()
+                || net.donila.friend.home.Placed.of(мир).есть(где) || мир.getBlockState(где).hasBlockEntity() || !мир.getBlockState(где).isReplaceable()
                 || мир.getBlockState(где).equals(s) || !s.canPlaceAt(мир, где)
                 || !net.donila.friend.net.WorldAccess.placeExpected(who, мир, где, мир.getBlockState(где), s, 3) || !мир.getBlockState(где).equals(s)) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
@@ -708,9 +707,7 @@ public final class Burrow {
         for (BlockPos pos : positions) {
             if (pos.getSquaredDistance(who.getBlockPos()) > 64 || !BehaviorMining.canChange(world, pos)
                     || !who.shelterMemory().matches(world, pos)) continue;
-            if (BehaviorMining.breakExpected(who, world, pos, world.getBlockState(pos), true)) {
-                who.подобрать(pos);
-            }
+            BehaviorMining.digExpected(who, world, pos, world.getBlockState(pos), true);
         }
         who.нораОткрыть(List.of());
     }

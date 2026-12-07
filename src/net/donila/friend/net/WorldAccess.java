@@ -81,11 +81,40 @@ public final class WorldAccess {
         return container.createNbt(world.getRegistryManager()).getString("Lock").isEmpty();
     }
 
+    public static boolean ordinaryBlock(BlockState state) {
+        return !state.hasBlockEntity() && !state.contains(net.minecraft.state.property.Properties.DOUBLE_BLOCK_HALF)
+                && !(state.getBlock() instanceof net.minecraft.block.PistonHeadBlock)
+                && !(state.getBlock() instanceof net.minecraft.block.PistonBlock && state.get(net.minecraft.block.PistonBlock.EXTENDED));
+    }
+
+    private static boolean breakAllowed(LivingEntity actor, ServerWorld world, BlockPos pos, BlockState expected) {
+        return autonomous(actor, world, pos, Action.BREAK) && !expected.isAir()
+                && world.getBlockState(pos).equals(expected) && expected.getHardness(world, pos) >= 0;
+    }
+
     public static boolean breakExpected(LivingEntity actor, ServerWorld world, BlockPos pos,
                                         BlockState expected, boolean drop) {
-        if (!autonomous(actor, world, pos, Action.BREAK) || expected.isAir()
-                || !world.getBlockState(pos).equals(expected) || expected.getHardness(world, pos) < 0) return false;
-        return world.breakBlock(pos, drop, actor);
+        if (!ordinaryBlock(expected) || !breakAllowed(actor, world, pos, expected)) return false;
+        var tool = actor.getMainHandStack();
+        boolean loot = drop && world.getGameRules().getBoolean(GameRules.DO_TILE_DROPS)
+                && net.donila.friend.move.Breaking.сДобычей(expected, tool);
+        var stacks = loot ? net.minecraft.block.Block.getDroppedStacks(expected, world, pos, null, actor, tool) : java.util.List.<net.minecraft.item.ItemStack>of();
+        if (!world.breakBlock(pos, false, actor)) return false;
+        for (var stack : stacks) {
+            if (!net.donila.friend.drop.DeathReturns.spawn(world, pos, stack, null))
+                net.donila.friend.drop.DeathReturns.of(world).retain(pos, stack, null);
+        }
+        if (loot) expected.onStacksDropped(world, pos, tool, true);
+        return true;
+    }
+
+    /** The sole block-entity recovery exception: the companion's confirmed empty furnace. */
+    public static boolean recoverFurnace(BoryaEntity actor, ServerWorld world, BlockPos pos, BlockState expected) {
+        if (!breakAllowed(actor, world, pos, expected) || !actor.workshopBlocks().matches(world, pos)
+                || !expected.isOf(net.minecraft.block.Blocks.FURNACE)
+                || !(world.getBlockEntity(pos) instanceof net.minecraft.block.entity.AbstractFurnaceBlockEntity furnace)
+                || !furnace.isEmpty()) return false;
+        return world.breakBlock(pos, false, actor);
     }
 
     public static boolean placeExpected(LivingEntity actor, ServerWorld world, BlockPos pos,

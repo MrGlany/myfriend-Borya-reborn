@@ -153,7 +153,7 @@ implements Task {
             return false;
         }
         who.swingHand(Hand.MAIN_HAND);
-        if (!who.снаряжение().returns().hasRoom() || !net.donila.friend.home.BedTransfer.remove(мир, голова)) return false;
+        if (!who.снаряжение().returns().hasRoom() || !net.donila.friend.home.BedTransfer.remove(who, мир, голова)) return false;
         who.снаряжение().returns().storeProduced(who, кровать);
         McFriend.LOGGER.info("Боря: сон в шахте — снял кровать {}, несу тебе", голова.toShortString());
         return true;

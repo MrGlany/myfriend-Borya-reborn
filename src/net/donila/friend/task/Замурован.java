@@ -88,6 +88,7 @@ implements Task {
     private long ворчалВ;
     private BlockPos цель;
     private double сделано;
+    private BlockState strikingState;
     private int взмах;
     private int шлюВ;
     private BlockPos сказалЗа;
@@ -447,6 +448,16 @@ implements Task {
         }
         BlockPos где = this.цель;
         BlockState блок = мир.getBlockState(где);
+        if (!BehaviorMining.barricadeAllowed(who, мир, где, блок)) {
+            мир.setBlockBreakingInfo(who.getId(), где, -1);
+            this.цель = null;
+            this.нечегоЛомать(who, мир);
+            return;
+        }
+        if (!блок.equals(strikingState)) {
+            strikingState = блок;
+            this.сделано = 0.0;
+        }
         Vec3d середина = Vec3d.ofCenter((Vec3i)где);
         if (who.getEyePos().distanceTo(середина) > 4.0) {
             if (who.trip() != this.поход && who.age - this.шлюВ >= 40) {
@@ -482,7 +493,7 @@ implements Task {
         мир.setBlockBreakingInfo(who.getId(), где, Math.min(9, (int)(this.сделано * 10.0)));
         if (this.сделано >= 1.0) {
             мир.setBlockBreakingInfo(who.getId(), где, -1);
-            if (!BehaviorMining.breakExpected(who, мир, где, блок, true)) {
+            if (!BehaviorMining.breakBarricade(who, мир, где, блок)) {
                 this.цель = null;
                 this.нечегоЛомать(who, мир);
                 return;
@@ -500,7 +511,8 @@ implements Task {
     private static BlockPos следующий(ServerWorld мир, BoryaEntity who) {
         BlockPos ключ = who.замуровал();
         BlockPos ноги = who.getBlockPos();
-        if (ключ != null && Замурован.можноСломать(мир, ключ)) {
+        if (ключ != null && Замурован.можноСломать(мир, ключ)
+                && BehaviorMining.barricadeAllowed(who, мир, ключ, мир.getBlockState(ключ))) {
             return ключ;
         }
         LongOpenHashSet клетки = Замурован.закрыт(мир, ноги, null);
@@ -517,7 +529,8 @@ implements Task {
             List<BlockPos> вокруг = Замурован.стены(клетка);
             вокруг.add(клетка.down());
             for (BlockPos с2 : вокруг) {
-                if (!смотрел.add(с2.asLong()) || !отметки.есть(с2) || !Замурован.можноСломать(мир, с2)) continue;
+                if (!смотрел.add(с2.asLong()) || !отметки.есть(с2) || !Замурован.можноСломать(мир, с2)
+                        || !BehaviorMining.barricadeAllowed(who, мир, с2, мир.getBlockState(с2))) continue;
                 твои.add(с2);
             }
         }

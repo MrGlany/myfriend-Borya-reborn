@@ -1942,13 +1942,10 @@ implements Task {
             return;
         }
         boolean взять = СамВШахту.блокДляСтройки(s) && Burrow.блоков(who) < 128 && !Лишнее.забит(who);
-        if (!BehaviorMining.breakExpected(who, мир, где, s, взять)) return;
+        if (!BehaviorMining.digExpected(who, мир, где, s, взять)) return;
         who.свояШахта().recordExcavated(мир, где);
         this.дело(who);
         if (this.наЭтаже >= 0) ++this.пустых;
-        if (взять) {
-            who.подобрать(где);
-        }
         ItemStack чем = who.getMainHandStack();
         if (твёрдость > 0.0f && чем.isDamageable() && ++this.камней % 4 == 0) {
             чем.damage(1, (LivingEntity)who, EquipmentSlot.MAINHAND);

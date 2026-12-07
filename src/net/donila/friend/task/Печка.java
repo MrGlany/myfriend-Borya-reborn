@@ -225,7 +225,7 @@ public final class Печка {
         if (!who.workshopBlocks().matches(мир, где)) return false;
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, где);
         if (!who.снаряжение().returns().hasRoom() || печь == null || !печь.isEmpty()
-                || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
+                || !net.donila.friend.net.WorldAccess.recoverFurnace(who, мир, где, мир.getBlockState(где))) return false;
         who.workshopBlocks().forget(мир, где);
         who.swingHand(Hand.MAIN_HAND);
         if (!who.снаряжение().returns().storeProduced(who, new ItemStack(Items.FURNACE))) return false;

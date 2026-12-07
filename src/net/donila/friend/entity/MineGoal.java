@@ -133,7 +133,8 @@ extends Goal {
         this.friend.getWorld().setBlockBreakingInfo(this.friend.getId(), this.target, Math.min(9, (int)(this.progress * 10.0)));
         if (this.progress >= 1.0) {
             if (this.friend.getWorld() instanceof ServerWorld world
-                    && Eyes.isOre(state) && this.friend.getMainHandStack().isSuitableFor(state)
+                    && Eyes.isOre(state) && !net.donila.friend.home.Placed.of(world).есть(this.target)
+                    && this.friend.getMainHandStack().isSuitableFor(state)
                     && net.donila.friend.net.WorldAccess.breakExpected(this.friend, world, this.target, state, true)) {
                 this.friend.getMainHandStack().damage(1, this.friend, EquipmentSlot.MAINHAND);
                 this.friend.onMined(this.target);

@@ -94,7 +94,7 @@ extends PersistentState {
             отметки.отметить(pos);
             отметки.запомнить(pos, level.getTime());
             if (scope.player() != null) {
-                if (стало.hasBlockEntity()) {
+                if (стало.hasBlockEntity() || стало.getBlock() instanceof net.minecraft.block.CropBlock) {
                     отметки.containerOwners.put(pos.asLong(), scope.player());
                     отметки.markDirty();
                 }

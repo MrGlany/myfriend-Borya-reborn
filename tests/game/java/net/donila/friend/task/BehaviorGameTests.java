@@ -1895,4 +1895,24 @@ public final class BehaviorGameTests implements FabricGameTest {
         berry.discard();
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "worldProtection")
+    public void genericDigCannotRemoveContainerOrPlayerBlocksButOwnerBarricadeWorks(TestContext context) {
+        var world = context.getWorld();
+        var who = companion(context, 1, 1);
+        UUID owner = UUID.randomUUID();
+        who.хозяин(owner);
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(pos, Blocks.CHEST.getDefaultState(), 3);
+        context.assertFalse(BehaviorMining.digExpected(who, world, pos, world.getBlockState(pos), true), "container broken by natural digging");
+        world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+        net.donila.friend.home.Placed.duringPlacement(world, UUID.randomUUID(), () -> world.setBlockState(pos, Blocks.DIRT.getDefaultState(), 3));
+        context.assertFalse(BehaviorMining.digExpected(who, world, pos, world.getBlockState(pos), true), "foreign placement removed");
+        context.assertFalse(BehaviorMining.breakBarricade(who, world, pos, world.getBlockState(pos)), "foreign barricade removed");
+        world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+        net.donila.friend.home.Placed.duringPlacement(world, owner, () -> world.setBlockState(pos, Blocks.DIRT.getDefaultState(), 3));
+        context.assertFalse(BehaviorMining.digExpected(who, world, pos, world.getBlockState(pos), true), "ordinary work removed owner's building");
+        context.assertTrue(BehaviorMining.breakBarricade(who, world, pos, world.getBlockState(pos)), "confirmed owner barricade did not break");
+        context.complete();
+    }
 }

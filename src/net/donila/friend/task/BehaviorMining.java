@@ -24,7 +24,38 @@ final class BehaviorMining {
 
     static boolean breakExpected(BoryaEntity who, ServerWorld world, BlockPos pos,
                                  BlockState expected, boolean drop) {
+        if (!canChange(world, pos) || net.donila.friend.home.Placed.of(world).есть(pos)) return false;
         return WorldAccess.breakExpected(who, world, pos, expected, drop);
+    }
+
+    /** Crops are intentionally harvested, but a known foreign planter's crop is not. */
+    static boolean harvestCrop(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected) {
+        if (!canChange(world, pos) || !(expected.getBlock() instanceof net.minecraft.block.CropBlock crop)
+                || !crop.isMature(expected)) return false;
+        var owner = net.donila.friend.home.Placed.of(world).containerOwner(pos);
+        return (owner == null || owner.equals(who.хозяин())) && WorldAccess.breakExpected(who, world, pos, expected, true);
+    }
+
+    /** Original trapped-companion reaction: only the owner's observed barricade
+     * is eligible. Unknown old placements are never assumed to belong to them. */
+    static boolean barricadeAllowed(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected) {
+        if (!canChange(world, pos) || !WorldAccess.ordinaryBlock(expected) || who.хозяин() == null) return false;
+        var marks = net.donila.friend.home.Placed.of(world);
+        var owner = marks.placedBy(pos, world.getTime() - net.donila.friend.home.Placed.ПОМНИТ_СВЕЖЕЕ, world.getTime());
+        return who.хозяин().equals(owner) && WorldAccess.autonomous(who, world, pos, WorldAccess.Action.BREAK);
+    }
+
+    static boolean breakBarricade(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected) {
+        return barricadeAllowed(who, world, pos, expected) && WorldAccess.breakExpected(who, world, pos, expected, true);
+    }
+
+    /** Natural excavation can still clear an unsuitable-tool block, but cannot
+     * create loot or credit neighboring drops as its own harvest. */
+    static boolean digExpected(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected, boolean collect) {
+        if (!canChange(world, pos) || net.donila.friend.home.Placed.of(world).есть(pos)) return false;
+        if (collect && net.donila.friend.move.Breaking.сДобычей(expected, who.getMainHandStack()))
+            return HarvestTransaction.collect(who, world, pos, expected, null, false, 1, false);
+        return WorldAccess.breakExpected(who, world, pos, expected, false);
     }
 
     /** Consume one exact item only after a replaceable cell was successfully changed. */
@@ -46,6 +77,9 @@ final class BehaviorMining {
     }
 
     static boolean collectExpected(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState state) {
+        if (!canChange(world, pos)) return false;
+        var marks = net.donila.friend.home.Placed.of(world);
+        if (marks.есть(pos) && !marks.выросло(pos)) return false;
         return HarvestTransaction.collect(who, world, pos, state, null, false, 1, false);
     }
 
