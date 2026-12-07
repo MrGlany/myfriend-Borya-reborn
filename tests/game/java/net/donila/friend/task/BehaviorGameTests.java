@@ -884,4 +884,42 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditDetachedFood")
+    public void detachedFoodCannotRestoreHunger(TestContext context) {
+        var bag = new net.minecraft.inventory.SimpleInventory(3);
+        ItemStack bread = new ItemStack(Items.BREAD, 2);
+        bag.setStack(0, bread);
+        bag.setStack(0, new ItemStack(Items.BREAD, 3));
+        context.assertTrue(net.donila.friend.food.Food.eat(bag, bread) == 0, "detached food restored hunger");
+        context.assertTrue(bread.getCount() == 2 && bag.getStack(0).getCount() == 3, "detached food changed inventory");
+        context.assertTrue(net.donila.friend.food.Food.eat(bag, bag.getStack(0)) > 0 && bag.getStack(0).getCount() == 2, "actual food not consumed");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditSnackWindow")
+    public void snackRequestRejectsOlderAndExpiredGifts(TestContext context) {
+        context.assertFalse(Голод.snackMatches(100, 99, 110), "older gift answered new request");
+        context.assertFalse(Голод.snackMatches(100, 101, 701), "expired request accepted");
+        context.assertFalse(Голод.snackMatches(100, 111, 110), "future gift accepted");
+        context.assertTrue(Голод.snackMatches(100, 101, 110), "valid gift rejected");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBedPair")
+    public void sleepRejectsBrokenOrOccupiedBedPair(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BlockPos head = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var state = Blocks.RED_BED.getDefaultState().with(net.minecraft.block.BedBlock.FACING, net.minecraft.util.math.Direction.NORTH);
+        BlockPos foot = head.south();
+        world.setBlockState(head, state.with(net.minecraft.block.BedBlock.PART, net.minecraft.block.enums.BedPart.HEAD), 2);
+        context.assertFalse(Sleep.свободна(world, head), "head without foot accepted");
+        world.setBlockState(foot, state.with(net.minecraft.block.BedBlock.PART, net.minecraft.block.enums.BedPart.FOOT), 2);
+        context.assertTrue(Sleep.свободна(world, head), "valid bed rejected");
+        world.setBlockState(foot, world.getBlockState(foot).with(net.minecraft.block.BedBlock.OCCUPIED, true), 2);
+        context.assertFalse(Sleep.свободна(world, head), "occupied foot ignored");
+        context.complete();
+    }
+
 }

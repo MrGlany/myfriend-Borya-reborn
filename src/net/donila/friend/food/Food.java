@@ -83,15 +83,14 @@ public final class Food {
         if (bag == null || !Food.edible(stack)) {
             return 0.0;
         }
-        double gives = Food.restores(stack);
-        stack.decrement(1);
         for (int slot = 0; slot < bag.size(); ++slot) {
-            if (bag.getStack(slot) != stack || !stack.isEmpty()) continue;
-            bag.setStack(slot, ItemStack.EMPTY);
-            break;
+            if (bag.getStack(slot) != stack) continue;
+            double gives = Food.restores(stack);
+            ItemStack removed = bag.removeStack(slot, 1);
+            return removed.isEmpty() ? 0.0 : gives;
         }
-        bag.markDirty();
-        return gives;
+        // The selected stack may have been removed or replaced during chewing.
+        return 0.0;
     }
 }
 

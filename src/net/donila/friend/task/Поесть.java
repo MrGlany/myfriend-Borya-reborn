@@ -896,8 +896,9 @@ implements Task {
 
     private void есть(BoryaEntity who) {
         if (this.еда.isEmpty()) {
+            this.благодарить = false;
             this.снять(who);
-            this.поел(who);
+            this.кончил = true;
             return;
         }
         if (this.ждал < this.пауза) {
@@ -910,9 +911,10 @@ implements Task {
         if (++this.жевал < this.жевать) {
             return;
         }
-        if (this.вРуке && !who.isUsingItem()) {
+        if (this.вРуке && (!who.isUsingItem() || who.getMainHandStack() != this.костюм)) {
+            this.благодарить = false;
             this.снять(who);
-            this.поел(who);
+            this.кончил = true;
             return;
         }
         if (this.вРуке) {
@@ -920,6 +922,12 @@ implements Task {
         }
         String имя = this.еда.getName().getString();
         double даёт = Food.eat(who.bag(), this.еда);
+        if (даёт <= 0) {
+            this.благодарить = false;
+            this.снять(who);
+            this.кончил = true;
+            return;
+        }
         Meter сытость = who.meters().get("сытость");
         if (сытость != null) {
             сытость.add(даёт);
@@ -1581,7 +1589,8 @@ implements Task {
 
     private void просить(BoryaEntity who, ServerWorld мир, long сейчас) {
         ServerPlayerEntity ты = this.ты;
-        if (ты == null || !ты.isAlive() || ты.getWorld() != мир || ты.isSpectator()) {
+        if (!Threat.present(who, ты) || ты.isSpectator() || !who.мой(ты)
+                || !net.donila.friend.net.RequestGuard.connected(ты)) {
             this.кончил = true;
             return;
         }

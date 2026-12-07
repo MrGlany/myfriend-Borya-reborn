@@ -42,6 +42,19 @@ public final class Talk {
     static final int SILENCE = -1;
     private static final Map<Long, Line> open = new HashMap<Long, Line>();
     private static long nextId = 1L;
+    private static final double ANSWER_RANGE_SQUARED = 64.0 * 64.0;
+
+    private static boolean available(BoryaEntity who, ServerPlayerEntity player) {
+        return net.donila.friend.net.RequestGuard.connected(player) && player.isAlive()
+                && !player.isRemoved() && !player.isSpectator() && who.isAlive() && !who.isRemoved()
+                && player.getWorld() == who.getWorld() && player.squaredDistanceTo(who) <= ANSWER_RANGE_SQUARED;
+    }
+
+    private static boolean available(Line line, BoryaEntity who, ServerPlayerEntity player) {
+        return available(who, player) && line.session == player && line.entity == who
+                && java.util.Objects.equals(line.ownerAtStart, who.хозяин())
+                && player.getServer().getTicks() <= line.until;
+    }
 
     private Talk() {
     }
@@ -59,7 +72,11 @@ public final class Talk {
             own.add(answer);
         }
         long until = wait ? (long)server.getTicks() + 20L * (long)Math.max(1, Math.min(600, seconds)) : Long.MAX_VALUE;
-        Line line = new Line(nextId++, to.getUuid(), who.getUuid(), own, wait && wantsGift, until);
+        Line line = new Line(nextId++, to, who, own, wait && wantsGift, until);
+        if (!available(who, to)) {
+            line.answer = МОЛЧИТ;
+            return line;
+        }
         Talk.prompt(who, name, task, own, wait, line.wantsGift, line.id);
         who.bubble().сказать(task, "спокойно", чья);
         if (!wait) {
@@ -91,7 +108,7 @@ public final class Talk {
     static Reply answerNewest(int index, ServerPlayerEntity from) {
         Line newest = null;
         for (Line line : open.values()) {
-            if (!line.player.equals(from.getUuid())) {
+            if (!line.player.equals(from.getUuid()) || !available(line, line.entity, from)) {
                 continue;
             }
             if (newest == null || line.id > newest.id) {
@@ -112,10 +129,7 @@ public final class Talk {
         if (!line.player.equals(from.getUuid())) {
             return new Reply(false, "спрашивали не тебя");
         }
-        if (!net.donila.friend.net.RequestGuard.connected(from) || !from.isAlive() || from.isSpectator()
-                || from.getServer().getTicks() > line.until
-                || !(from.getServerWorld().getEntity(line.asked) instanceof BoryaEntity borya)
-                || !borya.isAlive() || borya.isRemoved()) return new Reply(false, "этот разговор уже недоступен");
+        if (!available(line, line.entity, from)) return new Reply(false, "этот разговор уже недоступен");
         if (index != -1 && (index < 0 || index >= line.answers.size())) {
             return new Reply(false, "такого ответа нет");
         }
@@ -125,16 +139,16 @@ public final class Talk {
     }
 
     public static void gift(BoryaEntity who, PlayerEntity from, ItemStack what) {
-        if (from == null || what == null || what.isEmpty() || open.isEmpty()) {
-            return;
+        if (!(from instanceof ServerPlayerEntity player) || what == null || what.isEmpty() || open.isEmpty()) return;
+        Line newest = null;
+        for (Line line : open.values()) {
+            if (!line.wantsGift || !available(line, who, player)) continue;
+            if (newest == null || line.id > newest.id) newest = line;
         }
-        for (Line line : List.copyOf(open.values())) {
-            if (!line.wantsGift || !line.player.equals(from.getUuid()) || !line.asked.equals(who.getUuid())) continue;
-            line.given = what.copy();
-            line.giver = from;
-            Talk.finish(line, ДАЛ_ВЕЩЬ);
-            return;
-        }
+        if (newest == null) return;
+        newest.given = what.copy();
+        newest.giver = from;
+        Talk.finish(newest, ДАЛ_ВЕЩЬ);
     }
 
     public static void cancel(Line line) {
@@ -144,7 +158,8 @@ public final class Talk {
     }
 
     public static void hold(Line line) {
-        if (line != null && line.answer == null && line.until != Long.MAX_VALUE) {
+        if (line != null && open.get(line.id) == line && line.answer == null
+                && line.until != Long.MAX_VALUE && line.until < (long)line.session.getServer().getTicks() + 12000L) {
             ++line.until;
         }
     }
@@ -156,17 +171,16 @@ public final class Talk {
             return;
         }
         long now = server.getTicks();
-        Iterator<Line> it = open.values().iterator();
-        while (it.hasNext()) {
-            Line line = it.next();
-            if (now <= line.until) continue;
-            it.remove();
-            Talk.settle(line, МОЛЧИТ);
+        // Callbacks may start/cancel other dialogues. Iterate a snapshot, not
+        // a live HashMap iterator, and detach each line before its callback.
+        for (Line line : List.copyOf(open.values())) {
+            if (line.session.getServer() != server || now > line.until
+                    || !available(line, line.entity, line.session)) Talk.finish(line, МОЛЧИТ);
         }
     }
 
     private static void finish(Line line, String answer) {
-        open.remove(line.id);
+        if (!open.remove(line.id, line)) return;
         Talk.settle(line, answer);
     }
 
@@ -174,7 +188,8 @@ public final class Talk {
         line.answer = answer;
         McFriend.LOGGER.info("Разговор {}: кончился ответом «{}»", line.id, answer);
         if (line.then != null) {
-            line.then.accept(answer);
+            try { line.then.accept(answer); }
+            catch (RuntimeException fault) { McFriend.LOGGER.error("Dialogue callback failed: {}", line.id, fault); }
         }
     }
 
@@ -224,6 +239,9 @@ public final class Talk {
         final long id;
         final UUID player;
         final UUID asked;
+        final ServerPlayerEntity session;
+        final BoryaEntity entity;
+        final UUID ownerAtStart;
         final List<String> answers;
         final boolean wantsGift;
         ItemStack given = ItemStack.EMPTY;
@@ -232,11 +250,14 @@ public final class Talk {
         String answer;
         Consumer<String> then;
 
-        private Line(long id, UUID player, UUID asked, List<String> answers, boolean wantsGift, long until) {
+        private Line(long id, ServerPlayerEntity player, BoryaEntity asked, List<String> answers, boolean wantsGift, long until) {
             this.id = id;
-            this.player = player;
-            this.asked = asked;
-            this.answers = answers;
+            this.player = player.getUuid();
+            this.asked = asked.getUuid();
+            this.session = player;
+            this.entity = asked;
+            this.ownerAtStart = asked.хозяин();
+            this.answers = List.copyOf(answers);
             this.wantsGift = wantsGift;
             this.until = until;
         }

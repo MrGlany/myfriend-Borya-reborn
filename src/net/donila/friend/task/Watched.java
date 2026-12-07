@@ -22,7 +22,8 @@ public final class Watched {
     private PlayerEntity кто;
 
     public void tick(BoryaEntity who) {
-        PlayerEntity игрок = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 16.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        PlayerEntity игрок = Threat.companionPlayer(who, ДАЛЬ);
+        if (this.кто != игрок) this.копилка = 0;
         int было = this.копилка;
         this.молчит = who.bubble().говорит() ? 0 : Math.min(40, this.молчит + 1);
         this.кто = игрок;
@@ -49,7 +50,7 @@ public final class Watched {
     }
 
     static boolean смотритНа(PlayerEntity игрок, BoryaEntity who) {
-        if (игрок == null || !игрок.isAlive() || игрок.isSpectator()) {
+        if (!Threat.present(who, игрок) || игрок.isSpectator()) {
             return false;
         }
         Vec3d туда = who.getEyePos().subtract(игрок.getEyePos());

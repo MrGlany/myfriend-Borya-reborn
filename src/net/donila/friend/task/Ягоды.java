@@ -555,7 +555,7 @@ implements Task {
         if (++this.жевал < this.жевать) {
             return;
         }
-        if (this.вРуке && !who.isUsingItem()) {
+        if (this.вРуке && (!who.isUsingItem() || who.getMainHandStack() != this.костюм)) {
             this.снятьКостюм(who);
             this.съел = true;
             this.шаг = Шаг.РВЁТ;
@@ -565,6 +565,11 @@ implements Task {
             who.clearActiveItem();
         }
         double даёт = Food.eat(who.bag(), this.вМешке);
+        if (даёт <= 0) {
+            this.снятьКостюм(who);
+            this.слезтьИли(who, мир);
+            return;
+        }
         Meter сытость = who.meters().get("сытость");
         if (сытость != null) {
             сытость.add(даёт);

@@ -1305,8 +1305,15 @@ implements Task {
     }
 
     static boolean свободна(ServerWorld мир, BlockPos где) {
+        if (!BehaviorMining.canChange(мир, где)) return false;
         BlockState s = мир.getBlockState(где);
-        return s.getBlock() instanceof BedBlock && s.get((Property)BedBlock.PART) == BedPart.HEAD && (Boolean)s.get((Property)BedBlock.OCCUPIED) == false;
+        if (!(s.getBlock() instanceof BedBlock) || s.get(BedBlock.PART) != BedPart.HEAD || s.get(BedBlock.OCCUPIED)) return false;
+        BlockPos foot = где.offset(s.get(BedBlock.FACING).getOpposite());
+        if (!BehaviorMining.canChange(мир, foot)) return false;
+        BlockState other = мир.getBlockState(foot);
+        return other.isOf(s.getBlock()) && other.get(BedBlock.PART) == BedPart.FOOT
+                && other.get(BedBlock.FACING) == s.get(BedBlock.FACING)
+                && !other.get(BedBlock.OCCUPIED) && занявший(мир, где) == null;
     }
 
     static boolean рядом(BoryaEntity who, BlockPos кровать) {

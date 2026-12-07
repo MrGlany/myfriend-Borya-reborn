@@ -64,6 +64,10 @@ public final class Голод {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        if (this.кусочекОт != null && (!кусочекЖдёт(мир.getTime())
+                || who.хозяин() != null && !who.хозяин().equals(this.кусочекОт))) this.кусочекОт = null;
+        if (this.кусочекДали != null && (!Threat.present(who, this.кусочекДали.от())
+                || !who.мой(this.кусочекДали.от()) || мир.getTime() - this.кусочекДали.когда() > КУСОЧЕК_ЖДЁТ)) this.кусочекДали = null;
         BoryaEntity.Подобрал подобрал = who.подобрал();
         if (подобрал != null && подобрал.когда() > this.виделДо) {
             ArrayList<BoryaEntity.Подобрал> новое = new ArrayList<BoryaEntity.Подобрал>();
@@ -100,10 +104,14 @@ public final class Голод {
         if (сыт >= 2.0) {
             this.сообщил = false;
         } else if (!this.сообщил && this.некуда && !who.погиб() && Поесть.выбрать(who, сыт).isEmpty() && !(who.tasks().current() instanceof Поесть)) {
-            this.сообщил = true;
-            McFriend.LOGGER.info("Боря: голоден, сытость {}, еды не достать — в чат", String.format(Locale.ROOT, "%.1f", сыт));
-            for (ServerPlayerEntity ты : мир.getServer().getPlayerManager().getPlayerList()) {
-                ты.sendMessage((Text)Text.translatable((String)"mcfriend.hungry").formatted(Formatting.RED), false);
+            ServerPlayerEntity recipient = who.хозяин() == null
+                    ? (Threat.companionPlayer(who, 64) instanceof ServerPlayerEntity p ? p : null)
+                    : мир.getServer().getPlayerManager().getPlayer(who.хозяин());
+            if (recipient != null && recipient.isAlive() && !recipient.isSpectator()
+                    && net.donila.friend.net.RequestGuard.connected(recipient)) {
+                recipient.sendMessage(Text.translatable("mcfriend.hungry").formatted(Formatting.RED), false);
+                this.сообщил = true;
+                McFriend.LOGGER.info("Боря: голоден, еды не достать — уведомил {}", recipient.getUuid());
             }
         }
         if (сыт <= 0.0 && who.isAlive() && !who.погиб() && !who.isSleeping() && who.getHealth() > 1.0f && who.age % 80 == 0) {
@@ -113,7 +121,7 @@ public final class Голод {
             if (!who.switched("ходить за мной")) {
                 this.поелСКнопки = false;
             } else {
-                PlayerEntity ты = мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), 8.0, кто -> !кто.isSpectator() && кто.isAlive());
+                PlayerEntity ты = Threat.companionPlayer(who, 8.0);
                 if (ты != null && who.canSee((Entity)ты)) {
                     this.поелСКнопки = false;
                     Remark.сказать(who, Lines.ЕДА_ПОЕЛ, null);
@@ -123,41 +131,48 @@ public final class Голод {
     }
 
     private void дали(BoryaEntity who, List<BoryaEntity.Подобрал> новое, long сейчас) {
-        Поесть поесть;
-        Task task;
+        // A batch can include unrelated gifts from several people. Prefer the
+        // outstanding snack request, then the owner, then an ordinary donor.
         PlayerEntity от = null;
-        ArrayList<BoryaEntity.Подобрал> еда = new ArrayList<BoryaEntity.Подобрал>();
+        ArrayList<BoryaEntity.Подобрал> еда = new ArrayList<>();
+        java.util.Map<UUID, ArrayList<BoryaEntity.Подобрал>> groups = new java.util.LinkedHashMap<>();
         for (BoryaEntity.Подобрал подобрал : новое) {
-            if (подобрал.от() == null || подобрал.от().isSpectator() || !Поесть.можноИзРук(подобрал.что()) || от != null && подобрал.от() != от) continue;
+            if (!Threat.present(who, подобрал.от()) || подобрал.от().isSpectator()
+                    || !Поесть.можноИзРук(подобрал.что()) || подобрал.когда() > сейчас) continue;
             if (who.рыба().дело(подобрал)) {
                 McFriend.LOGGER.info("Боря: {} — рыба в минуту после «сколько дашь рыбы», про еду молчу", подобрал.что().getName().getString());
                 continue;
             }
-            от = подобрал.от();
-            еда.add(подобрал);
+            groups.computeIfAbsent(подобрал.от().getUuid(), ignored -> new ArrayList<>()).add(подобрал);
         }
-        if (еда.isEmpty() || this.ждётОт != null || (task = who.tasks().current()) instanceof Поесть && (поесть = (Поесть)task).просит()) {
-            return;
+        if (groups.isEmpty() || this.ждётОт != null
+                || who.tasks().current() instanceof Поесть food && food.просит()) return;
+        if (this.кусочекОт != null && (who.хозяин() == null || who.хозяин().equals(this.кусочекОт))) {
+            var snacks = groups.get(this.кусочекОт);
+            if (snacks != null) {
+                var match = snacks.stream().filter(p -> snackMatches(this.кусочекВ, p.когда(), сейчас)).findFirst().orElse(null);
+                if (match != null) {
+                    this.кусочекОт = null;
+                    this.кусочекДали = match;
+                    McFriend.LOGGER.info("Боря: получил запрошенный кусочек {}", match.что().getName().getString());
+                    return;
+                }
+            }
         }
-        BoryaEntity.Подобрал первая = (BoryaEntity.Подобрал)еда.get(0);
-        if (this.кусочекОт != null && this.кусочекОт.equals(от.getUuid()) && первая.когда() - this.кусочекВ <= 600L) {
-            this.кусочекОт = null;
-            this.кусочекДали = первая;
-            McFriend.LOGGER.info("Боря: ты дал {} на «дашь откусить?» — съем сразу и спасибо", первая.что().getName().getString());
-            return;
-        }
+        еда = groups.getOrDefault(who.хозяин(), groups.values().iterator().next());
+        от = еда.get(0).от();
+        double addedAll = groups.values().stream().flatMap(List::stream)
+                .filter(p -> Поесть.можноСамому(p.что())).mapToDouble(p -> Food.restores(p.что()) * p.что().getCount()).sum();
         StringBuilder stringBuilder = new StringBuilder();
-        double прибыло = 0.0;
         for (BoryaEntity.Подобрал подобрал : еда) {
             stringBuilder.append(stringBuilder.isEmpty() ? "" : ", ").append(подобрал.что().getCount()).append(' ').append(подобрал.что().getName().getString());
-            if (!Поесть.можноСамому(подобрал.что())) continue;
-            прибыло += Food.restores(подобрал.что()) * (double)подобрал.что().getCount();
+ 
         }
         if (who.злится() || who.isSleeping() || who.вОбмороке() || Foe.рядомОпасно(who)) {
             McFriend.LOGGER.info("Боря: ты дал {} без просьбы — не до того, молча", stringBuilder);
             return;
         }
-        double было = Поесть.запас(who) - прибыло;
+        double было = Math.max(0, Поесть.запас(who) - addedAll);
         if (было < 10.0) {
             who.ответить(Lines.ЕДА_БЕЗ_ПРОСЬБЫ, от);
         } else if (было >= 30.0) {
@@ -166,8 +181,13 @@ public final class Голод {
         McFriend.LOGGER.info("Боря: ты дал {} без просьбы, еды у меня было на {} — {}", new Object[]{stringBuilder, String.format(Locale.ROOT, "%.1f", было), было < 10.0 ? "спасибо" : (было >= 30.0 ? "и так много" : "молча")});
     }
 
+    static boolean snackMatches(long requested, long picked, long now) {
+        return requested >= 0 && picked >= requested && picked <= now
+                && now >= requested && now - requested <= КУСОЧЕК_ЖДЁТ;
+    }
+
     boolean кусочекЖдёт(long сейчас) {
-        return this.кусочекОт != null && сейчас - this.кусочекВ <= 600L;
+        return this.кусочекОт != null && snackMatches(this.кусочекВ, сейчас, сейчас);
     }
 
     boolean можноКусочек(long сейчас) {
