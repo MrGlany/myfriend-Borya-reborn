@@ -2358,4 +2358,37 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(owner.equals(first.найдиЕды()), "clearing second request changed first");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "p2CaveSurvey")
+    public void caveSurveyRetainsAllLandmarkCategories(TestContext context) {
+        var blocks = java.util.List.of(Blocks.SPAWNER, Blocks.RAIL, Blocks.OAK_FENCE, Blocks.COBWEB,
+                Blocks.BOOKSHELF, Blocks.END_PORTAL_FRAME, Blocks.SCULK_SHRIEKER, Blocks.TRIAL_SPAWNER,
+                Blocks.VAULT, Blocks.AMETHYST_CLUSTER, Blocks.AMETHYST_BLOCK, Blocks.BONE_BLOCK,
+                Blocks.OBSIDIAN, Blocks.SCULK, Blocks.MOSSY_COBBLESTONE, Blocks.CHISELED_TUFF);
+        var kinds = CaveSurvey.Kind.values();
+        for (int i = 0; i < kinds.length; i++) {
+            context.assertTrue(CaveSurvey.classify(blocks.get(i).getDefaultState()) == kinds[i], "landmark category " + kinds[i] + " lost");
+        }
+        context.assertTrue(CaveSurvey.classify(Blocks.STONE.getDefaultState()) == null, "ordinary stone is a landmark");
+        BlockPos center = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        BlockPos rail = center.add(1, 0, 0), books = center.add(0, 0, 1), crystal = center.add(-1, 0, 0);
+        context.getWorld().setBlockState(rail.down(), Blocks.STONE.getDefaultState());
+        context.getWorld().setBlockState(rail, Blocks.RAIL.getDefaultState());
+        context.getWorld().setBlockState(books, Blocks.BOOKSHELF.getDefaultState());
+        context.getWorld().setBlockState(crystal, Blocks.AMETHYST_BLOCK.getDefaultState());
+        var scan = new CaveSurvey(context.getWorld(), center);
+        int slices = 0;
+        boolean done;
+        do {
+            int before = scan.visited();
+            done = scan.advance(context.getWorld());
+            context.assertTrue(scan.visited() - before <= CaveSurvey.CELLS_PER_TICK, "survey exceeded slice");
+            slices++;
+        } while (!done && slices < 20);
+        context.assertTrue(done && slices > 1 && scan.visited() == CaveSurvey.volume(), "survey incomplete");
+        var result = scan.result(net.minecraft.util.math.Vec3d.ofCenter(center));
+        context.assertTrue(result.рельсы().contains(rail) && result.полки().contains(books) && result.аметист().contains(crystal),
+                "classified landmarks not included in survey");
+        context.complete();
+    }
 }

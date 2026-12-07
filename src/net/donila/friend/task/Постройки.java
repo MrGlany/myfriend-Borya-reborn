@@ -98,13 +98,15 @@ public final class Постройки {
     private boolean тьма;
     private boolean присев;
     private Обзор обзор = Обзор.ПУСТО;
+    private CaveSurvey survey;
+    private RegistryKey<World> surveyDimension;
     private boolean естьВстреча;
     private Vec3d тыБыл;
     private long тыСтоишьС;
     private List<Vec3d> линия;
     private double поЛинии;
     private long варденВ = -4611686018427387904L;
-    private static final Set<UUID> ТРОНУТЫ = Collections.synchronizedSet(new HashSet());
+    private static final Set<UUID> ТРОНУТЫ = Collections.synchronizedSet(new HashSet<>());
     static final double ЛАВА_ТЫ_БЛИЖЕ = 8.0;
     static final int ОГРОМНАЯ_ШАР = 12;
     static final double ОГРОМНАЯ_ВОЗДУХА = 0.45;
@@ -183,15 +185,27 @@ public final class Постройки {
             this.испытанияИХранилища(мир, who);
             this.факел(мир, who);
         }
-        if (who.age % 20 != 0) {
+        if (!мир.getRegistryKey().equals(surveyDimension)) {
+            surveyDimension = мир.getRegistryKey();
+            resetSurvey();
+        }
+        BlockPos center = BlockPos.ofFloored(who.getEyePos());
+        if (survey != null && !survey.matches(мир, center)) { resetSurvey(); }
+        if (survey == null) {
+            if (Math.floorMod(who.age + who.getId(), 20) != 0) return;
+            if (!Теснота.подЗемлёй(мир, who.getBlockPos()) || ПодЗемлёй.ты(who) == null) {
+                resetSurvey();
+                return;
+            }
+            survey = new CaveSurvey(мир, center);
+        }
+        if (!survey.advance(мир)) return;
+        if (!Теснота.подЗемлёй(мир, who.getBlockPos()) || ПодЗемлёй.ты(who) == null) {
+            resetSurvey();
             return;
         }
-        if (!Теснота.подЗемлёй((World)мир, who.getBlockPos()) || ПодЗемлёй.ты(who) == null) {
-            this.обзор = Обзор.ПУСТО;
-            this.естьВстреча = false;
-            return;
-        }
-        this.обзор = this.осмотреть(мир, who);
+        this.обзор = survey.result(who.getEyePos());
+        survey = null;
         this.забытьДальнее(who);
         boolean bl = this.естьВстреча = this.встреча(мир, who) != null;
         if (!ПодЗемлёй.свободен(who) || who.bubble().говорит()) {
@@ -218,8 +232,8 @@ public final class Постройки {
 
     private void отметитьВход(ServerWorld мир, BoryaEntity who) {
         BlockPos ноги = who.getBlockPos();
-        for (RegistryKey какая : List.of(StructureKeys.STRONGHOLD, StructureKeys.ANCIENT_CITY, StructureKeys.TRIAL_CHAMBERS)) {
-            StructureStart s = Постройки.постройка(мир, ноги, (RegistryKey<Structure>)какая);
+        for (RegistryKey<Structure> какая : List.of(StructureKeys.STRONGHOLD, StructureKeys.ANCIENT_CITY, StructureKeys.TRIAL_CHAMBERS)) {
+            StructureStart s = Постройки.постройка(мир, ноги, какая);
             if (s == null) continue;
             this.вошёл.putIfAbsent(Постройки.ключ(s), ноги);
         }
@@ -237,45 +251,10 @@ public final class Постройки {
         this.хранилища.keySet().removeIf(к -> BlockPos.fromLong((long)к).getSquaredDistance((Vec3i)я) > 4096.0);
     }
 
-    private Обзор осмотреть(ServerWorld мир, BoryaEntity who) {
-        BlockPos ц = BlockPos.ofFloored((Position)who.getEyePos());
-        ArrayList<BlockPos> спавнеры = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> рельсы = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> подпорки = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> паутина = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> полки = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> рамки = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> крикуны = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> испытания = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> хранилища = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> кристаллы = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> аметист = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> кости = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> обсидиан = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> скалк = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> мох = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> залы = new ArrayList<BlockPos>();
-        BlockPos.Mutable к = new BlockPos.Mutable();
-        for (int dx = -10; dx <= 10; ++dx) {
-            for (int dy = -10; dy <= 10; ++dy) {
-                for (int dz = -10; dz <= 10; ++dz) {
-                    ArrayList<BlockPos> куда = null;
-                    if (dx * dx + dy * dy + dz * dz > 100) continue;
-                    к.set(ц.getX() + dx, ц.getY() + dy, ц.getZ() + dz);
-                    BlockState s = мир.getBlockState((BlockPos)к);
-                    if (s.isAir()) continue;
-                    ArrayList<BlockPos> arrayList = s.isOf(Blocks.SPAWNER) ? спавнеры : (s.isIn(BlockTags.RAILS) ? рельсы : (s.isIn(BlockTags.WOODEN_FENCES) ? подпорки : (s.isOf(Blocks.COBWEB) ? паутина : (s.isOf(Blocks.BOOKSHELF) ? полки : (s.isOf(Blocks.END_PORTAL_FRAME) ? рамки : (s.isOf(Blocks.SCULK_SHRIEKER) ? крикуны : (s.isOf(Blocks.TRIAL_SPAWNER) ? испытания : (s.isOf(Blocks.VAULT) ? хранилища : (Постройки.кристалл(s) ? кристаллы : (s.isOf(Blocks.AMETHYST_BLOCK) || s.isOf(Blocks.BUDDING_AMETHYST) ? аметист : (s.isOf(Blocks.BONE_BLOCK) ? кости : (s.isOf(Blocks.OBSIDIAN) || s.isOf(Blocks.CRYING_OBSIDIAN) ? обсидиан : (s.isOf(Blocks.SCULK) || s.isOf(Blocks.SCULK_SENSOR) || s.isOf(Blocks.SCULK_CATALYST) || s.isOf(Blocks.SCULK_VEIN) ? скалк : (s.isOf(Blocks.MOSSY_COBBLESTONE) ? мох : (куда = s.isOf(Blocks.DECORATED_POT) || s.isOf(Blocks.WAXED_COPPER_BULB) || s.isOf(Blocks.WAXED_OXIDIZED_COPPER_BULB) || s.isOf(Blocks.WAXED_CHISELED_COPPER) || s.isOf(Blocks.CHISELED_TUFF) || s.isOf(Blocks.CHISELED_TUFF_BRICKS) ? залы : null)))))))))))))));
-                    if (куда == null) continue;
-                    куда.add(к.toImmutable());
-                }
-            }
-        }
-        Vec3d глаза = who.getEyePos();
-        Comparator<BlockPos> ближе = Comparator.comparingDouble(р -> Vec3d.ofCenter((Vec3i)р).squaredDistanceTo(глаза));
-        for (List<BlockPos> список : List.of(спавнеры, рельсы, подпорки, паутина, полки, рамки, крикуны, испытания, хранилища, кристаллы, аметист, кости, обсидиан, скалк, мох, залы)) {
-            список.sort(ближе);
-        }
-        return new Обзор(спавнеры, рельсы, подпорки, паутина, полки, рамки, крикуны, испытания, хранилища, кристаллы, аметист, кости, обсидиан, скалк, мох, залы);
+    private void resetSurvey() {
+        survey = null;
+        обзор = Обзор.ПУСТО;
+        естьВстреча = false;
     }
 
     public static boolean кристалл(BlockState s) {
@@ -1068,6 +1047,8 @@ public final class Постройки {
     }
 
     public void load(NbtCompound tag) {
+        resetSurvey();
+        surveyDimension = null;
         if (!tag.contains("mcfriend_постройки")) {
             return;
         }
