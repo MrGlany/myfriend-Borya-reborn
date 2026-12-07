@@ -103,6 +103,9 @@ public final class КамераБори {
     private static final float[] СТРУЙКА_X;
     private static final float[] СТРУЙКА_Z;
     static final long СТРОИТЬ_НС = 5000000L;
+    private static final int MAX_MESHES_PER_FRAME = 2;
+    private static final boolean PROFILE = Boolean.getBoolean("mcfriend.windowProfile");
+    private static long profileStart, profileFrames, profileFrameNanos, profileMeshNanos, profileMeshes, profileMaxFrameNanos;
     static final float МЫШЬ_ВБОК = 240.0f;
     static final float МЫШЬ_ВВЕРХ = 120.0f;
     private static final float ГРАД = (float)Math.PI / 180;
@@ -172,6 +175,7 @@ public final class КамераБори {
         тянутоВверх = 0.0f;
         тянут = false;
         было = 0L;
+        profileStart = profileFrames = profileFrameNanos = profileMeshNanos = profileMeshes = profileMaxFrameNanos = 0L;
     }
 
     private static void освободить(Сетка с) {
@@ -189,6 +193,7 @@ public final class КамераБори {
         if (w <= 0 || h <= 0 || шейдер == null) {
             return;
         }
+        long frameStart = PROFILE ? System.nanoTime() : 0L;
         g.draw();
         long сейчас = Util.getMeasuringTimeMs();
         float dt = было == 0L ? 0.0f : Math.min(0.1f, (float)(сейчас - было) / 1000.0f);
@@ -233,6 +238,22 @@ public final class КамераБори {
         КамераБори.частицы(игра, проекция, вид, камера, поворот, наклон, доля, фон);
         игра.getFramebuffer().beginWrite(true);
         КамераБори.вставить(g, игра, x1, y1, x2, y2);
+        if (PROFILE) recordFrame(frameStart);
+    }
+
+    private static void recordFrame(long start) {
+        long end = System.nanoTime();
+        if (profileStart == 0L) profileStart = start;
+        long elapsed = end - start;
+        profileFrames++;
+        profileFrameNanos += elapsed;
+        profileMaxFrameNanos = Math.max(profileMaxFrameNanos, elapsed);
+        if (end - profileStart < 5_000_000_000L) return;
+        net.donila.friend.McFriend.LOGGER.info("Borya window CPU wall time: frames={}, avg={} ms, max={} ms, mesh attempts={}, mesh total={} ms, pending={}, cached={}",
+            profileFrames, profileFrameNanos / (profileFrames * 1_000_000.0), profileMaxFrameNanos / 1_000_000.0,
+            profileMeshes, profileMeshNanos / 1_000_000.0, МирКопия.ОН.грязные.size(), СЕТКИ.size());
+        profileStart = end;
+        profileFrames = profileFrameNanos = profileMeshNanos = profileMeshes = profileMaxFrameNanos = 0L;
     }
 
     private static float[] фон(МирКопия мир, Vec3d он, float солнце, float дождь, float гроза, float открыто) {
@@ -303,7 +324,9 @@ public final class КамераБори {
         }
         мир.убранные.clear();
         long начало = System.nanoTime();
-        while (!мир.грязные.isEmpty() && System.nanoTime() - начало < 5000000L) {
+        int attempts = 0;
+        while (!мир.грязные.isEmpty() && attempts < MAX_MESHES_PER_FRAME && System.nanoTime() - начало < СТРОИТЬ_НС) {
+            attempts++;
             Сетка новая;
             long где = КамераБори.ближний(мир.грязные, камера);
             мир.грязные.remove(где);
@@ -311,7 +334,16 @@ public final class КамераБори {
             if (старая != null) {
                 КамераБори.освободить(старая);
             }
-            if ((новая = КамераБори.построить(мир, где, камера)) == null) continue;
+            long meshStart = PROFILE ? System.nanoTime() : 0L;
+            try {
+                новая = КамераБори.построить(мир, где, камера);
+            } finally {
+                if (PROFILE) {
+                    profileMeshes++;
+                    profileMeshNanos += System.nanoTime() - meshStart;
+                }
+            }
+            if (новая == null) continue;
             СЕТКИ.put(где, новая);
         }
     }
@@ -343,7 +375,7 @@ public final class КамераБори {
         }
         MinecraftClient игра = MinecraftClient.getInstance();
         BlockRenderManager блоки = игра.getBlockRenderManager();
-        List слои = RenderLayer.getBlockLayers();
+        List<RenderLayer> слои = RenderLayer.getBlockLayers();
         if (буферы == null) {
             буферы = new BufferAllocator[слои.size()];
             for (int i = 0; i < слои.size(); ++i) {
@@ -428,7 +460,7 @@ public final class КамераБори {
     private static void мир(MinecraftClient игра, Matrix4f проекция, Matrix4f вид, Vec3d камера, Vec3d середина, Vec3d он, float[] фон, float солнце, float дождь, float гроза, int w, int h) {
         int i;
         ShaderProgram sh = шейдер;
-        List слои = RenderLayer.getBlockLayers();
+        List<RenderLayer> слои = RenderLayer.getBlockLayers();
         float д = 1.0f - MathHelper.clamp((float)(1.0f - (MathHelper.cos((float)(солнце * ((float)Math.PI * 2))) * 2.0f + 0.2f)), (float)0.0f, (float)1.0f);
         д *= 1.0f - дождь * 5.0f / 16.0f;
         float темнота = (д *= 1.0f - гроза * 5.0f / 16.0f) * 0.8f + 0.2f;
@@ -525,7 +557,7 @@ public final class КамераБори {
 
     private static void прозрачное(MinecraftClient игра, Matrix4f проекция, Matrix4f вид, Vec3d камера) {
         ShaderProgram sh = шейдер;
-        List слои = RenderLayer.getBlockLayers();
+        List<RenderLayer> слои = RenderLayer.getBlockLayers();
         картинка.beginWrite(true);
         RenderSystem.setShaderTexture((int)0, (Identifier)SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
         int атлас = игра.getTextureManager().getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE).getGlId();
