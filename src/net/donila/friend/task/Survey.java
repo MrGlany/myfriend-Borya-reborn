@@ -93,11 +93,10 @@ final class Survey {
     private boolean отворачивается;
     private int отворачиваетсяС;
     private List<Sights.Приметное> приметы = List.of();
-    private int искатьСнова;
-    private BlockPos искалГде;
 
-    Survey() {
-    }
+    private final NearbySurvey nearby;
+
+    Survey(NearbySurvey nearby) { this.nearby = nearby; }
 
     void tick(BoryaEntity who) {
         if (this.точка != null && who.eyes().точка() != this.точка) {
@@ -363,13 +362,7 @@ final class Survey {
     }
 
     private void искать(BoryaEntity who) {
-        BlockPos здесь = who.getBlockPos();
-        if (who.age < this.искатьСнова && this.искалГде != null && здесь.getManhattanDistance((Vec3i)this.искалГде) <= 2) {
-            return;
-        }
-        this.приметы = Sights.приметное(who.getWorld(), (Entity)who, 12, 6, who.getRandom());
-        this.искатьСнова = who.age + 40;
-        this.искалГде = здесь;
+        this.приметы = nearby.landmarks(who, false);
         this.видел.values().removeIf(до -> до <= who.age);
     }
 

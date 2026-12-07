@@ -244,6 +244,12 @@ extends PersistentState {
         }
     }
 
+    // Copy only one chunk: no live hash iterator can survive a world tick.
+    long[] snapshotChunk(int x, int z) {
+        LongOpenHashSet cells = куски.get(ChunkPos.toLong(x, z));
+        return cells == null ? new long[0] : cells.toLongArray();
+    }
+
     public long[] рядом(BlockPos центр, int радиус) {
         LongArrayList найдено = new LongArrayList();
         int кx0 = центр.getX() - радиус >> 4;

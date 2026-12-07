@@ -30,7 +30,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.state.property.Property;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
@@ -76,7 +75,7 @@ public final class Sights {
         if (длина < 0.01) {
             return true;
         }
-        return who.getRotationVec(1.0f).dotProduct(до) / длина >= Math.cos(Math.toRadians(60.0));
+        return who.getRotationVec(1.0f).dotProduct(до) / длина >= Math.cos(Math.toRadians(ПОЛЕ));
     }
 
     static boolean видит(Entity who, Entity кого) {
@@ -161,6 +160,7 @@ public final class Sights {
         }
         World мир = who.getWorld();
         Boolean заслонило = (Boolean)BlockView.raycast((Vec3d)от, (Vec3d)до, ShapeContext.of((Entity)who), (тело, клетка) -> {
+            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null) return Boolean.TRUE;
             BlockState блок = мир.getBlockState(клетка);
             if (Sights.сквозной(блок)) {
                 return null;
@@ -171,7 +171,7 @@ public final class Sights {
     }
 
     static boolean небоВидно(Entity who, Vec3d куда) {
-        return Sights.открыто(who, куда, 96.0);
+        return Sights.открыто(who, куда, НЕБО_ДАЛЬ);
     }
 
     static boolean открыто(Entity who, Vec3d куда, double даль) {
@@ -183,6 +183,7 @@ public final class Sights {
             if (клетка.getY() >= верх || !мир.canSetBlock(клетка)) {
                 return Boolean.FALSE;
             }
+            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null) return Boolean.TRUE;
             BlockState блок = мир.getBlockState(клетка);
             if (Sights.сквозной(блок)) {
                 return null;
@@ -201,6 +202,7 @@ public final class Sights {
             if (клетка.getY() >= верх || !мир.canSetBlock(клетка)) {
                 return даль;
             }
+            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null) return от.distanceTo(Vec3d.ofCenter(клетка));
             BlockState блок = мир.getBlockState(клетка);
             if (Sights.сквозной(блок)) {
                 return null;
@@ -232,8 +234,9 @@ public final class Sights {
         }
         Boolean заслонило = (Boolean)BlockView.raycast((Vec3d)от, (Vec3d)до, ShapeContext.of((Entity)who), (тело, клетка) -> {
             if (клетка.equals(где)) {
-                return Boolean.FALSE;
+                return мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null;
             }
+            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null) return Boolean.TRUE;
             BlockState блок = мир.getBlockState(клетка);
             if (Sights.сквозной(блок)) {
                 return null;
@@ -250,7 +253,7 @@ public final class Sights {
         if (state.isOf(Blocks.WATER)) {
             return Примета.ВОДА;
         }
-        if (state.getLuminance() >= 10) {
+        if (state.getLuminance() >= ЯРКО) {
             return Примета.СВЕТ;
         }
         if (state.isIn(BlockTags.SMALL_FLOWERS) || state.isIn(BlockTags.TALL_FLOWERS) || state.isOf(Blocks.RED_MUSHROOM) || state.isOf(Blocks.BROWN_MUSHROOM)) {
@@ -271,7 +274,7 @@ public final class Sights {
         ArrayList<List<Приметное>> по = new ArrayList<List<Приметное>>();
         int[] всего = new int[все.length];
         for (int i = 0; i < все.length; ++i) {
-            по.add(new ArrayList());
+            по.add(new ArrayList<>());
         }
         BlockPos centre = who.getBlockPos();
         int minX = centre.getX() - radius;
@@ -304,12 +307,12 @@ public final class Sights {
                                 Приметное это = new Приметное(вид, new BlockPos(x, y, z));
                                 int n = i;
                                 всего[n] = всего[n] + 1;
-                                if (взяли.size() < 12) {
+                                if (взяли.size() < ПРИМЕТ_ВИДА) {
                                     взяли.add(это);
                                     continue;
                                 }
                                 int куда = жребий.nextInt(всего[i]);
-                                if (куда >= 12) continue;
+                                if (куда >= ПРИМЕТ_ВИДА) continue;
                                 взяли.set(куда, это);
                             }
                         }
@@ -364,7 +367,7 @@ public final class Sights {
                     BlockState state = section.getBlockState(x & 0xF, y & 0xF, z & 0xF);
                     if (!Sights.curious(state)) continue;
                     found.add(new Thing(state.getBlock().getName().getString(), new BlockPos(x, y, z), null));
-                    if (found.size() < 256) continue;
+                    if (found.size() < LIMIT) continue;
                     return true;
                 }
             }
@@ -378,10 +381,10 @@ public final class Sights {
             return true;
         }
         if (block instanceof BedBlock) {
-            return state.get((Property)BedBlock.PART) == BedPart.HEAD;
+            return state.get(BedBlock.PART) == BedPart.HEAD;
         }
         if (block instanceof DoorBlock) {
-            return state.get((Property)DoorBlock.HALF) == DoubleBlockHalf.LOWER;
+            return state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER;
         }
         return false;
     }

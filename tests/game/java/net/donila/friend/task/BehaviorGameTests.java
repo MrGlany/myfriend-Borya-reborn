@@ -2391,4 +2391,21 @@ public final class BehaviorGameTests implements FabricGameTest {
                 "classified landmarks not included in survey");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "nearbySurvey")
+    public void idleSurveySlicesAndInvalidatesChangedBlocks(TestContext context) {
+        BoryaEntity who=companion(context,2,2);
+        BlockPos at=who.getBlockPos().add(1,0,0);
+        context.getWorld().setBlockState(at,Blocks.CRAFTING_TABLE.getDefaultState());
+        NearbySurvey scan=new NearbySurvey();
+        for(int i=0;i<60;i++)scan.tick(who,i,who.getRandom());
+        context.assertTrue(scan.landmarks(who,true).stream().anyMatch(p->p.где().equals(at)),"idle landmark lost");
+        context.assertTrue(scan.things(who).stream().anyMatch(p->at.equals(p.cell())),"curious block lost");
+        context.getWorld().setBlockState(at,Blocks.AIR.getDefaultState());
+        context.assertFalse(scan.things(who).stream().anyMatch(p->at.equals(p.cell())),"stale curious block");
+        context.assertFalse(scan.landmarks(who,false).stream().anyMatch(p->p.где().equals(at)),"stale landmark");
+        scan.clear();
+        context.assertTrue(scan.landmarks(who,true).isEmpty(),"survey not cleared");
+        context.complete();
+    }
 }

@@ -20,7 +20,6 @@ import net.minecraft.block.FluidBlock;
 import net.minecraft.block.LeavesBlock;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.state.property.Property;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
@@ -44,7 +43,7 @@ public final class Trees {
     }
 
     public static boolean живаяЛиства(BlockState s) {
-        return s.getBlock() instanceof LeavesBlock && s.contains((Property)LeavesBlock.PERSISTENT) && (Boolean)s.get((Property)LeavesBlock.PERSISTENT) == false;
+        return s.getBlock() instanceof LeavesBlock && s.contains(LeavesBlock.PERSISTENT) && !s.get(LeavesBlock.PERSISTENT);
     }
 
     public static Дерево разглядеть(ServerWorld мир, BlockPos бревно, StringBuilder почему) {
@@ -53,6 +52,7 @@ public final class Trees {
 
     public static Дерево разглядеть(ServerWorld мир, BlockPos бревно, StringBuilder почему, boolean начатое) {
         BlockPos б2;
+        if (!loaded(мир, бревно)) return отказ(почему, "чанк не загружен");
         BlockState первое = мир.getBlockState(бревно);
         if (!Trees.бревно(первое)) {
             return Trees.отказ(почему, "не бревно");
@@ -66,14 +66,16 @@ public final class Trees {
         while (!очередь.isEmpty()) {
             BlockPos б3 = (BlockPos)очередь.poll();
             брёвна.add(б3);
-            if (брёвна.size() > 400) {
+            if (брёвна.size() > БРЁВЕН_МАКС) {
                 return Trees.отказ(почему, "брёвен больше 400 — не дерево");
             }
             for (int dx = -1; dx <= 1; ++dx) {
                 for (int dy = -1; dy <= 1; ++dy) {
                     for (int dz = -1; dz <= 1; ++dz) {
                         BlockPos с = б3.add(dx, dy, dz);
-                        if (Math.abs(с.getX() - бревно.getX()) > 12 || Math.abs(с.getZ() - бревно.getZ()) > 12 || !видел.add(с.asLong()) || !мир.canSetBlock(с) || !мир.getBlockState(с).isOf(порода)) continue;
+                        if (Math.abs(с.getX() - бревно.getX()) > ВБОК || Math.abs(с.getZ() - бревно.getZ()) > ВБОК || !видел.add(с.asLong()) || !мир.canSetBlock(с)) continue;
+                        if (!loaded(мир, с)) return отказ(почему, "дерево у незагруженного чанка");
+                        if (!мир.getBlockState(с).isOf(порода)) continue;
                         очередь.add(с);
                     }
                 }
@@ -100,9 +102,10 @@ public final class Trees {
                 ++листвы;
             }
         }
-        if (листвы < 4 && !начатое) {
+        if (листвы < ЛИСТВЫ_МИН && !начатое) {
             return Trees.отказ(почему, висит ? "ствол не на земле, живой листвы " + листвы + " — остатки" : "живой листвы у брёвен " + листвы + " — не дерево");
         }
+        if (!loadedMargin(мир, брёвна, КРОНА + 1)) return отказ(почему, "крона у незагруженного чанка");
         BlockPos наКроне = Trees.твоёНаКроне(мир, отметки, брёвна);
         if (наКроне != null) {
             return Trees.отказ(почему, "на кроне твоя постройка: " + наКроне.toShortString());
@@ -141,7 +144,7 @@ public final class Trees {
             z1 = Math.max(z1, б.getZ());
             свои.add(б.asLong());
         }
-        int д = 7;
+        int д = КРОНА + 1;
         BlockPos центр = new BlockPos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
         int радиус = Math.max(Math.max(x1 - x0, y1 - y0), z1 - z0) / 2 + д + 1;
         for (long к : отметки.рядом(центр, радиус)) {
@@ -172,7 +175,7 @@ public final class Trees {
                 if (свои.contains(с.asLong())) {
                     return true;
                 }
-                if (шаг + 1 >= 6 || !видел.add(с.asLong()) || !мир.canSetBlock(с) || !(мир.getBlockState(с).getBlock() instanceof LeavesBlock)) continue;
+                if (шаг + 1 >= КРОНА || !видел.add(с.asLong()) || !мир.canSetBlock(с) || !(мир.getBlockState(с).getBlock() instanceof LeavesBlock)) continue;
                 очередь.add(с);
                 шаги.add(шаг + 1);
             }
@@ -214,22 +217,46 @@ public final class Trees {
         return s.isOf(Blocks.TORCH) || s.isOf(Blocks.WALL_TORCH) || s.isOf(Blocks.SOUL_TORCH) || s.isOf(Blocks.SOUL_WALL_TORCH);
     }
 
-    private static boolean улейРядом(ServerWorld мир, List<BlockPos> брёвна) {
-        BlockPos низ = брёвна.get(0);
-        BlockPos верх = брёвна.get(брёвна.size() - 1);
-        int x0 = Integer.MAX_VALUE;
-        int x1 = Integer.MIN_VALUE;
-        int z0 = Integer.MAX_VALUE;
-        int z1 = Integer.MIN_VALUE;
-        for (BlockPos б : брёвна) {
-            x0 = Math.min(x0, б.getX());
-            x1 = Math.max(x1, б.getX());
-            z0 = Math.min(z0, б.getZ());
-            z1 = Math.max(z1, б.getZ());
+    private static boolean loaded(ServerWorld world, BlockPos pos) {
+        return world.getChunkManager().getWorldChunk(pos.getX() >> 4, pos.getZ() >> 4) != null;
+    }
+
+    private static boolean loadedMargin(ServerWorld world, List<BlockPos> logs, int margin) {
+        int x0=Integer.MAX_VALUE,x1=Integer.MIN_VALUE,z0=Integer.MAX_VALUE,z1=Integer.MIN_VALUE;
+        for (BlockPos p : logs) {
+            x0=Math.min(x0,p.getX()); x1=Math.max(x1,p.getX());
+            z0=Math.min(z0,p.getZ()); z1=Math.max(z1,p.getZ());
         }
-        for (BlockPos с : BlockPos.iterate((int)(x0 - 4 - 2), (int)(низ.getY() - 1), (int)(z0 - 4 - 2), (int)(x1 + 4 + 2), (int)(верх.getY() + 4), (int)(z1 + 4 + 2))) {
-            if (!мир.canSetBlock(с) || !мир.getBlockState(с).isIn(BlockTags.BEEHIVES)) continue;
-            return true;
+        for (int x=(x0-margin)>>4; x<=(x1+margin)>>4; x++)
+            for (int z=(z0-margin)>>4; z<=(z1+margin)>>4; z++)
+                if (world.getChunkManager().getWorldChunk(x,z)==null) return false;
+        return true;
+    }
+
+    private static boolean улейРядом(ServerWorld world, List<BlockPos> logs) {
+        int margin = УЛЕЙ + 2;
+        int x0=Integer.MAX_VALUE,x1=Integer.MIN_VALUE,z0=Integer.MAX_VALUE,z1=Integer.MIN_VALUE;
+        for (BlockPos p : logs) {
+            x0=Math.min(x0,p.getX()); x1=Math.max(x1,p.getX());
+            z0=Math.min(z0,p.getZ()); z1=Math.max(z1,p.getZ());
+        }
+        x0-=margin; x1+=margin; z0-=margin; z1+=margin;
+        int y0=Math.max(world.getBottomY(),logs.get(0).getY()-1);
+        int y1=Math.min(world.getTopY()-1,logs.get(logs.size()-1).getY()+УЛЕЙ);
+        // Palette rejection avoids walking thousands of ordinary stone/air cells per tree.
+        for(int cx=x0>>4;cx<=x1>>4;cx++) for(int cz=z0>>4;cz<=z1>>4;cz++) {
+            WorldChunk chunk=world.getChunkManager().getWorldChunk(cx,cz);
+            if(chunk==null) return true;
+            for(int sy=y0>>4;sy<=y1>>4;sy++) {
+                int i=chunk.sectionCoordToIndex(sy);
+                if(i<0||i>=chunk.getSectionArray().length) continue;
+                ChunkSection section=chunk.getSection(i);
+                if(section.isEmpty()||!section.hasAny(s->s.isIn(BlockTags.BEEHIVES))) continue;
+                for(int x=Math.max(x0,cx<<4);x<=Math.min(x1,(cx<<4)+15);x++)
+                    for(int z=Math.max(z0,cz<<4);z<=Math.min(z1,(cz<<4)+15);z++)
+                        for(int y=Math.max(y0,sy<<4);y<=Math.min(y1,(sy<<4)+15);y++)
+                            if(section.getBlockState(x&15,y&15,z&15).isIn(BlockTags.BEEHIVES)) return true;
+            }
         }
         return false;
     }
@@ -254,11 +281,15 @@ public final class Trees {
     }
 
     public static final class Поиск {
-        static final int ЗА_ТИК = 12;
+        static final int CELLS_PER_TICK = 8192;
+        private static final int SECTIONS_PER_TICK = 48;
+        private static final long SOFT_BUDGET_NS = 2_000_000L;
         private final BlockPos центр;
         private final int радиус;
         private final List<ChunkPos> куски = new ArrayList<ChunkPos>();
-        private int следующий;
+        private int следующий, sectionIndex, cellIndex;
+        private long visitedCells;
+        private net.minecraft.registry.RegistryKey<net.minecraft.world.World> dimension;
         private final LongOpenHashSet стволы = new LongOpenHashSet();
         private final List<Дерево> найдено = new ArrayList<Дерево>();
         private final Map<String, Integer> негодные = new TreeMap<String, Integer>();
@@ -277,63 +308,64 @@ public final class Trees {
         }
 
         public boolean шаг(ServerWorld мир) {
-            for (int n = 0; n < 12 && this.следующий < this.куски.size(); ++n) {
-                this.кусок(мир, this.куски.get(this.следующий++));
+            if (dimension == null) dimension = мир.getRegistryKey();
+            if (!dimension.equals(мир.getRegistryKey())) {
+                // Restart the cursor, never use candidates from a different dimension.
+                dimension = мир.getRegistryKey(); следующий=sectionIndex=cellIndex=0;
+                стволы.clear(); найдено.clear(); негодные.clear();
             }
-            return this.готов();
-        }
-
-        public boolean готов() {
-            return this.следующий >= this.куски.size();
-        }
-
-        public List<Дерево> найдено() {
-            return this.найдено;
-        }
-
-        public String негодные() {
-            return this.негодные.toString();
-        }
-
-        private void кусок(ServerWorld мир, ChunkPos ч) {
-            WorldChunk кусок = мир.getChunkManager().getWorldChunk(ч.x, ч.z);
-            if (кусок == null) {
-                return;
-            }
-            ChunkSection[] секции = кусок.getSectionArray();
-            for (int i = 0; i < секции.length; ++i) {
-                ChunkSection секция = секции[i];
-                if (секция == null || секция.isEmpty() || !секция.hasAny(Trees::бревно)) continue;
-                int y0 = ChunkSectionPos.getBlockCoord((int)кусок.sectionIndexToCoord(i));
-                for (int y = 0; y < 16; ++y) {
-                    for (int z = 0; z < 16; ++z) {
-                        for (int x = 0; x < 16; ++x) {
-                            BlockPos где;
-                            BlockState s = секция.getBlockState(x, y, z);
-                            if (!Trees.бревно(s) || Math.hypot((где = new BlockPos(ч.getStartX() + x, y0 + y, ч.getStartZ() + z)).getX() - this.центр.getX(), где.getZ() - this.центр.getZ()) > (double)this.радиус || мир.getBlockState(где.down()).isOf(s.getBlock())) continue;
-                            this.ствол(мир, где);
-                        }
-                    }
+            long start = System.nanoTime();
+            int cells=0, sections=0;
+            while (!готов() && cells < CELLS_PER_TICK && sections < SECTIONS_PER_TICK) {
+                ChunkPos pos=куски.get(следующий);
+                WorldChunk chunk=мир.getChunkManager().getWorldChunk(pos.x,pos.z);
+                if (chunk==null || sectionIndex>=chunk.getSectionArray().length) {
+                    следующий++; sectionIndex=cellIndex=0; sections++; continue;
                 }
+                ChunkSection section=chunk.getSection(sectionIndex);
+                if (cellIndex==0 && (section==null || section.isEmpty() || !section.hasAny(Trees::бревно))) {
+                    sectionIndex++; sections++; continue;
+                }
+                if (section==null || section.isEmpty()) { sectionIndex++; cellIndex=0; sections++; continue; }
+                int y0=ChunkSectionPos.getBlockCoord(chunk.sectionIndexToCoord(sectionIndex));
+                int i=cellIndex++, x=i&15, z=(i>>4)&15, y=i>>8;
+                cells++; visitedCells++;
+                BlockState state=section.getBlockState(x,y,z);
+                boolean inspected=false;
+                if (бревно(state)) {
+                    BlockPos at=new BlockPos(pos.getStartX()+x,y0+y,pos.getStartZ()+z);
+                    long dx=(long)at.getX()-центр.getX(), dz=(long)at.getZ()-центр.getZ();
+                    if (dx*dx+dz*dz<=(long)радиус*радиус && !мир.getBlockState(at.down()).isOf(state.getBlock()))
+                        inspected=ствол(мир,at);
+                }
+                if (cellIndex==4096) { cellIndex=0; sectionIndex++; sections++; }
+                if (inspected || (cells&127)==0 && System.nanoTime()-start>=SOFT_BUDGET_NS) break;
             }
+            return готов();
         }
 
-        private void ствол(ServerWorld мир, BlockPos где) {
-            if (this.стволы.contains(где.asLong())) {
-                return;
-            }
+        public boolean готов() { return следующий >= куски.size(); }
+        public List<Дерево> найдено() { return найдено; }
+        public String негодные() { return негодные.toString(); }
+        public long visitedCells() { return visitedCells; }
+
+        private boolean ствол(ServerWorld мир, BlockPos где) {
+            if (this.стволы.contains(где.asLong())) return false;
             StringBuilder почему = new StringBuilder();
             Дерево д = Trees.разглядеть(мир, где, почему);
             if (д == null) {
                 this.стволы.add(где.asLong());
-                this.негодные.merge(почему.toString().replaceAll(":.*$", ""), 1, Integer::sum);
-                return;
+                String reason = почему.toString();
+                int colon = reason.indexOf(':');
+                this.негодные.merge(colon < 0 ? reason : reason.substring(0,colon), 1, Integer::sum);
+                return true;
             }
             for (BlockPos б : д.брёвна()) {
                 if (мир.getBlockState(б.down()).isOf(д.порода())) continue;
                 this.стволы.add(б.asLong());
             }
             this.найдено.add(д);
+            return true;
         }
     }
 }

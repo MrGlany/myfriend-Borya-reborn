@@ -136,7 +136,8 @@ implements Task {
     private Lines.Фраза реплика;
     private int left;
     private final Idle idle = new Idle(false);
-    private final Survey осмотр = new Survey();
+    private final NearbySurvey nearby = new NearbySurvey();
+    private final Survey осмотр = new Survey(nearby);
     private final Следит следит = new Следит();
     private int trip = -1;
     private BlockPos target;
@@ -246,6 +247,7 @@ implements Task {
         if (!this.company) {
             return;
         }
+        nearby.tick(who, who.age, who.getRandom());
         Identifier велено = who.велено();
         if (велено != null) {
             this.поПросьбе(who, велено);
@@ -384,6 +386,7 @@ implements Task {
         }
         this.idle.halt();
         this.осмотр.сброс(who);
+        nearby.clear();
         this.следит.кончил();
         who.eyes().отпустить();
         who.присесть(false);
@@ -1219,7 +1222,7 @@ implements Task {
     private boolean кПриметному(BoryaEntity who) {
         ArrayList<Sights.Приметное> рядом = new ArrayList<Sights.Приметное>();
         Vec3d уДома = this.дома ? this.якорь(who) : null;
-        for (Sights.Приметное п : Sights.приметное(who.getWorld(), (Entity)who, 12, 3, who.getRandom())) {
+        for (Sights.Приметное п : nearby.landmarks(who, true)) {
             if (п.вид() != Sights.Примета.ЦВЕТОК && п.вид() != Sights.Примета.СВЕТ && п.вид() != Sights.Примета.РУДА || !who.шахта().можноТуда(who, п.где()) || уДома != null && п.где().getSquaredDistance((Position)уДома) > this.room() * this.room() || this.тыПодЗемлёй && this.player != null && п.где().getSquaredDistance((Position)this.player.getPos()) > 36.0) continue;
             double даль = Math.hypot((double)п.где().getX() + 0.5 - who.getX(), (double)п.где().getZ() + 0.5 - who.getZ());
             Integer до = this.seen.get(п.где());
@@ -1544,7 +1547,7 @@ implements Task {
     }
 
     List<Sights.Thing> things(BoryaEntity who) {
-        return Sights.around(who.getWorld(), (Entity)who, 12, 4);
+        return nearby.things(who);
     }
 
     boolean walkTo(BoryaEntity who, BlockPos spot) {

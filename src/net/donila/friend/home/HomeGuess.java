@@ -46,7 +46,6 @@ public final class HomeGuess {
     public static final double ОБЖИТО_ВЕС = 1.2;
     public static final double ОБЖИТО_ЗА = 1200.0;
     private static final int ОБЖИТО_ЗАПАС = 2;
-    private static final int ДОРАСТИТЬ_ДО = 32768;
     private static final int МЕСТ_ДО = 16384;
     private static final int ПРЫЖОК = 3;
 
@@ -125,21 +124,27 @@ public final class HomeGuess {
         return все;
     }
 
-    // Autonomous evaluation is sliced by zone. Oversized geometry is deferred, not treated as an absent home.
+    // Autonomous evaluation keeps preparation, geometry and evidence in separate slices.
     static final class Scan {
-        private final LongOpenHashSet cells;
-        private final Zones.Scan geometry;
+        private final HomeCellScan preparation;
+        private LongOpenHashSet cells;
+        private Zones.Scan geometry;
         private List<Zones.Зона> zones;
         private final List<Оценка> results = new ArrayList<>();
         private int index;
         private HomeEvidenceScan evidence;
 
         Scan(ServerWorld world, BlockPos center, int radius) {
-            cells = клетки(world, center, radius);
-            geometry = new Zones.Scan(cells);
+            preparation = new HomeCellScan(center, radius);
         }
 
         boolean advance(ServerWorld world, ServerPlayerEntity player) {
+            if (geometry == null) {
+                if (!preparation.advance(Placed.of(world))) return false;
+                cells = preparation.result();
+                geometry = new Zones.Scan(cells);
+                return false;
+            }
             if (zones == null) {
                 if (!geometry.advance()) return false;
                 zones = geometry.result();
@@ -171,35 +176,10 @@ public final class HomeGuess {
         return все.isEmpty() || !все.get(0).дом() ? Optional.empty() : Optional.of(все.get(0));
     }
 
-    private static LongOpenHashSet клетки(ServerWorld level, BlockPos центр, int радиус) {
-        long к;
-        Placed отметки = Placed.of(level);
-        LongOpenHashSet клетки = new LongOpenHashSet(отметки.рядом(центр, радиус));
-        LongArrayList очередь = new LongArrayList();
-        LongIterator longIterator = клетки.iterator();
-        while (longIterator.hasNext()) {
-            к = longIterator.nextLong();
-            if (Math.abs(BlockPos.unpackLongX((long)к) - центр.getX()) != радиус && Math.abs(BlockPos.unpackLongY((long)к) - центр.getY()) != радиус && Math.abs(BlockPos.unpackLongZ((long)к) - центр.getZ()) != радиус) continue;
-            очередь.add(к);
-        }
-        BlockPos.Mutable сосед = new BlockPos.Mutable();
-        while (!очередь.isEmpty() && клетки.size() < ДОРАСТИТЬ_ДО) {
-            к = очередь.removeLong(очередь.size() - 1);
-            int x = BlockPos.unpackLongX(к);
-            int y = BlockPos.unpackLongY(к);
-            int z = BlockPos.unpackLongZ(к);
-            for (int dx = -1; dx <= 1; ++dx) {
-                for (int dy = -1; dy <= 1; ++dy) {
-                    for (int dz = -1; dz <= 1; ++dz) {
-                        long с = BlockPos.asLong((int)(x + dx), (int)(y + dy), (int)(z + dz));
-                        if (клетки.contains(с) || !отметки.есть((BlockPos)сосед.set(x + dx, y + dy, z + dz))) continue;
-                        клетки.add(с);
-                        очередь.add(с);
-                    }
-                }
-            }
-        }
-        return клетки;
+    private static LongOpenHashSet клетки(ServerWorld level, BlockPos center, int radius) {
+        HomeCellScan scan = new HomeCellScan(center, radius);
+        while (!scan.advance(Placed.of(level))) { /* explicit synchronous API */ }
+        return scan.result();
     }
 
     public static Признаки признаки(ServerWorld level, Zones.Зона зона, LongOpenHashSet клетки) {

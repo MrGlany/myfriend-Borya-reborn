@@ -4,8 +4,6 @@
 package net.donila.friend.home;
 
 import it.unimi.dsi.fastutil.longs.LongArrayList;
-import it.unimi.dsi.fastutil.longs.LongCollection;
-import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,6 +28,7 @@ public final class Zones {
         private final List<Зона> zones = new ArrayList<>();
         private final List<Bounds> bounds = new ArrayList<>();
         private LongArrayList group;
+        private ColumnExtents extents;
         private int groupCursor, first, second = 1;
         private boolean done;
 
@@ -44,20 +43,23 @@ public final class Zones {
                         long start = remaining.iterator().nextLong();
                         remaining.remove(start);
                         group = new LongArrayList();
+                        extents = new ColumnExtents();
                         group.add(start);
                         groupCursor = 0;
                     }
                     long cell = group.getLong(groupCursor++);
                     int x = BlockPos.unpackLongX(cell), y = BlockPos.unpackLongY(cell), z = BlockPos.unpackLongZ(cell);
+                    extents.add(x,y,z);
                     for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
                         long neighbor = BlockPos.asLong(x + dx, y + dy, z + dz);
                         if (remaining.remove(neighbor)) group.add(neighbor);
                     }
                     if (groupCursor == group.size()) {
-                        Зона next = зона(group);
+                        Зона next = extents.zone(group.size());
                         zones.add(next);
                         bounds.add(Bounds.of(next));
                         group = null;
+                        extents = null;
                     }
                 }
                 return false;
@@ -93,29 +95,30 @@ public final class Zones {
         }
     }
 
-    private static Зона зона(LongArrayList группа) {
-        int низ = Integer.MAX_VALUE;
-        int верх = Integer.MIN_VALUE;
-        LongOpenHashSet колонки = new LongOpenHashSet();
-        for (int i = 0; i < группа.size(); ++i) {
-            long к = группа.getLong(i);
-            низ = Math.min(низ, BlockPos.unpackLongY(к));
-            верх = Math.max(верх, BlockPos.unpackLongY(к) + 1);
-            колонки.add(BlockPos.asLong((int)BlockPos.unpackLongX(к), (int)0, (int)BlockPos.unpackLongZ(к)));
+    /** Interior columns on a common X cannot be convex hull vertices. Accumulate extremes during BFS. */
+    private static final class ColumnExtents {
+        private final java.util.TreeMap<Integer, int[]> columns = new java.util.TreeMap<>();
+        private int bottom = Integer.MAX_VALUE, top = Integer.MIN_VALUE;
+        void add(int x,int y,int z) {
+            bottom = Math.min(bottom,y);
+            top = Math.max(top,y+1);
+            int[] range = columns.computeIfAbsent(x, ignored -> new int[]{z,z});
+            range[0] = Math.min(range[0],z);
+            range[1] = Math.max(range[1],z);
         }
-        double[][] точки = new double[колонки.size() * 4][];
-        int n = 0;
-        LongIterator longIterator = колонки.iterator();
-        while (longIterator.hasNext()) {
-            long к = longIterator.nextLong();
-            double x = BlockPos.unpackLongX(к);
-            double z = BlockPos.unpackLongZ(к);
-            точки[n++] = new double[]{x - 1.0, z - 1.0};
-            точки[n++] = new double[]{x + 1.0 + 1.0, z - 1.0};
-            точки[n++] = new double[]{x + 1.0 + 1.0, z + 1.0 + 1.0};
-            точки[n++] = new double[]{x - 1.0, z + 1.0 + 1.0};
+        Зона zone(int count) {
+            double[][] points = new double[columns.size()*4][];
+            int i=0;
+            for (var entry : columns.entrySet()) {
+                double x = entry.getKey();
+                int[] range = entry.getValue();
+                points[i++] = new double[]{x-ПОЛЕ, range[0]-ПОЛЕ};
+                points[i++] = new double[]{x+1+ПОЛЕ, range[0]-ПОЛЕ};
+                points[i++] = new double[]{x+1+ПОЛЕ, range[1]+1+ПОЛЕ};
+                points[i++] = new double[]{x-ПОЛЕ, range[1]+1+ПОЛЕ};
+            }
+            return изТочек(оболочка(points), bottom, top, count);
         }
-        return Zones.изТочек(Zones.оболочка(точки), низ, верх, группа.size());
     }
 
     private static Зона слить(Зона а, Зона б) {

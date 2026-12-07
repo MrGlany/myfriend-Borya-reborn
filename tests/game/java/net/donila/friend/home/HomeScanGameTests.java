@@ -35,4 +35,23 @@ public final class HomeScanGameTests implements FabricGameTest {
         context.assertTrue(scan.result().есть(HomeGuess.Улика.ВЕРСТАК), "evidence lost");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "homePrep")
+    public void preparationAndHullPreserveConnectedBorder(TestContext context) {
+        Placed marks = new Placed();
+        BlockPos center = new BlockPos(-17,64,-17);
+        for (int x=-3;x<=3;x++) for (int z=-3;z<=3;z++) marks.отметить(center.add(x,0,z));
+        marks.отметить(center.add(4,0,0)); marks.отметить(center.add(5,0,0));
+        marks.отметить(center.add(12,0,12));
+        HomeCellScan scan = new HomeCellScan(center,3);
+        int slices=0;
+        while(!scan.advance(marks) && ++slices<100) {}
+        context.assertTrue(slices>1 && slices<100 && scan.result().size()==51,"border connection lost or unrelated marks included");
+        var zones=Zones.зоны(scan.result());
+        context.assertTrue(zones.size()==1 && zones.get(0).клеток()==51,"group count changed");
+        var zone=zones.get(0);
+        context.assertTrue(HomeGuess.мин(zone.x())==center.getX()-4 && HomeGuess.макс(zone.x())==center.getX()+7
+                && HomeGuess.мин(zone.z())==center.getZ()-4 && HomeGuess.макс(zone.z())==center.getZ()+5,"column hull changed");
+        context.complete();
+    }
 }
