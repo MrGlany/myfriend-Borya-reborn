@@ -45,6 +45,10 @@ public final class HomeMemory {
     private double другойZ;
     private long день = -1L;
     private boolean scanPhaseSet;
+    private HomeGuess.Scan pendingScan;
+    private UUID scanOwner;
+    private BlockPos scanCenter;
+    private ServerWorld scanWorld;
 
     public Дом дом() {
         return this.дом;
@@ -56,6 +60,7 @@ public final class HomeMemory {
     }
 
     public void забыть() {
+        clearScan();
         this.дом = null;
         this.ждёт = null;
         this.ночей = 0;
@@ -70,19 +75,32 @@ public final class HomeMemory {
     }
 
     public boolean tick(BoryaEntity who) {
-        ServerPlayerEntity игрок;
-        World world;
-        // Distribute periodic home scans across companions without changing the 200-tick period.
+        if (!(who.getWorld() instanceof ServerWorld world)) return false;
         if (!scanPhaseSet) { this.тиков = Math.floorMod(who.getId(), 20); scanPhaseSet = true; }
-        if (++this.тиков < КАЖДЫЕ || !((world = who.getWorld()) instanceof ServerWorld)) {
-            return false;
-        }
-        ServerWorld мир = (ServerWorld)world;
-        this.тиков = 0;
-        PlayerEntity playerEntity = who.свойРядом(128.0);
-        if (playerEntity instanceof ServerPlayerEntity && (игрок = (ServerPlayerEntity)playerEntity).isAlive()) {
-            this.проверить(who, игрок);
+        if (pendingScan != null) {
+            PlayerEntity nearby = who.свойРядом(ИГРОК_ДАЛЬШЕ);
+            if (!(nearby instanceof ServerPlayerEntity player) || !player.isAlive() || player.isSpectator()
+                    || player.getServerWorld() != scanWorld || !player.getUuid().equals(scanOwner)
+                    || player.getBlockPos().getSquaredDistance(scanCenter) > 64.0) {
+                clearScan();
+                return false;
+            }
+            if (!pendingScan.advance(world, player)) return false;
+            List<HomeGuess.Оценка> result = pendingScan.result();
+            clearScan();
+            if (result == null) return false;
+            applyAssessment(who, player, result);
             return true;
+        }
+        if (++this.тиков < КАЖДЫЕ) return false;
+        this.тиков = 0;
+        PlayerEntity nearby = who.свойРядом(ИГРОК_ДАЛЬШЕ);
+        if (nearby instanceof ServerPlayerEntity player && player.isAlive() && !player.isSpectator()) {
+            scanOwner = player.getUuid();
+            scanCenter = player.getBlockPos().toImmutable();
+            scanWorld = world;
+            pendingScan = new HomeGuess.Scan(world, scanCenter, РАДИУС);
+            return false;
         }
         this.игрок = null;
         this.последние = List.of();
@@ -90,11 +108,22 @@ public final class HomeMemory {
         return false;
     }
 
+    private void clearScan() {
+        pendingScan = null;
+        scanOwner = null;
+        scanCenter = null;
+        scanWorld = null;
+    }
+
     public void проверить(BoryaEntity who, ServerPlayerEntity игрок) {
         if (игрок == null || !игрок.isAlive() || игрок.isSpectator() || игрок.getWorld() != who.getWorld()) return;
         ServerWorld мир = игрок.getServerWorld();
-        long сейчас = мир.getTime();
-        List<HomeGuess.Оценка> рядом = HomeGuess.оценить(мир, игрок.getBlockPos(), 48, игрок);
+        clearScan();
+        applyAssessment(who, игрок, HomeGuess.оценить(мир, игрок.getBlockPos(), РАДИУС, игрок));
+    }
+
+    private void applyAssessment(BoryaEntity who, ServerPlayerEntity игрок, List<HomeGuess.Оценка> рядом) {
+        long сейчас = игрок.getServerWorld().getTime();
         this.последние = рядом;
         this.игрок = игрок;
         this.ночи(игрок, рядом);
@@ -277,6 +306,8 @@ public final class HomeMemory {
     }
 
     public void load(NbtCompound tag) {
+        clearScan();
+        scanPhaseSet = false;
         HomeGuess.Ступень ступень;
         this.дом = null;
         this.ждёт = null;

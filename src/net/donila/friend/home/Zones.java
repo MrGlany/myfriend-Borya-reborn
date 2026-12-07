@@ -20,8 +20,14 @@ public final class Zones {
     }
 
     public static List<Зона> зоны(LongOpenHashSet клетки) {
-        ArrayList<Зона> все = new ArrayList<Зона>();
-        for (LongArrayList постройка : Zones.постройки(клетки)) {
+        return boundedZones(клетки, Integer.MAX_VALUE);
+    }
+
+    static List<Зона> boundedZones(LongOpenHashSet клетки, int maxGroups) {
+        List<LongArrayList> groups = постройки(клетки, maxGroups);
+        if (groups == null) return null;
+        ArrayList<Зона> все = new ArrayList<>();
+        for (LongArrayList постройка : groups) {
             все.add(Zones.зона(постройка));
         }
         boolean слили = true;
@@ -40,10 +46,11 @@ public final class Zones {
         return все;
     }
 
-    private static List<LongArrayList> постройки(LongOpenHashSet клетки) {
+    private static List<LongArrayList> постройки(LongOpenHashSet клетки, int maxGroups) {
         LongOpenHashSet осталось = new LongOpenHashSet((LongCollection)клетки);
         ArrayList<LongArrayList> все = new ArrayList<LongArrayList>();
         while (!осталось.isEmpty()) {
+            if (все.size() >= maxGroups) return null;
             long начало = осталось.iterator().nextLong();
             осталось.remove(начало);
             LongArrayList группа = new LongArrayList();
@@ -82,7 +89,7 @@ public final class Zones {
         int n = 0;
         LongIterator longIterator = колонки.iterator();
         while (longIterator.hasNext()) {
-            long к = (Long)longIterator.next();
+            long к = longIterator.nextLong();
             double x = BlockPos.unpackLongX((long)к);
             double z = BlockPos.unpackLongZ((long)к);
             точки[n++] = new double[]{x - 1.0, z - 1.0};

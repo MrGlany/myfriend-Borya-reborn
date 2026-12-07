@@ -2280,4 +2280,28 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(index.естьРядом(center, 7), "expanded cube lost placement");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "p2Attention")
+    public void sleepAttentionAndRequestsStayIndependent(TestContext context) {
+        BoryaEntity first = companion(context, 1, 1);
+        BoryaEntity second = companion(context, 2, 2);
+        long now = context.getWorld().getTime();
+        first.разбудили(now, true, true);
+        context.assertTrue(first.ударВоСне(now) == 1 && first.ударВоСне(now) == 2, "sleep hit counter");
+        first.задуматься(100);
+        BlockPos target = first.getBlockPos().add(3, 0, 0);
+        first.попроситьИдти(target);
+        first.попроситьЛутать();
+        context.assertTrue(first.задумался() && target.equals(first.идтиК()) && first.лутатьДанж(), "requests lost");
+        context.assertTrue(second.разбудилиВ() == -1L && !second.задумался() && second.идтиК() == null && !second.лутатьДанж(), "shared state");
+        NbtCompound nbt = new NbtCompound();
+        first.writeCustomDataToNbt(nbt);
+        second.readCustomDataFromNbt(nbt);
+        context.assertTrue(second.разбудилиВ() == now && second.разбудилиДоУтра() && second.разбудилиБезСил()
+                && second.ударВоСне(now) == 3 && second.задумался(), "legacy sleep or attention persistence");
+        context.assertTrue(second.идтиК() == null && !second.лутатьДанж(), "transient requests persisted");
+        second.разбудилиЗабыть();
+        context.assertTrue(first.разбудилиВ() == now, "sleep state shared");
+        context.complete();
+    }
 }

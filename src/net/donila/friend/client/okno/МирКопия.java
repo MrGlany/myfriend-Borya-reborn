@@ -38,7 +38,7 @@ import net.minecraft.world.chunk.light.LightingProvider;
 public final class МирКопия
 implements BlockRenderView {
     public static final МирКопия ОН = new МирКопия();
-    private final Long2ObjectOpenHashMap<Кусок> куски = new Long2ObjectOpenHashMap();
+    private final Long2ObjectOpenHashMap<Кусок> куски = new Long2ObjectOpenHashMap<>();
     final LongOpenHashSet грязные = new LongOpenHashSet();
     final LongArrayList убранные = new LongArrayList();
     private final Long2IntOpenHashMap верхи = new Long2IntOpenHashMap();
@@ -86,7 +86,15 @@ implements BlockRenderView {
         }
         this.последнийГде = Long.MIN_VALUE;
         this.последний = null;
-        this.верхи.clear();
+        // Only columns of changed sections need new height calculations.
+        for (long where : м.убрать()) invalidateHeights(where);
+        for (ОкноБориМир.Кусок section : м.куски()) invalidateHeights(section.где());
+    }
+
+    private void invalidateHeights(long section) {
+        int x0 = ChunkSectionPos.unpackX(section) << 4, z0 = ChunkSectionPos.unpackZ(section) << 4;
+        for (int x = x0; x < x0 + 16; x++) for (int z = z0; z < z0 + 16; z++)
+            this.верхи.remove((long)x << 32 ^ (long)z & 0xFFFFFFFFL);
     }
 
     private void соседи(long где) {

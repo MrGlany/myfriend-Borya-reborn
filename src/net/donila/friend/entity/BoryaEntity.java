@@ -222,7 +222,7 @@ Speaks {
     private String щитГде;
     private long отпустилВ = -4611686018427387904L;
     private static final Identifier ЩИТ_МЕДЛЕННО = McFriend.id("shield_slow");
-    private final ArrayDeque<UUID> стрелыВНего = new ArrayDeque();
+    private final ArrayDeque<UUID> стрелыВНего = new ArrayDeque<>();
     private long взрывомВ = -1000L;
     public static final float ЗЕЛЬЯ_СЛАБЕЕ = 2.5f;
     private long больноВ = -4611686018427387904L;
@@ -237,14 +237,9 @@ Speaks {
     private List<BlockPos> нораВход = List.of();
     private boolean нораСтоя;
     private BlockPos ждётНочиУ;
-    private long разбудилиВ = -1L;
-    private boolean разбудилиДоУтра;
-    private boolean разбудилиБезСил;
     private final Object ворчание = new Object();
     private PlayerEntity ворчитНа;
     private static final double ВОРЧАТЬ_ДАЛЬ = 16.0;
-    private int ударовВоСне;
-    private long ударыВоСнеС = -1L;
     private long обиделсяДо = -1L;
     public static final long УДАРЫ_ОКНО = 2400L;
     private UUID дуетсяНа;
@@ -454,20 +449,15 @@ Speaks {
     private long кругБлижеТик;
     private static final int ПРОСТОР = 64;
     // Скука: растёт, когда Боре нечего делать рядом с тобой.
-    private float скука;
-    private int задумалсяДо;
-    private long смотрюС;
-    private float смотрелПитч;
+    private final CompanionAttention attention = new CompanionAttention();
+    private final CompanionSleepMemory sleepMemory = new CompanionSleepMemory();
     // Прокачки от деятельности: драки → HP, бег/рубка → выносливость, еда → сытость.
     private final CompanionExperience progress = new CompanionExperience();
     // Временная просьба: сходить к блоку, на который смотрит игрок.
-    private BlockPos идтиК;
-    private long идтиКДо;
+    private final CompanionRequests requests = new CompanionRequests();
     // Взаимоотношения с игроком (0..10 каждое).
     private final BoryaRelationships relationships = new BoryaRelationships();
     // Временная просьба обыскать данж рядом с игроком.
-    private boolean лутатьДанж;
-    private long лутатьДанжДо;
     // В мультиплеере у каждого игрока свой Боря.
     private UUID хозяин;
 
@@ -601,19 +591,9 @@ Speaks {
         if (progress.shot()) McFriend.LOGGER.info("Боря: дальний бой повысился до {}", progress.rangedLevel());
     }
 
-    public void попроситьЛутать() {
-        this.лутатьДанж = true;
-        this.лутатьДанжДо = this.age + 2400L;
-    }
-
-    public boolean лутатьДанж() {
-        return this.лутатьДанж && this.age < this.лутатьДанжДо;
-    }
-
-    public void закончитьЛутать() {
-        this.лутатьДанж = false;
-        this.лутатьДанжДо = -1L;
-    }
+    public void попроситьЛутать() { requests.loot(age); }
+    public boolean лутатьДанж() { return requests.looting(age); }
+    public void закончитьЛутать() { requests.clearLoot(); }
 
     public float обида() { return relationships.resentment(); }
     public float уважение() { return relationships.respect(); }
@@ -627,22 +607,9 @@ Speaks {
     public void уважить(float сколько) { relationships.respect(сколько); }
     public void доверить(float сколько) { relationships.trust(сколько); }
 
-    public void попроситьИдти(BlockPos куда) {
-        if (куда == null) {
-            return;
-        }
-        this.идтиК = куда;
-        this.идтиКДо = this.age + 1200L;
-    }
-
-    public BlockPos идтиК() {
-        return this.age < this.идтиКДо ? this.идтиК : null;
-    }
-
-    public void закончитьИдти() {
-        this.идтиК = null;
-        this.идтиКДо = -1L;
-    }
+    public void попроситьИдти(BlockPos куда) { requests.walk(куда, age); }
+    public BlockPos идтиК() { return requests.destination(age); }
+    public void закончитьИдти() { requests.clearWalk(); }
 
     public int уровеньХп() { return progress.healthLevel(); }
     public int уровеньВыносливости() { return progress.enduranceLevel(); }
@@ -689,49 +656,18 @@ Speaks {
         }
     }
 
-    public float скука() {
-        return this.скука;
-    }
-
-    public boolean задумался() {
-        return this.age < this.задумалсяДо;
-    }
-
-    public void задуматься(int тиков) {
-        this.задумалсяДо = Math.max(this.задумалсяДо, this.age + Math.max(20, тиков));
-    }
-
-    public void скукуСбросить(float до) {
-        this.скука = Math.min(this.скука, Math.max(0.0f, до));
-    }
-
-    public long смотрюС() {
-        return this.смотрюС;
-    }
-
-    public void смотрюС(long когда, float питч) {
-        this.смотрюС = когда;
-        this.смотрелПитч = питч;
-    }
-
-    public float смотрелПитч() {
-        return this.смотрелПитч;
-    }
+    public float скука() { return attention.boredom(); }
+    public boolean задумался() { return attention.paused(age); }
+    public void задуматься(int тиков) { attention.pause(age, тиков); }
+    public void скукуСбросить(float до) { attention.reduce(до); }
+    public long смотрюС() { return attention.observedAt(); }
+    public void смотрюС(long когда, float питч) { attention.observe(когда, питч); }
+    public float смотрелПитч() { return attention.observedPitch(); }
 
     private void скукаТик() {
-        if (this.задумался() || this.isSleeping() || this.вОбмороке()) {
-            return;
-        }
-        PlayerEntity ты = this.свойРядом(12.0);
-        if (ты == null || ты.isSpectator()) {
-            this.скука = Math.max(0.0f, this.скука - 0.05f);
-            return;
-        }
-        if (this.tasks.безДела()) {
-            this.скука = Math.min(100.0f, this.скука + 0.08f);
-        } else {
-            this.скука = Math.max(0.0f, this.скука - 0.2f);
-        }
+        if (this.задумался() || this.isSleeping() || this.вОбмороке()) return;
+        PlayerEntity owner = this.свойРядом(12.0);
+        attention.tick(owner != null && !owner.isSpectator(), this.tasks.безДела());
     }
 
     public boolean осматривается() {
@@ -1247,29 +1183,11 @@ Speaks {
         this.ждётНочиУ = кровать;
     }
 
-    public long разбудилиВ() {
-        return this.разбудилиВ;
-    }
-
-    public boolean разбудилиДоУтра() {
-        return this.разбудилиДоУтра;
-    }
-
-    public boolean разбудилиБезСил() {
-        return this.разбудилиБезСил;
-    }
-
-    public void разбудили(long когда, boolean доУтра, boolean безСил) {
-        this.разбудилиВ = когда;
-        this.разбудилиДоУтра = доУтра;
-        this.разбудилиБезСил = безСил;
-    }
-
-    public void разбудилиЗабыть() {
-        this.разбудилиВ = -1L;
-        this.разбудилиДоУтра = false;
-        this.разбудилиБезСил = false;
-    }
+    public long разбудилиВ() { return sleepMemory.wokeAt(); }
+    public boolean разбудилиДоУтра() { return sleepMemory.untilMorning(); }
+    public boolean разбудилиБезСил() { return sleepMemory.exhausted(); }
+    public void разбудили(long когда, boolean доУтра, boolean безСил) { sleepMemory.wake(когда, доУтра, безСил); }
+    public void разбудилиЗабыть() { sleepMemory.forgetWake(); }
 
     public boolean ворчать(Identifier вид, Set<String> есть, PlayerEntity кому) {
         if (!Remark.сказать(this, вид, this.ворчание, есть)) {
@@ -1294,18 +1212,8 @@ Speaks {
         }
     }
 
-    public int ударВоСне(long сейчас) {
-        if (this.ударыВоСнеС < 0L || сейчас - this.ударыВоСнеС > 2400L) {
-            this.ударовВоСне = 0;
-            this.ударыВоСнеС = сейчас;
-        }
-        return ++this.ударовВоСне;
-    }
-
-    public void ударыВоСнеЗабыть() {
-        this.ударовВоСне = 0;
-        this.ударыВоСнеС = -1L;
-    }
+    public int ударВоСне(long сейчас) { return sleepMemory.hit(сейчас); }
+    public void ударыВоСнеЗабыть() { sleepMemory.forgetHits(); }
 
     public long обиделсяДо() {
         return this.обиделсяДо;
@@ -3543,8 +3451,7 @@ Speaks {
         this.усталость.load(nbt);
         this.обморокСохранён = nbt.getBoolean("Обморок");
         this.погиб = nbt.getBoolean("Погиб");
-        this.скука = EntityNbtValues.boundedFloat(nbt, "Скука", 100.0f, this.скука);
-        this.задумалсяДо = nbt.getInt("ЗадумалсяДо");
+        attention.read(nbt);
         progress.read(nbt);
         relationships.read(nbt);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
@@ -3574,13 +3481,9 @@ Speaks {
         this.роща.прочитать(nbt, this.getWorld().getTime());
         this.заМнойМесто = nbt.contains("ЗаМнойМесто") ? BlockPos.fromLong((long)nbt.getLong("ЗаМнойМесто")) : null;
         this.заМнойС = nbt.getLong("ЗаМнойС");
-        this.разбудилиВ = nbt.contains("РазбудилиВ") ? Math.min(nbt.getLong("РазбудилиВ"), this.getWorld().getTime()) : -1L;
-        this.разбудилиДоУтра = nbt.getBoolean("РазбудилиДоУтра");
-        this.разбудилиБезСил = nbt.getBoolean("РазбудилиБезСил");
+        sleepMemory.read(nbt, this.getWorld().getTime());
         this.обиделсяДо = nbt.contains("ОбиделсяДо") ? Math.min(nbt.getLong("ОбиделсяДо"), this.getWorld().getTime() + 1200L) : -1L;
         this.обидаЗаСтенуДо = nbt.getBoolean("ОбидаЗаСтену") ? this.обиделсяДо : -1L;
-        this.ударовВоСне = nbt.getInt("УдаровВоСне");
-        this.ударыВоСнеС = nbt.contains("УдарыВоСнеС") ? Math.min(nbt.getLong("УдарыВоСнеС"), this.getWorld().getTime()) : -1L;
         ArrayList<BlockPos> нора = new ArrayList<BlockPos>();
         for (long где : nbt.getLongArray("НораОткрыть")) {
             нора.add(BlockPos.fromLong((long)где));
@@ -3648,8 +3551,7 @@ Speaks {
         this.усталость.save(nbt);
         nbt.putBoolean("Обморок", this.вОбмороке() || this.обморокСохранён);
         nbt.putBoolean("Погиб", this.погиб);
-        nbt.putFloat("Скука", this.скука);
-        nbt.putInt("ЗадумалсяДо", this.задумалсяДо);
+        attention.write(nbt);
         progress.write(nbt);
         relationships.write(nbt);
         if (this.хозяин != null) {
@@ -3682,13 +3584,9 @@ Speaks {
             nbt.putLong("ЗаМнойМесто", this.заМнойМесто.asLong());
         }
         nbt.putLong("ЗаМнойС", this.заМнойС);
-        nbt.putLong("РазбудилиВ", this.разбудилиВ);
-        nbt.putBoolean("РазбудилиДоУтра", this.разбудилиДоУтра);
-        nbt.putBoolean("РазбудилиБезСил", this.разбудилиБезСил);
+        sleepMemory.write(nbt);
         nbt.putLong("ОбиделсяДо", this.обиделсяДо);
         nbt.putBoolean("ОбидаЗаСтену", this.обиделсяДо == this.обидаЗаСтенуДо);
-        nbt.putInt("УдаровВоСне", this.ударовВоСне);
-        nbt.putLong("УдарыВоСнеС", this.ударыВоСнеС);
         nbt.putLongArray("НораОткрыть", this.нораОткрыть.stream().mapToLong(BlockPos::asLong).toArray());
         nbt.putBoolean("НораСтоя", this.нораСтоя);
         nbt.putLongArray("НораВход", this.нораВход.stream().mapToLong(BlockPos::asLong).toArray());

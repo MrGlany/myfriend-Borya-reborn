@@ -595,8 +595,8 @@ public final class КамераБори {
         sh.addSampler("MaskSampler", вМаске);
         sh.bind();
         GlUniform сдвиг = sh.chunkOffset;
-        for (Long2ObjectMap.Entry е : СЕТКИ.long2ObjectEntrySet()) {
-            VertexBuffer vb = ((Сетка)е.getValue()).слои()[i];
+        for (Long2ObjectMap.Entry<Сетка> е : СЕТКИ.long2ObjectEntrySet()) {
+            VertexBuffer vb = е.getValue().слои()[i];
             if (vb == null) continue;
             long где = е.getLongKey();
             if (сдвиг != null) {

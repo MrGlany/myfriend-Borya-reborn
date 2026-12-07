@@ -379,7 +379,7 @@ extends PathAwareEntity {
     private int шахтаПауза;
 
     public static double ticksPerBlock(double attribute) {
-        return attribute < 1.0E-6 ? Double.MAX_VALUE : 1.0 / (2.158 * attribute * attribute);
+        return attribute < 1.0E-6 ? Double.MAX_VALUE : 1.0 / (SPEED_FACTOR * attribute * attribute);
     }
 
     public void закрыватьЗаСобой(boolean надо) {
@@ -487,8 +487,8 @@ extends PathAwareEntity {
 
     private void hold(Move move) {
         Move next = this.step + 1 < this.route.size() ? this.route.move(this.step + 1) : null;
-        boolean runUp = WalkerEntity.leaps(move) || WalkerEntity.leaps(next);
-        this.hold(!runUp && (WalkerEntity.tricky(move) || WalkerEntity.tricky(next) || this.icy(move) || this.icy(next)));
+        boolean runUp = WalkerRouteMath.leaps(move) || WalkerRouteMath.leaps(next);
+        this.hold(!runUp && (WalkerRouteMath.tricky(move) || WalkerRouteMath.tricky(next) || this.icy(move) || this.icy(next)));
     }
 
     private boolean icy(Move move) {
@@ -507,20 +507,7 @@ extends PathAwareEntity {
         this.applySpeed(false);
     }
 
-    private static boolean tricky(Move move) {
-        if (move == null) {
-            return false;
-        }
-        return switch (move.kind()) {
-            case Move.Kind.JUMP, Move.Kind.DROP -> false;
-            case Move.Kind.ASCEND, Move.Kind.DIG, Move.Kind.BRIDGE, Move.Kind.PILLAR, Move.Kind.STEP_OUT, Move.Kind.DRY_SHAFT -> true;
-            default -> !move.breaks().isEmpty();
-        };
-    }
 
-    private static boolean leaps(Move move) {
-        return move != null && (move.kind() == Move.Kind.JUMP || move.kind() == Move.Kind.DROP);
-    }
 
     public boolean canImmediatelyDespawn(double distanceSquared) {
         return false;
@@ -1928,7 +1915,7 @@ extends PathAwareEntity {
             this.leap(move);
             return;
         }
-        if (this.reached(this.route.target(this.step)) && this.rungDone(move) && (!WalkerEntity.спускПешком(move) || this.isOnGround() || this.isTouchingWater() || this.isClimbing() || !this.спускТормозит())) {
+        if (this.reached(this.route.target(this.step)) && this.rungDone(move) && (!WalkerRouteMath.спускПешком(move) || this.isOnGround() || this.isTouchingWater() || this.isClimbing() || !this.спускТормозит())) {
             ++this.step;
             this.stuck = 0;
             if (this.opened != null && this.route.move(this.step - 1).from().equals(this.opened)) {
@@ -2552,7 +2539,7 @@ extends PathAwareEntity {
         }
         if (move.kind() == Move.Kind.STEP_OUT) {
             against = Moves.leanOn((BlockView)this.getWorld(), cell, move.from());
-            Direction direction = side = against == null ? null : WalkerEntity.towards(against, cell);
+            Direction direction = side = against == null ? null : WalkerRouteMath.towards(against, cell);
             if (side != null && this.getBoundingBox().intersects(new Box(cell))) {
                 Vec3d home = Vec3d.ofBottomCenter((Vec3i)move.from());
                 this.laying = true;
@@ -2566,7 +2553,7 @@ extends PathAwareEntity {
             }
         } else {
             against = move.from().down();
-            Direction direction = side = move.kind() == Move.Kind.PILLAR ? Direction.UP : WalkerEntity.beside(move.from(), move.to());
+            Direction direction = side = move.kind() == Move.Kind.PILLAR ? Direction.UP : WalkerRouteMath.beside(move.from(), move.to());
         }
         if (side == null) {
             this.laying = false;
@@ -2613,22 +2600,7 @@ extends PathAwareEntity {
         }
     }
 
-    private static Direction towards(BlockPos from, BlockPos to) {
-        for (Direction side : Direction.values()) {
-            if (!from.offset(side).equals(to)) continue;
-            return side;
-        }
-        return null;
-    }
 
-    private static Direction beside(BlockPos from, BlockPos to) {
-        for (Direction side : Direction.Type.HORIZONTAL) {
-            BlockPos step = from.offset(side);
-            if (step.getX() != to.getX() || step.getZ() != to.getZ()) continue;
-            return side;
-        }
-        return null;
-    }
 
     private boolean place(ItemStack stack, BlockPos against, Direction side, BlockPos expectedCell) {
         Item item = stack.getItem();
@@ -2975,9 +2947,6 @@ extends PathAwareEntity {
         return true;
     }
 
-    private static boolean спускПешком(Move move) {
-        return (move.kind() == Move.Kind.DESCEND || move.kind() == Move.Kind.DIG) && move.to().getY() < move.from().getY();
-    }
 
     private boolean спускТормозит() {
         if (this.step + 1 >= this.route.size()) {
@@ -3026,7 +2995,7 @@ extends PathAwareEntity {
                 return;
             }
         }
-        if (WalkerEntity.спускПешком(move) && this.спускСадится(move)) {
+        if (WalkerRouteMath.спускПешком(move) && this.спускСадится(move)) {
             return;
         }
         Vec3d centre = Vec3d.ofBottomCenter((Vec3i)this.route.target(this.step));
@@ -3153,7 +3122,7 @@ extends PathAwareEntity {
                 }
                 return dArray;
             }
-            double turn = WalkerEntity.turn(move, this.route.move(i + 1));
+            double turn = WalkerRouteMath.turn(move, this.route.move(i + 1));
             if (turn >= 60.0) {
                 return new double[]{along, 0.03};
             }
@@ -3163,19 +3132,6 @@ extends PathAwareEntity {
         return null;
     }
 
-    private static double turn(Move one, Move two) {
-        double ax = one.to().getX() - one.from().getX();
-        double az = one.to().getZ() - one.from().getZ();
-        double bx = two.to().getX() - two.from().getX();
-        double bz = two.to().getZ() - two.from().getZ();
-        double a = Math.sqrt(ax * ax + az * az);
-        double b = Math.sqrt(bx * bx + bz * bz);
-        if (a < 1.0E-6 || b < 1.0E-6) {
-            return 0.0;
-        }
-        double cos = MathHelper.clamp((double)((ax * bx + az * bz) / (a * b)), (double)-1.0, (double)1.0);
-        return Math.toDegrees(Math.acos(cos));
-    }
 
     private void lookAhead() {
         if (this.route.isEmpty() || this.route.reached()) {
@@ -4375,20 +4331,13 @@ extends PathAwareEntity {
         }
         ServerWorld server = (ServerWorld)world;
         this.sinceReport = 0;
-        RouteReport report = new RouteReport(this.getId(), this.route.positions(), WalkerEntity.kinds(this.route), this.step, this.goal, 0, this.searchMillis, this.searchCells);
+        RouteReport report = new RouteReport(this.getId(), this.route.positions(), WalkerRouteMath.kinds(this.route), this.step, this.goal, 0, this.searchMillis, this.searchCells);
         for (ServerPlayerEntity player : server.getPlayers()) {
             if (!(player.squaredDistanceTo((Entity)this) < 4096.0)) continue;
             ServerPlayNetworking.send((ServerPlayerEntity)player, (CustomPayload)report);
         }
     }
 
-    private static List<Integer> kinds(Route route) {
-        ArrayList<Integer> out = new ArrayList<Integer>(route.size());
-        for (Move move : route.moves()) {
-            out.add(move.kind().ordinal());
-        }
-        return out;
-    }
 
     static {
         ПОСЛЕ_ПЕРЕНОСА_ИДЁТ = true;

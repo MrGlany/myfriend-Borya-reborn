@@ -112,8 +112,8 @@ public final class HomeGuess {
             if (!п.есть(улика)) continue;
             сумма += улика.вес;
         }
-        for (Enum enum_ : Материал.values()) {
-            сумма += ((Материал)enum_).вес * (double)п.доля((Материал)enum_);
+        for (Материал material : Материал.values()) {
+            сумма += material.вес * п.доля(material);
         }
         сумма += -0.33 * (double)п.природные();
         return 1.0 / (1.0 + Math.exp(-(сумма += 1.2 * (double)п.обжито())));
@@ -134,6 +134,43 @@ public final class HomeGuess {
         return все;
     }
 
+    // Autonomous evaluation is sliced by zone. Oversized geometry is deferred, not treated as an absent home.
+    static final class Scan {
+        private static final long MAX_ZONE_VOLUME = 65536L;
+        private final LongOpenHashSet cells;
+        private final List<Zones.Зона> zones;
+        private final List<Оценка> results = new ArrayList<>();
+        private int index;
+        private boolean incomplete;
+
+        Scan(ServerWorld world, BlockPos center, int radius) {
+            cells = клетки(world, center, radius);
+            zones = Zones.boundedZones(cells, 128);
+            if (zones == null) incomplete = true;
+        }
+
+        boolean advance(ServerWorld world, ServerPlayerEntity player) {
+            if (incomplete || index >= zones.size()) return true;
+            Zones.Зона zone = zones.get(index++);
+            double width = Math.ceil(макс(zone.x())) - Math.floor(мин(zone.x())) + 10;
+            double depth = Math.ceil(макс(zone.z())) - Math.floor(мин(zone.z())) + 10;
+            long height = (long)zone.верх() - zone.низ() + 1L;
+            if (width <= 0 || depth <= 0 || height <= 0 || width * depth * height > MAX_ZONE_VOLUME) {
+                incomplete = true;
+                return true;
+            }
+            Признаки evidence = признаки(world, zone, cells, player);
+            results.add(new Оценка(zone, evidence, вероятность(evidence)));
+            return index >= zones.size();
+        }
+
+        List<Оценка> result() {
+            if (incomplete) return null;
+            results.sort(Comparator.comparingDouble(Оценка::вероятность).reversed());
+            return List.copyOf(results);
+        }
+    }
+
     public static Optional<Оценка> дом(ServerWorld level, BlockPos центр, int радиус) {
         return HomeGuess.дом(level, центр, радиус, null);
     }
@@ -150,7 +187,7 @@ public final class HomeGuess {
         LongArrayList очередь = new LongArrayList();
         LongIterator longIterator = клетки.iterator();
         while (longIterator.hasNext()) {
-            к = (Long)longIterator.next();
+            к = longIterator.nextLong();
             if (Math.abs(BlockPos.unpackLongX((long)к) - центр.getX()) != радиус && Math.abs(BlockPos.unpackLongY((long)к) - центр.getY()) != радиус && Math.abs(BlockPos.unpackLongZ((long)к) - центр.getZ()) != радиус) continue;
             очередь.add(к);
         }
@@ -189,7 +226,7 @@ public final class HomeGuess {
         LongIterator longIterator = клетки.iterator();
         while (longIterator.hasNext()) {
             WorldChunk кусок;
-            long к = (Long)longIterator.next();
+            long к = longIterator.nextLong();
             int x = BlockPos.unpackLongX((long)к);
             int y = BlockPos.unpackLongY((long)к);
             int z = BlockPos.unpackLongZ((long)к);
@@ -303,7 +340,7 @@ public final class HomeGuess {
             }
             ноги.set(x, y, z);
             boolean стоять = HomeGuess.встать(level, (BlockPos)ноги);
-            if (!стоять && !HomeGuess.мебель(level.getBlockState((BlockPos)ноги))) continue;
+            if (!стоять && !HomeGuess.мебель(HomeGuess.блок(level, ноги))) continue;
             ++коробка;
             природных += удары & 7;
             чужих += удары >> 3;
