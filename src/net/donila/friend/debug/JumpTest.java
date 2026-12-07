@@ -25,6 +25,9 @@ public final class JumpTest {
     private static final int MAX_AIR_TICKS = 60;
     private static JumpTest active;
     private final ServerPlayerEntity player;
+    private final net.minecraft.server.world.ServerWorld world;
+    private double oldSpeed = Double.NaN;
+    private boolean oldSprint;
     private WalkerEntity walker;
     private final BlockPos startPos;
     private final Vec3d start;
@@ -48,6 +51,7 @@ public final class JumpTest {
 
     private JumpTest(ServerPlayerEntity player, BlockPos startPos, BlockPos linePos) {
         this.player = player;
+        this.world = player.getServerWorld();
         this.startPos = startPos;
         this.start = Vec3d.ofBottomCenter((Vec3i)startPos);
         Vec3d line = Vec3d.ofBottomCenter((Vec3i)linePos);
@@ -67,6 +71,10 @@ public final class JumpTest {
             JumpTest.say(player, "Разбег коротковат: нужно хотя бы 5 блоков");
             return;
         }
+        if (!player.hasPermissionLevel(2) || !player.isAlive() || player.isSpectator()
+                || !ServerPlayNetworking.canSend(player, HoldKeys.TYPE)) return;
+        SpeedTest.stop();
+        JumpTest.stop();
         active = test;
         McFriend.LOGGER.info("=== ЗАМЕР ПРЫЖКА: разбег {} бл от {} до черты {} ===", new Object[]{String.format("%.2f", test.runup), from.toShortString(), line.toShortString()});
         McFriend.LOGGER.info("За чертой нужен ровный пол — он приземлится дальше неё");
@@ -74,16 +82,28 @@ public final class JumpTest {
     }
 
     public static void stop() {
-        if (active != null) {
-            active.restoreWalker();
-            active.release();
-            active = null;
+        JumpTest previous = active;
+        active = null;
+        if (previous != null) {
+            try { previous.restoreWalker(); }
+            finally { previous.release(); }
         }
     }
 
     public static void tickAll() {
-        if (active != null) {
-            active.tick();
+        JumpTest test = active;
+        if (test == null) return;
+        if (!test.player.isAlive() || test.player.isSpectator() || !test.player.hasPermissionLevel(2)
+                || test.player.getWorld() != test.world
+                || test.world.getServer().getPlayerManager().getPlayer(test.player.getUuid()) != test.player
+                || test.walker != null && (!test.walker.isAlive() || test.walker.isRemoved() || test.walker.getWorld() != test.world)) {
+            stop();
+            return;
+        }
+        try { test.tick(); }
+        catch (RuntimeException failure) {
+            stop();
+            throw failure;
         }
     }
 
@@ -109,6 +129,7 @@ public final class JumpTest {
         if (JumpTest.isWalker(leg)) {
             if (this.walker == null) {
                 this.walker = this.findWalker();
+                rememberWalker();
             }
             if (this.walker == null) {
                 JumpTest.say(this.player, "Ходока рядом нет — пропускаю его отрезки");
@@ -251,7 +272,9 @@ public final class JumpTest {
     }
 
     private void release() {
-        ServerPlayNetworking.send((ServerPlayerEntity)this.player, (CustomPayload)new HoldKeys(false, false, false));
+        if (world.getServer().getPlayerManager().getPlayer(player.getUuid()) == player
+                && ServerPlayNetworking.canSend(player, HoldKeys.TYPE))
+            ServerPlayNetworking.send(player, new HoldKeys(false, false, false));
     }
 
     private void report(double distance, double drop) {
@@ -281,17 +304,27 @@ public final class JumpTest {
             McFriend.LOGGER.info(line);
         }
         JumpTest.say(this.player, "Замер прыжка закончен — числа в логе");
-        this.restoreWalker();
-        this.release();
-        active = null;
+        stop();
+    }
+
+    private void rememberWalker() {
+        if (walker == null || Double.isFinite(oldSpeed)) return;
+        var attribute = walker.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        if (attribute != null) oldSpeed = attribute.getBaseValue();
+        oldSprint = walker.isSprinting();
     }
 
     private void restoreWalker() {
-        if (this.walker == null) {
-            return;
-        }
-        this.walker.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED).setBaseValue(0.27738461538461534);
-        this.walker.applyDefaultSpeed();
+        if (walker == null || walker.isRemoved()) return;
+        if (walker.getWorld() == world) walker.stop();
+        walker.setSprinting(oldSprint);
+        walker.applyDefaultSpeed();
+        var attribute = walker.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
+        if (attribute != null && Double.isFinite(oldSpeed)) attribute.setBaseValue(oldSpeed);
+    }
+
+    public static void disconnect(ServerPlayerEntity player) {
+        if (active != null && active.player == player) stop();
     }
 
     private String name() {

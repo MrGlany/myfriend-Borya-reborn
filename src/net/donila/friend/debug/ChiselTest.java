@@ -25,7 +25,8 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 
 public final class ChiselTest {
-    private static boolean measuring;
+    private static final int LIMIT = 128;
+    private static java.util.UUID measuring;
     private static final Map<String, Long> STARTED;
     private static final Item[] SAMPLE;
 
@@ -33,18 +34,30 @@ public final class ChiselTest {
     }
 
     public static boolean measuring() {
-        return measuring;
+        return measuring != null;
     }
 
     public static boolean toggle(PlayerEntity player) {
-        measuring = !measuring;
-        STARTED.clear();
-        ChiselTest.say(player, measuring ? "зубило: замер включён — бей блоки чем угодно" : "зубило: замер выключен");
-        if (player instanceof ServerPlayerEntity) {
-            ServerPlayerEntity server = (ServerPlayerEntity)player;
-            ServerPlayNetworking.send((ServerPlayerEntity)server, (CustomPayload)new ChiselMode(measuring));
+        if (!(player instanceof ServerPlayerEntity server) || !player.hasPermissionLevel(2) || player.isSpectator()) return false;
+        if (measuring != null && !measuring.equals(player.getUuid())) {
+            say(player, "Замер уже ведёт другой оператор");
+            return false;
         }
-        return measuring;
+        measuring = measuring == null ? player.getUuid() : null;
+        STARTED.clear();
+        boolean enabled = measuring != null;
+        say(player, enabled ? "зубило: замер включён — бей блоки чем угодно" : "зубило: замер выключен");
+        if (ServerPlayNetworking.canSend(server, ChiselMode.TYPE)) ServerPlayNetworking.send(server, new ChiselMode(enabled));
+        return enabled;
+    }
+
+    public static void forget(PlayerEntity player) {
+        if (player.getUuid().equals(measuring)) reset();
+    }
+
+    public static void reset() {
+        measuring = null;
+        STARTED.clear();
     }
 
     private static void tell(PlayerEntity player, String line) {
@@ -57,18 +70,19 @@ public final class ChiselTest {
     }
 
     private static String key(PlayerEntity player, BlockPos pos) {
-        return String.valueOf(player.getUuid()) + "@" + pos.asLong();
+        return player.getWorld().getRegistryKey().getValue() + "@" + pos.asLong();
     }
 
     public static void began(PlayerEntity player, World level, BlockPos pos) {
-        if (!measuring || level.isClient) {
+        if (!player.getUuid().equals(measuring) || level.isClient || !player.hasPermissionLevel(2)) {
             return;
         }
         STARTED.put(ChiselTest.key(player, pos), level.getTime());
+        while (STARTED.size() > LIMIT) STARTED.remove(STARTED.keySet().iterator().next());
     }
 
     public static void broke(PlayerEntity player, World level, BlockPos pos, BlockState state) {
-        if (!measuring || level.isClient) {
+        if (!player.getUuid().equals(measuring) || level.isClient || !player.hasPermissionLevel(2)) {
             return;
         }
         Long began = STARTED.remove(ChiselTest.key(player, pos));
@@ -103,7 +117,7 @@ public final class ChiselTest {
     }
 
     static {
-        STARTED = new HashMap<String, Long>();
+        STARTED = new java.util.LinkedHashMap<>();
         SAMPLE = new Item[]{null, Items.WOODEN_PICKAXE, Items.STONE_PICKAXE, Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE, Items.DIAMOND_SHOVEL, Items.DIAMOND_AXE};
     }
 }

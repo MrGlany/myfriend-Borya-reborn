@@ -90,11 +90,12 @@ tasks.named('test', Test) {
 
 // Narrow, enforced style baseline for decompiled sources. Extend rules in stages.
 checkstyle {
-    toolVersion = '10.21.4'
+    toolVersion = '12.3.1'
     configFile = file('config/checkstyle/checkstyle.xml')
     maxWarnings = 0
 }
 tasks.withType(Checkstyle).configureEach {
+    maxHeapSize = '1g'
     reports { xml.required = true; html.required = true }
 }
 // Analyze runtime sources, not intentionally synthetic fixtures/stubs.

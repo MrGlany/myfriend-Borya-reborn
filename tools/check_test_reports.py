@@ -23,5 +23,5 @@ def verify(paths, minimum, label):
     print(f"{label}: {count} executed, zero failure/error/skip")
 
 if __name__ == "__main__":
-    verify((ROOT / "build/test-results/test").glob("TEST-*.xml"), 16, "JUnit")
+    verify((ROOT / "build/test-results/test").glob("TEST-*.xml"), 19, "JUnit")
     verify([ROOT / "build/behavior-gametest.xml"], 134, "Fabric GameTest")

@@ -1,0 +1,22 @@
+package net.donila.friend.okno;
+
+/** Common limits for window payloads; reject malformed data before allocation or rendering. */
+public final class WindowPacketValidation {
+    private WindowPacketValidation() {}
+    public static int count(int count, int max, String field) {
+        if (count < 0 || count > max) throw new IllegalArgumentException("Invalid window " + field);
+        return count;
+    }
+    public static void tracked(boolean[] seen, int id) {
+        if (id < 0 || id >= seen.length || seen[id]) throw new IllegalArgumentException("Invalid/duplicate tracked id");
+        seen[id] = true;
+    }
+    public static void position(double x, double y, double z) {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                || Math.abs(x) > 30_000_100 || Math.abs(z) > 30_000_100 || Math.abs(y) > 20_000_000)
+            throw new IllegalArgumentException("Invalid window entity position");
+    }
+    public static void angles(float... values) {
+        for (float value : values) if (!Float.isFinite(value)) throw new IllegalArgumentException("Invalid window animation");
+    }
+}

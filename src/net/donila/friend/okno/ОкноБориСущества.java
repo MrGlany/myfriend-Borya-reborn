@@ -176,7 +176,7 @@ public record ОкноБориСущества(List<Существо> кто) im
     }
 
     private static ОкноБориСущества прочитать(RegistryByteBuf buf) {
-        int сколько = buf.readVarInt();
+        int сколько = WindowPacketValidation.count(buf.readVarInt(), НЕ_БОЛЬШЕ, "entity count");
         ArrayList<Существо> кто = new ArrayList<Существо>(сколько);
         for (int n = 0; n < сколько; ++n) {
             int номер = buf.readVarInt();
@@ -189,9 +189,13 @@ public record ОкноБориСущества(List<Существо> кто) im
             float тело = buf.readFloat();
             float голова = buf.readFloat();
             int тик = buf.readVarInt();
+            WindowPacketValidation.position(x,y,z);
+            WindowPacketValidation.angles(поворот,наклон,тело,голова);
+            boolean[] seen = new boolean[255];
             ArrayList<DataTracker.SerializedEntry<?>> числа = new ArrayList<>();
             short номерЧисла = buf.readUnsignedByte();
             while (номерЧисла != 255) {
+                WindowPacketValidation.tracked(seen, номерЧисла);
                 числа.add(DataTracker.SerializedEntry.fromBuf((RegistryByteBuf)buf, (int)номерЧисла));
                 номерЧисла = buf.readUnsignedByte();
             }
@@ -200,6 +204,7 @@ public record ОкноБориСущества(List<Существо> кто) im
                 вещи.add((ItemStack)ItemStack.OPTIONAL_PACKET_CODEC.decode(buf));
             }
             float замах = buf.readFloat();
+            WindowPacketValidation.angles(замах);
             boolean правой = buf.readBoolean();
             int боль = buf.readVarInt();
             int смерть = buf.readVarInt();

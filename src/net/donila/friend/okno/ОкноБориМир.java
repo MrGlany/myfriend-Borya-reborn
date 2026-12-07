@@ -35,8 +35,17 @@ public record ОкноБориМир(int боря, List<Кусок> куски, 
         int сколько = buf.readVarInt();
         if (сколько < 0 || сколько > 75) throw new IllegalArgumentException("Invalid window section count");
         ArrayList<Кусок> куски = new ArrayList<>(сколько);
+        int bytes = 0;
+        var seen = new java.util.HashSet<Long>();
         for (int i = 0; i < сколько; ++i) {
-            куски.add(new Кусок(buf.readLong(), buf.readByteArray(700000), buf.readByteArray(2048), buf.readByteArray(2048)));
+            long where = buf.readLong();
+            if (!seen.add(where)) throw new IllegalArgumentException("Duplicate window section");
+            byte[] blocks = buf.readByteArray(700000);
+            byte[] sky = buf.readByteArray(2048);
+            byte[] light = buf.readByteArray(2048);
+            bytes += blocks.length + sky.length + light.length;
+            if (bytes > 1_000_000) throw new IllegalArgumentException("Window payload exceeds total budget");
+            куски.add(new Кусок(where, blocks, sky, light));
         }
         int removed = buf.readVarInt();
         if (removed < 0 || removed > 75) throw new IllegalArgumentException("Invalid removed section count");

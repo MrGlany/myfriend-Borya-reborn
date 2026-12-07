@@ -190,6 +190,9 @@ implements ModInitializer {
         PayloadTypeRegistry.playS2C().register(BoryaBeds.TYPE, BoryaBeds.CODEC);
         ServerTickEvents.END_SERVER_TICK.register(server -> safeTick("кровати", () -> BoryaBedSync.тик(server)));
         ServerPlayConnectionEvents.DISCONNECT.register((обработчик, сервер) -> {
+            SpeedTest.disconnect(обработчик.getPlayer());
+            JumpTest.disconnect(обработчик.getPlayer());
+            ChiselTest.forget(обработчик.getPlayer());
             BoryaBedSync.забыть(обработчик.getPlayer());
             net.donila.friend.net.RequestGuard.forget(обработчик.getPlayer());
             net.donila.friend.wheel.WheelSession.forget(обработчик.getPlayer());
@@ -221,6 +224,11 @@ implements ModInitializer {
             Talk.clear();
             net.donila.friend.debug.ActionLog.stopServer();
             net.donila.friend.okno.МирВокругБори.clear();
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            safeTick("stop speed test", SpeedTest::stop);
+            safeTick("stop jump test", JumpTest::stop);
+            ChiselTest.reset();
         });
         Fight.register();
         WorldSkills.register();

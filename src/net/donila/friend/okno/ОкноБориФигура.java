@@ -71,9 +71,12 @@ public record ОкноБориФигура(int боря, double x, double y, dou
         double y = buf.readDouble();
         double z = buf.readDouble();
         int тик = buf.readVarInt();
+        WindowPacketValidation.position(x,y,z);
+        boolean[] seen = new boolean[255];
         ArrayList<DataTracker.SerializedEntry<?>> числа = new ArrayList<>();
         short номер = buf.readUnsignedByte();
         while (номер != 255) {
+            WindowPacketValidation.tracked(seen, номер);
             числа.add(DataTracker.SerializedEntry.fromBuf((RegistryByteBuf)buf, (int)номер));
             номер = buf.readUnsignedByte();
         }
@@ -93,6 +96,7 @@ public record ОкноБориФигура(int боря, double x, double y, dou
         float наклон = buf.readFloat();
         float тело = buf.readFloat();
         float голова = buf.readFloat();
+        WindowPacketValidation.angles(замах, плавает, поворот, наклон, тело, голова);
         return new ОкноБориФигура(боря, x, y, z, тик, числа, вещи, замах, правой, боль, смерть, плавает, вВоде, тянет, кровать, поворот, наклон, тело, голова);
     }
 

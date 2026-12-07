@@ -230,13 +230,16 @@ public final class КамераБори {
         картинка.setClearColor(фон[0], фон[1], фон[2], 1.0f);
         картинка.clear(MinecraftClient.IS_SYSTEM_MAC);
         картинка.beginWrite(true);
+        try {
         Matrix4f проекция = new Matrix4f().perspective(0.87266463f, (float)w / (float)h, 0.05f, 128.0f);
         Matrix4f вид = new Matrix4f().rotateX(наклон * ((float)Math.PI / 180)).rotateY((поворот + 180.0f) * ((float)Math.PI / 180));
         КамераБори.мир(игра, проекция, вид, камера, середина, он, фон, солнце, дождь, гроза, w, h);
         КамераБори.вещиИБоря(игра, кого, проекция, вид, камера, середина, он, доля, поворот, наклон, фон);
         КамераБори.прозрачное(игра, проекция, вид, камера);
         КамераБори.частицы(игра, проекция, вид, камера, поворот, наклон, доля, фон);
-        игра.getFramebuffer().beginWrite(true);
+        } finally {
+            игра.getFramebuffer().beginWrite(true);
+        }
         КамераБори.вставить(g, игра, x1, y1, x2, y2);
         if (PROFILE) recordFrame(frameStart);
     }

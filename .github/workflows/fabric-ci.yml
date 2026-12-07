@@ -33,7 +33,9 @@ jobs:
       - name: Behavior and skill profile regression tests
         run: bash tools/test_behavior.sh
       - name: Build Fabric
-        run: bash gradlew build --no-daemon --console=plain
+        env:
+          JAVA_TOOL_OPTIONS: -Xss8m
+        run: bash gradlew build --no-daemon --console=plain --stacktrace
       - name: Verify packaged offline dialogue
         run: python3 tools/check_security.py --jar
       - name: Compare original release archive

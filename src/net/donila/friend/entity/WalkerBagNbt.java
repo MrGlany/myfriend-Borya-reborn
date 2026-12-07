@@ -27,8 +27,9 @@ final class WalkerBagNbt {
         NbtList list = tag.getList("Мешок", 10);
         for (int i = 0; i < list.size(); ++i) {
             NbtCompound one = list.getCompound(i);
+            if (!one.contains("Место", NbtElement.BYTE_TYPE)) continue;
             int slot = one.getByte("Место") & 0xFF;
-            if (slot >= bag.size()) continue;
+            if (slot >= bag.size() || !bag.getStack(slot).isEmpty()) continue;
             ItemStack.fromNbt(registries, (NbtElement)one).ifPresent(stack -> bag.setStack(slot, stack));
         }
     }

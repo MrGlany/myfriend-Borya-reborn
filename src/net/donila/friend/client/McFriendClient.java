@@ -150,6 +150,8 @@ implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(HomeZones.TYPE, (payload, context) -> context.client().execute(() -> PlacedRenderer.accept(payload)));
         ClientPlayNetworking.registerGlobalReceiver(HoldKeys.TYPE, (payload, context) -> context.client().execute(() -> {
             MinecraftClient client = context.client();
+            // A remote server must not force local input unless explicitly enabled for diagnostics.
+            if (!client.isInSingleplayer() && !Boolean.getBoolean("mcfriend.debugControls")) return;
             client.options.forwardKey.setPressed(payload.forward());
             client.options.sprintKey.setPressed(payload.sprint());
             client.options.jumpKey.setPressed(payload.jump());
