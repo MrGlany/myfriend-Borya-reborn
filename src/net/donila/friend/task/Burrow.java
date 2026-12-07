@@ -618,7 +618,9 @@ public final class Burrow {
             return false;
         }
         BlockState s = ((BlockItem)чем.getItem()).getBlock().getDefaultState();
-        if (!BehaviorMining.canChange(мир, где) || !мир.getBlockState(где).isReplaceable()
+        if (who.getWorld() != мир || !BehaviorMining.canChange(мир, где)
+                || net.donila.friend.home.Placed.of(мир).есть(где) || !мир.getBlockState(где).isReplaceable()
+                || мир.getBlockState(где).equals(s) || !s.canPlaceAt(мир, где)
                 || !мир.setBlockState(где, s, 3) || !мир.getBlockState(где).equals(s)) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
@@ -642,32 +644,44 @@ public final class Burrow {
         return dx * dx + (dz = who.getZ() - ((double)где.getZ() + 0.5)) * dz <= 0.2025 && Math.abs(who.getY() - (double)где.getY()) < 1.0;
     }
 
-    static boolean открыть(BoryaEntity who, ServerWorld мир, Object чей) {
+    enum ExitResult { WORKING, OPEN, BLOCKED }
+
+    static ExitResult открыть(BoryaEntity who, ServerWorld мир, Object чей) {
+        if (who.getWorld() != мир) return ExitResult.BLOCKED;
+        ShelterMemory memory = who.shelterMemory();
         ArrayList<BlockPos> remaining = new ArrayList<>(who.нораОткрыть());
         while (!remaining.isEmpty()) {
             BlockPos pos = remaining.get(0);
-            if (pos.getSquaredDistance(who.getBlockPos()) > 64
-                    || !мир.canSetBlock(pos) || !мир.getWorldBorder().contains(pos)) {
-                who.shelterMemory().forget(pos);
-                remaining.remove(0);
-                continue;
+            boolean valid = pos.getSquaredDistance(who.getBlockPos()) <= 64
+                    && мир.canSetBlock(pos) && мир.getWorldBorder().contains(pos);
+            boolean loaded = valid && мир.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+            if (valid && !loaded && memory.retryExit(pos)) return ExitResult.WORKING;
+            if (loaded) {
+                BlockState state = мир.getBlockState(pos);
+                if (state.isAir()) {
+                    clearDig(who, мир, чей);
+                    memory.forget(pos);
+                    remaining.remove(0);
+                    continue;
+                }
+                if (state.getHardness(мир, pos) >= 0 && memory.mayOpen(мир, pos)
+                        && memory.retryExit(pos)) {
+                    if (!выкопать(who, мир, pos, чей)) break;
+                    memory.forget(pos);
+                    remaining.remove(0);
+                    break;
+                }
             }
-            if (!мир.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return false;
-            BlockState state = мир.getBlockState(pos);
-            if (state.isAir() || state.getHardness(мир, pos) < 0
-                    || !who.shelterMemory().mayOpen(мир, pos)) {
-                who.shelterMemory().forget(pos);
-                remaining.remove(0);
-                continue;
-            }
-            if (выкопать(who, мир, pos, чей)) {
-                who.shelterMemory().forget(pos);
-                remaining.remove(0);
-            }
-            break;
+            // No repeated destructive attempt against an unavailable or replaced block.
+            clearDig(who, мир, чей);
+            memory.blockedExit();
+            memory.forget(pos);
+            remaining.remove(0);
+            McFriend.LOGGER.warn("Borya {} abandoned obstructed shelter exit at {}", who.getUuid(), pos);
         }
+        boolean blocked = memory.exitBlocked();
         who.нораОткрыть(remaining);
-        return remaining.isEmpty();
+        return !remaining.isEmpty() ? ExitResult.WORKING : blocked ? ExitResult.BLOCKED : ExitResult.OPEN;
     }
 
     /** Interruptions may remove only confirmed shelter blocks, not planned cells. */

@@ -139,7 +139,8 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         if (this.лежит && !this.убегает && !who.нораОткрыть().isEmpty() && who.meters().value("энергия") >= 3.0) {
-            Burrow.открыть(who, мир, this);
+            Burrow.ExitResult result = Burrow.открыть(who, мир, this);
+            if (result != Burrow.ExitResult.WORKING) this.нора = null;
             return;
         }
         if (this.нора != null && this.нора.лёг && this.нора.шаг != Burrow.Шаг.ЛЕЖИТ) {

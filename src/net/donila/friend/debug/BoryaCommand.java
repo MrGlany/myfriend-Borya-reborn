@@ -58,6 +58,22 @@ public final class BoryaCommand {
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal((String)"боря").requires(кто -> кто.hasPermissionLevel(2))).then(CommandManager.literal((String)"очнись").executes(c -> BoryaCommand.очнись((ServerCommandSource)c.getSource())))).then(((LiteralArgumentBuilder)CommandManager.literal((String)"моб").requires(кто -> кто.hasPermissionLevel(2))).then(((RequiredArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"кто", (ArgumentType)RegistryEntryReferenceArgumentType.registryEntry((CommandRegistryAccess)registry, (RegistryKey)RegistryKeys.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES), false).then(BoryaCommand.слово("дома", false, Где.ДОМА))).then((ArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"блоков", (ArgumentType)IntegerArgumentType.integer((int)1, (int)64)), true))))));
         registerRecovery();
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
+                dispatcher.register(CommandManager.literal("боря").requires(source -> source.hasPermissionLevel(2))
+                        .then(CommandManager.literal("recovery").then(CommandManager.literal("unlink")
+                                .then(CommandManager.argument("owner", net.minecraft.command.argument.UuidArgumentType.uuid())
+                                        .then(CommandManager.argument("companion", net.minecraft.command.argument.UuidArgumentType.uuid())
+                                                .then(CommandManager.literal("confirm").executes(context -> {
+                                                    var source = context.getSource();
+                                                    var owner = net.minecraft.command.argument.UuidArgumentType.getUuid(context, "owner");
+                                                    var companion = net.minecraft.command.argument.UuidArgumentType.getUuid(context, "companion");
+                                                    if (!net.donila.friend.entity.Появление.unlinkForeign(source.getServer(), owner, companion)) {
+                                                        source.sendError(Text.literal("Unlink refused: no matching live foreign association."));
+                                                        return 0;
+                                                    }
+                                                    source.sendFeedback(() -> Text.literal("Foreign owner alias repaired; entity and tickets preserved."), true);
+                                                    return 1;
+                                                }))))))));
     }
 
     /** Explicit operator recovery. A timeout is not proof of missing entity data. */

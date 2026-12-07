@@ -750,4 +750,62 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditOwnerAlias")
+    public void liveForeignAliasRepairsWithoutErasingCompanion(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        UUID owner = UUID.randomUUID(), other = UUID.randomUUID();
+        BoryaEntity first = companion(context, 1, 1);
+        first.хозяин(owner);
+        context.assertTrue(world.spawnEntity(first), "first spawn failed");
+        first.хозяин(other); // Simulate a legacy index pointing to a foreign live companion.
+        BoryaEntity second = companion(context, 3, 3);
+        second.хозяин(owner);
+        context.assertTrue(world.spawnEntity(second), "second spawn failed");
+        var server = world.getServer();
+        var status = net.donila.friend.entity.Появление.recoveryStatus(server, second.getUuid());
+        context.assertTrue(status.contains("indexed owner: " + owner), "actual owner's index was not repaired");
+        context.assertFalse(net.donila.friend.entity.Появление.recoveryStatus(server, first.getUuid()).contains("indexed owner: " + owner), "foreign alias survived");
+        context.assertTrue(net.donila.friend.entity.OwnLoading.requestWake(server, first.getUuid()), "foreign companion ticket removed");
+        context.assertFalse(net.donila.friend.entity.Появление.unlinkForeign(server, owner, second.getUuid()), "real owner unlinked");
+        first.discard();
+        second.discard();
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBlockedExit")
+    public void blockedShelterExitPreservesReplacementAndTerminates(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        BlockPos at = who.getBlockPos().east();
+        var world = context.getWorld();
+        world.setBlockState(at, Blocks.DIRT.getDefaultState());
+        who.shelterMemory().record(world, at);
+        who.нораОткрыть(java.util.List.of(at));
+        world.setBlockState(at, Blocks.BEDROCK.getDefaultState());
+        context.assertTrue(Burrow.открыть(who, world, new Object()) == Burrow.ExitResult.BLOCKED, "blocked exit reported success or hung");
+        context.assertTrue(who.нораОткрыть().isEmpty() && world.getBlockState(at).isOf(Blocks.BEDROCK), "replacement destroyed or exit retained");
+        for (int i = 0; i < 400; i++) context.assertTrue(who.shelterMemory().retryExit(at), "budget exhausted early");
+        context.assertFalse(who.shelterMemory().retryExit(at), "retry budget unbounded");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditFoodReservation")
+    public void delayedFoodReservesExactCookedItemAndRecipient(TestContext context) {
+        BoryaEntity who = companion(context, 2, 2);
+        UUID owner = UUID.randomUUID();
+        who.хозяин(owner);
+        who.bag().setStack(0, new ItemStack(Items.BEEF, 3));
+        who.bag().setStack(1, new ItemStack(Items.BREAD, 2));
+        Поесть task = who.tasks().find(Поесть.class);
+        context.assertTrue(task.reserveFood(who, UUID.randomUUID(), 1, false) == 0, "foreign gift accepted");
+        context.assertTrue(task.reserveFood(who, owner, 1, false) == 1, "food reservation failed");
+        var entries = who.снаряжение().returns().snapshot();
+        context.assertTrue(entries.size() == 1 && entries.get(0).recipient().equals(owner)
+                && entries.get(0).stack().isOf(Items.BREAD) && entries.get(0).stack().getCount() == 1, "wrong food reserved");
+        context.assertTrue(who.bag().getStack(0).getCount() == 3 && who.bag().getStack(1).getCount() == 1, "wrong bag debit");
+        context.complete();
+    }
+
 }

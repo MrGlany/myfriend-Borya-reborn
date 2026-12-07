@@ -112,15 +112,7 @@ extends PersistentState {
             if (!(entity instanceof BoryaEntity боря) || боря.хозяин() == null || !боря.isAlive()
                     || боря.isRemoved() || Уход.ушёл(world, боря.хозяин())) return;
             Появление память = память(world.getServer());
-            String owner = боря.хозяин().toString();
-            String id = боря.getUuid().toString();
-            // Repair missing owner index for old saves, but never silently overwrite
-            // an existing association with another UUID.
-            String existing = память.владельцы.putIfAbsent(owner, id);
-            if (existing == null) память.markDirty();
-            else if (!existing.equals(id)) {
-                McFriend.LOGGER.warn("Conflicting Borya association for {}: saved {}, loaded {}", owner, existing, id);
-            }
+            память.reconcileLoaded(world.getServer(), боря.хозяин(), боря);
         });
         ServerPlayConnectionEvents.JOIN.register((связь, отправитель, сервер) -> {
             boolean былАнглийский = Язык.английский();
@@ -231,6 +223,57 @@ extends PersistentState {
         return null;
     }
 
+    /** Replace a provably wrong live association only with a unique, actually owned entity.
+     * An unloaded UUID is never treated as proof of absence.
+     */
+    private void reconcileLoaded(MinecraftServer server, UUID owner, BoryaEntity loading) {
+        String key = owner.toString();
+        String saved = владельцы.get(key);
+        BoryaEntity recorded = saved == null ? null : найти(server, saved);
+        if (saved != null && (recorded == null || recorded.хозяин() == null
+                || owner.equals(recorded.хозяин()))) return;
+        BoryaEntity candidate = null;
+        for (ServerWorld world : server.getWorlds()) {
+            for (BoryaEntity entity : world.getEntitiesByType(ModEntities.BORYA,
+                    b -> b.isAlive() && !b.isRemoved() && owner.equals(b.хозяин()))) {
+                if (candidate != null && candidate != entity) return;
+                candidate = entity;
+            }
+        }
+        // ENTITY_LOAD can run before the entity is visible through a world query.
+        if (loading != null && owner.equals(loading.хозяин())) {
+            if (candidate != null && candidate != loading) return;
+            candidate = loading;
+        }
+        if (candidate == null) return;
+        владельцы.put(key, candidate.getUuid().toString());
+        ждалБорю.remove(key);
+        markDirty();
+        if (saved != null) McFriend.LOGGER.warn("Repaired foreign Borya association for {}: {} -> {}", owner, saved, candidate.getUuid());
+    }
+
+    private boolean reservedForOther(UUID owner, BoryaEntity entity) {
+        String id = entity.getUuid().toString();
+        return владельцы.entrySet().stream().anyMatch(e -> id.equals(e.getValue()) && !owner.toString().equals(e.getKey()));
+    }
+
+    /** Explicitly remove one provably incorrect alias; never erase the actual companion or ticket. */
+    public static boolean unlinkForeign(MinecraftServer server, UUID owner, UUID companion) {
+        Появление data = память(server);
+        String key = owner.toString(), id = companion.toString();
+        if (!id.equals(data.владельцы.get(key))) return false;
+        BoryaEntity actual = найти(server, id);
+        if (actual == null || actual.хозяин() == null || owner.equals(actual.хозяин())) return false;
+        data.reconcileLoaded(server, owner, null);
+        if (id.equals(data.владельцы.get(key))) {
+            data.владельцы.remove(key);
+            data.ждалБорю.remove(key);
+            data.markDirty();
+        }
+        McFriend.LOGGER.warn("Operator repaired foreign association {} -> {}", owner, companion);
+        return true;
+    }
+
     /** Уже есть Боря — в любом измерении или в сохранении мира. Нужно яйцу, чтобы не спавнить копию. */
     public static boolean ужеЕсть(ServerPlayerEntity игрок) {
         MinecraftServer сервер = игрок.getServer();
@@ -238,6 +281,7 @@ extends PersistentState {
             return false;
         }
         Появление память = Появление.память(сервер);
+        память.reconcileLoaded(сервер, игрок.getUuid(), null);
         String saved = память.владельцы.get(игрок.getUuid().toString());
         if (saved != null) {
             try { OwnLoading.requestWake(сервер, UUID.fromString(saved)); }
@@ -258,13 +302,15 @@ extends PersistentState {
         }
         Появление память = Появление.память(сервер);
         String ключ = игрок.getUuid().toString();
+        память.reconcileLoaded(сервер, игрок.getUuid(), null);
         String известный = память.владельцы.get(ключ);
 
         // У игрока уже есть Боря — даже если его чанк сейчас не загружен.
         // Раньше проверка смотрела только загруженные сущности и спавнила второго.
         if (известный != null) {
             BoryaEntity боря = Появление.найти(сервер, известный);
-            if (боря != null && (боря.хозяин() == null || игрок.getUuid().equals(боря.хозяин()))) {
+            if (боря != null && (игрок.getUuid().equals(боря.хозяин())
+                    || боря.хозяин() == null && !память.reservedForOther(игрок.getUuid(), боря))) {
                 боря.хозяин(игрок.getUuid());
                 Появление.назвать(боря, игрок);
                 if (боря.getWorld() == мир) {
@@ -302,7 +348,8 @@ extends PersistentState {
         }
 
         // Подхватываем ничейного Борю рядом, только если он ещё никому не принадлежит.
-        for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && б.хозяин() == null && б.squaredDistanceTo((Entity)игрок) <= 4096.0)) {
+        for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && !б.isRemoved() && б.хозяин() == null
+                && !память.reservedForOther(игрок.getUuid(), б) && б.squaredDistanceTo((Entity)игрок) <= 4096.0)) {
             боря.хозяин(игрок.getUuid());
             память.владельцы.put(ключ, боря.getUuid().toString());
             память.ждалБорю.remove(ключ);
@@ -357,8 +404,10 @@ extends PersistentState {
         java.util.List<String> result = new java.util.ArrayList<>(OwnLoading.recoveryStatus(server, id));
         Появление память = память(server);
         память.владельцы.forEach((owner, companion) -> {
-            if (id.toString().equals(companion)) result.add("owner: " + owner);
+            if (id.toString().equals(companion)) result.add("indexed owner: " + owner);
         });
+        BoryaEntity actual = найти(server, id.toString());
+        if (actual != null) result.add("actual owner: " + actual.хозяин());
         return java.util.List.copyOf(result);
     }
 

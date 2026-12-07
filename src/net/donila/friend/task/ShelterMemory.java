@@ -19,6 +19,27 @@ public final class ShelterMemory {
     private final Map<BlockPos, NbtCompound> states = new LinkedHashMap<>();
     private String dimension;
     private boolean legacyExit;
+    private static final int EXIT_ATTEMPTS = 400;
+    private BlockPos exitCell;
+    private int exitAttempts;
+    private boolean exitBlocked;
+
+    boolean retryExit(BlockPos pos) {
+        if (!pos.equals(exitCell)) {
+            exitCell = pos.toImmutable();
+            exitAttempts = 0;
+        }
+        return ++exitAttempts <= EXIT_ATTEMPTS;
+    }
+
+    void blockedExit() { exitBlocked = true; }
+    boolean exitBlocked() { return exitBlocked; }
+
+    void resetExitAttempt() {
+        exitCell = null;
+        exitAttempts = 0;
+        exitBlocked = false;
+    }
 
     private static String dimension(World world) {
         return world.getRegistryKey().getValue().toString();
@@ -28,6 +49,7 @@ public final class ShelterMemory {
         states.clear();
         dimension = null;
         legacyExit = false;
+        resetExitAttempt();
     }
 
     public void record(ServerWorld world, BlockPos pos) {

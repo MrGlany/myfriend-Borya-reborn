@@ -204,9 +204,8 @@ implements Task {
     private int заказЦель;
     private int заказКругов;
     private boolean обходШире;
-    private int отложено;
-    private ServerPlayerEntity отложеноКому;
-    private long отложеноС;
+    private final java.util.List<PendingReturns.Entry> delayedFood = new java.util.ArrayList<>();
+    private int delayedFoodAt;
     private static final Pattern СЛОВО_ОТДАТЬ = Pattern.compile("(^|[^а-яё])(держи|на|вот|бери|возьми|угощайся|забери)([^а-яё]|$)");
     private boolean елСам;
     private long отдатьС;
@@ -1902,7 +1901,7 @@ implements Task {
             }
             this.бурчитВ = сейчас + (long)(this.бурчитВ == 0L ? 600 + who.getRandom().nextInt(600) : 2400 + who.getRandom().nextInt(1200));
         }
-        Entity кто = мир.getClosestPlayer((Entity)who, 8.0);
+        Entity кто = Threat.companionPlayer(who, 8.0);
         if (!(кто instanceof ServerPlayerEntity) || (ты = (ServerPlayerEntity)кто).isSpectator() || !who.canSee((Entity)ты)) {
             return;
         }
@@ -1916,9 +1915,9 @@ implements Task {
             for (int i = 0; i < who.bag().size(); ++i) {
                 ItemStack s2 = who.bag().getStack(i);
                 if (!Поесть.можноДать(s2)) continue;
+                if (reserveFood(who, ты.getUuid(), 1, false) == 0) return;
                 this.отдалСвоюВ = сейчас + 6000L;
                 Remark.сказать(who, Lines.ЕДА_ОТДАЁТ_СВОЮ, null);
-                this.отложить(1, ты, сейчас);
                 who.доверить(0.5f);
                 McFriend.LOGGER.info("Боря: у тебя полоска еды почти пустая — отдал своё");
                 return;
@@ -1947,40 +1946,37 @@ implements Task {
         return true;
     }
 
-    private void отложить(int сколько, ServerPlayerEntity кому, long сейчас) {
-        this.отложено = сколько;
-        this.отложеноКому = кому;
-        this.отложеноС = сейчас;
+    /** Transfer the exact selected food into the persistent delivery queue now.
+     * The speech can finish later; no debt against future contents of the bag.
+     */
+    int reserveFood(BoryaEntity who, UUID recipient, int amount, boolean rawAllowed) {
+        if (recipient == null || who.хозяин() != null && !recipient.equals(who.хозяин()) || amount == 0) return 0;
+        PendingReturns queue = who.снаряжение().returns();
+        delayedFood.removeIf(entry -> !queue.contains(entry));
+        int reserved = 0;
+        for (int i = 0; i < who.bag().size() && queue.hasRoom(); i++) {
+            ItemStack stack = who.bag().getStack(i);
+            if (stack.isEmpty() || !(rawAllowed ? можноОтдать(stack) : можноДать(stack))) continue;
+            int count = amount < 0 ? stack.getCount() : Math.min(stack.getCount(), amount - reserved);
+            if (count <= 0) break;
+            PendingReturns.Entry entry = queue.reserve(who, stack.copyWithCount(count), recipient, false, 100);
+            if (entry == null) break;
+            delayedFood.add(entry);
+            reserved += entry.stack().getCount();
+        }
+        if (reserved > 0) delayedFoodAt = who.age;
+        return reserved;
     }
 
     private void отложенное(BoryaEntity who) {
-        boolean слово;
-        if (this.отложено == 0 || this.отложеноКому == null) {
-            return;
-        }
-        if (this.отложеноКому.getWorld() != who.getWorld() || !this.отложеноКому.isAlive()
-                || !who.мой(this.отложеноКому) || this.отложеноКому.isRemoved()) {
-            this.отложено = 0;
-            this.отложеноКому = null;
-            return;
-        }
-        long сейчас = who.getWorld().getTime();
-        String текст = who.bubble().текст();
-        boolean bl = слово = текст != null && СЛОВО_ОТДАТЬ.matcher(текст.toLowerCase(Locale.ROOT)).find();
-        if (сейчас - this.отложеноС < 5L || !слово && who.bubble().говорит() && сейчас - this.отложеноС < 100L) {
-            return;
-        }
-        for (int i = 0; i < who.bag().size() && this.отложено != 0; ++i) {
-            ItemStack s = who.bag().getStack(i);
-            if (!Поесть.можноОтдать(s)) continue;
-            int сколько = this.отложено < 0 ? s.getCount() : Math.min(this.отложено, s.getCount());
-            if (Toss.подНоги(who, s.copyWithCount(сколько), this.отложеноКому.getPos()) == null) break;
-            who.bag().removeStack(i, сколько);
-            if (this.отложено <= 0) continue;
-            this.отложено -= сколько;
-        }
-        this.отложено = 0;
-        this.отложеноКому = null;
+        if (delayedFood.isEmpty()) return;
+        PendingReturns queue = who.снаряжение().returns();
+        delayedFood.removeIf(entry -> !queue.contains(entry));
+        String text = who.bubble().текст();
+        boolean word = text != null && СЛОВО_ОТДАТЬ.matcher(text.toLowerCase(Locale.ROOT)).find();
+        if (who.age - delayedFoodAt < 5 || !word && who.bubble().говорит() && who.age - delayedFoodAt < 100) return;
+        for (PendingReturns.Entry entry : delayedFood) queue.release(who, entry);
+        delayedFood.clear();
     }
 
     private boolean заказ(BoryaEntity who, ServerWorld мир) {
@@ -2123,7 +2119,7 @@ implements Task {
                 who.stop();
                 this.trip = -1;
             }
-            int есть = Поесть.еды(who);
+            int есть = reserveFood(who, ты.getUuid(), -1, true);
             Identifier вид = who.найдиЕдыПозвал() ? (есть == 0 ? Lines.НАЙДИ_ЗА_МНОЙ_ПУСТО : Lines.НАЙДИ_ЗА_МНОЙ_ДЕРЖИ) : (есть == 0 ? Lines.НАЙДИ_НИЧЕГО : (this.далеко ? Lines.НАЙДИ_НАШЁЛ_ТЕБЯ : (ты.getInventory().getEmptySlot() < 0 ? Lines.НАЙДИ_ПОЛНЫЙ : Lines.НАЙДИ_ДЕРЖИ)));
             HashSet<String> метки = new HashSet<String>();
             метки.add("охота");
@@ -2136,9 +2132,6 @@ implements Task {
             }
             Remark.сказать(who, вид, null, метки);
             McFriend.LOGGER.info("Боря: «Найди еды» — принёс тебе {} ({})", есть, вид.getPath());
-            if (есть > 0) {
-                this.отложить(-1, ты, сейчас);
-            }
             this.кинутьВ = сейчас;
         }
         if (who.найдиЕдыЗаМной()) {

@@ -1424,11 +1424,14 @@ implements Task {
     }
 
     private void notice(BoryaEntity who) {
-        if (who.age < this.nextCheck) {
-            return;
-        }
+        boolean invalid = this.player != null && (!Threat.present(who, this.player)
+                || this.player.isSpectator() || !who.мой(this.player)
+                || this.player.squaredDistanceTo(who) > 4096);
+        if (!invalid && who.age < this.nextCheck) return;
         this.nextCheck = who.age + 20;
+        PlayerEntity previous = this.player;
         this.player = this.дома ? null : this.player(who);
+        if (previous != this.player) this.следит.кончил();
         boolean bl = this.company = this.дома || this.player != null && !who.шахта().нельзяЗаТобой();
         if (!this.дома && who.уДома()) {
             this.company = false;
@@ -1521,7 +1524,7 @@ implements Task {
     }
 
     PlayerEntity player(BoryaEntity who) {
-        return who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 64.0, entity -> EntityPredicates.EXCEPT_SPECTATOR.test(entity) && entity.isAlive());
+        return Threat.companionPlayer(who, 64.0);
     }
 
     boolean visible(BoryaEntity who, Entity what) {

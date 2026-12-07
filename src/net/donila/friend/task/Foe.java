@@ -2672,13 +2672,31 @@ implements Task {
         return false;
     }
 
+    private void abandonBlockedExit(BoryaEntity who) {
+        this.лёжа = false;
+        this.нора = null;
+        this.коробка = null;
+        this.сразуИдём = false;
+        this.проситьСнова = false;
+        who.проводить(BoryaEntity.Проводить.НЕТ);
+        who.setPose(EntityPose.STANDING);
+        // Release the task so normal navigation can seek another exit.
+        // Do not announce successful escape or break foreign blocks.
+        this.кончить(who);
+    }
+
     private void выходит(BoryaEntity who, ServerWorld мир) {
         if (who.нораСтоя() && мир.getTime() >= this.покинулКоробкуВ && who.враги().нацелился(who) != null && this.вКоробку(who, мир, who.враги().нацелился(who), false)) {
             McFriend.LOGGER.info("Боря: выходил из коробки — снова нацелился, закрываюсь");
             return;
         }
-        if (!Burrow.открыть(who, мир, this)) {
+        Burrow.ExitResult result = Burrow.открыть(who, мир, this);
+        if (result == Burrow.ExitResult.WORKING) {
             this.лечь(who);
+            return;
+        }
+        if (result == Burrow.ExitResult.BLOCKED) {
+            this.abandonBlockedExit(who);
             return;
         }
         this.лёжа = false;
@@ -3031,8 +3049,13 @@ implements Task {
     }
 
     private void выкапывается(BoryaEntity who, ServerWorld мир) {
-        if (!Burrow.открыть(who, мир, this)) {
+        Burrow.ExitResult result = Burrow.открыть(who, мир, this);
+        if (result == Burrow.ExitResult.WORKING) {
             this.лечь(who);
+            return;
+        }
+        if (result == Burrow.ExitResult.BLOCKED) {
+            this.abandonBlockedExit(who);
             return;
         }
         this.лёжа = false;
