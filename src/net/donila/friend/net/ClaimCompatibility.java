@@ -100,7 +100,8 @@ final class ClaimCompatibility {
 
     private static final class Opac {
         static final Opac API = create();
-        private final Method get, protection, interact, place;
+        private final Method get, protection, interact, place, claims, claimAt;
+        private final boolean extendedInteraction;
 
         private static Opac create() {
             try { return new Opac(); }
@@ -111,20 +112,39 @@ final class ClaimCompatibility {
             Class<?> prot = Class.forName("xaero.pac.common.server.claims.protection.api.IChunkProtectionAPI");
             get = entry.getMethod("get", MinecraftServer.class);
             protection = entry.getMethod("getChunkProtection");
-            interact = prot.getMethod("onBlockInteraction", Entity.class, Hand.class, ItemStack.class,
-                    ServerWorld.class, BlockPos.class, Direction.class, boolean.class, boolean.class, boolean.class);
+            claims = entry.getMethod("getServerClaimsManager");
+            claimAt = claims.getReturnType().getMethod("get", net.minecraft.util.Identifier.class, int.class, int.class);
+            Method interaction;
+            boolean extended;
+            try {
+                interaction = prot.getMethod("onBlockInteraction", Entity.class, Hand.class, ItemStack.class,
+                        ServerWorld.class, BlockPos.class, Direction.class, boolean.class, boolean.class, boolean.class);
+                extended = true;
+            } catch (NoSuchMethodException olderApi) {
+                interaction = prot.getMethod("onBlockInteraction", Entity.class, Hand.class, ItemStack.class,
+                        ServerWorld.class, BlockPos.class, Direction.class, boolean.class, boolean.class);
+                extended = false;
+            }
+            interact = interaction;
+            extendedInteraction = extended;
             place = prot.getMethod("onEntityPlaceBlock", Entity.class, ServerWorld.class, BlockPos.class);
         }
         boolean allow(ServerWorld world, UUID owner, LivingEntity actor, BlockPos pos, WorldAccess.Action action)
                 throws ReflectiveOperationException {
-            Object prot = protection.invoke(get.invoke(null, world.getServer()));
+            Object api = get.invoke(null, world.getServer());
+            Object prot = protection.invoke(api);
             Entity player = ownerInWorld(world, owner);
+            if (player == null && claimAt.invoke(claims.invoke(api), world.getRegistryKey().getValue(),
+                    pos.getX() >> 4, pos.getZ() >> 4) != null) return false;
             Entity subject = player != null ? player : actor;
             if (action == WorldAccess.Action.PLACE)
                 return Boolean.FALSE.equals(place.invoke(prot, subject, world, pos));
             boolean breaking = action == WorldAccess.Action.BREAK;
+            if (extendedInteraction)
+                return Boolean.FALSE.equals(interact.invoke(prot, subject, Hand.MAIN_HAND, ItemStack.EMPTY,
+                        world, pos, Direction.UP, breaking, false, action == WorldAccess.Action.INTERACT));
             return Boolean.FALSE.equals(interact.invoke(prot, subject, Hand.MAIN_HAND, ItemStack.EMPTY,
-                    world, pos, Direction.UP, breaking, false, action == WorldAccess.Action.INTERACT));
+                    world, pos, Direction.UP, breaking, false));
         }
     }
 }

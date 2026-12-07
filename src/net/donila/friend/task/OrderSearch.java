@@ -39,7 +39,7 @@ final class OrderSearch {
             if (pos.getSquaredDistance(center) > RADIUS * RADIUS || world.isOutOfHeightLimit(pos)
                     || !world.isChunkLoaded(pos) || !world.getWorldBorder().contains(pos)) continue;
             BlockState state = world.getBlockState(pos);
-            if (state.getBlock() != block || state.hasBlockEntity() || !Breaking.breakable(world, pos, state)
+            if (state.getBlock() != block || !HarvestTransaction.singleBlock(state) || !Breaking.breakable(world, pos, state)
                     || placed.есть(pos) || !BoryaAccess.canModify(world, owner, pos)) continue;
             found.add(pos.toImmutable());
         }

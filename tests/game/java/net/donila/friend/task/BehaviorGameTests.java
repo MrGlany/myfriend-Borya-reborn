@@ -1915,4 +1915,40 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(BehaviorMining.breakBarricade(who, world, pos, world.getBlockState(pos)), "confirmed owner barricade did not break");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "enchantedHarvest")
+    public void orderedHarvestHonorsSilkTouchAndFortune(TestContext context) {
+        var who = companion(context, 1, 1);
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var enchantments = world.getRegistryManager().get(net.minecraft.registry.RegistryKeys.ENCHANTMENT);
+        var silk = new ItemStack(Items.DIAMOND_PICKAXE);
+        silk.addEnchantment(enchantments.entryOf(net.minecraft.enchantment.Enchantments.SILK_TOUCH), 1);
+        who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, silk);
+        var recipient = UUID.randomUUID();
+        var pending = who.снаряжение().returns();
+        world.setBlockState(pos, Blocks.DIAMOND_ORE.getDefaultState(), 3);
+        context.assertTrue(OrderHarvest.harvestNatural(who, world, pos, Blocks.DIAMOND_ORE.getDefaultState(), recipient), "silk harvest failed");
+        var entry = pending.snapshot().get(0);
+        context.assertTrue(entry.stack().isOf(Items.DIAMOND_ORE) && entry.stack().getCount() == 1, "silk loot ignored");
+        pending.discard(entry);
+        var fortune = new ItemStack(Items.DIAMOND_PICKAXE);
+        fortune.addEnchantment(enchantments.entryOf(net.minecraft.enchantment.Enchantments.FORTUNE), 3);
+        who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, fortune);
+        boolean multiplied = false;
+        for (int i = 0; i < 32; i++) {
+            world.setBlockState(pos, Blocks.DIAMOND_ORE.getDefaultState(), 3);
+            context.assertTrue(OrderHarvest.harvestNatural(who, world, pos, Blocks.DIAMOND_ORE.getDefaultState(), recipient), "fortune harvest failed");
+            int count = 0;
+            for (var drop : pending.snapshot()) {
+                context.assertTrue(drop.stack().isOf(Items.DIAMOND), "fortune substituted wrong item");
+                count += drop.stack().getCount();
+                pending.discard(drop);
+            }
+            context.assertTrue(count >= 1 && count <= 4, "fortune count outside vanilla range");
+            multiplied |= count > 1;
+        }
+        context.assertTrue(multiplied, "fortune never multiplied loot in 32 trials");
+        context.complete();
+    }
 }

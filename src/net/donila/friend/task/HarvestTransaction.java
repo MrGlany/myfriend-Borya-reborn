@@ -12,7 +12,6 @@ import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.SwordItem;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.state.property.Properties;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.world.GameRules;
 
@@ -22,8 +21,7 @@ final class HarvestTransaction {
     private HarvestTransaction() {}
 
     static boolean singleBlock(BlockState state) {
-        return !state.hasBlockEntity() && !state.contains(Properties.DOUBLE_BLOCK_HALF)
-                && !(state.getBlock() instanceof net.minecraft.block.PistonHeadBlock);
+        return WorldAccess.ordinaryBlock(state);
     }
 
     static boolean collect(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected,

@@ -32,6 +32,10 @@ public final class WorldAccess {
                 return true;
             });
 
+    public static final net.minecraft.registry.tag.TagKey<net.minecraft.block.Block> PROTECTED_WORK_BLOCKS =
+            net.minecraft.registry.tag.TagKey.of(net.minecraft.registry.RegistryKeys.BLOCK,
+                    net.minecraft.util.Identifier.of("mcfriend", "protected_work_blocks"));
+
     private WorldAccess() {}
 
     public static boolean available(ServerWorld world, BlockPos pos) {
@@ -40,7 +44,7 @@ public final class WorldAccess {
     }
 
     public static boolean explicit(ServerWorld world, UUID owner, BlockPos pos, Action action) {
-        if (owner == null || !available(world, pos)) return false;
+        if (owner == null || !available(world, pos) || world.getBlockState(pos).isIn(PROTECTED_WORK_BLOCKS)) return false;
         var player = world.getServer().getPlayerManager().getPlayer(owner);
         return player != null && player.isAlive() && !player.isSpectator() && player.getWorld() == world
                 && player.canModifyBlocks() && world.canPlayerModifyAt(player, pos)
@@ -50,6 +54,7 @@ public final class WorldAccess {
 
     public static boolean autonomous(LivingEntity actor, ServerWorld world, BlockPos pos, Action action) {
         if (actor == null || actor.getWorld() != world || !actor.isAlive() || !available(world, pos)
+                || world.getBlockState(pos).isIn(PROTECTED_WORK_BLOCKS)
                 || (action != Action.INTERACT && !world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING))) return false;
         UUID owner = actor instanceof BoryaEntity borya ? borya.хозяин() : null;
         var server = world.getServer();
@@ -82,7 +87,7 @@ public final class WorldAccess {
     }
 
     public static boolean ordinaryBlock(BlockState state) {
-        return !state.hasBlockEntity() && !state.contains(net.minecraft.state.property.Properties.DOUBLE_BLOCK_HALF)
+        return !state.isIn(PROTECTED_WORK_BLOCKS) && !state.hasBlockEntity() && !state.contains(net.minecraft.state.property.Properties.DOUBLE_BLOCK_HALF)
                 && !(state.getBlock() instanceof net.minecraft.block.PistonHeadBlock)
                 && !(state.getBlock() instanceof net.minecraft.block.PistonBlock && state.get(net.minecraft.block.PistonBlock.EXTENDED));
     }
