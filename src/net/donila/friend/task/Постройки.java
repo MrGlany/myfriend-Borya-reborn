@@ -100,6 +100,7 @@ public final class Постройки {
     private CaveSurvey survey;
     private CaveDecorSelection dripstone, lush;
     private RegistryKey<World> surveyDimension;
+    private BlockPos completedCenter;
     private boolean естьВстреча;
     private Vec3d тыБыл;
     private long тыСтоишьС;
@@ -162,6 +163,25 @@ public final class Постройки {
         }
         ServerWorld мир = (ServerWorld)world;
         long сейчас = мир.getTime();
+        BlockPos center = BlockPos.ofFloored(who.getEyePos());
+        if (!мир.getRegistryKey().equals(surveyDimension)) {
+            surveyDimension = мир.getRegistryKey();
+            resetSurvey();
+            // These are dimension-local coordinates, not global discovery counters.
+            вошёл.clear();
+            испытания.clear();
+            хранилища.clear();
+            линия = null;
+            тыБыл = null;
+            тьма = false;
+            присев = false;
+            who.applyDefaultSpeed();
+        }
+        if (completedCenter != null && completedCenter.getSquaredDistance(center) > 64) {
+            обзор = Обзор.ПУСТО;
+            completedCenter = null;
+            естьВстреча = false;
+        }
         if (who.age % 10 == 0) {
             boolean была = this.тьма;
             this.тьма = Постройки.вТьме((Entity)who);
@@ -185,12 +205,11 @@ public final class Постройки {
             this.испытанияИХранилища(мир, who);
             this.факел(мир, who);
         }
-        if (!мир.getRegistryKey().equals(surveyDimension)) {
-            surveyDimension = мир.getRegistryKey();
-            resetSurvey();
+        if (survey != null && !survey.matches(мир, center)) {
+            // Moving away invalidates an unfinished snapshot; restart immediately
+            // rather than waiting for the next phase and starving a moving companion.
+            survey = new CaveSurvey(мир, center);
         }
-        BlockPos center = BlockPos.ofFloored(who.getEyePos());
-        if (survey != null && !survey.matches(мир, center)) { resetSurvey(); }
         dripstone = advanceDecor(dripstone, мир, who, center, true);
         lush = advanceDecor(lush, мир, who, center, false);
         if (survey == null) {
@@ -207,6 +226,7 @@ public final class Постройки {
             return;
         }
         this.обзор = survey.result(who.getEyePos());
+        completedCenter = survey.center();
         // Keep unfinished visibility searches across refreshes so distant visible
         // landmarks can still be found when many closer candidates are hidden.
         if (dripstone == null || dripstone.done()) {
@@ -264,6 +284,7 @@ public final class Постройки {
     private void resetSurvey() {
         survey = null;
         обзор = Обзор.ПУСТО;
+        completedCenter = null;
         dripstone = null;
         lush = null;
         естьВстреча = false;
@@ -816,6 +837,7 @@ public final class Постройки {
             return;
         }
         for (BlockPos где : this.обзор.испытания()) {
+            if (мир.getChunkManager().getWorldChunk(где.getX() >> 4, где.getZ() >> 4) == null) continue;
             s = мир.getBlockState(где);
             if (!s.isOf(Blocks.TRIAL_SPAWNER)) continue;
             стало = (TrialSpawnerState)s.get((Property)TrialSpawnerBlock.TRIAL_SPAWNER_STATE);
@@ -827,6 +849,7 @@ public final class Постройки {
             return;
         }
         for (BlockPos где : this.обзор.хранилища()) {
+            if (мир.getChunkManager().getWorldChunk(где.getX() >> 4, где.getZ() >> 4) == null) continue;
             s = мир.getBlockState(где);
             if (!s.isOf(Blocks.VAULT)) continue;
             VaultState сталоV = s.get(VaultBlock.VAULT_STATE);

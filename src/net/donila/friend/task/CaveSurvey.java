@@ -39,7 +39,7 @@ final class CaveSurvey {
     }
 
     boolean matches(ServerWorld world, BlockPos now) {
-        return dimension.equals(world.getRegistryKey()) && center.getSquaredDistance(now) <= 36.0;
+        return dimension.equals(world.getRegistryKey()) && center.getSquaredDistance(now) <= 64.0;
     }
 
     boolean advance(ServerWorld world) {

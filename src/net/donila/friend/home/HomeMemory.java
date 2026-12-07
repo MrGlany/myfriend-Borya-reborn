@@ -78,6 +78,7 @@ public final class HomeMemory {
         if (!(who.getWorld() instanceof ServerWorld world)) return false;
         if (!scanPhaseSet) { this.тиков = Math.floorMod(who.getId(), 20); scanPhaseSet = true; }
         if (scanWorld != null) {
+            if (world != scanWorld) { clearScan(); return false; }
             PlayerEntity nearby = who.свойРядом(ИГРОК_ДАЛЬШЕ);
             if (!(nearby instanceof ServerPlayerEntity player) || !player.isAlive() || player.isSpectator()
                     || player.getServerWorld() != scanWorld || !player.getUuid().equals(scanOwner)

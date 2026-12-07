@@ -421,7 +421,11 @@ public final class Sights {
         }
 
         boolean still(Entity who, double reach) {
-            return this.animal == null || this.animal.isAlive() && !this.animal.isRemoved() && (double)this.animal.distanceTo(who) <= reach;
+            if (animal != null) return animal.isAlive() && !animal.isRemoved()
+                    && animal.getWorld() == who.getWorld() && animal.squaredDistanceTo(who) <= reach * reach;
+            if (cell == null || who.getPos().squaredDistanceTo(Vec3d.ofCenter(cell)) > reach * reach) return false;
+            var chunk = who.getWorld().getChunkManager().getWorldChunk(cell.getX() >> 4, cell.getZ() >> 4);
+            return chunk != null && Sights.curious(chunk.getBlockState(cell));
         }
     }
 }

@@ -20,7 +20,7 @@ public final class RouteProgressTest {
         System.out.println("Navigation: 12 scenarios passed");
     }
 
-    private static void stationaryOwnerAndCat() {
+    static void stationaryOwnerAndCat() {
         RouteProgress p = new RouteProgress();
         p.observe(100, 0, 0, 0, 74, 0, 0);
         check(!p.shouldRetry(339), "retry before 12 s");
@@ -29,7 +29,7 @@ public final class RouteProgressTest {
         check(p.shouldRecover(700), "stationary recovery");
     }
 
-    private static void movingOwnerDoesNotHideStall() {
+    static void movingOwnerDoesNotHideStall() {
         RouteProgress p = new RouteProgress();
         for (int tick = 0; tick <= 600; tick += 20) {
             p.observe(tick, 0, 0, 0, 74 + tick, 0, 0);
@@ -37,7 +37,7 @@ public final class RouteProgressTest {
         check(p.shouldRecover(600), "moving owner must not reset stationary timer");
     }
 
-    private static void meaningfulMotionPreventsFalseStall() {
+    static void meaningfulMotionPreventsFalseStall() {
         RouteProgress p = new RouteProgress();
         for (int tick = 0; tick <= 1500; tick += 20) {
             p.observe(tick, tick * 0.1, 0, 0, 200, 0, 0);
@@ -45,7 +45,7 @@ public final class RouteProgressTest {
         }
     }
 
-    private static void oscillationIsNotProgress() {
+    static void oscillationIsNotProgress() {
         RouteProgress p = new RouteProgress();
         for (int tick = 0; tick <= 1240; tick += 20) {
             p.observe(tick, (tick / 20) % 2 == 0 ? 0 : 2, 0, 0, 74, 0, 0);
@@ -53,7 +53,7 @@ public final class RouteProgressTest {
         check(p.shouldRecover(1240), "oscillation should trigger recovery");
     }
 
-    private static void resetClearsOldHistory() {
+    static void resetClearsOldHistory() {
         RouteProgress p = new RouteProgress();
         p.observe(0, 0, 0, 0, 74, 0, 0);
         check(p.shouldRecover(600), "expected recovery");
@@ -62,7 +62,7 @@ public final class RouteProgressTest {
         check(!p.shouldRetry(700), "reset retained old timer");
     }
 
-    private static void longDetour() {
+    static void longDetour() {
         RouteProgress p = new RouteProgress();
         for (int tick = 0; tick <= 1400; tick += 20) {
             p.observe(tick, -tick * 0.1, 0, 0, 200, 0, 0);
@@ -73,7 +73,7 @@ public final class RouteProgressTest {
         check(p.shouldRecover(2000), "stationary on a route must recover");
     }
 
-    private static void routeAdvance() {
+    static void routeAdvance() {
         RouteProgress p = new RouteProgress();
         p.observe(0, 0, 0, 0, 200, 0, 0);
         p.observe(220, -2, 0, 0, 200, 0, 0);
@@ -81,7 +81,7 @@ public final class RouteProgressTest {
         check(!p.shouldRetry(300), "recent movement and route progress");
     }
 
-    private static void profiles() {
+    static void profiles() {
         check(NavigationProfile.parse(null) == NavigationProfile.BALANCED, "default");
         check(NavigationProfile.parse(" maximum ") == NavigationProfile.MAXIMUM, "parse");
         check(NavigationProfile.MAXIMUM.workers(1) == 1, "low CPU");
@@ -91,7 +91,7 @@ public final class RouteProgressTest {
         check(NavigationProfile.BALANCED.captureColumns(true) < NavigationProfile.BALANCED.captureColumns(false), "lag capture count");
     }
 
-    private static void corridor() {
+    static void corridor() {
         var path = NavigationCorridor.plan(0, 0, 1000000, -1000000, 4, 3);
         check(path.size() == 3 && path.get(0).equals(new NavigationCorridor.Cell(5, -5))
                 && path.get(2).equals(new NavigationCorridor.Cell(7, -7)), "bounded diagonal");
@@ -100,7 +100,7 @@ public final class RouteProgressTest {
         check(NavigationCorridor.plan(0, 0, 5, 0, 4, 3).size() == 1, "short corridor");
     }
 
-    private static void ownership() {
+    static void ownership() {
         Object old = new Object(), next = new Object();
         check(MovementOwnership.mayChange(old, old, false, true), "own cleanup");
         check(!MovementOwnership.mayChange(old, next, false, true), "new task protected");
@@ -109,7 +109,7 @@ public final class RouteProgressTest {
         check(MovementOwnership.mayChange(null, next, true, true), "normal movement update");
     }
 
-    private static void requestsAndRetargets() {
+    static void requestsAndRetargets() {
         Object old = new Object(), next = new Object();
         check(!MovementOwnership.mayRequest(null, old, old, false, false, true), "external caller must not steal active task route");
         check(!MovementOwnership.mayRequest(old, null, old, false, true, true), "autonomous caller must not replace explicit order");
@@ -122,7 +122,7 @@ public final class RouteProgressTest {
         check(MovementOwnership.mayRetarget(old, old, false), "own retarget");
     }
 
-    private static void staleCompletion() {
+    static void staleCompletion() {
         check(MovementOwnership.sameRevision(8L, 8L), "current completion");
         check(!MovementOwnership.sameRevision(8L, 9L), "cancelled search cannot be applied");
         check(!MovementOwnership.sameRevision(8L, 10L), "same destination on a newer request is still a new trip");

@@ -18,12 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - name: Offline dialogue and security source checks
         run: python3 tools/check_security.py
       - name: Navigation regression tests
@@ -44,12 +44,14 @@ jobs:
           python3 tools/check_behavior_semantics.py
       - name: Real server behavior GameTests
         run: bash gradlew runGametest --no-daemon --console=plain
+      - name: Verify executed test reports
+        run: python3 tools/check_test_reports.py
       - name: Scan sources
         if: always()
         run: python3 tools/check_code.py --skip-compile
       - name: Upload audit report
         if: always() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: source-audit
           path: |
@@ -59,15 +61,25 @@ jobs:
             reports/behavior-semantics.md
             build/behavior-gametest/logs/latest.log
             build/behavior-gametest.xml
+            build/test-results/test/TEST-*.xml
+            build/reports/checkstyle/main.xml
           if-no-files-found: warn
+      - name: Prepare private test build manifest
+        if: success() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
+        run: |
+          test -f build/libs/mcfriend-1.5.18.jar
+          mkdir -p build/test-package
+          cp build/libs/mcfriend-1.5.18.jar build/test-package/
+          (cd build/test-package && sha256sum mcfriend-1.5.18.jar > SHA256SUMS)
+          printf 'commit=%s\nversion=1.5.18\nminecraft=1.21.1\njava=21\nstatus=TEST_ONLY_NOT_RELEASED\n' "$GITHUB_SHA" > build/test-package/BUILD.txt
       - name: Upload Fabric JAR
         if: success() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: mcfriend-fabric-1.21.1-${{ github.sha }}
           path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+            build/test-package/
+          retention-days: 30
           if-no-files-found: error
 
   cleanup-dev-runs:

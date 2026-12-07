@@ -30,7 +30,7 @@ final class WalkerDigging {
 
     enum Step { WORKING, READY, IMPOSSIBLE }
 
-    boolean hasRequired() { return !required.isEmpty(); }
+    boolean hasRequired() { return target != null || !required.isEmpty(); }
     BlockPos selectRequired(WalkerEntity who, Move move) {
         required.clear();
         Moves.broken(who.getWorld(), move.from(), move.to(), who.getHeight(), who.getWidth(), move.kind(), required);
@@ -41,7 +41,7 @@ final class WalkerDigging {
 
     boolean select(WalkerEntity who, BlockPos cell, BlockState expected) {
         if (cell.equals(target) && expected.equals(state)) return false;
-        reset(who);
+        resetProgress(who);
         target = cell.toImmutable();
         state = expected;
         return true;
@@ -91,6 +91,11 @@ final class WalkerDigging {
     }
 
     void reset(WalkerEntity who) {
+        required.clear();
+        resetProgress(who);
+    }
+
+    private void resetProgress(WalkerEntity who) {
         if (target != null) who.getWorld().setBlockBreakingInfo(who.getId(), target, -1);
         target = null;
         state = null;

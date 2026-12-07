@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check tracked sources and current JAR; never print potential credentials."""
 from pathlib import Path
+import json
 import re
 import subprocess
 import sys
@@ -44,6 +45,15 @@ if "--jar" in sys.argv:
     for jar in jars:
         with zipfile.ZipFile(jar) as archive:
             names = archive.namelist()
+            metadata = json.loads(archive.read("fabric.mod.json"))
+            if metadata.get("id") != "mcfriend" or metadata.get("version") != "1.5.18":
+                errors.append(f"{jar.name}: wrong mod id or release candidate version")
+            if metadata.get("depends", {}).get("minecraft") != "1.21.1":
+                errors.append(f"{jar.name}: wrong Minecraft target")
+            if any("mcfriend_gametest" in n or n.endswith(("GameTests.class", "TestLootFixture.class")) for n in names):
+                errors.append(f"{jar.name}: test fixture included in production JAR")
+            if len(names) != len(set(names)):
+                errors.append(f"{jar.name}: duplicate archive entries")
             if any(n.endswith(("/Llm.class", "/ChatWithBorya.class")) for n in names):
                 errors.append(f"{jar.name}: external dialogue class found")
             dialogue = [n for n in names if re.match(r"assets/mcfriend/lines(?:_en)?/.*\.md$", n)]
