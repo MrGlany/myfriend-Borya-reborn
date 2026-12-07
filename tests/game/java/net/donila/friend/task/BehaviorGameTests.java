@@ -2484,4 +2484,77 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "save")
+    public void malformedBagSlotsDoNotOverwriteValidItems(TestContext context) {
+        BoryaEntity source = companion(context, 1, 1);
+        source.bag().setStack(0, new ItemStack(Items.BREAD, 3));
+        NbtCompound tag = new NbtCompound();
+        source.writeCustomDataToNbt(tag);
+        var list = tag.getList("Мешок", 10);
+        var valid = list.getCompound(0).copy();
+        var missing = valid.copy();
+        missing.remove("Место");
+        var outside = valid.copy();
+        outside.putByte("Место", (byte) 255);
+        var duplicate = valid.copy();
+        duplicate.putInt("count", 12);
+        list.add(missing);
+        list.add(outside);
+        list.add(duplicate);
+        BoryaEntity loaded = companion(context, 2, 2);
+        loaded.readCustomDataFromNbt(tag);
+        context.assertTrue(loaded.bag().getStack(0).isOf(Items.BREAD)
+                && loaded.bag().getStack(0).getCount() == 3, "valid bag slot overwritten");
+        for (int i = 1; i < loaded.bag().size(); i++) {
+            context.assertTrue(loaded.bag().getStack(i).isEmpty(), "invalid slot created an item");
+        }
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "nearbySurvey")
+    public void cachedIdleThingRejectsRemovedBlock(TestContext context) {
+        BoryaEntity who = companion(context, 2, 2);
+        BlockPos at = who.getBlockPos().add(1, 0, 0);
+        context.getWorld().setBlockState(at, Blocks.CRAFTING_TABLE.getDefaultState());
+        NearbySurvey scan = new NearbySurvey();
+        for (int i = 0; i < 60; i++) scan.tick(who, i, who.getRandom());
+        var thing = scan.things(who).stream().filter(t -> at.equals(t.cell())).findFirst().orElseThrow();
+        context.assertTrue(thing.still(who, 8), "valid observation rejected");
+        context.getWorld().setBlockState(at, Blocks.AIR.getDefaultState());
+        context.assertFalse(thing.still(who, 8), "removed observation remained usable");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "windowCodec")
+    public void windowCodecRejectsOversizeEntityCountAndDuplicateSections(TestContext context) {
+        var buffer = new net.minecraft.network.RegistryByteBuf(io.netty.buffer.Unpooled.buffer(),
+                context.getWorld().getRegistryManager());
+        try {
+            buffer.writeVarInt(49);
+            boolean rejected = false;
+            try {
+                net.donila.friend.okno.ОкноБориСущества.CODEC.decode(buffer);
+            } catch (IllegalArgumentException expected) {
+                rejected = true;
+            }
+            context.assertTrue(rejected, "entity count was not rejected before decoding");
+            buffer.clear();
+            buffer.writeVarInt(1);
+            buffer.writeVarInt(2);
+            buffer.writeLong(0L);
+            for (int i = 0; i < 3; i++) buffer.writeByteArray(new byte[0]);
+            buffer.writeLong(0L);
+            rejected = false;
+            try {
+                net.donila.friend.okno.ОкноБориМир.CODEC.decode(buffer);
+            } catch (IllegalArgumentException expected) {
+                rejected = true;
+            }
+            context.assertTrue(rejected, "duplicate window section was not rejected");
+        } finally {
+            buffer.release();
+        }
+        context.complete();
+    }
 }

@@ -48,6 +48,8 @@ jobs:
         run: bash gradlew runGametest --no-daemon --console=plain
       - name: Verify executed test reports
         run: python3 tools/check_test_reports.py
+      - name: Inventory source audit boundaries
+        run: python3 tools/audit_source_boundaries.py
       - name: Scan sources
         if: always()
         run: python3 tools/check_code.py --skip-compile
@@ -58,6 +60,7 @@ jobs:
           name: source-audit
           path: |
             reports/check-report.txt
+            reports/source-boundaries.md
             reports/behavior-registry.md
             reports/behavior-history.md
             reports/behavior-semantics.md
@@ -73,6 +76,7 @@ jobs:
           mkdir -p build/test-package
           cp build/libs/mcfriend-1.5.18.jar build/test-package/
           (cd build/test-package && sha256sum mcfriend-1.5.18.jar > SHA256SUMS)
+          python3 tools/prepare_test_guide.py
           printf 'commit=%s\nversion=1.5.18\nminecraft=1.21.1\njava=21\nstatus=TEST_ONLY_NOT_RELEASED\n' "$GITHUB_SHA" > build/test-package/BUILD.txt
       - name: Upload Fabric JAR
         if: success() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')

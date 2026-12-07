@@ -317,8 +317,8 @@ public final class JumpTest {
     private void restoreWalker() {
         if (walker == null || walker.isRemoved()) return;
         if (walker.getWorld() == world) walker.stop();
-        walker.setSprinting(oldSprint);
         walker.applyDefaultSpeed();
+        walker.setSprinting(oldSprint);
         var attribute = walker.getAttributeInstance(EntityAttributes.GENERIC_MOVEMENT_SPEED);
         if (attribute != null && Double.isFinite(oldSpeed)) attribute.setBaseValue(oldSpeed);
     }
