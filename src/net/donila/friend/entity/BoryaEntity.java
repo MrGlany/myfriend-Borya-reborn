@@ -3592,7 +3592,9 @@ Speaks {
     public void remove(Entity.RemovalReason reason) {
         if (this.isRemoved()) return;
         mineThreatMemory.clear();
+        ActionLog.forget(this);
         if (this.getWorld() instanceof ServerWorld world) {
+            net.donila.friend.okno.МирВокругБори.forget(this);
             net.donila.friend.task.Burrow.cancelDigging(this, world);
             OwnLoading.отпустить(this, reason);
             if (reason.shouldDestroy()) {

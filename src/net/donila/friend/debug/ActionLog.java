@@ -1,23 +1,12 @@
-/*
- * Decompiled with CFR 0.152.
- */
 package net.donila.friend.debug;
 
-import java.io.BufferedWriter;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.OpenOption;
 import java.nio.file.Path;
-import java.nio.file.attribute.FileAttribute;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Stream;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.face.Eyes;
@@ -41,17 +30,14 @@ public final class ActionLog {
     private static final float ДРОЖЬ = 0.3f;
     private static final double ШАГ = 0.02;
     private static final int НА_ХОДУ = 10;
-    private static final boolean ПОДРОБНО = true;
     private static final DateTimeFormatter ЧАСЫ = DateTimeFormatter.ofPattern("HH:mm:ss");
-    private static final DateTimeFormatter ИМЯ = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
-    private static final boolean ВЫКЛЮЧЕН = System.getProperty("fabric-api.gametest") != null && System.getProperty("mcfriend.actionlog") == null;
-    private static BufferedWriter писатель;
-    private static boolean сломался;
+    private static final String LEVEL = System.getProperty("mcfriend.actionlog", "off").toLowerCase(Locale.ROOT);
+    private static final boolean TRACE = LEVEL.equals("trace") || LEVEL.equals("true");
+    private static final boolean ВЫКЛЮЧЕН = !TRACE && !LEVEL.equals("events");
+    private static AsyncActionWriter писатель;
     private static final Map<Integer, Было> БЫЛО;
     private static final int ДОЛГО_ИЩЕТ = 10;
-    private static BufferedWriter писательКлиента;
-    private static boolean сломалсяКлиент;
-    private static int строкКлиента;
+    private static AsyncActionWriter писательКлиента;
     private static final Map<Integer, float[]> БЫЛО_КЛИЕНТ;
     private static final Map<Integer, Vec3d> ГДЕ_КЛИЕНТ;
     private static final DateTimeFormatter ЧАСЫ_МС;
@@ -60,7 +46,7 @@ public final class ActionLog {
     }
 
     public static boolean пишет() {
-        return !ВЫКЛЮЧЕН && !сломался;
+        return !ВЫКЛЮЧЕН && (писатель == null || !писатель.failed());
     }
 
     private static String откуда(String где) {
@@ -76,7 +62,7 @@ public final class ActionLog {
         Entity стережёт;
         String почему;
         String дело;
-        if (ВЫКЛЮЧЕН || сломался || who.getWorld().isClient || who.getCommandTags().contains("mcfriend_povtor")) {
+        if (ВЫКЛЮЧЕН || (писатель != null && писатель.failed()) || who.getWorld().isClient || who.getCommandTags().contains("mcfriend_povtor")) {
             return;
         }
         Было было = БЫЛО.computeIfAbsent(who.getId(), id -> new Было());
@@ -170,21 +156,17 @@ public final class ActionLog {
         float дТело = MathHelper.wrapDegrees((float)(тело - было.тело));
         float дНаклон = наклон - было.наклон;
         boolean bl = двигались = Math.abs(дПоворот) > 0.3f || Math.abs(дТело) > 0.3f || Math.abs(дНаклон) > 0.3f;
-        if (двигались || идёт) {
+        if (TRACE && (двигались || идёт)) {
             ActionLog.писать(who, было, сейчас, "ТИК", ActionLog.тик(who, поворот, дПоворот, тело, дТело, наклон, дНаклон, где, было.гдеТик));
-        } else if (двигались && (!идёт || (сейчас - было.тик0) % 10L == 0L)) {
-            ActionLog.писать(who, было, сейчас, "ПОВОРОТ", String.format(Locale.ROOT, "голова %.1f (%+.1f) тело %.1f (%+.1f) наклон %.1f (%+.1f)", Float.valueOf(поворот), Float.valueOf(дПоворот), Float.valueOf(тело), Float.valueOf(дТело), Float.valueOf(наклон), Float.valueOf(дНаклон)));
+        
         }
         было.гдеТик = где;
         было.поворот = поворот;
         было.тело = тело;
         было.наклон = наклон;
-        if (сейчас - было.пульс >= 100L) {
+        if (TRACE && сейчас - было.пульс >= 100L) {
             было.пульс = сейчас;
             ActionLog.писать(who, было, сейчас, "ПУЛЬС", String.format(Locale.ROOT, "голова %.1f тело %.1f наклон %.1f · %s", Float.valueOf(поворот), Float.valueOf(тело), Float.valueOf(наклон), ActionLog.где(who)));
-        }
-        if ((сейчас - было.тик0) % 20L == 0L) {
-            ActionLog.сбросить();
         }
     }
 
@@ -232,7 +214,7 @@ public final class ActionLog {
     public static void поНему(BoryaEntity who, DamageSource откуда, float было, boolean щит, int щитТиков, boolean держит, boolean вЩит, double толчок) {
         String удар;
         Было б;
-        Было было2 = б = ВЫКЛЮЧЕН || сломался ? null : БЫЛО.get(who.getId());
+        Было было2 = б = ВЫКЛЮЧЕН || (писатель != null && писатель.failed()) ? null : БЫЛО.get(who.getId());
         if (б == null) {
             return;
         }
@@ -254,7 +236,7 @@ public final class ActionLog {
 
     public static void дорогиНет(BoryaEntity who, BlockPos куда) {
         Было б;
-        Было было = б = ВЫКЛЮЧЕН || сломался ? null : БЫЛО.get(who.getId());
+        Было было = б = ВЫКЛЮЧЕН || (писатель != null && писатель.failed()) ? null : БЫЛО.get(who.getId());
         if (б == null) {
             return;
         }
@@ -265,7 +247,7 @@ public final class ActionLog {
     public static void отскок(BoryaEntity who, Entity от, BlockPos куда) {
         String string;
         Было б;
-        Было было = б = ВЫКЛЮЧЕН || сломался ? null : БЫЛО.get(who.getId());
+        Было было = б = ВЫКЛЮЧЕН || (писатель != null && писатель.failed()) ? null : БЫЛО.get(who.getId());
         if (б == null) {
             return;
         }
@@ -281,7 +263,7 @@ public final class ActionLog {
 
     public static void вбок(BoryaEntity who, Entity стрелок, int натягивал, String куда) {
         Было б;
-        Было было = б = ВЫКЛЮЧЕН || сломался ? null : БЫЛО.get(who.getId());
+        Было было = б = ВЫКЛЮЧЕН || (писатель != null && писатель.failed()) ? null : БЫЛО.get(who.getId());
         if (б == null) {
             return;
         }
@@ -294,7 +276,7 @@ public final class ActionLog {
 
     public static void бьёт(BoryaEntity who, Entity кого, boolean попал, float было, float стало, boolean вПрыжке) {
         Было б;
-        Было было2 = б = ВЫКЛЮЧЕН || сломался ? null : БЫЛО.get(who.getId());
+        Было было2 = б = ВЫКЛЮЧЕН || (писатель != null && писатель.failed()) ? null : БЫЛО.get(who.getId());
         if (б == null) {
             return;
         }
@@ -347,7 +329,7 @@ public final class ActionLog {
     }
 
     public static void тикКлиента(BoryaEntity who) {
-        if (ВЫКЛЮЧЕН || сломалсяКлиент || !who.getWorld().isClient) {
+        if (ВЫКЛЮЧЕН || !TRACE || (писательКлиента != null && писательКлиента.failed()) || !who.getWorld().isClient) {
             return;
         }
         float голова = who.getHeadYaw();
@@ -368,102 +350,48 @@ public final class ActionLog {
         if (Math.abs(дГ) <= 0.3f && Math.abs(дТ) <= 0.3f && Math.abs(дН) <= 0.3f && d <= 0.02) {
             return;
         }
-        BufferedWriter куда = ActionLog.писательКлиента();
+        AsyncActionWriter куда = ActionLog.писательКлиента();
         if (куда == null) {
             return;
         }
         Eyes глаза = who.eyes();
-        try {
-            куда.write(String.format(Locale.ROOT, "%s т=%-7d КЛИЕНТ голова %.1f (%+.1f) наклон %.1f (%+.1f) тело %.1f (%+.1f) | %s | зрачки Л %+.2f %+.2f П %+.2f %+.2f%n", LocalTime.now().format(ЧАСЫ_МС), who.age, Float.valueOf(MathHelper.wrapDegrees((float)голова)), Float.valueOf(дГ), Float.valueOf(наклон), Float.valueOf(дН), Float.valueOf(MathHelper.wrapDegrees((float)тело)), Float.valueOf(дТ), d > 0.005 ? String.format(Locale.ROOT, "сдвиг %.0f° %.3f бл", Float.valueOf(MathHelper.wrapDegrees((float)((float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0)))), d) : "на месте", Float.valueOf(глаза.зрачокХ(true)), Float.valueOf(глаза.зрачокУ(true)), Float.valueOf(глаза.зрачокХ(false)), Float.valueOf(глаза.зрачокУ(false))));
-            if (++строкКлиента % 20 == 0) {
-                куда.flush();
-            }
-        }
-        catch (IOException беда) {
-            сломалсяКлиент = true;
-            McFriend.LOGGER.warn("Логи действий Бори (клиент) выключены: {}", беда.toString());
-        }
+        куда.offer(String.format(Locale.ROOT, "%s т=%-7d КЛИЕНТ голова %.1f (%+.1f) наклон %.1f (%+.1f) тело %.1f (%+.1f) | %s | зрачки Л %+.2f %+.2f П %+.2f %+.2f%n", LocalTime.now().format(ЧАСЫ_МС), who.age, Float.valueOf(MathHelper.wrapDegrees((float)голова)), Float.valueOf(дГ), Float.valueOf(наклон), Float.valueOf(дН), Float.valueOf(MathHelper.wrapDegrees((float)тело)), Float.valueOf(дТ), d > 0.005 ? String.format(Locale.ROOT, "сдвиг %.0f° %.3f бл", Float.valueOf(MathHelper.wrapDegrees((float)((float)(Math.toDegrees(Math.atan2(dz, dx)) - 90.0)))), d) : "на месте", Float.valueOf(глаза.зрачокХ(true)), Float.valueOf(глаза.зрачокУ(true)), Float.valueOf(глаза.зрачокХ(false)), Float.valueOf(глаза.зрачокУ(false))));
     }
 
-    private static BufferedWriter писательКлиента() {
-        if (писательКлиента != null || сломалсяКлиент) {
-            return писательКлиента;
-        }
-        try {
-            Path папка = FabricLoader.getInstance().getGameDir().resolve("mcfriend").resolve("действия").resolve("клиент");
-            Files.createDirectories(папка, new FileAttribute[0]);
-            try (Stream<Path> файлы = Files.list(папка);){
-                List<Path> старые = файлы.filter(ф -> ф.getFileName().toString().endsWith(".txt")).sorted().toList();
-                int i = 0;
-                while (i + 10 - 1 < старые.size()) {
-                    Files.deleteIfExists(старые.get(i));
-                    ++i;
-                }
-            }
-            Path файл = папка.resolve(LocalDateTime.now().format(ИМЯ) + ".txt");
-            писательКлиента = Files.newBufferedWriter(файл, StandardCharsets.UTF_8, new OpenOption[0]);
-            McFriend.LOGGER.info("Логи действий Бори, клиент: {}", файл);
-        }
-        catch (IOException беда) {
-            сломалсяКлиент = true;
-            McFriend.LOGGER.warn("Логи действий Бори (клиент) выключены: {}", беда.toString());
-        }
+    private static AsyncActionWriter писательКлиента() {
+        if (писательКлиента == null) писательКлиента = open("клиент");
         return писательКлиента;
     }
 
+    private static AsyncActionWriter open(String side) {
+        Path directory = FabricLoader.getInstance().getGameDir().resolve("mcfriend").resolve("действия").resolve(side);
+        return new AsyncActionWriter(directory, message -> McFriend.LOGGER.warn("{}", message));
+    }
+
     private static void писать(BoryaEntity who, Было было, long сейчас, String что, String подробно) {
-        BufferedWriter куда = ActionLog.писатель();
-        if (куда == null) {
-            return;
-        }
-        try {
-            куда.write(String.format(Locale.ROOT, "%s т=%-7d %s%-8s %s%n", LocalTime.now().format(ЧАСЫ), сейчас - было.тик0, БЫЛО.size() > 1 ? "#" + who.getId() + " " : "", что, подробно));
-        }
-        catch (IOException беда) {
-            ActionLog.сломаться(беда);
+        if (писатель == null) писатель = open("сервер");
+        писатель.offer(String.format(Locale.ROOT, "%s т=%-7d #%d %-8s %s%n",
+                LocalTime.now().format(ЧАСЫ), сейчас - было.тик0, who.getId(), что, подробно));
+    }
+
+    public static void forget(BoryaEntity who) {
+        if (who.getWorld().isClient) {
+            БЫЛО_КЛИЕНТ.remove(who.getId());
+            ГДЕ_КЛИЕНТ.remove(who.getId());
+        } else {
+            БЫЛО.remove(who.getId());
         }
     }
 
-    private static void сбросить() {
-        if (писатель == null) {
-            return;
-        }
-        try {
-            писатель.flush();
-        }
-        catch (IOException беда) {
-            ActionLog.сломаться(беда);
-        }
+    public static void stopServer() {
+        БЫЛО.clear();
+        if (писатель != null) { писатель.close(); писатель = null; }
     }
 
-    private static BufferedWriter писатель() {
-        if (писатель != null || сломался) {
-            return писатель;
-        }
-        try {
-            Path папка = FabricLoader.getInstance().getGameDir().resolve("mcfriend").resolve("действия");
-            Files.createDirectories(папка, new FileAttribute[0]);
-            try (Stream<Path> файлы = Files.list(папка);){
-                List<Path> старые = файлы.filter(ф -> ф.getFileName().toString().endsWith(".txt")).sorted().toList();
-                int i = 0;
-                while (i + 10 - 1 < старые.size()) {
-                    Files.deleteIfExists(старые.get(i));
-                    ++i;
-                }
-            }
-            Path файл = папка.resolve(LocalDateTime.now().format(ИМЯ) + ".txt");
-            писатель = Files.newBufferedWriter(файл, StandardCharsets.UTF_8, new OpenOption[0]);
-            McFriend.LOGGER.info("Логи действий Бори: {}", файл);
-        }
-        catch (IOException беда) {
-            ActionLog.сломаться(беда);
-        }
-        return писатель;
-    }
-
-    private static void сломаться(IOException беда) {
-        сломался = true;
-        McFriend.LOGGER.warn("Логи действий Бори выключены: {}", беда.toString());
+    public static void stopClient() {
+        БЫЛО_КЛИЕНТ.clear();
+        ГДЕ_КЛИЕНТ.clear();
+        if (писательКлиента != null) { писательКлиента.close(); писательКлиента = null; }
     }
 
     static {

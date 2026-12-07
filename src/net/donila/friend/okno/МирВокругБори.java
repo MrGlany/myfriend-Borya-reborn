@@ -37,14 +37,17 @@ public final class МирВокругБори {
     public static final int ВВЕРХ_ВНИЗ = 1;
     static final int ПРЕДЕЛ = 700000;
     static final long ЗАЛИВАТЬ_РАЗ_В = 20L;
-    static final Map<Integer, Видно> ВИДНО = new HashMap<Integer, Видно>();
+    private static final Map<BoryaEntity, Видно> ВИДНО = new java.util.WeakHashMap<>();
+
+    public static void forget(BoryaEntity borya) { ВИДНО.remove(borya); }
+    public static void clear() { ВИДНО.clear(); }
     static final int ДОЛИТЬ_ДО = 32768;
 
     private МирВокругБори() {
     }
 
     public static boolean видноБоре(BoryaEntity боря, double x, double y, double z) {
-        Видно в = ВИДНО.get(боря.getId());
+        Видно в = ВИДНО.get(боря);
         return в == null || в.виден(MathHelper.floor((double)x), MathHelper.floor((double)y), MathHelper.floor((double)z), false);
     }
 
@@ -179,10 +182,14 @@ public final class МирВокругБори {
 
     private static PalettedContainer<BlockState> своя(PalettedContainer<BlockState> было) {
         PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer((int)было.getPacketSize()));
-        было.writePacket(buf);
-        PalettedContainer стало = было.slice();
-        стало.readPacket(buf);
-        return стало;
+        try {
+            было.writePacket(buf);
+            PalettedContainer<BlockState> стало = было.slice();
+            стало.readPacket(buf);
+            return стало;
+        } finally {
+            buf.release();
+        }
     }
 
     public static ОкноБориМир что(Послано было, BoryaEntity боря) {
@@ -195,6 +202,8 @@ public final class МирВокругБори {
         ServerWorld мир = (ServerWorld)world;
         if (было.боря != боря.getId() || было.мир != мир.getRegistryKey()) {
             было.куски.clear();
+            было.снимки.clear();
+            было.видно = null;
             было.боря = боря.getId();
             было.мир = мир.getRegistryKey();
         }
@@ -209,7 +218,7 @@ public final class МирВокругБори {
             было.видноГде = стоит;
             было.видноВ = сейчас;
             ++было.видноНомер;
-            ВИДНО.put(боря.getId(), было.видно);
+            ВИДНО.put(боря, было.видно);
         }
         HashMap<Long, ОкноБориМир.Кусок> сырые = new HashMap<Long, ОкноБориМир.Кусок>();
         boolean долил = false;
@@ -260,6 +269,7 @@ public final class МирВокругБори {
             было.куски.remove(где4);
             было.снимки.remove(где4);
         }
+        было.снимки.keySet().retainAll(нужны);
         return куски.isEmpty() && убрать.length == 0 ? null : new ОкноБориМир(боря.getId(), куски, убрать);
     }
 
@@ -287,9 +297,14 @@ public final class МирВокругБори {
 
     static ОкноБориМир.Кусок снять(ServerWorld мир, long где, ChunkSection секция) {
         PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer((int)секция.getPacketSize()));
-        секция.toPacket(buf);
-        byte[] блоки = new byte[buf.readableBytes()];
-        buf.readBytes(блоки);
+        byte[] блоки;
+        try {
+            секция.toPacket(buf);
+            блоки = new byte[buf.readableBytes()];
+            buf.readBytes(блоки);
+        } finally {
+            buf.release();
+        }
         ChunkSectionPos sp = ChunkSectionPos.from((long)где);
         return new ОкноБориМир.Кусок(где, блоки, МирВокругБори.свет(мир, LightType.SKY, sp), МирВокругБори.свет(мир, LightType.BLOCK, sp));
     }

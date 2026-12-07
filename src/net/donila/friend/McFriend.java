@@ -217,7 +217,11 @@ implements ModInitializer {
         ServerTickEvents.END_WORLD_TICK.register(world -> safeTick("возврат вещей после смерти", () -> net.donila.friend.drop.DeathReturns.tick(world)));
         ServerTickEvents.START_SERVER_TICK.register(server -> safeTick("замер тиков", () -> TickMeter.begin(server)));
         TalkCommand.register();
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> Talk.clear());
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            Talk.clear();
+            net.donila.friend.debug.ActionLog.stopServer();
+            net.donila.friend.okno.МирВокругБори.clear();
+        });
         Fight.register();
         WorldSkills.register();
         Появление.register();

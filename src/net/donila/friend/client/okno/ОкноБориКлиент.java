@@ -46,6 +46,7 @@ public final class ОкноБориКлиент {
     }
 
     public static void register() {
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client -> net.donila.friend.debug.ActionLog.stopClient());
         HandledScreens.register(ОкноБори.ТИП, ОкноБориScreen::new);
         клавиша = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.borya_window", InputUtil.Type.KEYSYM, 72, "category.mcfriend"));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

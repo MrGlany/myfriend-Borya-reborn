@@ -194,15 +194,22 @@ extends PersistentState {
     }
 
     public boolean естьРядом(BlockPos центр, int радиус) {
-        for (int dx = -радиус; dx <= радиус; ++dx) {
-            for (int dz = -радиус; dz <= радиус; ++dz) {
-                int z;
-                int x = центр.getX() + dx;
-                LongOpenHashSet клетки = (LongOpenHashSet)this.куски.get(ChunkPos.toLong((int)(x >> 4), (int)((z = центр.getZ() + dz) >> 4)));
-                if (клетки == null) continue;
-                for (int dy = -радиус; dy <= радиус; ++dy) {
-                    if (!клетки.contains(BlockPos.asLong((int)x, (int)(центр.getY() + dy), (int)z))) continue;
-                    return true;
+        if (радиус < 0) return false;
+        int minX = центр.getX() - радиус;
+        int maxX = центр.getX() + радиус;
+        int minZ = центр.getZ() - радиус;
+        int maxZ = центр.getZ() + радиус;
+        int minY = центр.getY() - радиус;
+        int maxY = центр.getY() + радиус;
+        for (int cx = minX >> 4; cx <= maxX >> 4; cx++) {
+            for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
+                LongOpenHashSet cells = this.куски.get(ChunkPos.toLong(cx, cz));
+                if (cells == null) continue;
+                LongIterator iterator = cells.iterator();
+                while (iterator.hasNext()) {
+                    long cell = iterator.nextLong();
+                    int x = BlockPos.unpackLongX(cell), y = BlockPos.unpackLongY(cell), z = BlockPos.unpackLongZ(cell);
+                    if (x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ) return true;
                 }
             }
         }
@@ -239,7 +246,7 @@ extends PersistentState {
                 if (клетки == null) continue;
                 LongIterator longIterator = клетки.iterator();
                 while (longIterator.hasNext()) {
-                    long к = (Long)longIterator.next();
+                    long к = longIterator.nextLong();
                     if (Math.abs(BlockPos.unpackLongX((long)к) - центр.getX()) > радиус || Math.abs(BlockPos.unpackLongY((long)к) - центр.getY()) > радиус || Math.abs(BlockPos.unpackLongZ((long)к) - центр.getZ()) > радиус) continue;
                     найдено.add(к);
                     if (найдено.size() < 16384) continue;

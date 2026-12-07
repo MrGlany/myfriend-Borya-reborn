@@ -1,6 +1,3 @@
-/*
- * Decompiled with CFR 0.152.
- */
 package net.donila.friend.okno;
 
 import com.mojang.authlib.GameProfile;
@@ -54,7 +51,7 @@ public record ОкноБориСущества(List<Существо> кто) im
 
     static Существо снять(Entity e) {
         if (!(e instanceof LivingEntity)) {
-            ArrayList числа = new ArrayList();
+            ArrayList<DataTracker.SerializedEntry<?>> числа = new ArrayList<>();
             for (DataTracker.Entry<?> ч : ((SynchedEntityDataAccess)e.getDataTracker()).mcfriend$все()) {
                 if (ч == null) continue;
                 числа.add(ч.toSerialized());
@@ -87,7 +84,7 @@ public record ОкноБориСущества(List<Существо> кто) im
 
     static Существо снятьЖивое(LivingEntity e) {
         GameProfile gameProfile;
-        ArrayList числа = new ArrayList();
+        ArrayList<DataTracker.SerializedEntry<?>> числа = new ArrayList<>();
         for (DataTracker.Entry<?> ч : ((SynchedEntityDataAccess)e.getDataTracker()).mcfriend$все()) {
             if (ч == null) continue;
             числа.add(ч.toSerialized());
@@ -165,7 +162,7 @@ public record ОкноБориСущества(List<Существо> кто) im
             float тело = buf.readFloat();
             float голова = buf.readFloat();
             int тик = buf.readVarInt();
-            ArrayList числа = new ArrayList();
+            ArrayList<DataTracker.SerializedEntry<?>> числа = new ArrayList<>();
             short номерЧисла = buf.readUnsignedByte();
             while (номерЧисла != 255) {
                 числа.add(DataTracker.SerializedEntry.fromBuf((RegistryByteBuf)buf, (int)номерЧисла));
