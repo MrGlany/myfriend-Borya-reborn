@@ -2442,4 +2442,23 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(net.donila.friend.wood.Trees.разглядеть(world,base,reason)==null,"tree near hive accepted");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "visitMarks")
+    public void buildingMarkScanDoesNotWalkEmptyVolume(TestContext context) {
+        var world=context.getWorld();
+        BlockPos p=context.getAbsolutePos(new BlockPos(2,1,2));
+        int x=p.getX(),y=p.getY(),z=p.getZ();
+        var zone=new net.donila.friend.home.Zones.Зона(new double[]{x-2,x+130,x+130,x-2},
+                new double[]{z-2,z-2,z+130,z+130},y,y+50,2);
+        var marks=net.donila.friend.home.Placed.of(world);
+        marks.отметить(p);marks.отметить(p.up());
+        try{
+            var scan=new net.donila.friend.home.HomeMarkedBlocksScan(zone);
+            int slices=0;
+            while(!scan.advance(world)&&++slices<2000){}
+            context.assertTrue(slices>1&&slices<2000&&scan.result().contains(p)&&scan.result().contains(p.up()),"marked sparse building lost");
+            context.assertTrue(scan.result().indexOf(p)<scan.result().indexOf(p.up()),"mark order changed");
+        }finally{marks.снять(p);marks.снять(p.up());}
+        context.complete();
+    }
 }

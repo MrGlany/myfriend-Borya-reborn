@@ -12,7 +12,6 @@ import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.home.HomeEvents;
 import net.donila.friend.home.HomeGuess;
-import net.donila.friend.home.Placed;
 import net.donila.friend.home.Zones;
 import net.donila.friend.task.Boom;
 import net.donila.friend.task.Fear;
@@ -21,8 +20,6 @@ import net.donila.friend.task.Gaze;
 import net.donila.friend.task.Sights;
 import net.donila.friend.task.Spots;
 import net.donila.friend.task.Task;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.DoorBlock;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.predicate.entity.EntityPredicates;
@@ -34,7 +31,6 @@ import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
-import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.RaycastContext;
 import net.minecraft.world.World;
@@ -79,6 +75,7 @@ implements Task {
     private int nextCheck;
     private int nextLook;
     private BlockPos место;
+    private BuildingVisitScan visitScan;
     private boolean вКомнате;
     private Set<BlockPos> комната = Set.of();
     private List<BlockPos> блоки = List.of();
@@ -171,7 +168,16 @@ implements Task {
         this.сказал = false;
         this.сказано = null;
         this.глаза = false;
-        this.гдеВстать(who);
+        this.место = null;
+        this.вКомнате = false;
+        this.комната = Set.of();
+        this.блоки = List.of();
+        Zones.Зона zone=who.событияДома().зона();
+        visitScan=zone!=null && who.getWorld() instanceof ServerWorld world ? new BuildingVisitScan(world,zone,who.getHeight()) : null;
+        if(visitScan==null) startVisit(who);
+    }
+
+    private void startVisit(BoryaEntity who) {
         if (this.место == null) {
             McFriend.LOGGER.info("Боря: иду сказать тебе — у постройки встать негде, осмотрюсь у тебя; ты в {} бл", String.format("%.0f", Float.valueOf(who.distanceTo((Entity)this.player))));
             this.шаг = Шаг.К_ТЕБЕ;
@@ -207,6 +213,7 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        visitScan=null;
         this.спугнули(who);
         who.событияДома().договорил();
         if (this.mine(who)) {
@@ -232,6 +239,17 @@ implements Task {
         if (this.player == null) {
             return;
         }
+        if(visitScan!=null) {
+            if(!visitScan.valid(who,who.событияДома().зона())) {visitScan=null;this.отложить(who,"постройка изменилась");return;}
+            if(!visitScan.advance(who,this.player.getBlockPos()))return;
+            this.блоки=visitScan.blocks();
+            List<BlockPos> room=visitScan.room();
+            if(!room.isEmpty()) {this.вКомнате=true;this.комната=new HashSet<>(room);this.место=Tell.середина(room,this.player);}
+            else this.место=visitScan.outside();
+            visitScan=null;
+            startVisit(who);
+            return;
+        }
         switch (this.шаг.ordinal()) {
             case 0: {
                 this.заходит(who);
@@ -250,28 +268,6 @@ implements Task {
                 break;
             }
         }
-    }
-
-    private void гдеВстать(BoryaEntity who) {
-        World world;
-        this.место = null;
-        this.вКомнате = false;
-        this.комната = Set.of();
-        this.блоки = List.of();
-        Zones.Зона з = who.событияДома().зона();
-        if (з == null || !((world = who.getWorld()) instanceof ServerWorld)) {
-            return;
-        }
-        ServerWorld мир = (ServerWorld)world;
-        List<BlockPos> места = HomeGuess.места(мир, з, who.getHeight());
-        if (!места.isEmpty()) {
-            this.вКомнате = true;
-            this.комната = new HashSet<BlockPos>(места);
-            this.место = Tell.середина(места, this.player);
-            return;
-        }
-        this.блоки = Tell.блоки(мир, з);
-        this.место = this.уПостройки(who, мир, з);
     }
 
     private static BlockPos середина(List<BlockPos> места, PlayerEntity ты) {
@@ -299,91 +295,6 @@ implements Task {
             лучше = p;
         }
         return лучше;
-    }
-
-    private BlockPos уПостройки(BoryaEntity who, ServerWorld мир, Zones.Зона з) {
-        if (this.блоки.isEmpty()) {
-            return null;
-        }
-        int x0 = Integer.MAX_VALUE;
-        int x1 = Integer.MIN_VALUE;
-        int z0 = Integer.MAX_VALUE;
-        int z1 = Integer.MIN_VALUE;
-        ArrayList<BlockPos> стены = new ArrayList<BlockPos>();
-        for (BlockPos p : this.блоки) {
-            x0 = Math.min(x0, p.getX());
-            x1 = Math.max(x1, p.getX());
-            z0 = Math.min(z0, p.getZ());
-            z1 = Math.max(z1, p.getZ());
-            if (!Tell.стена(мир, p)) continue;
-            стены.add(p);
-        }
-        Vec3d с = Tell.центр(this.блоки);
-        Spots.Columns колонны = Spots.of((World)мир);
-        BlockPos твоя = this.player == null ? null : this.player.getBlockPos();
-        BlockPos лучше = null;
-        double ближе = Double.MAX_VALUE;
-        double кБоре = Double.MAX_VALUE;
-        for (int x = x0 - 3; x <= x1 + 3; ++x) {
-            for (int z = z0 - 3; z <= z1 + 3; ++z) {
-                BlockPos ноги;
-                if (!колонны.loaded(x, z) || (ноги = Spots.ground((BlockView)мир, x, z, з.низ(), 3, 1, who.getHeight())) == null || ноги.equals(твоя) || Tell.до(стены, ноги, true) < 2 || Tell.до(this.блоки, ноги, false) > 3) continue;
-                double dx = (double)x + 0.5 - с.x;
-                double dz = (double)z + 0.5 - с.z;
-                double даль = dx * dx + dz * dz;
-                double боря = ноги.getSquaredDistance((Vec3i)who.getBlockPos());
-                if (!(даль < ближе - 1.0E-6) && (!(даль < ближе + 1.0E-6) || !(боря < кБоре))) continue;
-                лучше = ноги;
-                ближе = даль;
-                кБоре = боря;
-            }
-        }
-        return лучше;
-    }
-
-    private static int до(List<BlockPos> блоки, BlockPos ноги, boolean вРост) {
-        int ближе = Integer.MAX_VALUE;
-        for (BlockPos p : блоки) {
-            if (вРост && (p.getY() < ноги.getY() || p.getY() > ноги.getY() + 1)) continue;
-            ближе = Math.min(ближе, Math.max(Math.abs(p.getX() - ноги.getX()), Math.abs(p.getZ() - ноги.getZ())));
-        }
-        return ближе;
-    }
-
-    private static boolean стена(ServerWorld мир, BlockPos p) {
-        BlockState s = мир.getBlockState(p);
-        if (HomeGuess.мебель(s) || s.getBlock() instanceof DoorBlock || s.getLuminance() > 0) {
-            return false;
-        }
-        VoxelShape форма = s.getCollisionShape((BlockView)мир, p);
-        return !форма.isEmpty() && форма.getMax(Direction.Axis.Y) > 0.5;
-    }
-
-    private static List<BlockPos> блоки(ServerWorld мир, Zones.Зона з) {
-        Placed отметки = Placed.of(мир);
-        ArrayList<BlockPos> блоки = new ArrayList<BlockPos>();
-        int x0 = Integer.MAX_VALUE;
-        int x1 = Integer.MIN_VALUE;
-        int z0 = Integer.MAX_VALUE;
-        int z1 = Integer.MIN_VALUE;
-        for (int i = 0; i < з.x().length; ++i) {
-            x0 = Math.min(x0, (int)Math.floor(з.x()[i]));
-            x1 = Math.max(x1, (int)Math.ceil(з.x()[i]));
-            z0 = Math.min(z0, (int)Math.floor(з.z()[i]));
-            z1 = Math.max(z1, (int)Math.ceil(з.z()[i]));
-        }
-        for (int y = з.низ(); y < з.верх(); ++y) {
-            for (int x = x0; x < x1; ++x) {
-                for (int z = z0; z < z1; ++z) {
-                    BlockPos p;
-                    if (!HomeGuess.внутри(з, (double)x + 0.5, (double)z + 0.5) || !отметки.есть(p = new BlockPos(x, y, z))) continue;
-                    блоки.add(p);
-                    if (блоки.size() < 4096) continue;
-                    return блоки;
-                }
-            }
-        }
-        return блоки;
     }
 
     private void заходит(BoryaEntity who) {
@@ -506,11 +417,6 @@ implements Task {
     }
 
     private List<Vec3d> постройку(BoryaEntity who) {
-        World world;
-        if (this.блоки.isEmpty() && who.событияДома().зона() != null && (world = who.getWorld()) instanceof ServerWorld) {
-            ServerWorld мир = (ServerWorld)world;
-            this.блоки = Tell.блоки(мир, who.событияДома().зона());
-        }
         if (this.блоки.isEmpty()) {
             return List.of();
         }

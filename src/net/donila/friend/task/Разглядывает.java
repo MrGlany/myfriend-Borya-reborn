@@ -298,36 +298,15 @@ implements Task {
             }
             return list;
         }
-        World мир = who.getWorld();
-        Vec3d глаза = who.getEyePos();
-        BlockPos ц = BlockPos.ofFloored((Position)глаза);
-        ArrayList<BlockPos> найдено = new ArrayList<BlockPos>();
-        BlockPos.Mutable к = new BlockPos.Mutable();
-        for (int dx = -10; dx <= 10; ++dx) {
-            for (int dy = -10; dy <= 10; ++dy) {
-                for (int dz = -10; dz <= 10; ++dz) {
-                    if (dx * dx + dy * dy + dz * dz > 100) continue;
-                    к.set(ц.getX() + dx, ц.getY() + dy, ц.getZ() + dz);
-                    BlockState что = мир.getBlockState((BlockPos)к);
-                    if (!(карст ? Разглядывает.сталактит(что) : Разглядывает.цветёт(что)) || !Разглядывает.видно(мир, (Entity)who, глаза, (BlockPos)к)) continue;
-                    найдено.add(к.toImmutable());
-                }
-            }
-        }
-        найдено.sort(Comparator.comparingDouble(р -> Vec3d.ofCenter((Vec3i)р).squaredDistanceTo(глаза)));
-        ArrayList<Vec3d> точки = new ArrayList<Vec3d>();
-        for (BlockPos р2 : найдено.subList(0, Math.min(4, найдено.size()))) {
-            точки.add(Vec3d.ofCenter((Vec3i)р2).add(0.0, карст ? -0.3 : 0.0, 0.0));
-        }
-        return List.copyOf(точки);
+        return who.getWorld() instanceof ServerWorld world ? who.постройки().caveDecor(world,who,карст) : List.of();
     }
 
     public static boolean сталактит(BlockState что) {
-        return что.isOf(Blocks.POINTED_DRIPSTONE) && что.get((Property)PointedDripstoneBlock.VERTICAL_DIRECTION) == Direction.DOWN && что.get((Property)PointedDripstoneBlock.THICKNESS) == Thickness.TIP;
+        return что.isOf(Blocks.POINTED_DRIPSTONE) && что.get(PointedDripstoneBlock.VERTICAL_DIRECTION) == Direction.DOWN && что.get(PointedDripstoneBlock.THICKNESS) == Thickness.TIP;
     }
 
     public static boolean цветёт(BlockState что) {
-        return (что.isOf(Blocks.CAVE_VINES) || что.isOf(Blocks.CAVE_VINES_PLANT)) && (Boolean)что.get((Property)CaveVines.BERRIES) != false || что.isOf(Blocks.SPORE_BLOSSOM) || что.isOf(Blocks.FLOWERING_AZALEA) || что.isOf(Blocks.AZALEA);
+        return (что.isOf(Blocks.CAVE_VINES) || что.isOf(Blocks.CAVE_VINES_PLANT)) && что.get(CaveVines.BERRIES) || что.isOf(Blocks.SPORE_BLOSSOM) || что.isOf(Blocks.FLOWERING_AZALEA) || что.isOf(Blocks.AZALEA);
     }
 
     static boolean видно(World мир, Entity who, Vec3d глаза, BlockPos к) {

@@ -3,9 +3,6 @@
  */
 package net.donila.friend.home;
 
-import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
-import it.unimi.dsi.fastutil.longs.LongArrayList;
-import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -46,7 +43,6 @@ public final class HomeGuess {
     public static final double ОБЖИТО_ВЕС = 1.2;
     public static final double ОБЖИТО_ЗА = 1200.0;
     private static final int ОБЖИТО_ЗАПАС = 2;
-    private static final int МЕСТ_ДО = 16384;
     private static final int ПРЫЖОК = 3;
 
     private HomeGuess() {
@@ -214,86 +210,10 @@ public final class HomeGuess {
         return state.isIn(BlockTags.WOOL_CARPETS) || state.isIn(BlockTags.FLOWER_POTS) || state.isIn(BlockTags.BANNERS) || state.isIn(BlockTags.CANDLES) || state.isIn(BlockTags.ALL_SIGNS) || state.isOf(Blocks.BOOKSHELF) || state.isOf(Blocks.CHISELED_BOOKSHELF) || state.isOf(Blocks.DECORATED_POT) || state.isOf(Blocks.LECTERN) || state.isOf(Blocks.JUKEBOX) || state.isOf(Blocks.CAKE) || state.getBlock() instanceof AbstractSkullBlock;
     }
 
-    public static List<BlockPos> места(ServerWorld level, Zones.Зона зона, double рост) {
-        int x0 = (int)Math.floor(HomeGuess.мин(зона.x()));
-        int x1 = (int)Math.ceil(HomeGuess.макс(зона.x())) - 1;
-        int z0 = (int)Math.floor(HomeGuess.мин(зона.z()));
-        int z1 = (int)Math.ceil(HomeGuess.макс(зона.z())) - 1;
-        int верхНог = Math.max(зона.верх() - 2, зона.низ());
-        double середX = 0.0;
-        double середZ = 0.0;
-        for (int i = 0; i < зона.x().length; ++i) {
-            середX += зона.x()[i] / (double)зона.x().length;
-            середZ += зона.z()[i] / (double)зона.z().length;
-        }
-        boolean дырявая = Structures.естьЧасть(level, BlockPos.ofFloored((double)середX, (double)зона.низ(), (double)середZ));
-        LongOpenHashSet ничьи = new LongOpenHashSet();
-        LongOpenHashSet смотрели = new LongOpenHashSet();
-        LongArrayFIFOQueue очередь = new LongArrayFIFOQueue();
-        ArrayList<BlockPos> места = new ArrayList<BlockPos>();
-        ArrayList<BlockPos> проходы = new ArrayList<BlockPos>();
-        BlockPos.Mutable голова = new BlockPos.Mutable();
-        int seeded = 0;
-        seed: for (int y = зона.низ(); y <= верхНог; ++y) {
-            for (int x = x0; x <= x1; ++x) {
-                for (int z = z0; z <= z1; ++z) {
-                    if (++seeded > МЕСТ_ДО) break seed;
-                    if (!HomeGuess.внутри(зона, (double)x + 0.5, (double)z + 0.5)) continue;
-                    long к = BlockPos.asLong((int)x, (int)y, (int)z);
-                    смотрели.add(к);
-                    очередь.enqueue(к);
-                }
-            }
-        }
-        int processed = 0;
-        while (!очередь.isEmpty() && processed++ < МЕСТ_ДО) {
-            long к = очередь.dequeueLong();
-            int x = BlockPos.unpackLongX((long)к);
-            int y = BlockPos.unpackLongY((long)к);
-            int z = BlockPos.unpackLongZ((long)к);
-            if (level.getChunkManager().getWorldChunk(x >> 4, z >> 4) == null) continue;
-            голова.set(x, y + 1, z);
-            if (!HomeGuess.форма(level, (BlockPos)голова).isEmpty()) continue;
-            boolean подСводом = HomeGuess.свод(level, (BlockPos)голова);
-            int удары = HomeGuess.окружена(level, зона, (BlockPos)голова, ничьи, дырявая && подСводом ? 1 : 0);
-            if (удары < 0 && !подСводом) continue;
-            for (Direction вбок : Direction.Type.HORIZONTAL) {
-                int nz;
-                int nx = x + вбок.getOffsetX();
-                if (!HomeGuess.рядом(зона, (double)nx + 0.5, (double)(nz = z + вбок.getOffsetZ()) + 0.5, 5)) continue;
-                for (int ny = Math.max(зона.низ(), y - 1); ny <= Math.min(верхНог, y + 1); ++ny) {
-                    long сосед = BlockPos.asLong((int)nx, (int)ny, (int)nz);
-                    if (смотрели.size() >= МЕСТ_ДО || !смотрели.add(сосед)) continue;
-                    очередь.enqueue(сосед);
-                }
-            }
-            BlockPos ноги = new BlockPos(x, y, z);
-            BlockState state = HomeGuess.блок(level, ноги);
-            if (!HomeGuess.встать(level, ноги) || Terrain.wet(state) || !Terrain.standable((BlockView)level, ноги, рост, state)) continue;
-            (удары < 0 ? проходы : места).add(ноги);
-        }
-        if (места.isEmpty() || проходы.isEmpty()) {
-            return места;
-        }
-        int мx0 = Integer.MAX_VALUE;
-        int мx1 = Integer.MIN_VALUE;
-        int мy0 = Integer.MAX_VALUE;
-        int мy1 = Integer.MIN_VALUE;
-        int мz0 = Integer.MAX_VALUE;
-        int мz1 = Integer.MIN_VALUE;
-        for (BlockPos p : места) {
-            мx0 = Math.min(мx0, p.getX());
-            мx1 = Math.max(мx1, p.getX());
-            мy0 = Math.min(мy0, p.getY());
-            мy1 = Math.max(мy1, p.getY());
-            мz0 = Math.min(мz0, p.getZ());
-            мz1 = Math.max(мz1, p.getZ());
-        }
-        for (BlockPos p : проходы) {
-            if (p.getX() < мx0 || p.getX() > мx1 || p.getY() < мy0 || p.getY() > мy1 || p.getZ() < мz0 || p.getZ() > мz1) continue;
-            места.add(p);
-        }
-        return места;
+    public static List<BlockPos> места(ServerWorld level, Zones.Зона zone, double height) {
+        HomePlacesScan scan = new HomePlacesScan(zone,height);
+        while(!scan.advance(level)) { /* explicit synchronous API */ }
+        return scan.result();
     }
 
     static boolean пройти(ServerWorld level, BlockPos ноги, BlockPos голова) {

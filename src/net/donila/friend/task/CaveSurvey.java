@@ -23,6 +23,7 @@ final class CaveSurvey {
     private final BlockPos center;
     private final EnumMap<Kind, List<BlockPos>> found = new EnumMap<>(Kind.class);
     private int cursor;
+    private final List<BlockPos> dripstone=new ArrayList<>(), lush=new ArrayList<>();
 
     CaveSurvey(ServerWorld world, BlockPos center) {
         this.dimension = world.getRegistryKey();
@@ -51,10 +52,18 @@ final class CaveSurvey {
             if (at.getY() < world.getBottomY() || at.getY() >= world.getTopY()) continue;
             WorldChunk chunk = world.getChunkManager().getWorldChunk(at.getX() >> 4, at.getZ() >> 4);
             if (chunk == null) continue;
-            Kind kind = classify(chunk.getBlockState(at));
+            BlockState state=chunk.getBlockState(at);
+            if(Разглядывает.сталактит(state))dripstone.add(at.toImmutable());
+            if(Разглядывает.цветёт(state))lush.add(at.toImmutable());
+            Kind kind = classify(state);
             if (kind != null) found.get(kind).add(at.toImmutable());
         }
         return cursor == OFFSETS.size();
+    }
+
+    List<BlockPos> caveDecor(boolean drip) {
+        if(cursor!=OFFSETS.size())throw new IllegalStateException("Cave survey incomplete");
+        return List.copyOf(drip?dripstone:lush);
     }
 
     int visited() { return cursor; }

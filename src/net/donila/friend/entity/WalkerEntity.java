@@ -14,7 +14,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executor;
 import java.util.function.Predicate;
 import net.donila.friend.McFriend;
 import net.donila.friend.debug.RouteReport;
@@ -136,22 +135,13 @@ extends PathAwareEntity {
     private static final int MAX_FRUITLESS_AIMED = 12;
     private BlockPos goal;
     private BlockPos выходНаверх;
-    private boolean выходИщу;
-    private long navigationRevision;
-    private java.util.concurrent.CompletableFuture<Surface.Exit> surfaceSearch;
-    private int surfaceRetryAt = -1;
+    private final WalkerSurfaceRequest surfaceRequest = new WalkerSurfaceRequest();
 
-    public final long navigationRevision() { return navigationRevision; }
+    public final long navigationRevision() { return surfaceRequest.revision(); }
     protected final boolean exactNavigationRequest() { return this.точно; }
 
     private void invalidateSurfaceSearch() {
-        navigationRevision++;
-        if (surfaceSearch != null) {
-            surfaceSearch.cancel(false);
-            surfaceSearch = null;
-        }
-        surfaceRetryAt = -1;
-        this.выходИщу = false;
+        surfaceRequest.invalidate();
         this.наверхПотом = false;
     }
     private boolean наверхПоход;
@@ -635,7 +625,7 @@ extends PathAwareEntity {
         куда = this.cooler(куда);
         if (!validDestination(куда)) return false;
         this.заказЦель = destination.toImmutable();
-        boolean pendingExit = this.выходИщу || surfaceRetryAt >= 0;
+        boolean pendingExit = surfaceRequest.busy();
         invalidateSurfaceSearch();
         if (pendingExit) {
             this.goal = куда;
@@ -730,6 +720,7 @@ extends PathAwareEntity {
     @Override
     public void remove(Entity.RemovalReason reason) {
         invalidateSurfaceSearch();
+        this.stopDigging();
         if (this.thinking != null) { this.thinking.drop(); this.thinking = null; }
         retrySearchAt = -1;
         super.remove(reason);
@@ -740,7 +731,7 @@ extends PathAwareEntity {
     }
 
     public boolean ищетДорогу() {
-        return this.thinking != null || this.retrySearchAt >= 0 || this.выходИщу || this.наверхПотом || surfaceRetryAt >= 0;
+        return this.thinking != null || this.retrySearchAt >= 0 || surfaceRequest.busy() || this.наверхПотом;
     }
 
     public BlockPos цельХода() {
@@ -1143,7 +1134,7 @@ extends PathAwareEntity {
             this.наверхПотом = true;
             return false;
         }
-        if (this.выходИщу || surfaceRetryAt >= 0) {
+        if (surfaceRequest.busy()) {
             return false;
         }
         Surface.Exit близкий = Surface.near(server, from);
@@ -1151,30 +1142,18 @@ extends PathAwareEntity {
             this.наВыход(близкий, from);
             return true;
         }
-        this.выходИщу = true;
-        BlockPos цель = this.goal;
-        long revision = navigationRevision;
+        BlockPos target=this.goal;
         McFriend.LOGGER.info(this.ярлык() + "Ходок: под землёй, цель далеко — ищу выход наверх по карте мира");
-        surfaceSearch = Surface.farLater(server, from);
-        surfaceSearch.whenCompleteAsync((дальний, failure) -> {
-            if (!net.donila.friend.move.MovementOwnership.sameRevision(revision, navigationRevision)
-                    || this.isRemoved() || !this.isAlive() || this.getWorld() != server
-                    || this.goal == null || !this.goal.equals(цель)) return;
-            this.выходИщу = false;
-            surfaceSearch = null;
-            if (failure instanceof java.util.concurrent.RejectedExecutionException) {
-                surfaceRetryAt = this.age + 20 + Math.floorMod(this.getId(), 11);
-                return;
-            }
-            if (failure != null) McFriend.LOGGER.warn("Surface search failed", failure);
-            if (failure != null || дальний == null) {
-                McFriend.LOGGER.info(this.ярлык() + "Ходок: выхода наверх нет и по карте — иду к цели как есть");
-                this.выходаНет = true;
-            } else {
-                this.наВыход((Surface.Exit)дальний, this.getBlockPos());
-            }
-            this.replan();
-        }, (Executor)server.getServer());
+        surfaceRequest.start(Surface.farLater(server,from),server.getServer(),
+                ()->!this.isRemoved()&&this.isAlive()&&this.getWorld()==server&&target.equals(this.goal),
+                ()->this.age+20+Math.floorMod(this.getId(),11),(exit,failure)->{
+                    if(failure!=null)McFriend.LOGGER.warn("Surface search failed",failure);
+                    if(failure!=null||exit==null){
+                        McFriend.LOGGER.info(this.ярлык()+"Ходок: выхода наверх нет и по карте — иду к цели как есть");
+                        this.выходаНет=true;
+                    }else this.наВыход(exit,this.getBlockPos());
+                    this.replan();
+                });
         return false;
     }
 
@@ -1320,8 +1299,8 @@ extends PathAwareEntity {
     }
 
     private void ponder() {
-        if (surfaceRetryAt >= 0 && this.age >= surfaceRetryAt && !this.fleeing && !this.выбирается()) {
-            surfaceRetryAt = -1;
+        if (surfaceRequest.retryDue(this.age) && !this.fleeing && !this.выбирается()) {
+            surfaceRequest.consumeRetry();
             if (this.goal != null) this.replan();
         }
         if (retrySearchAt >= 0 && this.age >= retrySearchAt && !this.fleeing && !this.выбирается()) {
@@ -2200,7 +2179,7 @@ extends PathAwareEntity {
         for (BlockPos клетка : ломать) {
             BlockState state = this.getWorld().getBlockState(клетка);
             double ticks = Breaking.ticks((BlockView)this.getWorld(), клетка, state, (LivingEntity)this);
-            if (!WalkerDigging.possible(ticks)) continue;
+            if (!WalkerDigging.possible(ticks) || !WalkerDigging.canAttempt(this,клетка,state)) continue;
             this.выкапывать(клетка, state);
             return true;
         }
@@ -2508,6 +2487,9 @@ extends PathAwareEntity {
             return false;
         }
         BlockState state = this.getWorld().getBlockState(cell);
+        if (!WalkerDigging.canAttempt(this,cell,state)) {
+            this.stopDigging();this.carryOn("блок защищён или изменился");return true;
+        }
         if (diggingWork.select(this, cell, state)) {
             if (move.to().equals(move.from().down())) {
                 McFriend.LOGGER.debug(this.ярлык() + "Ходок: копаю под себя — {} в {}", state.getBlock().getName().getString(), cell.toShortString());

@@ -47,6 +47,12 @@ final class WalkerDigging {
         return true;
     }
 
+    static boolean canAttempt(WalkerEntity who, BlockPos pos, BlockState state) {
+        return who.getWorld() instanceof ServerWorld world && WorldAccess.ordinaryBlock(state) && !state.isAir()
+                && !Placed.of(world).есть(pos) && WorldAccess.available(world,pos)
+                && state.equals(world.getBlockState(pos)) && WorldAccess.autonomous(who,world,pos,WorldAccess.Action.BREAK);
+    }
+
     static boolean possible(double ticks) { return Double.isFinite(ticks) && ticks < IMPOSSIBLE; }
 
     Step advance(WalkerEntity who) {

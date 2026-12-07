@@ -99,6 +99,8 @@ public final class Постройки {
     private boolean присев;
     private Обзор обзор = Обзор.ПУСТО;
     private CaveSurvey survey;
+    private List<BlockPos> dripstone=List.of(),lush=List.of();
+    private BlockPos surveyCenter;
     private RegistryKey<World> surveyDimension;
     private boolean естьВстреча;
     private Vec3d тыБыл;
@@ -205,6 +207,7 @@ public final class Постройки {
             return;
         }
         this.обзор = survey.result(who.getEyePos());
+        dripstone=survey.caveDecor(true);lush=survey.caveDecor(false);surveyCenter=center.toImmutable();
         survey = null;
         this.забытьДальнее(who);
         boolean bl = this.естьВстреча = this.встреча(мир, who) != null;
@@ -254,6 +257,7 @@ public final class Постройки {
     private void resetSurvey() {
         survey = null;
         обзор = Обзор.ПУСТО;
+        dripstone=List.of();lush=List.of();surveyCenter=null;
         естьВстреча = false;
     }
 
@@ -355,6 +359,25 @@ public final class Постройки {
             who.met().встретил(Lines.ШАХТА_ТЬМА);
         }
         return false;
+    }
+
+    List<Vec3d> caveDecor(ServerWorld world,BoryaEntity who,boolean drip) {
+        if(surveyCenter==null || !world.getRegistryKey().equals(surveyDimension)
+                || surveyCenter.getSquaredDistance(who.getBlockPos())>64)return List.of();
+        Vec3d eyes=who.getEyePos();
+        var candidates=new ArrayList<>(drip?dripstone:lush);
+        candidates.sort(Comparator.comparingDouble(p->Vec3d.ofCenter(p).squaredDistanceTo(eyes)));
+        var result=new ArrayList<Vec3d>();
+        for(BlockPos p:candidates) {
+            if(p.getSquaredDistance(who.getBlockPos())>121)continue;
+            var chunk=world.getChunkManager().getWorldChunk(p.getX()>>4,p.getZ()>>4);
+            if(chunk==null)continue;
+            var state=chunk.getBlockState(p);
+            if(!(drip?Разглядывает.сталактит(state):Разглядывает.цветёт(state)) || !Разглядывает.видно(world,who,eyes,p))continue;
+            result.add(Vec3d.ofCenter(p).add(0,drip?-0.3:0,0));
+            if(result.size()>=4)break;
+        }
+        return List.copyOf(result);
     }
 
     List<Vec3d> цели(ServerWorld мир, BoryaEntity who, Identifier вид) {

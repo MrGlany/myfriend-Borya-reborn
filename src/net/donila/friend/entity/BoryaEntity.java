@@ -404,10 +404,7 @@ Speaks {
     public TeleportMemory teleportMemory() {
         return teleportMemory;
     }
-    private boolean ordered;
-    private int trip;
-    private Task movementTask;
-    private boolean movementExact;
+    private final CompanionRouteOwnership routeOwnership = new CompanionRouteOwnership();
     private boolean hurry;
     private boolean догоняет;
     private boolean удирает;
@@ -2564,7 +2561,7 @@ Speaks {
             this.diary.drop(forget.entry());
         }
         behaviorTicks.run(Stage.TIREDNESS, () -> this.усталость.tick(this));
-        if (this.ordered && Tiredness.безСил(this)) {
+        if (routeOwnership.ordered() && Tiredness.безСил(this)) {
             McFriend.LOGGER.info("Боря: сил нет — приказ бросаю");
             this.stop();
             Remark.сказать(this, Lines.БЕЗ_СИЛ, null);
@@ -2668,7 +2665,7 @@ Speaks {
 
     private String snapshot() {
         StringBuilder json = new StringBuilder();
-        json.append("{\"кто\":").append(this.getId()).append(",\"имя\":").append(Panel.quote(this.getName().getString())).append(",\"где\":").append(Panel.quote(String.format("%d, %d, %d", this.getBlockPos().getX(), this.getBlockPos().getY(), this.getBlockPos().getZ()))).append(",\"дело\":").append(Panel.quote(this.ordered ? "приказ человека" : this.tasks.now())).append(",\"здоровье\":").append(Panel.quote(String.format(Locale.ROOT, "%.1f из %.0f", Float.valueOf(this.getHealth()), Float.valueOf(this.getMaxHealth())))).append(",\"погода\":").append(Panel.quote(this.погода.сейчас().словами())).append(",\"мокрый\":").append(this.вода.мокрый() ? this.вода.уровень() : 0).append(",\"вВоде\":").append(this.вода.вВоде()).append(",\"укрытие\":").append(Panel.quote(this.укрытие.словами())).append(",\"показатели\":[");
+        json.append("{\"кто\":").append(this.getId()).append(",\"имя\":").append(Panel.quote(this.getName().getString())).append(",\"где\":").append(Panel.quote(String.format("%d, %d, %d", this.getBlockPos().getX(), this.getBlockPos().getY(), this.getBlockPos().getZ()))).append(",\"дело\":").append(Panel.quote(routeOwnership.ordered() ? "приказ человека" : this.tasks.now())).append(",\"здоровье\":").append(Panel.quote(String.format(Locale.ROOT, "%.1f из %.0f", Float.valueOf(this.getHealth()), Float.valueOf(this.getMaxHealth())))).append(",\"погода\":").append(Panel.quote(this.погода.сейчас().словами())).append(",\"мокрый\":").append(this.вода.мокрый() ? this.вода.уровень() : 0).append(",\"вВоде\":").append(this.вода.вВоде()).append(",\"укрытие\":").append(Panel.quote(this.укрытие.словами())).append(",\"показатели\":[");
         boolean first = true;
         for (Meter meter : this.meters.all()) {
             if (!first) {
@@ -2738,11 +2735,11 @@ Speaks {
     }
 
     public boolean ordered() {
-        return this.ordered;
+        return routeOwnership.ordered();
     }
 
     public int trip() {
-        return this.trip;
+        return routeOwnership.trip();
     }
 
     public Tasks tasks() {
@@ -2762,7 +2759,7 @@ Speaks {
         if (Tiredness.шагом(this) && !this.удирает) {
             return false;
         }
-        if (this.ordered) {
+        if (routeOwnership.ordered()) {
             return super.runsNow();
         }
         if (this.удирает || this.догоняет) {
@@ -2799,7 +2796,7 @@ Speaks {
         if (Tiredness.шагом(this) && !this.удирает) {
             return false;
         }
-        return this.ordered || this.hurry;
+        return routeOwnership.ordered() || this.hurry;
     }
 
     @Override
@@ -2807,12 +2804,11 @@ Speaks {
         if (!validDestination(destination) || this.fleeing() || this.выбирается() || !this.mayChangeEndingRoute()) return false;
         if (owner != null && (owner.getWorld() != this.getWorld() || !owner.isAlive() || owner.isSpectator())) return false;
         Task requester = owner == null && tasks != null ? tasks.movementRequester() : null;
-        if (!net.donila.friend.move.MovementOwnership.mayRequest(requester, movementTask,
-                tasks == null ? null : tasks.current(), owner != null, this.ordered, this.цельХода() != null)) return false;
+        if (!routeOwnership.mayRequest(requester,tasks==null?null:tasks.current(),owner!=null,this.цельХода()!=null))return false;
         // Задачи зовут WalkTo чуть ли не каждый тик. Если цель та же и дорога
         // уже считается (или есть), новый поиск начинать нельзя: он сбрасывает
         // предыдущий до ответа, и Боря «вечно строит маршрут», стоя на месте.
-        if (owner == null && movementTask == requester && movementExact == exactNavigationRequest() && !this.ordered && this.цельХода() != null && destination.equals(this.заказЦель)
+        if (owner == null && routeOwnership.same(requester,exactNavigationRequest()) && this.цельХода() != null && destination.equals(this.заказЦель)
                 && (this.ищетДорогу() || this.planStep() < this.plan().size())) {
             return true;
         }
@@ -2825,14 +2821,11 @@ Speaks {
             return false;
         }
         this.заказЦель = destination.toImmutable();
-        this.ordered = owner != null;
-        this.movementTask = requester;
-        this.movementExact = exactNavigationRequest();
+        routeOwnership.accept(requester,owner!=null,exactNavigationRequest());
         this.digging = false;
         this.подСебя = false;
         this.подЗемлёйКопает = false;
         this.наверхЖдуС = -1L;
-        ++this.trip;
         this.присел = false;
         boolean accepted = super.sendTo(destination, owner);
         if (!accepted) this.stop();
@@ -2842,42 +2835,35 @@ Speaks {
     @Override
     public boolean перецелиться(BlockPos destination, boolean exact) {
         Task requester = tasks == null ? null : tasks.movementRequester();
-        if (!mayChangeEndingRoute() || !net.donila.friend.move.MovementOwnership.mayRetarget(
-                requester, movementTask, this.ordered || this.fleeing() || this.выбирается())) return false;
+        if(!mayChangeEndingRoute()||!routeOwnership.mayRetarget(requester,this.fleeing()||this.выбирается()))return false;
         boolean accepted = super.перецелиться(destination, exact);
-        if (accepted) movementExact = exact;
+        if (accepted) routeOwnership.exact(exact);
         return accepted;
     }
 
     /** Stop only the route still owned by the task whose cleanup just finished. */
     public void finishMovement(Task task) {
-        if (task != null && movementTask == task
-                && !ordered && !fleeing() && !выбирается()) stop();
+        if(routeOwnership.ownedBy(task)&&!fleeing()&&!выбирается())stop();
     }
 
     private boolean mayChangeEndingRoute() {
-        return net.donila.friend.move.MovementOwnership.mayChange(tasks == null ? null : tasks.ending(),
-                movementTask, this.ordered || this.fleeing() || this.выбирается(), this.цельХода() != null);
+        return routeOwnership.mayChange(tasks==null?null:tasks.ending(),this.fleeing()||this.выбирается(),this.цельХода()!=null);
     }
 
     @Override
     public void stop() {
         if (!mayChangeEndingRoute()) return;
         super.stop();
-        this.movementTask = null;
-        this.movementExact = false;
-        this.ordered = false;
+        routeOwnership.stop();
         this.digging = false;
         this.подСебя = false;
         this.подЗемлёйКопает = false;
         this.наверхЖдуС = -1L;
-        ++this.trip;
     }
 
     @Override
     protected void fled() {
-        this.movementTask = null;
-        ++this.trip;
+        routeOwnership.fled();
         this.присел = false;
     }
 
@@ -2973,14 +2959,14 @@ Speaks {
         if (this.howMany(Items.OAK_DOOR) > 0 && this.howMany(Items.DIRT) > 0) body = body.digging(body.digging().withShaft());
         if (this.подСебя) {
             Moves.Digging копать2;
-            Moves.Digging digging = копать2 = this.ordered ? body.digging() : body.digging().only(Moves.Only.NATURE).own(this.постройка.блоки());
-            if (this.копатьЗаБлоками && !this.ordered) {
+            Moves.Digging digging = копать2 = routeOwnership.ordered() ? body.digging() : body.digging().only(Moves.Only.NATURE).own(this.постройка.блоки());
+            if (this.копатьЗаБлоками && !routeOwnership.ordered()) {
                 копать2 = копать2.чужое(this.твоёРядом());
             }
             Moves.Body последняя = body.digging(копать2.lastResort()).laying(Moves.Laying.NO);
-            return this.ordered || this.вплавь || this.плывуПоневоле() ? последняя : последняя.afraidOfWater();
+            return routeOwnership.ordered() || this.вплавь || this.плывуПоневоле() ? последняя : последняя.afraidOfWater();
         }
-        if (this.ordered) {
+        if (routeOwnership.ordered()) {
             return body;
         }
         Moves.Laying стелет = this.строить || this.подЗемлёйКопает ? body.laying().cautious() : Moves.Laying.NO;
@@ -3030,22 +3016,22 @@ Speaks {
 
     @Override
     protected boolean стелитьВообще() {
-        return !this.ordered || super.стелитьВообще();
+        return !routeOwnership.ordered() || super.стелитьВообще();
     }
 
     @Override
     protected boolean кирпич(ItemStack stack) {
-        return super.кирпич(stack) && (this.ordered || stack.isOf(Items.COBBLESTONE) || stack.isOf(Items.DIRT));
+        return super.кирпич(stack) && (routeOwnership.ordered() || stack.isOf(Items.COBBLESTONE) || stack.isOf(Items.DIRT));
     }
 
     @Override
     protected int кирпичей(ItemStack found) {
-        return this.ordered ? super.кирпичей(found) : this.howMany(Items.COBBLESTONE) + this.howMany(Items.DIRT);
+        return routeOwnership.ordered() ? super.кирпичей(found) : this.howMany(Items.COBBLESTONE) + this.howMany(Items.DIRT);
     }
 
     @Override
     protected void положил(BlockPos cell) {
-        if (!this.ordered && this.getWorld() instanceof ServerWorld world) {
+        if (!routeOwnership.ordered() && this.getWorld() instanceof ServerWorld world) {
             this.постройка.положил(world, cell);
         }
     }
@@ -3227,7 +3213,7 @@ Speaks {
         if (this.безЛопаты || this.подСебя) {
             return false;
         }
-        if (this.ordered || this.digging) {
+        if (routeOwnership.ordered() || this.digging) {
             this.подСебя = true;
             McFriend.LOGGER.info("Боря: {} — последняя попытка: копать под себя, без стройки", why);
             return true;
