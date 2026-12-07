@@ -13,6 +13,7 @@ import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.FluidBlock;
 import net.minecraft.nbt.NbtCompound;
@@ -57,6 +58,16 @@ extends PersistentState {
         if (stack.isEmpty()) SCOPES.remove();
     }
 
+    /** Scoped placement attribution, including nested calls and exceptional exits. */
+    public static <T> T duringPlacement(ServerWorld world, UUID actor, Supplier<T> action) {
+        ставитНачал(world, actor);
+        try {
+            return action.get();
+        } finally {
+            ставитКончил();
+        }
+    }
+
     public static void сброс() { SCOPES.remove(); }
 
     public static Placed of(ServerWorld level) {
@@ -70,7 +81,7 @@ extends PersistentState {
         Placed отметки = Placed.of(level);
         PlacementScope scope = SCOPES.get().peek();
         отметки.recentActors.remove(pos.asLong());
-        if (scope != null && (scope.world() == null || scope.world() == level)
+        if (scope != null && (scope.world() == null || scope.world() == level && scope.player() != null)
                 && !стало.isAir() && !(стало.getBlock() instanceof FluidBlock)) {
             отметки.отметить(pos);
             отметки.запомнить(pos, level.getTime());

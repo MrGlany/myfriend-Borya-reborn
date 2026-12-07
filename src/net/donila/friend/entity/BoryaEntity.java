@@ -3664,6 +3664,7 @@ Speaks {
         this.tasks.find(net.donila.friend.task.Замурован.class).loadDeparture(nbt);
         this.запасБлоков.прочитать(nbt);
         this.стройки.load(nbt);
+        this.стройки.bindDimension(this.getWorld().getRegistryKey().getValue().toString());
         this.заказДобычи.load(nbt);
         this.запасДерева.прочитать(nbt, this.getWorld().getTime());
         this.запасЖелеза.прочитать(nbt);

@@ -1122,4 +1122,79 @@ public final class BehaviorGameTests implements FabricGameTest {
         }
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPlacementScope")
+    public void nestedPlacementScopeRestoredAfterException(TestContext context) {
+        var world = context.getWorld();
+        var outer = UUID.randomUUID();
+        var inner = UUID.randomUUID();
+        var at = context.getAbsolutePos(new BlockPos(1, 1, 1));
+        var marks = net.donila.friend.home.Placed.of(world);
+        long now = world.getTime();
+        net.donila.friend.home.Placed.duringPlacement(world, outer, () -> {
+            try {
+                net.donila.friend.home.Placed.duringPlacement(world, inner, () -> {
+                    net.donila.friend.home.Placed.сменился(world, at, Blocks.AIR.getDefaultState(), Blocks.STONE.getDefaultState());
+                    throw new IllegalStateException("test");
+                });
+            } catch (IllegalStateException expected) {
+                context.assertTrue("test".equals(expected.getMessage()), "unexpected failure");
+            }
+            context.assertTrue(inner.equals(marks.placedBy(at, now, now)), "inner actor lost");
+            net.donila.friend.home.Placed.duringPlacement(world, null, () -> {
+                net.donila.friend.home.Placed.сменился(world, at.east(), Blocks.AIR.getDefaultState(), Blocks.STONE.getDefaultState());
+                return null;
+            });
+            context.assertTrue(marks.placedBy(at.east(), now, now) == null, "anonymous placement inherited player");
+            net.donila.friend.home.Placed.сменился(world, at.south(), Blocks.AIR.getDefaultState(), Blocks.STONE.getDefaultState());
+            return null;
+        });
+        context.assertTrue(outer.equals(marks.placedBy(at.south(), now, now)), "outer actor not restored");
+        net.donila.friend.home.Placed.сменился(world, at.west(), Blocks.AIR.getDefaultState(), Blocks.STONE.getDefaultState());
+        context.assertTrue(marks.placedBy(at.west(), now, now) == null, "scope leaked after return");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBuildState")
+    public void projectDimensionAndMalformedNbt(TestContext context) {
+        var kind = net.donila.friend.build.Чертёж.Вид.ДОМ;
+        var at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        String dimension = context.getWorld().getRegistryKey().getValue().toString();
+        var project = new net.donila.friend.build.Проект(kind, at, null, UUID.randomUUID(), dimension);
+        var nbt = project.writeNbt();
+        nbt.putInt("шаг", -15);
+        var loaded = net.donila.friend.build.Проект.readNbt(nbt);
+        context.assertTrue(loaded != null && loaded.шаг() == 0 && loaded.inDimension(dimension), "project state corrupted");
+        loaded.bindDimension("minecraft:the_nether");
+        context.assertTrue(loaded.inDimension(dimension), "saved project changed dimension");
+        nbt.remove("dimension");
+        var legacy = net.donila.friend.build.Проект.readNbt(nbt);
+        legacy.bindDimension(dimension);
+        context.assertTrue(legacy.inDimension(dimension), "legacy dimension not bound");
+        nbt.remove("x");
+        context.assertTrue(net.donila.friend.build.Проект.readNbt(nbt) == null, "missing coordinate defaulted to origin");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBuildMaterial")
+    public void placementOnlyChargesForConfirmedBlock(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var element = new net.donila.friend.build.Чертёж.Элемент(0, 0, 0, Blocks.OAK_PLANKS.getDefaultState(), Items.OAK_PLANKS);
+        var bag = new net.minecraft.inventory.SimpleInventory(3);
+        bag.setStack(0, new ItemStack(Items.OAK_PLANKS, 2));
+        world.setBlockState(at, Blocks.BEDROCK.getDefaultState());
+        context.assertFalse(Строит.placeElement(world, at, element, bag), "protected obstacle overwritten");
+        context.assertTrue(bag.getStack(0).getCount() == 2, "rejected block spent materials");
+        world.setBlockState(at, Blocks.AIR.getDefaultState());
+        context.assertTrue(Строит.placeElement(world, at, element, bag), "valid placement rejected");
+        context.assertTrue(bag.getStack(0).getCount() == 1 && world.getBlockState(at).isOf(Blocks.OAK_PLANKS), "confirmed placement not charged");
+        context.assertTrue(Строит.placeElement(world, at, element, bag) && bag.getStack(0).getCount() == 1, "existing matching block charged again");
+        var water = new net.donila.friend.build.Чертёж.Элемент(0, 0, 0, Blocks.WATER.getDefaultState(), Items.WATER_BUCKET);
+        bag.setStack(1, new ItemStack(Items.WATER_BUCKET));
+        world.setBlockState(at.east(), Blocks.AIR.getDefaultState());
+        context.assertTrue(Строит.placeElement(world, at.east(), water, bag) && bag.getStack(1).isOf(Items.BUCKET), "empty bucket lost");
+        context.complete();
+    }
 }

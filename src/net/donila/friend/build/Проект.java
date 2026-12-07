@@ -2,6 +2,8 @@ package net.donila.friend.build;
 
 import java.util.UUID;
 import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 
 /** Один заказ на постройку: что, где, откуда брать ресурсы и на каком шаге. */
@@ -10,6 +12,7 @@ public final class Проект {
     private final BlockPos место;
     private final BlockPos сундук;
     private final UUID хозяин;
+    private String dimension;
     private int шаг;
     private boolean готов;
 
@@ -18,6 +21,20 @@ public final class Проект {
         this.место = место.toImmutable();
         this.сундук = сундук == null ? null : сундук.toImmutable();
         this.хозяин = хозяин;
+    }
+
+    public Проект(Чертёж.Вид вид, BlockPos место, BlockPos сундук, UUID хозяин, String dimension) {
+        this(вид, место, сундук, хозяин);
+        this.dimension = dimension;
+    }
+
+    /** Legacy orders bind once to the dimension of their loaded companion. */
+    public void bindDimension(String current) {
+        if (dimension == null) dimension = current;
+    }
+
+    public boolean inDimension(String current) {
+        return dimension != null && dimension.equals(current);
     }
 
     public Чертёж.Вид вид() {
@@ -41,7 +58,7 @@ public final class Проект {
     }
 
     public void шаг(int n) {
-        this.шаг = n;
+        this.шаг = Math.max(0, n);
     }
 
     public boolean готов() {
@@ -66,6 +83,7 @@ public final class Проект {
         if (this.хозяин != null) {
             nbt.putString("хозяин", this.хозяин.toString());
         }
+        if (dimension != null) nbt.putString("dimension", dimension);
         nbt.putInt("шаг", this.шаг);
         nbt.putBoolean("готов", this.готов);
         return nbt;
@@ -79,8 +97,10 @@ public final class Проект {
         catch (RuntimeException fault) {
             return null;
         }
+        if (!coordinates(nbt, "x", "y", "z")) return null;
         BlockPos место = new BlockPos(nbt.getInt("x"), nbt.getInt("y"), nbt.getInt("z"));
-        BlockPos сундук = nbt.contains("sx") ? new BlockPos(nbt.getInt("sx"), nbt.getInt("sy"), nbt.getInt("sz")) : null;
+        BlockPos сундук = coordinates(nbt, "sx", "sy", "sz")
+                ? new BlockPos(nbt.getInt("sx"), nbt.getInt("sy"), nbt.getInt("sz")) : null;
         UUID хозяин = null;
         if (nbt.contains("хозяин")) {
             try {
@@ -90,9 +110,21 @@ public final class Проект {
                 хозяин = null;
             }
         }
-        Проект проект = new Проект(вид, место, сундук, хозяин);
-        проект.шаг(nbt.getInt("шаг"));
+        if (хозяин == null) return null;
+        String dimension = null;
+        if (nbt.contains("dimension")) {
+            if (!nbt.contains("dimension", NbtElement.STRING_TYPE)
+                    || Identifier.tryParse(nbt.getString("dimension")) == null) return null;
+            dimension = nbt.getString("dimension");
+        }
+        Проект проект = new Проект(вид, место, сундук, хозяин, dimension);
+        проект.шаг(Math.min(nbt.getInt("шаг"), Чертёж.of(вид).элементы().size()));
         проект.готов(nbt.getBoolean("готов"));
         return проект;
+    }
+
+    private static boolean coordinates(NbtCompound nbt, String x, String y, String z) {
+        return nbt.contains(x, NbtElement.INT_TYPE) && nbt.contains(y, NbtElement.INT_TYPE)
+                && nbt.contains(z, NbtElement.INT_TYPE);
     }
 }

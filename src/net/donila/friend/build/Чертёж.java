@@ -58,8 +58,9 @@ public final class Чертёж {
         this.вид = вид;
         this.элементы = List.copyOf(элементы);
         Map<Item, Integer> сбор = new LinkedHashMap<Item, Integer>();
+        java.util.Set<BlockPos> counted = new java.util.HashSet<>();
         for (Элемент э : элементы) {
-            if (э.ресурс() != null) {
+            if (э.ресурс() != null && counted.add(э.смещение())) {
                 сбор.merge(э.ресурс(), Integer.valueOf(1), Integer::sum);
             }
         }
@@ -167,8 +168,8 @@ public final class Чертёж {
             Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.LOWER), Items.OAK_DOOR);
         Чертёж.добавить(list, 0, 2, -2,
             Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.HALF, DoubleBlockHalf.UPPER), null);
-        Чертёж.добавить(list, -1, 3, 1, Blocks.TORCH.getDefaultState(), Items.TORCH);
-        Чертёж.добавить(list, 1, 3, 1, Blocks.TORCH.getDefaultState(), Items.TORCH);
+        Чертёж.добавить(list, -1, 3, 1, Blocks.WALL_TORCH.getDefaultState().with(net.minecraft.block.WallTorchBlock.FACING, net.minecraft.util.math.Direction.NORTH), Items.TORCH);
+        Чертёж.добавить(list, 1, 3, 1, Blocks.WALL_TORCH.getDefaultState().with(net.minecraft.block.WallTorchBlock.FACING, net.minecraft.util.math.Direction.NORTH), Items.TORCH);
         // Крыша — последней, когда стены уже стоят.
         for (int x = -2; x <= 2; ++x) {
             for (int z = -2; z <= 2; ++z) {
@@ -193,8 +194,8 @@ public final class Чертёж {
         }
         Чертёж.добавить(list, -2, 1, 0, Blocks.CHEST.getDefaultState(), Items.CHEST);
         Чертёж.добавить(list, 2, 1, 0, Blocks.BARREL.getDefaultState(), Items.BARREL);
-        Чертёж.добавить(list, -2, 3, 0, Blocks.LANTERN.getDefaultState(), Items.LANTERN);
-        Чертёж.добавить(list, 2, 3, 0, Blocks.LANTERN.getDefaultState(), Items.LANTERN);
+        Чертёж.добавить(list, -2, 1, 1, Blocks.LANTERN.getDefaultState(), Items.LANTERN);
+        Чертёж.добавить(list, 2, 1, 1, Blocks.LANTERN.getDefaultState(), Items.LANTERN);
         Чертёж.добавить(list, -2, 1, -2, Blocks.RED_CARPET.getDefaultState(), Items.RED_CARPET);
         Чертёж.добавить(list, 2, 1, -2, Blocks.BLUE_CARPET.getDefaultState(), Items.BLUE_CARPET);
         return list;

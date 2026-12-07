@@ -55,7 +55,9 @@ public final class СтройкаКоманда {
         if ("стоп".equalsIgnoreCase(слово)) {
             for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && б.хозяин() != null && б.хозяин().equals(игрок.getUuid()))) {
                 боря.стройки().clear();
-                боря.stop();
+                if (боря.tasks().current() instanceof net.donila.friend.task.Строит) {
+                    боря.tasks().прервать(боря, "стройка отменена");
+                }
             }
             источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря больше не строит.")));
             return 1;
@@ -92,8 +94,8 @@ public final class СтройкаКоманда {
         }
         // Снимаем прежний приказ «встань туда»: иначе Боря остаётся ordered
         // и вообще не берётся за задачи, пока приказ не закончится.
-        боря.stop();
-        боря.стройки().заказать(new Проект(вид, место, сундук, игрок.getUuid()));
+        if (боря.ordered()) боря.stop();
+        боря.стройки().заказать(new Проект(вид, место, сундук, игрок.getUuid(), мир.getRegistryKey().getValue().toString()));
         источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря начал строить: ") + net.donila.friend.talk.Язык.т(вид.ключ) + net.donila.friend.talk.Язык.т(". Нужно: ") + СтройкаКоманда.материалы(чертёж) + net.donila.friend.talk.Язык.т(". Материалы берёт из сундука.")));
         return 1;
     }
@@ -139,7 +141,7 @@ public final class СтройкаКоманда {
             }
             // Нижний слой — пол/грядки: он может заменить природную землю,
             // иначе /строй отказывался работать на обычном лугу.
-            if (э.y() == 0 && СтройкаКоманда.природное(состояние)) {
+            if (э.y() == 0 && !net.donila.friend.home.Placed.of(мир).есть(где) && природное(состояние)) {
                 continue;
             }
             return false;
@@ -147,7 +149,7 @@ public final class СтройкаКоманда {
         return true;
     }
 
-    private static boolean природное(BlockState состояние) {
+    public static boolean природное(BlockState состояние) {
         return состояние.isOf(Blocks.DIRT)
             || состояние.isOf(Blocks.GRASS_BLOCK)
             || состояние.isOf(Blocks.COARSE_DIRT)

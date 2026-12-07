@@ -11,7 +11,7 @@ public final class Стройки {
     private final List<Проект> проекты = new ArrayList<Проект>();
 
     public List<Проект> все() {
-        return this.проекты;
+        return List.copyOf(this.проекты);
     }
 
     public Проект первый() {
@@ -33,6 +33,10 @@ public final class Стройки {
 
     public void clear() {
         this.проекты.clear();
+    }
+
+    public void bindDimension(String dimension) {
+        for (Проект project : проекты) project.bindDimension(dimension);
     }
 
     public void save(NbtCompound nbt) {
