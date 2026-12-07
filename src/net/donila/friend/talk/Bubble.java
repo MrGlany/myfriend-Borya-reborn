@@ -119,6 +119,7 @@ public final class Bubble {
         }
         if (this.говорит()) {
             this.ждут.add(new Ждёт(фраза, чья, лицо, откуда, место, this.who.getWorld().getTime()));
+            trimWaiting(this.who.getWorld().getTime());
             this.вЛог("ждёт очереди", фраза, чья, место);
             return;
         }
@@ -148,6 +149,12 @@ public final class Bubble {
         BoryaEntity боря;
         BoryaEntity тихий;
         MobEntity mobEntity = this.who;
+        if (this.спит || mobEntity instanceof BoryaEntity borya && borya.злитсяМолчит(чья)) {
+            this.тебеЖдёт = null;
+            this.места.remove(чья);
+            this.паузаПередСледующей();
+            return;
+        }
         if (mobEntity instanceof BoryaEntity && (тихий = (BoryaEntity)mobEntity).молчитБезТебя()) {
             this.вЛог("не сказана: дома, тебя рядом нет", фраза, чья, место);
             this.тебеЖдёт = null;
@@ -276,6 +283,8 @@ public final class Bubble {
         if (спит) {
             if (досказать) {
                 this.ждут.clear();
+                this.тебеЖдёт = null;
+                this.места.clear();
             } else {
                 this.замолчать();
             }
@@ -294,6 +303,7 @@ public final class Bubble {
         }
         this.ждут.clear();
         this.тебеЖдёт = null;
+        this.места.clear();
         this.стихнуть();
     }
 
@@ -360,11 +370,7 @@ public final class Bubble {
             return;
         }
         long сейчас = this.who.getWorld().getTime();
-        this.ждут.removeIf(ж -> сейчас - ж.когда() > Bubble.ЖДАТЬ_МАКСИМУМ);
-        while (this.ждут.size() > Bubble.ЖДАТЬ_ПРЕДЕЛ) {
-            Ждёт лишняя = this.ждут.pollFirst();
-            this.вЛог("выброшена из очереди (слишком много)", лишняя.фраза(), лишняя.чья(), лишняя.место());
-        }
+        trimWaiting(сейчас);
         if (this.звучит() || this.звучалоВ == Long.MIN_VALUE) {
             this.звучалоВ = this.who.getWorld().getTime();
         }
@@ -396,6 +402,22 @@ public final class Bubble {
         }
         if (--this.осталось <= 0) {
             this.дальше();
+        }
+    }
+
+    private void trimWaiting(long now) {
+        var iterator = ждут.iterator();
+        while (iterator.hasNext()) {
+            Ждёт entry = iterator.next();
+            if (now < entry.когда() || now - entry.когда() > ЖДАТЬ_МАКСИМУМ) {
+                iterator.remove();
+                if (ждут.stream().noneMatch(other -> other.чья() == entry.чья())) места.remove(entry.чья());
+            }
+        }
+        while (ждут.size() > ЖДАТЬ_ПРЕДЕЛ) {
+            Ждёт entry = ждут.removeFirst();
+            if (ждут.stream().noneMatch(other -> other.чья() == entry.чья())) места.remove(entry.чья());
+            this.вЛог("выброшена из очереди (слишком много)", entry.фраза(), entry.чья(), entry.место());
         }
     }
 

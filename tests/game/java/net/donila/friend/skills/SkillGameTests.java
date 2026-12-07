@@ -26,4 +26,26 @@ public final class SkillGameTests implements FabricGameTest {
         context.assertTrue(reload.профиль(second).опытБоя != 17, "saved owner profiles mixed");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBranchAward")
+    public void entityAwardSelectsOwnerAndRestoresOuterProfile(TestContext context) {
+        var who = net.donila.friend.entity.ModEntities.BORYA.create(context.getWorld());
+        context.assertTrue(who != null, "companion creation failed");
+        UUID owner = UUID.randomUUID(), outer = UUID.randomUUID();
+        who.хозяин(owner);
+        WorldSkills.под(outer);
+        try {
+            int before = BranchPoints.очки("garden");
+            BranchPoints.заработать(who, "garden", 2);
+            context.assertTrue(outer.equals(WorldSkills.чей()) && BranchPoints.очки("garden") == before,
+                    "award mutated outer profile");
+            WorldSkills.под(owner);
+            try {
+                context.assertTrue(BranchPoints.очки("garden") == 2, "owner did not receive award");
+                BranchPoints.заработать("garden", Integer.MAX_VALUE);
+                context.assertTrue(BranchPoints.очки("garden") == Integer.MAX_VALUE, "branch points overflowed");
+            } finally { WorldSkills.назад(); }
+        } finally { WorldSkills.назад(); }
+        context.complete();
+    }
 }

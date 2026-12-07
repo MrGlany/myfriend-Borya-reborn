@@ -69,6 +69,7 @@ implements Task,
     static final double К_ТЕБЕ = 3.5;
     private Шаг решено;
     private Шаг шаг;
+    private World workWorld;
     private boolean кончил;
     private BlockPos сундук;
     private ДеревянныеВещи.Вещь вещь;
@@ -369,6 +370,8 @@ implements Task,
     public void begin(BoryaEntity who) {
         this.шаг = this.решено;
         this.решено = null;
+        this.workWorld = who.getWorld();
+        this.идтиНеРаньше = workWorld.getTime();
         this.кончил = false;
         this.мастерская = null;
         this.временный = false;
@@ -398,7 +401,7 @@ implements Task,
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил;
+        return this.кончил || who.getWorld() != workWorld;
     }
 
     @Override
@@ -432,7 +435,7 @@ implements Task,
                 this.показ(this.ты, false);
             }
         }
-        if (this.временный && this.верстак != null && (world = who.getWorld()) instanceof ServerWorld && (мир = (ServerWorld)world).getBlockState(this.верстак).isOf(Blocks.CRAFTING_TABLE)) {
+        if (this.временный && this.верстак != null && who.getWorld() == workWorld && (world = who.getWorld()) instanceof ServerWorld && (мир = (ServerWorld)world).getBlockState(this.верстак).isOf(Blocks.CRAFTING_TABLE)) {
             if (this.верстак.getSquaredDistance((Position)who.getPos()) <= 25.0) {
                 ДеревянныеВещи.забратьВерстак(who, мир, this.верстак);
             } else {
@@ -443,6 +446,8 @@ implements Task,
         this.мастерская = null;
         this.шаг = null;
         this.тыСтоял = null;
+        this.ты = null;
+        this.workWorld = null;
     }
 
     @Override
@@ -453,12 +458,16 @@ implements Task,
                 World world = who.getWorld();
                 if (!(world instanceof ServerWorld)) break block21;
                 мир = (ServerWorld)world;
-                if (this.шаг != null) break block22;
+                if (this.шаг != null && мир == workWorld) break block22;
             }
             this.кончил = true;
             return;
         }
         long сейчас = мир.getTime();
+        if (this.ты != null && (!Threat.present(who, this.ты) || this.ты.isSpectator() || !who.мой(this.ты))) {
+            this.кончил = true;
+            return;
+        }
         if (who.отвечает()) {
             return;
         }
@@ -1308,6 +1317,7 @@ implements Task,
     }
 
     private boolean подойти(BoryaEntity who, ServerWorld мир, BlockPos куда, double близко) {
+        if (куда == null || who.getWorld() != мир || !BehaviorMining.canChange(мир, куда)) return false;
         boolean ушла;
         double dz;
         double dx = who.getX() - ((double)куда.getX() + 0.5);
@@ -1321,7 +1331,7 @@ implements Task,
             who.вплавь(true);
             if (who.WalkTo(куда)) {
                 this.trip = who.trip();
-                this.послан = куда;
+                this.послан = куда.toImmutable();
             } else {
                 ++this.неВышло;
             }

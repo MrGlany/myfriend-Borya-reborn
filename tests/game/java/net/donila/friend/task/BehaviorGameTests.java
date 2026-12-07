@@ -1441,4 +1441,61 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(who.tasks().find(Готовит.class).claims(who), "first cooking scan suppressed by clock overflow");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditMineReload")
+    public void mineReloadBoundsMalformedQuotaAndRecentMemory(TestContext context) {
+        var mine = new СвояШахта();
+        var root = new NbtCompound();
+        var data = new NbtCompound();
+        data.putLong("entry", BlockPos.ORIGIN.asLong());
+        data.putLongArray("steps", new long[]{BlockPos.ORIGIN.asLong()});
+        data.putLongArray("danger", new long[100]);
+        data.putLongArray("walls", new long[100]);
+        var trip = new NbtCompound();
+        trip.putInt("quota", Integer.MAX_VALUE);
+        trip.putIntArray("share", new int[]{-1, Integer.MAX_VALUE, Integer.MAX_VALUE});
+        trip.putIntArray("got", new int[]{-3, Integer.MAX_VALUE, Integer.MAX_VALUE});
+        trip.putString("step", "ВНИЗ");
+        data.put("trip", trip);
+        root.put("СвояШахта", data);
+        mine.спокойноС(50);
+        mine.load(root, 100);
+        context.assertTrue(mine.опасные().size() == 24 && mine.стены().size() == 64, "unbounded recent mine memory");
+        context.assertTrue(mine.поход().норма == 32 && mine.поход().всего() == 32, "invalid trip progress");
+        context.assertTrue(mine.спокойноС() == -1, "stale calm timer retained");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditOreLedger")
+    public void oreLedgerRejectsNegativeDeliveryAndOverflow(TestContext context) {
+        var who = companion(context, 2, 2);
+        var data = new NbtCompound();
+        var list = new net.minecraft.nbt.NbtList();
+        var entry = new NbtCompound();
+        entry.putString("id", "minecraft:raw_iron");
+        entry.putInt("n", Integer.MAX_VALUE);
+        list.add(entry);
+        list.add(entry.copy());
+        data.put("КиркаСвояРуда", list);
+        who.кирка().load(data);
+        who.bag().setStack(0, new ItemStack(Items.RAW_IRON, 8));
+        context.assertTrue(who.кирка().своя(who, Items.RAW_IRON) == 8, "ore ledger overflowed");
+        who.кирка().отдал(Items.RAW_IRON, -1);
+        context.assertTrue(who.кирка().своя(who, Items.RAW_IRON) == 8, "negative delivery changed ledger");
+        who.кирка().отдал(Items.RAW_IRON, Integer.MAX_VALUE);
+        context.assertTrue(who.кирка().своя(who, Items.RAW_IRON) == 0, "delivered ore retained");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditRainOwner")
+    public void delayedMineTripCannotSurviveOwnerChange(TestContext context) {
+        var who = companion(context, 2, 2);
+        who.хозяин(UUID.randomUUID());
+        who.свояШахта().послеДождя(UUID.randomUUID(), context.getWorld().getTime());
+        who.age = 20;
+        who.свояШахта().tick(who);
+        context.assertFalse(who.свояШахта().ждётДождя(), "foreign delayed order survived owner change");
+        context.assertFalse(who.свояШахта().вПоходе(), "foreign delayed order started");
+        context.complete();
+    }
 }

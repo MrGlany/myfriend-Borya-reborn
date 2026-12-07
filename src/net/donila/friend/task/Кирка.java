@@ -173,7 +173,7 @@ public final class Кирка {
                 McFriend.LOGGER.info("Боря: учёба кирке — пора: вместе {} мин, руды {}", (стало / 1200L), MineProgress.рудыУчёбы());
             }
         }
-        this.показал.removeIf(п -> мир.getTime() - п.когда() > 24000L);
+        this.показал.removeIf(п -> мир.getTime() < п.когда() || мир.getTime() - п.когда() > 24000L);
         if (!this.мои.isEmpty() && !who.шахта().заперта()) {
             this.мои.clear();
         }
@@ -255,9 +255,11 @@ public final class Кирка {
 
     public void добыл(Item что, int сколько) {
         if (сколько > 0) {
-            this.своя.merge(что, сколько, Integer::sum);
+            this.своя.merge(что, сколько, Кирка::saturatedAdd);
         }
     }
+
+    private static int saturatedAdd(int a, int b) { return (int)Math.min(Integer.MAX_VALUE, (long)a + b); }
 
     public int своя(BoryaEntity who, Item что) {
         Integer n = this.своя.get(что);
@@ -275,6 +277,7 @@ public final class Кирка {
     }
 
     public void отдал(Item что, int сколько) {
+        if (сколько <= 0) return;
         Integer n = this.своя.get(что);
         if (n == null) {
             return;
@@ -704,7 +707,7 @@ public final class Кирка {
         long сейчас = мир.getTime();
         this.неТрогать.values().removeIf(до -> до <= сейчас);
         this.снятьЗапретыПоМесту();
-        this.тыСломал.removeIf(т -> сейчас - т.когда() > 100L);
+        this.тыСломал.removeIf(т -> сейчас < т.когда() || сейчас - т.когда() > 100L);
         Vec3d глаза = who.getEyePos();
         BlockPos центр = BlockPos.ofFloored((Position)глаза);
         int r = 16;
@@ -1150,17 +1153,23 @@ public final class Кирка {
     public void load(NbtCompound tag) {
         NbtCompound к;
         this.своя.clear();
+        this.тыСломал.clear();
+        this.мои.clear();
+        this.плохиеМеста.clear();
+        this.нашёл = null;
         for (NbtElement т : tag.getList("КиркаСвояРуда", 10)) {
             к = (NbtCompound)т;
             Identifier id = Identifier.tryParse((String)к.getString("id"));
             if (id == null || !Registries.ITEM.containsId(id) || к.getInt("n") <= 0) continue;
-            this.своя.merge((Item)Registries.ITEM.get(id), к.getInt("n"), Integer::sum);
+            this.своя.merge(Registries.ITEM.get(id), к.getInt("n"), Кирка::saturatedAdd);
         }
         this.показал.clear();
         for (NbtElement т : tag.getList("КиркаПоказал", 10)) {
             к = (NbtCompound)т;
             try {
-                this.показал.add(new Показанная(BlockPos.fromLong((long)к.getLong("где")), ПодЗемлёй.Руда.valueOf(к.getString("руда")), к.getLong("когда")));
+                if (!к.contains("где", NbtElement.NUMBER_TYPE) || !к.contains("когда", NbtElement.NUMBER_TYPE) || к.getLong("когда") < 0L) continue;
+                this.показал.add(new Показанная(BlockPos.fromLong(к.getLong("где")), ПодЗемлёй.Руда.valueOf(к.getString("руда")), к.getLong("когда")));
+                if (this.показал.size() > ПОКАЗАННЫХ) this.показал.remove(0);
             }
             catch (IllegalArgumentException illegalArgumentException) {}
         }

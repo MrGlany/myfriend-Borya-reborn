@@ -83,6 +83,7 @@ implements Task {
     private boolean неДойтиНаверняка;
     private boolean уТвоихНог;
     private PlayerEntity player;
+    private PlayerEntity movementTarget;
     private boolean догнать;
     private BlockPos aim;
     private Vec3d aimedFrom;
@@ -425,6 +426,8 @@ implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
+        this.movementTarget = this.player;
+        resetTargetMemory(who);
         this.aim = null;
         this.aimedFrom = null;
         this.trip = -1;
@@ -488,9 +491,10 @@ implements Task {
     private BlockPos водаНадТобой(BoryaEntity who) {
         BlockPos ноги = this.player.getBlockPos();
         for (BlockPos вода : List.of(ноги, ноги.down())) {
-            if (!Terrain.wet((BlockView)who.getWorld(), вода)) continue;
+            if (!(who.getWorld() instanceof ServerWorld world) || !BehaviorMining.canChange(world, вода)
+                    || !Terrain.wet(world, вода)) continue;
             BlockPos верх = вода;
-            while (Terrain.wet((BlockView)who.getWorld(), верх.up())) {
+            while (BehaviorMining.canChange(world, верх.up()) && Terrain.wet(world, верх.up())) {
                 верх = верх.up();
             }
             return верх;
@@ -508,7 +512,9 @@ implements Task {
         who.вплавь(false);
         who.строить(false);
         this.осмотр.сброс(who);
+        Gaze.отпустить(who, this.movementTarget);
         Gaze.отпустить(who, this.player);
+        this.movementTarget = null;
         Gaze.отпустить(who, this.глянулКуда);
         this.глянулКуда = null;
         this.aim = null;
@@ -519,14 +525,20 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        PlayerEntity previous = this.player;
         this.look(who);
-        if (previous != this.player || this.player == null) {
+        if (this.movementTarget != this.player) {
             if (this.mine(who)) who.stop();
+            Gaze.отпустить(who, this.movementTarget);
+            Gaze.отпустить(who, this.глянулКуда);
+            this.осмотр.сброс(who);
+            this.movementTarget = this.player;
+            resetTargetMemory(who);
             this.trip = -1;
             this.walking = false;
             this.aim = null;
             this.aimedFrom = null;
+            this.nextCheck = who.age;
+            this.rest = 0;
         }
         if (this.player == null) return;
         if (this.догнать && this.заТобой(who)) {
@@ -941,6 +953,23 @@ implements Task {
 
     private boolean mine(BoryaEntity who) {
         return this.trip >= 0 && who.trip() == this.trip && !who.ordered() && !who.fleeing() && !who.выбирается();
+    }
+
+    private void resetTargetMemory(BoryaEntity who) {
+        this.тыЛомал.clear();
+        this.сбоку = null;
+        this.сбокуДо = 0;
+        this.впередиДо = 0;
+        this.назадДо = 0;
+        this.назадВ = 0;
+        this.тыБылВТоннеле = null;
+        this.неДойтиС = -1L;
+        this.неДойтиНаверняка = false;
+        this.неРядомС = -1L;
+        this.отсталС = -1L;
+        this.глянулКуда = null;
+        this.столбБыл = null;
+        this.видитПроверял = who.age - 10;
     }
 
     private boolean validPlayer(BoryaEntity who) {

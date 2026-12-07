@@ -64,6 +64,9 @@ implements Action {
         BoryaEntity who = run.who();
         this.to = run.player() != null ? run.player() : net.donila.friend.task.Threat.companionPlayer(who, 32.0);
         this.said = who.age;
+        this.fetching = null;
+        this.refused.clear();
+        this.nextLook = who.age;
         PlayerEntity playerEntity = this.to;
         if (!(playerEntity instanceof ServerPlayerEntity)) {
             this.line = null;
@@ -77,7 +80,9 @@ implements Action {
 
     @Override
     public Step tick(Run run) {
-        if (this.line == null) {
+        if (this.line == null || this.to == null || !this.to.isAlive() || this.to.isRemoved()
+                || this.to.isSpectator() || this.to.getWorld() != run.who().getWorld()) {
+            stop(run);
             return Step.done(this.wait ? "молчит" : "");
         }
         return this.step(run);
@@ -107,7 +112,7 @@ implements Action {
             this.watch(who);
             return;
         }
-        if (this.fetching != null && !TalkAction.alive(this.fetching)) {
+        if (this.fetching != null && !net.donila.friend.drop.Drops.availableTo(who, this.fetching)) {
             this.giveUp(who, "вещь пропала");
         }
         if (this.fetching == null) {
@@ -162,7 +167,7 @@ implements Action {
         double closest = 256.0;
         for (ItemEntity dropped : who.getWorld().getNonSpectatingEntities(ItemEntity.class, who.getBoundingBox().expand(16.0, 8.0, 16.0))) {
             double away;
-            if (!TalkAction.alive(dropped) || this.refused.contains(dropped) || dropped.getOwner() != this.to || !((away = who.squaredDistanceTo((Entity)dropped)) < closest)) continue;
+            if (!net.donila.friend.drop.Drops.availableTo(who, dropped) || this.refused.contains(dropped) || dropped.getOwner() != this.to || !((away = who.squaredDistanceTo((Entity)dropped)) < closest)) continue;
             closest = away;
             best = dropped;
         }
@@ -230,6 +235,7 @@ implements Action {
         this.refused.clear();
         Talk.cancel(this.line);
         this.line = null;
+        this.to = null;
     }
 
     @Override

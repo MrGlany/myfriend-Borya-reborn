@@ -186,7 +186,7 @@ public final class СвояШахта {
     }
 
     public void согнал(BlockPos злой, List<BlockPos> стена, long когда) {
-        this.согнали = new Согнали(злой.toImmutable(), стена == null ? List.of() : List.copyOf(стена), когда);
+        this.согнали = new Согнали(злой.toImmutable(), стена == null ? List.of() : стена.stream().map(BlockPos::toImmutable).toList(), когда);
     }
 
     public Согнали взятьСогнали() {
@@ -209,7 +209,7 @@ public final class СвояШахта {
 
     public void запретить(Set<BlockPos> стенки) {
         this.неКопать.clear();
-        this.неКопать.addAll(стенки);
+        if (стенки != null) for (BlockPos pos : стенки) if (pos != null) this.неКопать.add(pos.toImmutable());
     }
 
     public BlockPos окно() {
@@ -349,11 +349,11 @@ public final class СвояШахта {
             клетки.addAll(э.клетки());
         }
         for (BlockPos ступень : клетки) {
-            мир.getChunk(ступень.getX() >> 4, ступень.getZ() >> 4);
+            if (!BehaviorMining.canChange(мир, ступень)) continue;
             int земля = мир.getChunkManager().getChunkGenerator().getHeight(ступень.getX(), ступень.getZ(), Heightmap.Type.OCEAN_FLOOR_WG, (HeightLimitView)мир, мир.getChunkManager().getNoiseConfig());
             for (int i = 0; i < 3; ++i) {
                 BlockPos к = ступень.up(i);
-                if (к.getY() >= земля || !мир.getBlockState(к).getCollisionShape((BlockView)мир, к).isEmpty() || !мир.getFluidState(к).isEmpty()) continue;
+                if (!BehaviorMining.canChange(мир, к) || к.getY() >= земля || !мир.getBlockState(к).isAir() || !мир.getFluidState(к).isEmpty() || !мир.getOtherEntities(null, new net.minecraft.util.math.Box(к)).isEmpty()) continue;
                 мир.setBlockState(к, (к.getY() == земля - 1 ? Blocks.GRASS_BLOCK : (к.getY() >= земля - 4 ? Blocks.DIRT : (к.getY() >= 0 ? Blocks.STONE : Blocks.DEEPSLATE))).getDefaultState(), 3);
             }
         }
@@ -461,7 +461,7 @@ public final class СвояШахта {
         if (!this.вернутьКнопку) {
             return;
         }
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, 16.0);
+        PlayerEntity ты = Threat.companionPlayer(who, 16.0);
         if (РудаВСундук.нести(who).isEmpty() || ты != null && ты.isAlive() && !ты.isSpectator()) {
             this.вернутьКнопку = false;
             if (!who.шахта().нельзяЗаТобой()) {
@@ -476,7 +476,8 @@ public final class СвояШахта {
             return;
         }
         long сейчас = мир.getTime();
-        if (this.поход != null || сейчас - this.послеДождяС > 24000L) {
+        if (this.поход != null || сейчас < this.послеДождяС || сейчас - this.послеДождяС > 24000L
+                || who.хозяин() != null && !who.хозяин().equals(this.послеДождяЧей)) {
             this.послеДождяЧей = null;
             return;
         }
@@ -484,6 +485,8 @@ public final class СвояШахта {
             return;
         }
         UUID чей = this.послеДождяЧей;
+        PlayerEntity owner = мир.getPlayerByUuid(чей);
+        if (owner == null || !owner.isAlive() || owner.isSpectator() || owner.isRemoved()) return;
         McFriend.LOGGER.info("Боря: своя шахта — дождь кончился: иду в шахту, как обещал");
         Wheel.вШахтуПойти(who, чей, сейчас);
         PlayerEntity playerEntity = мир.getPlayerByUuid(чей);
@@ -562,13 +565,16 @@ public final class СвояШахта {
         this.наверхСам = false;
         this.окно = null;
         this.неКопать.clear();
+        this.спокойноС = -1L;
+        this.коробкаС = -1L;
+        this.коробкаВидел = -1L;
         if (!tag.contains("СвояШахта")) {
             return;
         }
         NbtCompound т = tag.getCompound("СвояШахта");
         if (т.containsUuid("rainOwner")) {
             this.послеДождяЧей = т.getUuid("rainOwner");
-            this.послеДождяС = Math.min(т.getLong("rainSince"), сейчас);
+            this.послеДождяС = Math.max(0L, Math.min(т.getLong("rainSince"), сейчас));
         }
         if (т.contains("entry")) {
             this.вход = BlockPos.fromLong((long)т.getLong("entry"));
@@ -586,15 +592,9 @@ public final class СвояШахта {
                     this.учестьХод(i, клетка);
                 }
             }
-            for (long крошка : т.getLongArray("crumbs")) {
-                this.крошки.add(BlockPos.fromLong((long)крошка));
-            }
-            for (long о : т.getLongArray("danger")) {
-                this.опасные.add(BlockPos.fromLong((long)о));
-            }
-            for (long с : т.getLongArray("walls")) {
-                this.стены.add(BlockPos.fromLong((long)с));
-            }
+            loadRecent(т.getLongArray("crumbs"), this.крошки, КРОШЕК);
+            loadRecent(т.getLongArray("danger"), this.опасные, ОПАСНЫХ);
+            loadRecent(т.getLongArray("walls"), this.стены, 64);
         }
         this.вернутьКнопку = т.getBoolean("button");
         if (т.contains("trip")) {
@@ -602,16 +602,19 @@ public final class СвояШахта {
             Поход поход = new Поход();
             поход.чей = п.containsUuid("owner") ? п.getUuid("owner") : null;
             поход.начат = Math.min(п.getLong("start"), сейчас);
-            поход.норма = Math.max(1, п.getInt("quota"));
+            поход.норма = Math.max(1, Math.min(32, п.getInt("quota")));
             int[] доля = п.getIntArray("share");
             int[] добыто = п.getIntArray("got");
+            int quotaLeft = поход.норма;
             for (int i = 0; i < 3; ++i) {
-                поход.доля[i] = i < доля.length ? доля[i] : 0;
-                поход.добыто[i] = i < добыто.length ? добыто[i] : 0;
+                поход.доля[i] = i < доля.length ? Math.max(0, Math.min(quotaLeft, доля[i])) : 0;
+                quotaLeft -= поход.доля[i];
+                поход.добыто[i] = i < добыто.length ? Math.max(0, Math.min(поход.доля[i], добыто[i])) : 0;
             }
+            поход.доля[2] += quotaLeft;
             int[] виды = п.getIntArray("kinds");
             for (int i = 0; i < поход.виды.length && i < виды.length; ++i) {
-                поход.виды[i] = виды[i];
+                поход.виды[i] = Math.max(0, Math.min(поход.добыто[i / ВИДОВ], виды[i]));
             }
             try {
                 поход.шаг = Шаг.valueOf(п.getString("step"));
@@ -629,6 +632,12 @@ public final class СвояШахта {
                 поход.шаг = Шаг.МЕСТО;
             }
             this.поход = поход;
+        }
+    }
+
+    private static void loadRecent(long[] values, List<BlockPos> target, int limit) {
+        for (int i = Math.max(0, values.length - limit); i < values.length; i++) {
+            target.add(BlockPos.fromLong(values[i]));
         }
     }
 
@@ -800,7 +809,7 @@ public final class СвояШахта {
             byte[] ветки = т.getByteArray("branchClosed");
             for (i = 0; i < 2; ++i) {
                 this.длина[i] = i < длина.length ? Math.max(0, Math.min(64, длина[i])) : 0;
-                this.веткиДо[i] = i < веткиДо.length ? веткиДо[i] : 0;
+                this.веткиДо[i] = i < веткиДо.length ? Math.max(0, Math.min(this.длина[i], веткиДо[i])) / 4 * 4 : 0;
                 this.закрыт[i] = i < закрыт.length && закрыт[i] != 0;
             }
             for (i = 0; i < 4; ++i) {

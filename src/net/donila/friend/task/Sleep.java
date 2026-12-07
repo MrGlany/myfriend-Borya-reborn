@@ -1043,7 +1043,9 @@ implements Task {
 
     public static boolean разбудить(BoryaEntity who, PlayerEntity ты) {
         Task task;
-        if (!who.isSleeping() || !((task = who.tasks().current()) instanceof Sleep)) {
+        if (ты == null || !Threat.present(who, ты) || ты.isSpectator() || !who.мой(ты)
+                || who.squaredDistanceTo(ты) > 64.0
+                || !who.isSleeping() || !((task = who.tasks().current()) instanceof Sleep)) {
             return false;
         }
         Sleep сон = (Sleep)task;
@@ -1060,7 +1062,7 @@ implements Task {
         double ближе = Double.MAX_VALUE;
         for (ServerPlayerEntity игрок : мир.getPlayers()) {
             double даль = игрок.squaredDistanceTo((Entity)who);
-            if (!who.мой(игрок) || игрок.isSpectator() || !(даль < ближе)) continue;
+            if (!who.мой(игрок) || !игрок.isAlive() || игрок.isRemoved() || игрок.isSpectator() || !(даль < ближе)) continue;
             ближе = даль;
             ближний = игрок;
         }
@@ -1096,7 +1098,9 @@ implements Task {
 
     public static boolean уступить(BoryaEntity who, BlockPos кровать, PlayerEntity ты) {
         Task task = who.tasks().current();
-        if (!who.isSleeping() || !кровать.equals(who.getSleepingPosition().orElse(null)) || !(task instanceof Sleep)) {
+        if (кровать == null || ты == null || !Threat.present(who, ты) || ты.isSpectator()
+                || who.squaredDistanceTo(ты) > 64.0 || !who.isSleeping()
+                || !кровать.equals(who.getSleepingPosition().orElse(null)) || !(task instanceof Sleep)) {
             return false;
         }
         Sleep сон = (Sleep)task;
@@ -1112,6 +1116,12 @@ implements Task {
         boolean сказал;
         this.уступает = false;
         this.желает = false;
+        PlayerEntity requestedBy = this.уступаетКому;
+        if (requestedBy == null || !Threat.present(who, requestedBy) || requestedBy.isSpectator()
+                || who.squaredDistanceTo(requestedBy) > 64.0) {
+            this.уступаетКому = null;
+            return;
+        }
         BlockPos была = this.кровать;
         who.wakeUp();
         who.bubble().спит(false);
@@ -1138,7 +1148,7 @@ implements Task {
     private void уступилИдти(BoryaEntity who, ServerWorld мир) {
         long сейчас = мир.getTime();
         if (!(сейчас >= this.уступилДо || this.уступилСказал && who.ворчитНа() == null)) {
-            if (this.уступилКому != null && this.уступилКому.isAlive()) {
+            if (Threat.present(who, this.уступилКому) && !this.уступилКому.isSpectator()) {
                 this.глядеть(who, (Entity)this.уступилКому);
             }
             return;
@@ -1224,7 +1234,7 @@ implements Task {
             long сейчас = who.getWorld().getTime();
             Entity напал = who.getAttacker();
             // CFR не связал два перехода: оба вели к общему сообщению.
-            if (напал instanceof PlayerEntity && who.ударВоСне(сейчас) >= 3) {
+            if (напал instanceof PlayerEntity player && Threat.present(who, player) && !player.isSpectator() && who.ударВоСне(сейчас) >= 3) {
                 PlayerEntity ты = (PlayerEntity)напал;
                 who.ударыВоСнеЗабыть();
                 who.обиделсяДо(сейчас + 1200L);

@@ -25,7 +25,7 @@ import net.minecraft.world.World;
  * грядки, звери и цветы/время рядом с игроком.
  */
 public final class BranchPoints {
-    private static final Map<String, Long> ОПОВЕЩЕНО = new HashMap<String, Long>();
+    private static final Map<BoryaEntity, Map<String, Long>> ОПОВЕЩЕНО = new java.util.WeakHashMap<>();
     private static final long ОПОВЕЩАТЬ_НЕ_ЧАЩЕ = 1200L;
 
     private BranchPoints() {
@@ -80,7 +80,7 @@ public final class BranchPoints {
             }
             ++куплено;
         }
-        return BranchPoints.очки(ветка) + куплено;
+        return (int)Math.min(Integer.MAX_VALUE, (long)BranchPoints.очки(ветка) + куплено);
     }
 
     public static void заработать(String ветка, int сколько) {
@@ -89,10 +89,10 @@ public final class BranchPoints {
         }
         WorldSkills п = WorldSkills.get();
         switch (ветка) {
-            case "garden" -> п.очкиСада += сколько;
-            case "herd" -> п.очкиСтада += сколько;
-            case "friend" -> п.очкиДружбы += сколько;
-            case "build" -> п.очкиСтройки += сколько;
+            case "garden" -> п.очкиСада = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(0, п.очкиСада) + сколько);
+            case "herd" -> п.очкиСтада = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(0, п.очкиСтада) + сколько);
+            case "friend" -> п.очкиДружбы = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(0, п.очкиДружбы) + сколько);
+            case "build" -> п.очкиСтройки = (int)Math.min(Integer.MAX_VALUE, (long)Math.max(0, п.очкиСтройки) + сколько);
             default -> {
                 return;
             }
@@ -106,12 +106,19 @@ public final class BranchPoints {
      * «Боря», поэтому очки сада/стада/дружбы/стройки появлялись молча.
      */
     public static void заработать(BoryaEntity who, String ветка, int сколько) {
-        int было = BranchPoints.очки(ветка);
-        BranchPoints.заработать(ветка, сколько);
-        if (who == null || BranchPoints.очки(ветка) <= было) {
+        if (who == null) {
+            BranchPoints.заработать(ветка, сколько);
             return;
         }
-        BranchPoints.оповестить(who, ветка);
+        if (!(who.getWorld() instanceof ServerWorld) || !who.isAlive()) return;
+        WorldSkills.под(who.хозяин());
+        try {
+            int before = BranchPoints.очки(ветка);
+            BranchPoints.заработать(ветка, сколько);
+            if (BranchPoints.очки(ветка) > before) BranchPoints.оповестить(who, ветка);
+        } finally {
+            WorldSkills.назад();
+        }
     }
 
     private static void оповестить(BoryaEntity who, String ветка) {
@@ -121,19 +128,20 @@ public final class BranchPoints {
         }
         ServerWorld мир = (ServerWorld)world;
         long сейчас = мир.getTime();
-        Long было = ОПОВЕЩЕНО.get(ветка);
-        if (было != null && сейчас - было < ОПОВЕЩАТЬ_НЕ_ЧАЩЕ) {
+        Map<String, Long> history = ОПОВЕЩЕНО.computeIfAbsent(who, ignored -> new HashMap<>());
+        Long было = history.get(ветка);
+        if (было != null && сейчас >= было && сейчас - было < ОПОВЕЩАТЬ_НЕ_ЧАЩЕ) {
             return;
         }
-        if (мир.getPlayers().stream().noneMatch(игрок -> (double)игрок.distanceTo((Entity)who) <= 32.0)) {
+        if (мир.getPlayers().stream().noneMatch(игрок -> игрок.isAlive() && !игрок.isSpectator() && who.мой(игрок) && игрок.squaredDistanceTo(who) <= 1024.0)) {
             return;
         }
-        ОПОВЕЩЕНО.put(ветка, сейчас);
+        history.put(ветка, сейчас);
         String имя = BranchPoints.название(ветка);
         мир.spawnParticles((ParticleEffect)ParticleTypes.HAPPY_VILLAGER, who.getX(), who.getY() + 1.0, who.getZ(), 24, 0.5, 0.8, 0.5, 0.05);
         McFriend.LOGGER.info("Боря: новое очко ветки «{}», неистрачено {}", имя, BranchPoints.очки(ветка));
         for (PlayerEntity игрок : мир.getPlayers()) {
-            if (!((double)игрок.distanceTo((Entity)who) <= 32.0)) {
+            if (!игрок.isAlive() || игрок.isSpectator() || !who.мой(игрок) || игрок.squaredDistanceTo(who) > 1024.0) {
                 continue;
             }
             игрок.sendMessage(Text.translatable("mcfriend.branch.point", имя), true);
