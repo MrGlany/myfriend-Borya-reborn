@@ -555,7 +555,7 @@ public final class BoryaBed {
 
     private void изРук(BoryaEntity who) {
         if (this.несу != null && who.getOffHandStack().isOf(this.несу.asItem())
-                && who.getDropChance(EquipmentSlot.OFFHAND) > 1.0f) {
+                && who.hasGuaranteedOffhandDrop()) {
             who.equipStack(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
             who.setEquipmentDropChance(EquipmentSlot.OFFHAND, 0.085f);
         }

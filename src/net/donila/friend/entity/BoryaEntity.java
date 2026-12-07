@@ -535,6 +535,10 @@ Speaks {
     }
 
     /** A task may show an item without equipping, transferring or saving a copy. */
+    public boolean hasGuaranteedOffhandDrop() {
+        return this.getDropChance(EquipmentSlot.OFFHAND) > 1.0f;
+    }
+
     public void showOffhand(Task owner, ItemStack stack) {
         if (this.getWorld().isClient) return;
         java.util.Objects.requireNonNull(owner, "presentation owner");
