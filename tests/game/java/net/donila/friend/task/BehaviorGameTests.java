@@ -1669,4 +1669,38 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertFalse(placed.matchesIdentity(pos, id), "old generation still valid");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "mineExcavation")
+    public void mineResetOnlyFillsConfirmedUnchangedExcavations(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var dug = context.getAbsolutePos(new BlockPos(1, 1, 2));
+        var replaced = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var natural = context.getAbsolutePos(new BlockPos(3, 1, 2));
+        var mine = new СвояШахта();
+        mine.основать(natural);
+        mine.добавить(dug);
+        mine.добавить(replaced);
+        for (var pos : java.util.List.of(dug, replaced)) {
+            world.setBlockState(pos, Blocks.IRON_ORE.getDefaultState(), 3);
+            context.assertTrue(world.breakBlock(pos, false), "excavation setup failed");
+            mine.recordExcavated(world, pos);
+        }
+        var root = new NbtCompound();
+        mine.save(root);
+        var restored = new СвояШахта();
+        restored.load(root, world.getTime());
+        world.setBlockState(replaced, Blocks.DIRT.getDefaultState(), 3);
+        world.setBlockState(replaced, Blocks.AIR.getDefaultState(), 3);
+        restored.засыпатьИЗабыть(world);
+        context.assertTrue(world.getBlockState(dug).isOf(dug.getY() < 0 ? Blocks.DEEPSLATE : Blocks.STONE),
+                "confirmed excavation not filled or ore recreated");
+        context.assertTrue(world.getBlockState(replaced).isAir(), "changed excavation filled");
+        context.assertTrue(world.getBlockState(natural).isAir(), "natural cave filled");
+        var legacy = new СвояШахта();
+        legacy.основать(natural);
+        legacy.засыпатьИЗабыть(world);
+        context.assertTrue(world.getBlockState(natural).isAir(), "legacy geometry treated as excavation");
+        context.complete();
+    }
 }

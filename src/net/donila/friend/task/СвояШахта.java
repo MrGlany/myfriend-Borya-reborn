@@ -28,8 +28,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.world.BlockView;
-import net.minecraft.world.HeightLimitView;
-import net.minecraft.world.Heightmap;
 import net.minecraft.world.World;
 
 public final class СвояШахта {
@@ -48,6 +46,7 @@ public final class СвояШахта {
     private final Этаж[] этажи = new Этаж[]{new Этаж(), new Этаж(), new Этаж()};
     private final Map<Long, Integer> ходы = new HashMap<Long, Integer>();
     private BlockPos вход;
+    private final MineExcavation excavation = new MineExcavation();
     private final List<BlockPos> ступени = new ArrayList<BlockPos>();
     private final Set<Long> полы = new HashSet<Long>();
     private final Set<Long> свои = new HashSet<Long>();
@@ -320,6 +319,7 @@ public final class СвояШахта {
     }
 
     private void забытьЭтажи() {
+        this.excavation.clear();
         this.ходы.clear();
         this.крошки.clear();
         this.опасные.clear();
@@ -343,20 +343,9 @@ public final class СвояШахта {
         this.свои.add(ступень.up(2).asLong());
     }
 
+    /** Debug reset only: fill confirmed excavations, never inferred cave geometry. */
     public void засыпатьИЗабыть(ServerWorld мир) {
-        ArrayList<BlockPos> клетки = new ArrayList<BlockPos>(this.ступени);
-        for (Этаж э : this.этажи) {
-            клетки.addAll(э.клетки());
-        }
-        for (BlockPos ступень : клетки) {
-            if (!BehaviorMining.canChange(мир, ступень)) continue;
-            int земля = мир.getChunkManager().getChunkGenerator().getHeight(ступень.getX(), ступень.getZ(), Heightmap.Type.OCEAN_FLOOR_WG, (HeightLimitView)мир, мир.getChunkManager().getNoiseConfig());
-            for (int i = 0; i < 3; ++i) {
-                BlockPos к = ступень.up(i);
-                if (!BehaviorMining.canChange(мир, к) || к.getY() >= земля || !мир.getBlockState(к).isAir() || !мир.getFluidState(к).isEmpty() || !мир.getOtherEntities(null, new net.minecraft.util.math.Box(к)).isEmpty()) continue;
-                мир.setBlockState(к, (к.getY() == земля - 1 ? Blocks.GRASS_BLOCK : (к.getY() >= земля - 4 ? Blocks.DIRT : (к.getY() >= 0 ? Blocks.STONE : Blocks.DEEPSLATE))).getDefaultState(), 3);
-            }
-        }
+        this.excavation.fillForDebugReset(мир);
         this.вход = null;
         this.ступени.clear();
         this.полы.clear();
@@ -495,6 +484,10 @@ public final class СвояШахта {
         }
     }
 
+    void recordExcavated(ServerWorld world, BlockPos pos) {
+        if (this.есть()) this.excavation.record(world, pos);
+    }
+
     public void save(NbtCompound tag) {
         NbtCompound т = new NbtCompound();
         if (this.вход != null) {
@@ -523,6 +516,7 @@ public final class СвояШахта {
                 стены[i4] = this.стены.get(i4).asLong();
             }
             т.putLongArray("walls", стены);
+            т.put("excavationV1", this.excavation.save());
         }
         т.putBoolean("button", this.вернутьКнопку);
         if (this.послеДождяЧей != null) {
@@ -595,6 +589,7 @@ public final class СвояШахта {
             loadRecent(т.getLongArray("crumbs"), this.крошки, КРОШЕК);
             loadRecent(т.getLongArray("danger"), this.опасные, ОПАСНЫХ);
             loadRecent(т.getLongArray("walls"), this.стены, 64);
+            this.excavation.load(т.getCompound("excavationV1"));
         }
         this.вернутьКнопку = т.getBoolean("button");
         if (т.contains("trip")) {

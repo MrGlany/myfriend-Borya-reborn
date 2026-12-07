@@ -1913,6 +1913,7 @@ implements Task {
         if (result == BehaviorMining.OreResult.FAILED) {
             return;
         }
+        who.свояШахта().recordExcavated(мир, б);
         this.дело(who);
         Добывает.находка(who, мир, б);
         who.подобрать(б);
@@ -1949,6 +1950,7 @@ implements Task {
         }
         boolean взять = СамВШахту.блокДляСтройки(s) && Burrow.блоков(who) < 128 && !Лишнее.забит(who);
         if (!BehaviorMining.breakExpected(who, мир, где, s, взять)) return;
+        who.свояШахта().recordExcavated(мир, где);
         this.дело(who);
         if (this.наЭтаже >= 0) ++this.пустых;
         if (взять) {
