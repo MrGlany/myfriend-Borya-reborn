@@ -205,6 +205,7 @@ public final class Печка {
         if (!who.снаряжение().returns().hasRoom() || !ДеревянныеВещи.вынутьКамень(who, 8)) {
             return false;
         }
+        who.workshopBlocks().forget(где);
         if (!who.снаряжение().returns().storeProduced(who, new ItemStack(Items.FURNACE))) return false;
         McFriend.LOGGER.info("Боря: железо — сделал печку из {} булыжника", 8);
         return true;
@@ -215,6 +216,7 @@ public final class Печка {
         Direction к = Direction.getFacing((double)(who.getX() - ((double)где.getX() + 0.5)), (double)0.0, (double)(who.getZ() - ((double)где.getZ() + 0.5)));
         BlockState s = (BlockState)Blocks.FURNACE.getDefaultState().with((Property)AbstractFurnaceBlock.FACING, (Comparable)(к.getAxis().isHorizontal() ? к : Direction.NORTH));
         if (!BehaviorMining.placeFromBag(who, мир, где, s, new ItemStack(Items.FURNACE))) return false;
+        who.workshopBlocks().record(мир, где);
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
@@ -222,8 +224,9 @@ public final class Печка {
     }
 
     static boolean забрать(BoryaEntity who, ServerWorld мир, BlockPos где) {
+        if (!who.workshopBlocks().matches(мир, где)) return false;
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, где);
-        if (!who.снаряжение().returns().hasRoom() || печь == null || !печь.isEmpty() || net.donila.friend.home.Placed.of(мир).есть(где)
+        if (!who.снаряжение().returns().hasRoom() || печь == null || !печь.isEmpty()
                 || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
         who.swingHand(Hand.MAIN_HAND);
         if (!who.снаряжение().returns().storeProduced(who, new ItemStack(Items.FURNACE))) return false;

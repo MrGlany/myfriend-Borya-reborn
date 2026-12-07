@@ -201,6 +201,32 @@ def main():
             flags = old_fields[key][0]
             print(f"AUDIT FIELD REMOVED {'synthetic' if flags & 0x1000 else 'declared'} {' '.join(key)}")
 
+    # Actionable group index; avoid printing method bodies and constants from history.
+    for category, data in (("FIELD", (old_fields, new_fields)), ("SHAPE", (classes_a, classes_b))):
+        for key, status in compare(*data):
+            if status == "CHANGED":
+                old_value, new_value = data[0][key], data[1][key]
+                # Flags and signature/supertype changes only; ConstantValue may contain secrets.
+                if category == "FIELD":
+                    detail = (old_value[0], new_value[0], old_value[2] != new_value[2],
+                              old_value[1] != new_value[1])
+                else:
+                    detail = (old_value[0], new_value[0], old_value[1] != new_value[1],
+                              old_value[2] != new_value[2], old_value[3] != new_value[3])
+                print(f"AUDIT DETAIL {category} {' '.join(key)} {detail}")
+    changed_groups = {}
+    for key, status in methods:
+        if status not in ("CHANGED", "ADDED"):
+            continue
+        entry = b[key]
+        synthetic = bool(entry[1][0] & 0x1000)
+        group = changed_groups.setdefault((key[0], status), (set(), 0))
+        if synthetic:
+            changed_groups[(key[0], status)] = (group[0], group[1] + 1)
+        else:
+            group[0].add(key[1])
+    for (owner, status), (names, synthetic) in sorted(changed_groups.items()):
+        print(f"AUDIT GROUP {status} {owner} synthetic={synthetic} declared={','.join(sorted(names))}")
     print("AI-05 method/field/linkage inventory written; manual semantic review still required.")
 
 

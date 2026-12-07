@@ -92,7 +92,7 @@ implements Task {
         if (this.кончилось) {
             return;
         }
-        if (this.кто == null || !this.кто.isAlive() || this.кто.isRemoved()) {
+        if (this.кто == null || !this.кто.isAlive() || this.кто.isRemoved() || this.кто.getWorld() != who.getWorld()) {
             this.кончилось = true;
             return;
         }

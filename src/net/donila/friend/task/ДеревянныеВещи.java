@@ -573,6 +573,7 @@ public final class ДеревянныеВещи {
         if (!можноПоставить(мир, who, где)) return false;
         BlockState s = Blocks.CRAFTING_TABLE.getDefaultState();
         if (!BehaviorMining.placeFromBag(who, мир, где, s, new ItemStack(Items.CRAFTING_TABLE))) return false;
+        who.workshopBlocks().record(мир, где);
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
@@ -580,10 +581,10 @@ public final class ДеревянныеВещи {
     }
 
     public static boolean забратьВерстак(BoryaEntity who, ServerWorld мир, BlockPos где) {
-        if (!who.снаряжение().returns().hasRoom() || !BehaviorMining.canChange(мир, где) || !мир.getBlockState(где).isOf(Blocks.CRAFTING_TABLE)
-                || net.donila.friend.home.Placed.of(мир).есть(где)
+        if (!who.снаряжение().returns().hasRoom() || !who.workshopBlocks().matches(мир, где) || !мир.getBlockState(где).isOf(Blocks.CRAFTING_TABLE)
                 || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
         who.swingHand(Hand.MAIN_HAND);
+        who.workshopBlocks().forget(где);
         return who.снаряжение().returns().storeProduced(who, new ItemStack(Items.CRAFTING_TABLE));
     }
 

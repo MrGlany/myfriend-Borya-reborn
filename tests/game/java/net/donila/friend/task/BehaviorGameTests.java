@@ -1289,4 +1289,26 @@ public final class BehaviorGameTests implements FabricGameTest {
                 "successful delivery did not consume exact count");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditWorkshopOwnership")
+    public void workshopBlocksCannotBeRecoveredByAnotherCompanion(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var first = companion(context, 1, 1);
+        var second = companion(context, 3, 3);
+        var at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(at, Blocks.CRAFTING_TABLE.getDefaultState());
+        context.assertFalse(ДеревянныеВещи.забратьВерстак(first, world, at), "unverified crafting table recovered");
+        first.workshopBlocks().record(world, at);
+        NbtCompound tag = new NbtCompound();
+        first.writeCustomDataToNbt(tag);
+        var loaded = companion(context, 1, 1);
+        loaded.readCustomDataFromNbt(tag);
+        context.assertTrue(loaded.workshopBlocks().matches(world, at), "workshop ownership lost on reload");
+        context.assertFalse(ДеревянныеВещи.забратьВерстак(second, world, at), "other companion took crafting table");
+        context.assertTrue(ДеревянныеВещи.забратьВерстак(first, world, at), "owner could not recover verified table");
+        context.assertTrue(world.getBlockState(at).isAir(), "confirmed table not removed");
+        context.assertFalse(first.workshopBlocks().matches(world, at), "ownership survived removal");
+        context.complete();
+    }
 }

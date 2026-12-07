@@ -346,6 +346,9 @@ Speaks {
     public static final String ДИНАМИТ_ИГРОКА = "игрок поджёг динамит";
     private final EntityGameEventHandler<Ears> уши = new EntityGameEventHandler((GameEventListener)new Ears((Entity)this));
     private final Enemies враги = new Enemies();
+    private final net.donila.friend.task.WorkBlockMemory workshopBlocks = new net.donila.friend.task.WorkBlockMemory();
+    public net.donila.friend.task.WorkBlockMemory workshopBlocks() { return workshopBlocks; }
+
     private final net.donila.friend.task.MineThreatMemory mineThreatMemory = new net.donila.friend.task.MineThreatMemory();
     private final Watched watched = new Watched();
     private final HomeMemory дом = new HomeMemory();
@@ -3694,6 +3697,7 @@ Speaks {
         }
         this.нораВход = нора.isEmpty() ? List.of() : List.copyOf(вход);
         this.shelterMemory.load(nbt, this.getWorld(), !нора.isEmpty());
+        this.workshopBlocks.load(nbt.getCompound("WorkshopBlocksV1"));
         if (this.нораОткрыть.isEmpty() && !this.shelterMemory.positions(this.getWorld()).isEmpty()) {
             this.нораОткрыть = this.shelterMemory.positions(this.getWorld());
         }
@@ -3802,6 +3806,7 @@ Speaks {
         nbt.putBoolean("НораСтоя", this.нораСтоя);
         nbt.putLongArray("НораВход", this.нораВход.stream().mapToLong(BlockPos::asLong).toArray());
         this.shelterMemory.save(nbt, this.getWorld());
+        nbt.put("WorkshopBlocksV1", this.workshopBlocks.save());
         this.notes.save(nbt);
         this.diary.save(nbt);
         this.дом.save(nbt);

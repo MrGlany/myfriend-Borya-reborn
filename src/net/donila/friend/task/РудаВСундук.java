@@ -44,7 +44,8 @@ implements Task {
     private long смотрелВ = -4611686018427387904L;
     private boolean кончил;
     private BlockPos сундук;
-    private BlockPos открыт;
+    private ContainerVisit открыт;
+    private ServerWorld plannedWorld;
     private int шаг;
     private long паузаДо;
     private long с;
@@ -83,6 +84,11 @@ implements Task {
             return false;
         }
         long t = мир.getTime();
+        if (plannedWorld != мир) {
+            plannedWorld = мир;
+            this.решено = null;
+            this.смотрелВ = -4611686018427387904L;
+        }
         if (t - this.смотрелВ < 40L) {
             return this.решено != null;
         }
@@ -169,7 +175,7 @@ implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
-        this.кончил = this.решено == null;
+        this.кончил = this.решено == null || who.getWorld() != plannedWorld;
         this.сундук = this.решено;
         this.решено = null;
         this.шаг = 0;
@@ -186,12 +192,13 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         World world;
-        if (this.кончил || !((world = who.getWorld()) instanceof ServerWorld)) {
+        if (this.кончил || !((world = who.getWorld()) instanceof ServerWorld) || world != plannedWorld) {
+            this.кончил = true;
             return;
         }
         ServerWorld мир = (ServerWorld)world;
         long сейчас = мир.getTime();
-        if (this.сундук == null || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock)) {
+        if (!BehaviorMining.canChange(мир, this.сундук) || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock)) {
             this.дальше(who, мир);
             return;
         }
@@ -200,8 +207,8 @@ implements Task {
             double dx = who.getX() - ((double)this.сундук.getX() + 0.5);
             if (Math.hypot(dx, dz = who.getZ() - ((double)this.сундук.getZ() + 0.5)) <= 1.8 && Math.abs(who.getY() - (double)this.сундук.getY()) < 2.5) {
                 this.стоп(who);
-                Box.open((World)мир, this.сундук);
-                this.открыт = this.сундук;
+                this.открыт = ContainerVisit.open(мир, this.сундук);
+                if (this.открыт == null) { this.дальше(who, мир); return; }
                 Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
                 this.шаг = 1;
                 this.паузаДо = сейчас + 10L;
@@ -225,7 +232,7 @@ implements Task {
             return;
         }
         if (this.шаг == 1) {
-            Inventory ящик = Box.at((World)мир, this.сундук);
+            Inventory ящик = this.открыт == null ? null : this.открыт.inventory(who);
             int n = ящик == null ? 0 : РудаВСундук.положить(who, ящик);
             this.положено += n;
             McFriend.LOGGER.info("Боря: дома — положил руду в сундук {}: {} шт.", this.сундук.toShortString(), n);
@@ -234,12 +241,12 @@ implements Task {
             this.паузаДо = сейчас + 10L;
             return;
         }
-        this.закрыть(мир);
+        this.закрыть();
         this.дальше(who, мир);
     }
 
     private void дальше(BoryaEntity who, ServerWorld мир) {
-        this.закрыть(мир);
+        this.закрыть();
         if (this.сундуков >= 4 || РудаВСундук.нести(who).isEmpty()) {
             this.кончил = true;
             return;
@@ -287,26 +294,22 @@ implements Task {
         this.trip = -1;
     }
 
-    private void закрыть(ServerWorld мир) {
+    private void закрыть() {
         if (this.открыт != null) {
-            Box.close((World)мир, this.открыт);
+            this.открыт.close();
             this.открыт = null;
         }
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил;
+        return this.кончил || who.getWorld() != plannedWorld;
     }
 
     @Override
     public void end(BoryaEntity who) {
         this.стоп(who);
-        World world = who.getWorld();
-        if (world instanceof ServerWorld) {
-            ServerWorld мир = (ServerWorld)world;
-            this.закрыть(мир);
-        }
+        this.закрыть();
         this.сундук = null;
         this.смотрелВ = who.getWorld().getTime();
     }

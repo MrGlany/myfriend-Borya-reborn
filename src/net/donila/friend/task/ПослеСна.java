@@ -48,6 +48,7 @@ implements Task {
     private int с;
     private final Посылка посылка = new Посылка();
     private int trip = -1;
+    private int retryAfter;
     private boolean кончил;
 
     @Override
@@ -72,7 +73,7 @@ implements Task {
         if (who.tasks().current() == this) {
             return !this.кончил;
         }
-        if (who.isSleeping() || who.вОбмороке() || !((world = who.getWorld()) instanceof ServerWorld)) {
+        if (who.age - retryAfter < 0 || who.isSleeping() || who.вОбмороке() || !((world = who.getWorld()) instanceof ServerWorld)) {
             return false;
         }
         ServerWorld мир = (ServerWorld)world;
@@ -215,7 +216,7 @@ implements Task {
             ItemStack s = who.bag().getStack(i);
             if (!(s.getItem() instanceof BedItem)) continue;
             ItemEntity лежит = Toss.returnTo(who, s.copyWithCount(1), this.ты.getPos(), this.ты.getUuid());
-            if (лежит == null) { this.кончил = true; return; }
+            if (лежит == null) { this.retryAfter = who.age + 20; this.кончил = true; return; }
             who.bag().removeStack(i, 1);
             McFriend.LOGGER.info("Боря: сон в шахте — кинул тебе кровать {}", лежит.getBlockPos().toShortString());
             break;

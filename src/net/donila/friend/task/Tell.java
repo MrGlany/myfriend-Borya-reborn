@@ -196,7 +196,7 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        if (this.шаг == Шаг.ОТЛОЖИЛ) {
+        if (this.шаг == Шаг.ОТЛОЖИЛ || !validPlayer(who)) {
             return true;
         }
         if (this.шаг == Шаг.ГОВОРИТ) {
@@ -220,11 +220,12 @@ implements Task {
         this.aimedFrom = null;
         this.trip = -1;
         this.walking = false;
+        this.player = null;
     }
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.player != null && this.player.getWorld() != who.getWorld()) {
+        if (!validPlayer(who)) {
             this.player = null;
         }
         this.look(who);
@@ -767,8 +768,13 @@ implements Task {
         return new Vec3d(x / (double)блоки.size(), y / (double)блоки.size(), z / (double)блоки.size());
     }
 
+    private boolean validPlayer(BoryaEntity who) {
+        return this.player != null && this.player.isAlive() && !this.player.isSpectator()
+                && this.player.getWorld() == who.getWorld() && who.squaredDistanceTo(this.player) <= 64.0 * 64.0;
+    }
+
     private void look(BoryaEntity who) {
-        if (who.age < this.nextLook && this.player != null) {
+        if (who.age - this.nextLook < 0 && validPlayer(who)) {
             return;
         }
         this.nextLook = who.age + 10;
