@@ -3,17 +3,14 @@ package net.donila.friend.task;
 import java.util.List;
 import net.donila.friend.build.BuildSkills;
 import net.donila.friend.build.Проект;
-import net.donila.friend.build.Стройки;
 import net.donila.friend.build.Чертёж;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.home.Placed;
 import net.donila.friend.skills.BranchPoints;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
-import net.minecraft.block.BarrelBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.ChestBlock;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.DoorBlock;
@@ -30,7 +27,6 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
-import net.minecraft.world.chunk.WorldChunk;
 
 /** Боря строит фарму, дом или торговую зону из ресурсов, принесённых в сундук. */
 public final class Строит implements Task {
@@ -40,10 +36,7 @@ public final class Строит implements Task {
     private int trip = -1;
     private long следующая = -1L;
     private long проверкаВ = -1L;
-    private int починок;
-    private long искалСундукВ = -4611686018427387904L;
-    private Item найденПредмет;
-    private BlockPos найденГде;
+    private BlockPos routeTarget;
     private int pauseUntil;
     private Проект active;
 
@@ -86,6 +79,7 @@ public final class Строит implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.active = who.стройки().первый();
+        this.следующая = -1L;
         who.строить(true);
         // Пока строим — не прокапываем поставленные блоки. Иначе Боря
         // прокладывал дорогу сквозь собственные брёвна и стены (issue #5).
@@ -93,9 +87,7 @@ public final class Строит implements Task {
         this.trip = -1;
         this.идтиДо = -1L;
         this.проверкаВ = -1L;
-        this.починок = 0;
-        this.найденПредмет = null;
-        this.найденГде = null;
+        this.routeTarget = null;
     }
 
     @Override
@@ -106,9 +98,7 @@ public final class Строит implements Task {
         stopOwned(who);
         this.trip = -1;
         this.проверкаВ = -1L;
-        this.починок = 0;
-        this.найденПредмет = null;
-        this.найденГде = null;
+        this.routeTarget = null;
     }
 
     private void stopOwned(BoryaEntity who) {
@@ -141,71 +131,131 @@ public final class Строит implements Task {
             this.проверкаВ = сейчас + 20L;
             int сломан = this.первыйСломанный(мир, проект, элементы);
             if (сломан >= 0) {
-                if (this.починок++ >= 4) {
+                if (!BehaviorMining.canChange(мир, проект.место().add(элементы.get(сломан).смещение()))) {
                     pause(who);
-                } else {
+                } else if (проект.tryRepair()) {
                     проект.шаг(сломан);
+                } else {
+                    failProject(who, мир, проект, "Боря не смог восстановить повреждённую постройку.");
                 }
                 return;
             }
             this.готово(who, мир, проект);
             return;
         }
-        BlockPos центр = проект.место().up();
         Чертёж.Элемент э = элементы.get(проект.шаг());
         BlockPos где = проект.место().add(э.смещение());
-        if (!BoryaAccess.canModify(мир, проект.хозяин(), где)) { pause(who); return; }
-        // Ставим только то, до чего реально дотягивается рука (4.5 блока).
-        // Раньше проверялось расстояние до центра стройки, поэтому Боря
-        // «как в креативе» ставил блоки через шесть блоков от себя.
-        if (!(who.squaredDistanceTo(Vec3d.ofCenter(где)) <= 20.25)) {
-            if (this.trip < 0 || who.trip() != this.trip || сейчас > this.идтиДо) {
-                if (сейчас < this.идтиДо && this.trip < 0) return;
-                boolean accepted = who.WalkTo(где);
-                this.trip = accepted ? who.trip() : -1;
-                this.идтиДо = сейчас + (accepted ? 600L : 20L);
-            }
-            return;
-        }
-        if (!(who.squaredDistanceTo(Vec3d.ofCenter(центр)) <= 36.0)) {
-            if (this.trip < 0 || who.trip() != this.trip || сейчас > this.идтиДо) {
-                if (сейчас < this.идтиДо && this.trip < 0) return;
-                boolean accepted = who.WalkTo(центр);
-                this.trip = accepted ? who.trip() : -1;
-                this.идтиДо = сейчас + (accepted ? 600L : 20L);
-            }
-            return;
-        }
-        if (сейчас < this.следующая) {
-            return;
-        }
-        this.следующая = сейчас + (BuildSkills.скорость() ? 4L : 8L);
-        // Сравниваем тип блока, а не точное состояние: у забора меняются
-        // соединения, у пшеницы — возраст, у грядки — влажность. Иначе
-        // готовые блоки считались бы «непоставленными».
-        if (matches(мир.getBlockState(где), э.состояние())) {
+        if (!permissionForElement(мир, проект, где, э)) { pause(who); return; }
+        if (matchesAt(мир, где, э.состояние())) {
             проект.шаг(проект.шаг() + 1);
             return;
         }
-        Inventory ящик = this.ящикДля(мир, проект, э.ресурс());
-        if (э.ресурс() != null && !this.естьРесурс(who, мир, проект, ящик, э.ресурс())) {
-            pause(who);
-            return;
-        }
-        Inventory source = materialSlot(ящик, э.ресурс()) >= 0 ? ящик : who.bag();
-        if (!placeElement(мир, где, э, source)) {
+        // Fetch materials before walking to the target, so two routes do not compete.
+        if (э.ресурс() != null && !materialReady(who, мир, проект, э.ресурс())) return;
+        if (!approach(who, мир, проект, где, 20.25)) return;
+        if (сейчас < this.следующая) return;
+        this.следующая = сейчас + (BuildSkills.скорость() ? 4L : 8L);
+        if (!placeElement(мир, где, э, who.bag())) {
             pause(who);
             return;
         }
         who.swingHand(Hand.MAIN_HAND);
         мир.playSound(null, где, SoundEvents.BLOCK_STONE_PLACE, SoundCategory.BLOCKS, 0.3f, 0.9f);
         Placed.of(мир).отметить(где);
+        if (э.состояние().getBlock() instanceof DoorBlock) {
+            Placed.of(мир).отметить(э.состояние().get(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? где.up() : где.down());
+        }
         проект.шаг(проект.шаг() + 1);
     }
 
+    private static boolean permissionForElement(ServerWorld world, Проект project, BlockPos pos, Чертёж.Элемент element) {
+        if (!BoryaAccess.canModify(world, project.хозяин(), pos)) return false;
+        BlockState state = element.состояние();
+        return !(state.getBlock() instanceof DoorBlock) || BoryaAccess.canModify(world, project.хозяин(),
+                state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? pos.up() : pos.down());
+    }
+
     private static boolean matches(BlockState actual, BlockState expected) {
-        return actual.getBlock() == expected.getBlock()
-                && (!(expected.getBlock() instanceof DoorBlock) || actual.get(DoorBlock.HALF) == expected.get(DoorBlock.HALF));
+        if (actual.getBlock() != expected.getBlock()) return false;
+        if (expected.getBlock() instanceof DoorBlock) {
+            return actual.get(DoorBlock.HALF) == expected.get(DoorBlock.HALF)
+                    && actual.get(DoorBlock.FACING) == expected.get(DoorBlock.FACING);
+        }
+        if (expected.getBlock() instanceof net.minecraft.block.WallTorchBlock) {
+            return actual.get(net.minecraft.block.WallTorchBlock.FACING) == expected.get(net.minecraft.block.WallTorchBlock.FACING);
+        }
+        return !expected.isOf(Blocks.WATER) || actual.getFluidState().isStill();
+    }
+
+    private static boolean matchesAt(ServerWorld world, BlockPos pos, BlockState expected) {
+        if (!BehaviorMining.canChange(world, pos) || !matches(world.getBlockState(pos), expected)) return false;
+        if (!(expected.getBlock() instanceof DoorBlock)) return true;
+        boolean lower = expected.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER;
+        BlockPos other = lower ? pos.up() : pos.down();
+        return BehaviorMining.canChange(world, other) && matches(world.getBlockState(other),
+                expected.with(DoorBlock.HALF, lower ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER));
+    }
+
+    private void failProject(BoryaEntity who, ServerWorld world, Проект project, String message) {
+        stopOwned(who);
+        who.стройки().убрать(project);
+        var player = world.getServer().getPlayerManager().getPlayer(project.хозяин());
+        if (player != null) player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(message)), false);
+    }
+
+    private boolean approach(BoryaEntity who, ServerWorld world, Проект project, BlockPos target, double reachSquared) {
+        if (who.squaredDistanceTo(Vec3d.ofCenter(target)) <= reachSquared) {
+            stopOwned(who);
+            trip = -1;
+            routeTarget = null;
+            return true;
+        }
+        long now = world.getTime();
+        if (!target.equals(routeTarget)) {
+            stopOwned(who);
+            routeTarget = target.toImmutable();
+            trip = -1;
+            идтиДо = -1;
+        }
+        if (trip >= 0 && who.trip() == trip && now < идтиДо) return false;
+        if (trip < 0 && now < идтиДо) return false;
+        if (trip >= 0 && !project.retryRoute()) {
+            failProject(who, world, project, "Боря не смог добраться до постройки или материалов.");
+            return false;
+        }
+        stopOwned(who);
+        boolean accepted = who.WalkTo(target);
+        trip = accepted ? who.trip() : -1;
+        идтиДо = now + (accepted ? 600L : 20L);
+        if (!accepted && !project.retryRoute()) {
+            failProject(who, world, project, "Боря не смог добраться до постройки или материалов.");
+        }
+        return false;
+    }
+
+    private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item) {
+        if (materialSlot(who.bag(), item) >= 0) return true;
+        BlockPos pos = project.сундук();
+        Inventory source = net.donila.friend.box.Box.authorizedAt(world, pos, project.хозяин());
+        if (materialSlot(source, item) >= 0) {
+            if (!approach(who, world, project, pos, 16.0)) return false;
+            // Revalidate both halves and permissions at the moment of transfer.
+            source = net.donila.friend.box.Box.authorizedAt(world, pos, project.хозяин());
+            if (source != null) net.donila.friend.box.Box.move(source, who.bag(), stack -> stack.isOf(item), 16);
+            if (materialSlot(who.bag(), item) >= 0) return true;
+            pause(who);
+            return false;
+        }
+        if (BuildSkills.сам() && world.getTime() - искалВ >= 20L) {
+            искалВ = world.getTime();
+            if (добыть(who, world, project, item)) return true;
+        }
+        if (world.getTime() - спросилВ > 600L) {
+            спросилВ = world.getTime();
+            Remark.сказать(who, Lines.СТРОЙ_ДАЙ, null);
+        }
+        pause(who);
+        return false;
     }
 
     private static int materialSlot(Inventory source, Item item) {
@@ -222,24 +272,75 @@ public final class Строит implements Task {
         return -1;
     }
 
+    private static boolean replaceable(ServerWorld world, BlockPos pos, BlockState before, boolean floor) {
+        return !before.hasBlockEntity() && (!Placed.of(world).есть(pos) || before.isAir())
+                && (before.isReplaceable() || floor && СтройкаКоманда.природное(before));
+    }
+
+    private static void restoreMaterial(ServerWorld world, BlockPos pos, Inventory source, ItemStack stack) {
+        if (stack.isEmpty()) return;
+        ItemStack left = net.donila.friend.box.Box.insert(source, stack);
+        if (!left.isEmpty()) Block.dropStack(world, pos, left);
+    }
+
     /** Called only after the explicit order's permission and reach checks. */
     static boolean placeElement(ServerWorld world, BlockPos pos, Чертёж.Элемент element, Inventory source) {
         if (!BehaviorMining.canChange(world, pos)) return false;
         BlockState before = world.getBlockState(pos);
         BlockState expected = element.состояние();
-        if (matches(before, expected)) return true;
-        if (before.hasBlockEntity() || (Placed.of(world).есть(pos) && !before.isAir())) return false;
-        if (!before.isReplaceable() && !(element.y() == 0 && СтройкаКоманда.природное(before))) return false;
+        if (matchesAt(world, pos, expected)) return true;
+        boolean door = expected.getBlock() instanceof DoorBlock;
+        if (door && expected.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER) return false;
+        boolean lowerAlready = door && matches(before, expected);
+        if (!lowerAlready && !replaceable(world, pos, before, element.y() == 0)) return false;
         if (!expected.canPlaceAt(world, pos)) return false;
-        int slot = materialSlot(source, element.ресурс());
-        if (element.ресурс() != null && slot < 0) return false;
-        if (!world.setBlockState(pos, expected, 3) || !matches(world.getBlockState(pos), expected)) return false;
+        BlockPos upper = pos.up();
+        BlockState upperBefore = null;
+        BlockState upperExpected = null;
+        if (door) {
+            if (!BehaviorMining.canChange(world, upper)) return false;
+            upperBefore = world.getBlockState(upper);
+            upperExpected = expected.with(DoorBlock.HALF, DoubleBlockHalf.UPPER);
+            if (!matches(upperBefore, upperExpected) && !replaceable(world, upper, upperBefore, false)) return false;
+        }
+        int slot = lowerAlready ? -1 : materialSlot(source, element.ресурс());
+        if (!lowerAlready && element.ресурс() != null && slot < 0) return false;
+        ItemStack reserved = ItemStack.EMPTY;
         if (slot >= 0) {
-            if (element.ресурс() == Items.WATER_BUCKET) source.setStack(slot, new ItemStack(Items.BUCKET));
-            else source.removeStack(slot, 1);
+            ItemStack exact = source.getStack(slot).copyWithCount(1);
+            reserved = source.removeStack(slot, 1);
+            if (reserved.getCount() != 1 || !ItemStack.areItemsAndComponentsEqual(reserved, exact)) {
+                restoreMaterial(world, pos, source, reserved);
+                return false;
+            }
             source.markDirty();
         }
-        return true;
+        boolean success = false;
+        try {
+            if (door) {
+                // Place both halves without intermediate neighbor-state updates.
+                if (!lowerAlready && !world.setBlockState(pos, expected, 18)) return false;
+                if (!matches(world.getBlockState(upper), upperExpected)
+                        && !world.setBlockState(upper, upperExpected, 18)) return false;
+                world.updateNeighbors(pos, expected.getBlock());
+                world.updateNeighbors(upper, expected.getBlock());
+            } else if (!world.setBlockState(pos, expected, 3)) {
+                return false;
+            }
+            success = matchesAt(world, pos, expected);
+            if (success && element.ресурс() == Items.WATER_BUCKET) restoreMaterial(world, pos, source, new ItemStack(Items.BUCKET));
+            return success;
+        } finally {
+            if (!success) {
+                // Roll back only our own changed states, never an unrelated replacement.
+                if (door && !upperBefore.equals(world.getBlockState(upper))
+                        && matches(world.getBlockState(upper), upperExpected)) world.setBlockState(upper, upperBefore, 18);
+                if (!before.equals(world.getBlockState(pos)) && matches(world.getBlockState(pos), expected)) {
+                    world.setBlockState(pos, before, door ? 18 : 3);
+                }
+                restoreMaterial(world, pos, source, reserved);
+            }
+        }
     }
 
     /** First missing or unverifiable block; unloaded is not completed. */
@@ -247,42 +348,11 @@ public final class Строит implements Task {
         for (int i = 0; i < элементы.size(); ++i) {
             Чертёж.Элемент э = элементы.get(i);
             BlockPos где = проект.место().add(э.смещение());
-            if (!BehaviorMining.canChange(мир, где) || !matches(мир.getBlockState(где), э.состояние())) {
+            if (!matchesAt(мир, где, э.состояние())) {
                 return i;
             }
         }
         return -1;
-    }
-
-    /**
-     * Сундук для текущего блока: сначала тот, что запомнил /строй, потом
-     * любой nearby сундук с нужным предметом. Раньше Боря смотрел только
-     * в один сундук и говорил «пусто», хотя материалы лежали в соседнем.
-     */
-    private Inventory ящикДля(ServerWorld мир, Проект проект, Item item) {
-        Inventory основной = !net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), проект.сундук()) ? null : Строит.сундук(мир, проект.сундук());
-        if (item == null || Строит.счёт(основной, item) > 0) {
-            return основной;
-        }
-        if (this.найденГде != null && this.найденПредмет == item && net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), this.найденГде)) {
-            Inventory кэш = Строит.сундук(мир, this.найденГде);
-            if (Строит.счёт(кэш, item) > 0) {
-                return кэш;
-            }
-        }
-        long сейчас = мир.getTime();
-        if (сейчас - this.искалСундукВ < 20L) {
-            return основной;
-        }
-        this.искалСундукВ = сейчас;
-        int даль = BuildSkills.склад() ? 32 : 20;
-        BlockPos где = Строит.гдеЕсть(мир, проект, даль, item);
-        if (где != null) {
-            this.найденГде = где;
-            this.найденПредмет = item;
-            return Строит.сундук(мир, где);
-        }
-        return основной;
     }
 
     private void готово(BoryaEntity who, ServerWorld мир, Проект проект) {
@@ -300,31 +370,7 @@ public final class Строит implements Task {
         stopOwned(who);
         this.trip = -1;
         this.проверкаВ = -1L;
-        this.починок = 0;
-        this.найденПредмет = null;
-        this.найденГде = null;
-    }
-
-    private static Inventory сундук(ServerWorld мир, BlockPos где) {
-        return net.donila.friend.box.Box.at(мир, где);
-    }
-
-    private boolean естьРесурс(BoryaEntity who, ServerWorld мир, Проект проект, Inventory ящик, Item item) {
-        if (Строит.счёт(ящик, item) > 0 || Строит.счёт(who.bag(), item) > 0) {
-            return true;
-        }
-        if (!BuildSkills.сам()) {
-            if (мир.getTime() - this.спросилВ > 600L) {
-                this.спросилВ = мир.getTime();
-                Remark.сказать(who, Lines.СТРОЙ_ДАЙ, null);
-            }
-            return false;
-        }
-        if (мир.getTime() - this.искалВ < 20L) {
-            return false;
-        }
-        this.искалВ = мир.getTime();
-        return this.добыть(who, мир, проект, item);
+        this.routeTarget = null;
     }
 
     private boolean добыть(BoryaEntity who, ServerWorld мир, Проект проект, Item item) {
@@ -359,61 +405,7 @@ public final class Строит implements Task {
                 }
             }
         }
-        int даль = BuildSkills.склад() ? 32 : 20;
-        BlockPos где = Строит.гдеЕсть(мир, проект, даль, item);
-        if (где == null) {
-            return false;
-        }
-        Inventory ящик = Строит.сундук(мир, где);
-        // A water bucket is transported intact, not consumed as if already poured.
-        if (ящик == null) return false;
-        net.donila.friend.box.Box.move(ящик, who.bag(), stack -> stack.isOf(item), 1);
-        return Строит.счёт(who.bag(), item) > 0;
-    }
-
-    /**
-     * Ищет ближайший загруженный сундук/бочку с нужным предметом. Раньше
-     * здесь перебирались все 30 тысяч клеток вокруг стройки и на каждой
-     * звался Box.at (2-3 чтения блока). Теперь идём по готовому списку
-     * блок-сущностей загруженных кусков — их в разы меньше.
-     */
-    private static BlockPos гдеЕсть(ServerWorld мир, Проект проект, int радиус, Item item) {
-        BlockPos центр = проект.место();
-        int кусков = (радиус >> 4) + 1;
-        int cx = центр.getX() >> 4;
-        int cz = центр.getZ() >> 4;
-        BlockPos лучшее = null;
-        double ближе = Double.MAX_VALUE;
-        for (int x = cx - кусков; x <= cx + кусков; ++x) {
-            for (int z = cz - кусков; z <= cz + кусков; ++z) {
-                WorldChunk кусок = мир.getChunkManager().getWorldChunk(x, z, false);
-                if (кусок == null) {
-                    continue;
-                }
-                for (BlockPos где : кусок.getBlockEntities().keySet()) {
-                    if (Math.abs(где.getX() - центр.getX()) > радиус
-                        || Math.abs(где.getZ() - центр.getZ()) > радиус
-                        || Math.abs(где.getY() - центр.getY()) > 6) {
-                        continue;
-                    }
-                    Block блок = мир.getBlockState(где).getBlock();
-                    if (!(блок instanceof ChestBlock) && !(блок instanceof BarrelBlock)) {
-                        continue;
-                    }
-                    if (!net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), где)) continue;
-                    Inventory ящик = Строит.сундук(мир, где);
-                    if (ящик == null || Строит.счёт(ящик, item) <= 0) {
-                        continue;
-                    }
-                    double d = где.getSquaredDistance(центр);
-                    if (d < ближе) {
-                        ближе = d;
-                        лучшее = где;
-                    }
-                }
-            }
-        }
-        return лучшее;
+        return false;
     }
 
     private static Block блокДля(Item item) {

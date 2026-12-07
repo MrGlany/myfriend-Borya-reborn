@@ -15,6 +15,9 @@ public final class Проект {
     private String dimension;
     private int шаг;
     private boolean готов;
+    private int repairAttempts;
+    private int routeFailures;
+    private static final int MAX_ATTEMPTS = 4;
 
     public Проект(Чертёж.Вид вид, BlockPos место, BlockPos сундук, UUID хозяин) {
         this.вид = вид;
@@ -58,7 +61,21 @@ public final class Проект {
     }
 
     public void шаг(int n) {
-        this.шаг = Math.max(0, Math.min(n, Чертёж.of(вид).элементы().size()));
+        int next = Math.max(0, Math.min(n, Чертёж.of(вид).элементы().size()));
+        if (next != шаг) routeFailures = 0;
+        this.шаг = next;
+    }
+
+    public boolean tryRepair() {
+        if (repairAttempts >= MAX_ATTEMPTS) return false;
+        repairAttempts++;
+        return true;
+    }
+
+    public boolean retryRoute() {
+        if (routeFailures >= MAX_ATTEMPTS) return false;
+        routeFailures++;
+        return routeFailures < MAX_ATTEMPTS;
     }
 
     public boolean готов() {
@@ -86,6 +103,8 @@ public final class Проект {
         if (dimension != null) nbt.putString("dimension", dimension);
         nbt.putInt("шаг", this.шаг);
         nbt.putBoolean("готов", this.готов);
+        nbt.putInt("repairAttempts", repairAttempts);
+        nbt.putInt("routeFailures", routeFailures);
         return nbt;
     }
 
@@ -120,6 +139,8 @@ public final class Проект {
         Проект проект = new Проект(вид, место, сундук, хозяин, dimension);
         проект.шаг(Math.min(nbt.getInt("шаг"), Чертёж.of(вид).элементы().size()));
         проект.готов(nbt.getBoolean("готов"));
+        проект.repairAttempts = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("repairAttempts")));
+        проект.routeFailures = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("routeFailures")));
         return проект;
     }
 

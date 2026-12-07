@@ -42,6 +42,17 @@ public final class Box {
         return inventory;
     }
 
+    /** Explicit orders must have permission at every physical container cell. */
+    public static Inventory authorizedAt(net.minecraft.server.world.ServerWorld world, BlockPos pos, java.util.UUID owner) {
+        if (!net.donila.friend.net.BoryaAccess.canModify(world, owner, pos)) return null;
+        BlockState state = world.getBlockState(pos);
+        if (state.getBlock() instanceof ChestBlock && state.get(Properties.CHEST_TYPE) != ChestType.SINGLE) {
+            BlockPos other = partner(world, pos, state);
+            if (other == null || !net.donila.friend.net.BoryaAccess.canModify(world, owner, other)) return null;
+        }
+        return at(world, pos);
+    }
+
     private static boolean available(World level, BlockPos where) {
         return where != null && !level.isOutOfHeightLimit(where) && level.isChunkLoaded(where);
     }

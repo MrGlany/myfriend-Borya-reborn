@@ -24,7 +24,9 @@ public final class Стройки {
         return null;
     }
 
-    public boolean заказать(Проект проект) {
+    public void заказать(Проект проект) { tryOrder(проект); }
+
+    public boolean tryOrder(Проект проект) {
         if (проект == null || проект.готов() || проект.хозяин() == null || проекты.size() >= LIMIT) return false;
         for (Проект existing : проекты) {
             if (existing == проект || (existing.место().equals(проект.место())
@@ -62,7 +64,7 @@ public final class Стройки {
         NbtList list = nbt.getList("Стройки", NbtElement.COMPOUND_TYPE);
         for (int i = 0; i < Math.min(list.size(), LIMIT); ++i) {
             Проект п = Проект.readNbt(list.getCompound(i));
-            заказать(п);
+            tryOrder(п);
         }
     }
 }

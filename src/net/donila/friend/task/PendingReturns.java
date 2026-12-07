@@ -54,10 +54,17 @@ final class PendingReturns {
     boolean storeProduced(BoryaEntity who, ItemStack output) {
         Entry entry = accept(output, null, who.age);
         if (entry == null) return false;
-        ItemStack remainder = who.stow(output.copy());
+        stowReserved(who, entry);
+        return true;
+    }
+
+    void discard(Entry entry) { entries.remove(entry); }
+
+    void stowReserved(BoryaEntity who, Entry entry) {
+        if (!contains(entry) || entry.recipient != null) return;
+        ItemStack remainder = who.stow(entry.stack.copy());
         if (remainder.isEmpty()) entries.remove(entry);
         else entry.stack.setCount(remainder.getCount());
-        return true;
     }
 
     Entry reserve(BoryaEntity who, ItemStack wanted, UUID recipient, boolean mainHand, int delay) {

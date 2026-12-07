@@ -79,12 +79,15 @@ public final class Чертёж {
         return this.цена;
     }
 
+    private static final class Cache {
+        static final Map<Вид, Чертёж> BLUEPRINTS = Map.of(
+                Вид.ФАРМА, new Чертёж(Вид.ФАРМА, фарма()),
+                Вид.ДОМ, new Чертёж(Вид.ДОМ, дом()),
+                Вид.ТОРГ, new Чертёж(Вид.ТОРГ, торг()));
+    }
+
     public static Чертёж of(Вид вид) {
-        return new Чертёж(вид, switch (вид) {
-            case ФАРМА -> Чертёж.фарма();
-            case ДОМ -> Чертёж.дом();
-            case ТОРГ -> Чертёж.торг();
-        });
+        return Cache.BLUEPRINTS.get(вид);
     }
 
     private static void добавить(List<Элемент> list, int x, int y, int z, BlockState состояние, Item ресурс) {

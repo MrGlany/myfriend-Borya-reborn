@@ -1558,4 +1558,64 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(!order.активен() && order.добыто() == 2, "progress overflow");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "orderOre")
+    public void orderedOreUsesToolAndRawLoot(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        var at = context.getAbsolutePos(new BlockPos(2, 1, 1));
+        who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+        world.setBlockState(at, Blocks.IRON_ORE.getDefaultState(), 3);
+        context.assertTrue(OrderHarvest.harvestNatural(who, world, at, Blocks.IRON_ORE.getDefaultState(), UUID.randomUUID()), "iron harvest failed");
+        var entry = who.снаряжение().returns().snapshot().get(0);
+        context.assertTrue(entry.stack().isOf(Items.RAW_IRON), "ore block substituted for raw loot");
+        context.assertTrue(who.getMainHandStack().getDamage() == 1, "tool durability not charged");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildDoorPair")
+    public void buildingDoorIsAtomicAndCostsOneItem(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var state = Blocks.OAK_DOOR.getDefaultState().with(net.minecraft.block.DoorBlock.HALF, net.minecraft.block.enums.DoubleBlockHalf.LOWER);
+        var lower = new net.donila.friend.build.Чертёж.Элемент(0, 1, 0, state, Items.OAK_DOOR);
+        var upper = new net.donila.friend.build.Чертёж.Элемент(0, 2, 0, state.with(net.minecraft.block.DoorBlock.HALF, net.minecraft.block.enums.DoubleBlockHalf.UPPER), null);
+        var bag = new net.minecraft.inventory.SimpleInventory(2);
+        bag.setStack(0, new ItemStack(Items.OAK_DOOR, 2));
+        world.setBlockState(at.up(), Blocks.BEDROCK.getDefaultState(), 3);
+        context.assertFalse(Строит.placeElement(world, at, lower, bag), "obstructed upper half accepted");
+        context.assertTrue(bag.getStack(0).getCount() == 2 && world.getBlockState(at).isAir(), "failed door left mutation");
+        world.setBlockState(at.up(), Blocks.AIR.getDefaultState(), 3);
+        context.assertFalse(Строит.placeElement(world, at.up(), upper, bag), "free floating upper half accepted");
+        context.assertTrue(Строит.placeElement(world, at, lower, bag), "valid door failed");
+        context.assertTrue(world.getBlockState(at).isOf(Blocks.OAK_DOOR) && world.getBlockState(at.up()).isOf(Blocks.OAK_DOOR)
+                && bag.getStack(0).getCount() == 1, "pair not installed or wrong material count");
+        context.assertTrue(Строит.placeElement(world, at.up(), upper, bag) && bag.getStack(0).getCount() == 1, "upper charged twice");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildQueue")
+    public void projectQueueAndRetryBudgetsSurviveReload(TestContext context) {
+        var queue = new net.donila.friend.build.Стройки();
+        var kind = net.donila.friend.build.Чертёж.Вид.ДОМ;
+        var owner = UUID.randomUUID();
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        String dimension = context.getWorld().getRegistryKey().getValue().toString();
+        var project = new net.donila.friend.build.Проект(kind, pos, null, owner, dimension);
+        context.assertTrue(queue.tryOrder(project), "first project rejected");
+        context.assertFalse(queue.tryOrder(new net.donila.friend.build.Проект(kind, pos, null, owner, dimension)), "duplicate accepted");
+        project.шаг(Integer.MAX_VALUE);
+        context.assertTrue(project.шаг() == net.donila.friend.build.Чертёж.of(kind).элементы().size(), "step overflow");
+        for (int i = 0; i < 4; i++) context.assertTrue(project.tryRepair(), "repair budget rejected early");
+        project.retryRoute(); project.retryRoute(); project.retryRoute();
+        NbtCompound nbt = new NbtCompound();
+        queue.save(nbt);
+        var restored = new net.donila.friend.build.Стройки();
+        restored.load(nbt);
+        context.assertTrue(!restored.первый().tryRepair() && !restored.первый().retryRoute(), "reload reset retry budgets");
+        for (int i = 1; i < 40; i++) restored.tryOrder(new net.donila.friend.build.Проект(kind, pos.add(i, 0, 0), null, owner, dimension));
+        context.assertTrue(restored.все().size() == 32, "queue exceeded limit");
+        context.complete();
+    }
 }
