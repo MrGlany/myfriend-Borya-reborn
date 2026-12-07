@@ -2244,11 +2244,13 @@ public final class BehaviorGameTests implements FabricGameTest {
         BoryaEntity who = companion(context, 2, 2);
         var window = new net.donila.friend.okno.МирВокругБори.Послано();
         long firstSent = 0;
-        for (int i = 0; i < 3; i++) {
+        // A fully open 80x48x80 volume needs at most 19 flood slices, then three section batches.
+        for (int i = 0; i < 24; i++) {
             var before = window.stats();
             var update = net.donila.friend.okno.МирВокругБори.что(window, who);
             var after = window.stats();
             context.assertTrue(after.sectionsScanned() - before.sectionsScanned() <= 25, "scan budget exceeded");
+            context.assertTrue(after.floodVisited() - before.floodVisited() <= 16384, "visibility budget exceeded");
             context.assertTrue(after.payloadBytes() - before.payloadBytes() <= 700000, "packet budget exceeded");
             if (update != null) firstSent += update.куски().size();
         }

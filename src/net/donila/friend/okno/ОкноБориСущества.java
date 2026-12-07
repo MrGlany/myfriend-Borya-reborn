@@ -41,9 +41,20 @@ public record ОкноБориСущества(List<Существо> кто) im
     public static ОкноБориСущества из(BoryaEntity боря) {
         Box где = боря.getBoundingBox().expand(30.0);
         List<Entity> рядом = боря.getWorld().getOtherEntities((Entity)боря, где, e -> !e.isRemoved() && !e.isSpectator() && e.getType() != EntityType.MARKER && e.getType() != EntityType.INTERACTION && e.getType() != EntityType.AREA_EFFECT_CLOUD && МирВокругБори.видноБоре(боря, e.getX(), e.getY() + 0.1, e.getZ()));
-        рядом.sort(Comparator.comparingInt((Entity e) -> e instanceof LivingEntity ? 0 : 1).thenComparingDouble(e -> ((BoryaEntity)боря).squaredDistanceTo(e)));
-        ArrayList<Существо> кто = new ArrayList<Существо>();
-        for (Entity e2 : рядом.subList(0, Math.min(48, рядом.size()))) {
+        Comparator<Entity> order = Comparator.comparingInt((Entity e) -> e instanceof LivingEntity ? 0 : 1)
+                .thenComparingDouble(боря::squaredDistanceTo).thenComparingInt(Entity::getId);
+        java.util.PriorityQueue<Entity> nearest = new java.util.PriorityQueue<>(НЕ_БОЛЬШЕ, order.reversed());
+        for (Entity entity : рядом) {
+            if (nearest.size() < НЕ_БОЛЬШЕ) nearest.offer(entity);
+            else if (order.compare(entity, nearest.peek()) < 0) {
+                nearest.poll();
+                nearest.offer(entity);
+            }
+        }
+        List<Entity> selected = new ArrayList<>(nearest);
+        selected.sort(order);
+        ArrayList<Существо> кто = new ArrayList<>(selected.size());
+        for (Entity e2 : selected) {
             кто.add(ОкноБориСущества.снять(e2));
         }
         return new ОкноБориСущества(кто);

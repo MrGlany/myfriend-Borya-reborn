@@ -27,12 +27,17 @@ import net.minecraft.util.collection.DefaultedList;
 
 public final class ОкноБори
 extends ScreenHandler {
-    public static final ScreenHandlerType<ОкноБори> ТИП = (ScreenHandlerType)Registry.register((Registry)Registries.SCREEN_HANDLER, (Identifier)McFriend.id("borya_window"), new ScreenHandlerType(ОкноБори::new, FeatureFlags.VANILLA_FEATURES));
+    public static final ScreenHandlerType<ОкноБори> ТИП = Registry.register(Registries.SCREEN_HANDLER, McFriend.id("borya_window"), new ScreenHandlerType<>(ОкноБори::new, FeatureFlags.VANILLA_FEATURES));
     public static final int БОРИНЫХ = 12;
     public static final int ПЕРВАЯ_БРОНЯ = 8;
     public static final EquipmentSlot[] БРОНЯ = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private final BoryaEntity чей;
     public final МирВокругБори.Послано мир = new МирВокругБори.Послано();
+    private boolean worldServed;
+    private int lastWorldTick;
+
+    boolean worldDue(int tick) { return !worldServed || мир.needsVisibility() || tick - lastWorldTick >= ОкноБориСервер.МИР; }
+    void worldServed(int tick) { worldServed = true; lastWorldTick = tick; }
 
     public ОкноБори(int id, PlayerInventory твой) {
         this(id, (Inventory)new МешокБори(), new Броня(null), null);

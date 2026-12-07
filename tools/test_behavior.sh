@@ -25,3 +25,8 @@ javac --release 21 -encoding UTF-8 -d "$tmp" \
     src/net/donila/friend/debug/AsyncActionWriter.java \
     tests/behavior/net/donila/friend/debug/AsyncActionWriterRegression.java
 java -cp "$tmp" net.donila.friend.debug.AsyncActionWriterRegression
+
+javac --release 21 -encoding UTF-8 -d "$tmp" \
+    src/net/donila/friend/okno/VisibilityFlood.java \
+    tests/behavior/net/donila/friend/okno/VisibilityFloodRegression.java
+java -cp "$tmp" net.donila.friend.okno.VisibilityFloodRegression

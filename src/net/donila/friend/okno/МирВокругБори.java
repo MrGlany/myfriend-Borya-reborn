@@ -1,10 +1,6 @@
-/*
- * Decompiled with CFR 0.152.
- */
 package net.donila.friend.okno;
 
 import io.netty.buffer.Unpooled;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -13,7 +9,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import net.donila.friend.entity.BoryaEntity;
-import net.donila.friend.okno.ОкноБориМир;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.network.PacketByteBuf;
@@ -22,7 +17,6 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Position;
 import net.minecraft.world.BlockView;
 import net.minecraft.world.LightType;
 import net.minecraft.world.World;
@@ -41,7 +35,7 @@ public final class МирВокругБори {
 
     public static void forget(BoryaEntity borya) { ВИДНО.remove(borya); }
     public static void clear() { ВИДНО.clear(); }
-    static final int ДОЛИТЬ_ДО = 32768;
+    static final int FLOOD_BUDGET = 16384;
     static final int SECTION_BUDGET = 25;
 
     private МирВокругБори() {
@@ -49,108 +43,61 @@ public final class МирВокругБори {
 
     public static boolean видноБоре(BoryaEntity боря, double x, double y, double z) {
         Видно в = ВИДНО.get(боря);
-        return в == null || в.виден(MathHelper.floor((double)x), MathHelper.floor((double)y), MathHelper.floor((double)z), false);
+        return в != null && в.виден(MathHelper.floor((double)x), MathHelper.floor((double)y), MathHelper.floor((double)z), false);
     }
 
     static boolean открыт(ServerWorld мир, BlockState что, BlockPos где) {
         return что.isAir() || !что.getFluidState().isEmpty() || !что.isOpaqueFullCube((BlockView)мир, где);
     }
 
-    static Видно залить(ServerWorld мир, BoryaEntity боря, int sx, int sy, int sz) {
-        int x0 = sx - 2 << 4;
-        int y0 = sy - 1 << 4;
-        int z0 = sz - 2 << 4;
-        Видно в = new Видно(x0, y0, z0, 80, 48);
-        ChunkSection[] секции = new ChunkSection[75];
-        for (int dx = 0; dx <= 4; ++dx) {
-            for (int dz = 0; dz <= 4; ++dz) {
-                WorldChunk чанк = мир.getChunkManager().getWorldChunk(sx - 2 + dx, sz - 2 + dz);
-                for (int dy = 0; dy <= 2; ++dy) {
-                    int y = sy - 1 + dy;
-                    if (чанк == null || y < мир.getBottomSectionCoord() || y >= мир.getTopSectionCoord()) continue;
-                    секции[(dx * 3 + dy) * 5 + dz] = чанк.getSection(чанк.sectionCoordToIndex(y));
+    /** Snapshot traversal runs only on the server thread, in bounded slices. */
+    private static final class Scan {
+        final int sx, sy, sz;
+        final long origin;
+        final Видно mask;
+        final VisibilityFlood flood = new VisibilityFlood(80, 48);
+
+        Scan(BoryaEntity who, int sx, int sy, int sz) {
+            this.sx = sx; this.sy = sy; this.sz = sz;
+            origin = who.getBlockPos().asLong();
+            mask = new Видно((sx - ВОКРУГ) << 4, (sy - ВВЕРХ_ВНИЗ) << 4, (sz - ВОКРУГ) << 4, 80, 48);
+            seed(who.getBlockPos());
+            seed(BlockPos.ofFloored(who.getEyePos()));
+        }
+
+        private void seed(BlockPos pos) {
+            flood.seed(pos.getX() - mask.x0, pos.getY() - mask.y0, pos.getZ() - mask.z0);
+        }
+
+        boolean contains(BoryaEntity who) {
+            // Finish a scan while walking within its central section, instead of restarting every block.
+            return sx == who.getBlockX() >> 4 && sy == who.getBlockY() >> 4 && sz == who.getBlockZ() >> 4;
+        }
+
+        int advance(ServerWorld world) {
+            ChunkSection[] sections = new ChunkSection[75];
+            for (int dx = 0; dx < 5; dx++) for (int dz = 0; dz < 5; dz++) {
+                WorldChunk chunk = world.getChunkManager().getWorldChunk(sx - ВОКРУГ + dx, sz - ВОКРУГ + dz);
+                if (chunk == null) continue;
+                for (int dy = 0; dy < 3; dy++) {
+                    int y = sy - ВВЕРХ_ВНИЗ + dy;
+                    if (y >= world.getBottomSectionCoord() && y < world.getTopSectionCoord())
+                        sections[(dx * 3 + dy) * 5 + dz] = chunk.getSection(chunk.sectionCoordToIndex(y));
                 }
             }
+            BlockPos.Mutable pos = new BlockPos.Mutable();
+            return flood.advance(FLOOD_BUDGET, (x, y, z) -> {
+                ChunkSection section = sections[((x >> 4) * 3 + (y >> 4)) * 5 + (z >> 4)];
+                if (section == null) return false;
+                BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
+                return открыт(world, state, pos.set(mask.x0 + x, mask.y0 + y, mask.z0 + z));
+            });
         }
-        int[] очередь = new int[в.шир * в.выс * в.шир];
-        int голова = 0;
-        int хвост = 0;
-        BlockPos.Mutable p = new BlockPos.Mutable();
-        for (BlockPos с : List.of(боря.getBlockPos(), BlockPos.ofFloored((Position)боря.getEyePos()))) {
-            int i = в.где(с.getX(), с.getY(), с.getZ());
-            if (i < 0 || в.залито.get(i)) continue;
-            в.залито.set(i);
-            очередь[хвост++] = i;
-        }
-        int[][] стороны = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        while (голова < хвост) {
-            int i = очередь[голова++];
-            int dz = i % в.шир;
-            int dy = i / в.шир % в.выс;
-            int dx = i / (в.шир * в.выс);
-            for (int[] ст : стороны) {
-                BlockState что;
-                ChunkSection секция;
-                int j;
-                int nx = dx + ст[0];
-                int ny = dy + ст[1];
-                int nz = dz + ст[2];
-                if (nx < 0 || ny < 0 || nz < 0 || nx >= в.шир || ny >= в.выс || nz >= в.шир || в.залито.get(j = (nx * в.выс + ny) * в.шир + nz) || (секция = секции[((nx >> 4) * 3 + (ny >> 4)) * 5 + (nz >> 4)]) == null || !МирВокругБори.открыт(мир, что = секция.getBlockState(nx & 0xF, ny & 0xF, nz & 0xF), (BlockPos)p.set(x0 + nx, y0 + ny, z0 + nz))) continue;
-                в.залито.set(j);
-                очередь[хвост++] = j;
-            }
-        }
-        return в;
-    }
 
-    static boolean долить(ServerWorld мир, Видно в, ChunkSectionPos sp) {
-        BlockPos.Mutable p = new BlockPos.Mutable();
-        BlockPos.Mutable q = new BlockPos.Mutable();
-        ArrayDeque<int[]> очередь = new ArrayDeque<int[]>();
-        int долито = 0;
-        for (int y = 0; y < 16; ++y) {
-            for (int z = 0; z < 16; ++z) {
-                for (int x = 0; x < 16; ++x) {
-                    BlockState что;
-                    int bz;
-                    int by;
-                    int bx = sp.getMinX() + x;
-                    int i = в.где(bx, by = sp.getMinY() + y, bz = sp.getMinZ() + z);
-                    if (i < 0 || в.залито.get(i) || !МирВокругБори.уЗалитого(в, bx, by, bz) || (что = МирВокругБори.состояние(мир, q, bx, by, bz)) == null || !МирВокругБори.открыт(мир, что, (BlockPos)p.set(bx, by, bz))) continue;
-                    в.залито.set(i);
-                    очередь.add(new int[]{bx, by, bz});
-                    ++долито;
-                }
-            }
+        Видно finish() {
+            mask.залито.or(flood.visible());
+            return mask;
         }
-        int[][] стороны = new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        while (!очередь.isEmpty() && долито < 32768) {
-            int[] к = (int[])очередь.poll();
-            for (int[] ст : стороны) {
-                BlockState что;
-                int nx = к[0] + ст[0];
-                int ny = к[1] + ст[1];
-                int nz = к[2] + ст[2];
-                int j = в.где(nx, ny, nz);
-                if (j < 0 || в.залито.get(j) || (что = МирВокругБори.состояние(мир, q, nx, ny, nz)) == null || !МирВокругБори.открыт(мир, что, (BlockPos)p.set(nx, ny, nz))) continue;
-                в.залито.set(j);
-                очередь.add(new int[]{nx, ny, nz});
-                ++долито;
-            }
-        }
-        return долито > 0;
-    }
-
-    private static boolean уЗалитого(Видно в, int x, int y, int z) {
-        return в.залит(x + 1, y, z) || в.залит(x - 1, y, z) || в.залит(x, y + 1, z) || в.залит(x, y - 1, z) || в.залит(x, y, z + 1) || в.залит(x, y, z - 1);
-    }
-
-    private static BlockState состояние(ServerWorld мир, BlockPos.Mutable q, int x, int y, int z) {
-        if (y < мир.getBottomY() || y >= мир.getTopY()) {
-            return null;
-        }
-        WorldChunk чанк = мир.getChunkManager().getWorldChunk(x >> 4, z >> 4);
-        return чанк == null ? null : чанк.getBlockState((BlockPos)q.set(x, y, z));
     }
 
     static ChunkSection скрыть(ServerWorld мир, ChunkSection было, ChunkSectionPos sp, Видно в) {
@@ -202,6 +149,8 @@ public final class МирВокругБори {
             было.куски.clear();
             было.снимки.clear();
             было.видно = null;
+            было.pending = null;
+            ВИДНО.remove(боря);
             было.cursor = 0;
             было.боря = боря.getId();
             было.мир = мир.getRegistryKey();
@@ -211,14 +160,30 @@ public final class МирВокругБори {
         int sz = ChunkSectionPos.getSectionCoord(боря.getBlockZ());
         long сейчас = мир.getTime();
         long стоит = боря.getBlockPos().asLong();
-        boolean залил = было.видно == null || было.видноГде != стоит
-                || сейчас - было.видноВ >= ЗАЛИВАТЬ_РАЗ_В || сейчас < было.видноВ;
-        if (залил) {
-            было.видно = залить(мир, боря, sx, sy, sz);
-            было.видноГде = стоит;
-            было.видноВ = сейчас;
-            ++было.видноНомер;
-            ВИДНО.put(боря, было.видно);
+        if (было.pending != null && !было.pending.contains(боря)) было.pending = null;
+        if (было.pending == null && (было.видно == null || было.видноГде != стоит
+                || сейчас - было.видноВ >= ЗАЛИВАТЬ_РАЗ_В || сейчас < было.видноВ)) {
+            было.pending = new Scan(боря, sx, sy, sz);
+        }
+        if (было.pending != null) {
+            int visited = было.pending.advance(мир);
+            было.floodVisited += visited;
+            было.maxFloodSlice = Math.max(было.maxFloodSlice, visited);
+            if (было.pending.flood.done()) {
+                Видно next = было.pending.finish();
+                if (было.видно == null || !было.видно.sameMask(next)) ++было.видноНомер;
+                было.видно = next;
+                было.видноГде = было.pending.origin;
+                было.видноВ = сейчас;
+                было.pending = null;
+                ВИДНО.put(боря, next);
+            }
+        }
+        // Never send unmasked world data while the initial visibility scan is incomplete.
+        if (было.видно == null) {
+            было.maxScanNanos = Math.max(было.maxScanNanos, System.nanoTime() - started);
+            return reset.isEmpty() ? null : new ОкноБориМир(боря.getId(), List.of(),
+                    reset.stream().mapToLong(Long::longValue).toArray());
         }
         // Enumerate only loaded sections; serialize a rotating bounded subset.
         Map<Long, WorldChunk> loaded = new java.util.LinkedHashMap<>();
@@ -243,17 +208,13 @@ public final class МирВокругБори {
         int count = Math.min(SECTION_BUDGET, order.size());
         int start = order.isEmpty() ? 0 : Math.floorMod(было.cursor, order.size());
         Map<Long, ОкноБориМир.Кусок> raw = new java.util.LinkedHashMap<>();
-        boolean долил = false;
         for (int i = 0; i < count; i++) {
             long key = order.get((start + i) % order.size());
             ОкноБориМир.Кусок snapshot = снять(мир, loaded.get(key), key);
             raw.put(key, snapshot);
-            Снимок previous = было.снимки.get(key);
-            if (!залил && previous != null && !same(previous.сырой(), snapshot))
-                долил |= долить(мир, было.видно, ChunkSectionPos.from(key));
+
         }
         было.cursor = start + count;
-        if (долил) ++было.видноНомер;
         ArrayList<ОкноБориМир.Кусок> changed = new ArrayList<>();
         int bytes = 0;
         for (Map.Entry<Long, ОкноБориМир.Кусок> entry : raw.entrySet()) {
@@ -381,6 +342,10 @@ public final class МирВокругБори {
             this.залито = new BitSet(шир * выс * шир);
         }
 
+        boolean sameMask(Видно other) {
+            return x0 == other.x0 && y0 == other.y0 && z0 == other.z0 && залито.equals(other.залито);
+        }
+
         int где(int x, int y, int z) {
             int dx = x - this.x0;
             int dy = y - this.y0;
@@ -406,9 +371,11 @@ public final class МирВокругБори {
         RegistryKey<World> мир;
         final Map<Long, ОкноБориМир.Кусок> куски = new HashMap<>();
         int cursor;
-        long scanned, sent, bytes, maxScanNanos;
+        long scanned, sent, bytes, maxScanNanos, floodVisited, maxFloodSlice;
+        private Scan pending;
+        boolean needsVisibility() { return видно == null || pending != null; }
 
-        public Stats stats() { return new Stats(scanned, sent, bytes, maxScanNanos); }
+        public Stats stats() { return new Stats(scanned, sent, bytes, maxScanNanos, floodVisited, maxFloodSlice); }
         Видно видно;
         long видноГде = Long.MIN_VALUE;
         long видноВ = Long.MIN_VALUE;
@@ -416,7 +383,7 @@ public final class МирВокругБори {
         final Map<Long, Снимок> снимки = new HashMap<Long, Снимок>();
     }
 
-    public record Stats(long sectionsScanned, long sectionsSent, long payloadBytes, long maxScanNanos) {}
+    public record Stats(long sectionsScanned, long sectionsSent, long payloadBytes, long maxScanNanos, long floodVisited, long maxFloodSlice) {}
 
     record Снимок(ОкноБориМир.Кусок сырой, int заливка, ОкноБориМир.Кусок кусок) {
     }

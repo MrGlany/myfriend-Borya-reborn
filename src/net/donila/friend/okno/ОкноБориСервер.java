@@ -26,6 +26,7 @@ import net.minecraft.text.Text;
 public final class ОкноБориСервер {
     static final int ЧАСТО = 10;
     static final int МИР = 5;
+    private static int lastWorldViewer = Integer.MIN_VALUE;
 
     private ОкноБориСервер() {
     }
@@ -65,10 +66,9 @@ public final class ОкноБориСервер {
         игрок.openHandledScreen((NamedScreenHandlerFactory)new SimpleNamedScreenHandlerFactory((id, твой, кто) -> new ОкноБори(id, твой, боря), (Text)Text.literal((String)"Боря")));
         if (!(игрок.currentScreenHandler instanceof ОкноБори opened)
                 || opened.чей() != боря || !opened.canUse(игрок)) return;
-        послатьМир(игрок, opened);
         ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСостояние.из(боря));
         ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориФигура.из(боря));
-        ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСущества.из(боря));
+        // The global tick scheduler handles the first world/nearby-entity snapshot.
     }
 
     static void послатьМир(ServerPlayerEntity игрок, ОкноБори окно) {
@@ -92,17 +92,26 @@ public final class ОкноБориСервер {
 
     static void тик(MinecraftServer сервер) {
         int tick = сервер.getTicks();
+        ServerPlayerEntity first = null, after = null;
         for (ServerPlayerEntity player : сервер.getPlayerManager().getPlayerList()) {
             if (!(player.currentScreenHandler instanceof ОкноБори window)) continue;
             if (!window.canUse(player)) {
                 player.closeHandledScreen();
                 continue;
             }
-            // Stagger expensive section capture across viewers.
-            if (Math.floorMod(tick, МИР) == Math.floorMod(player.getId(), МИР)) послатьМир(player, window);
+            if (window.worldDue(tick)) {
+                if (first == null || player.getId() < first.getId()) first = player;
+                if (player.getId() > lastWorldViewer && (after == null || player.getId() < after.getId())) after = player;
+            }
             ServerPlayNetworking.send(player, ОкноБориФигура.из(window.чей()));
             ServerPlayNetworking.send(player, ОкноБориСущества.из(window.чей()));
             if (tick % ЧАСТО == 0) ServerPlayNetworking.send(player, ОкноБориСостояние.из(window.чей()));
+        }
+        ServerPlayerEntity selected = after != null ? after : first;
+        if (selected != null && selected.currentScreenHandler instanceof ОкноБори window && window.canUse(selected)) {
+            lastWorldViewer = selected.getId();
+            послатьМир(selected, window);
+            window.worldServed(tick);
         }
         if (tick % ЧАСТО != 0) return;
         for (ServerWorld мир : сервер.getWorlds()) {
