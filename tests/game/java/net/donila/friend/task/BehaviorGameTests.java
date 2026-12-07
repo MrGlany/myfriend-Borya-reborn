@@ -2099,4 +2099,118 @@ public final class BehaviorGameTests implements FabricGameTest {
         }
         context.complete();
     }
+
+    @SuppressWarnings("removal")
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "orderServerPlayers")
+    public void serverOrderRejectsForeignPlayerAndDeliversExactLoot(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var manager = world.getServer().getPlayerManager();
+        var owner = context.createMockCreativeServerPlayerInWorld();
+        net.minecraft.server.network.ServerPlayerEntity stranger = null;
+        var who = companion(context, 2, 2);
+        try {
+            stranger = context.createMockCreativeServerPlayerInWorld();
+            context.assertTrue(manager.getPlayer(owner.getUuid()) == owner && manager.getPlayer(stranger.getUuid()) == stranger
+                    && !owner.getUuid().equals(stranger.getUuid()), "mock players not separately connected");
+            var center = context.getAbsolutePos(new BlockPos(2, 1, 2));
+            owner.refreshPositionAndAngles(center.getX()+0.5, center.getY(), center.getZ()+0.5, 0, 0);
+            stranger.refreshPositionAndAngles(center.getX()+0.5, center.getY(), center.getZ()+0.5, 0, 0);
+            who.хозяин(owner.getUuid());
+            who.setOnGround(true);
+            var menuType = new net.donila.friend.entity.ЗаказДобычиМеню(11, owner.getInventory(), who);
+            owner.currentScreenHandler = menuType;
+            stranger.currentScreenHandler = new net.donila.friend.entity.ЗаказДобычиМеню(11, stranger.getInventory(), who);
+            String block = "mcfriend_gametest:fixture_ore";
+            var request = new net.donila.friend.net.ЗаказДобычиПакет(block, 2, false, 11);
+            net.donila.friend.net.ЗаказДобычиПакет.принять(request, stranger);
+            context.assertFalse(who.заказДобычи().активен(), "foreign player started order");
+            net.donila.friend.net.ЗаказДобычиПакет.принять(new net.donila.friend.net.ЗаказДобычиПакет(block, 2, false, 10), owner);
+            context.assertFalse(who.заказДобычи().активен(), "wrong screen accepted");
+            // New synthetic request window; keep the actual production rate limiter in the tested path.
+            net.donila.friend.net.RequestGuard.forget(owner);
+            net.donila.friend.net.ЗаказДобычиПакет.принять(request, owner);
+            context.assertTrue(who.заказДобычи().активен() && who.заказДобычи().надо() == 2, "owner order rejected");
+            var a = center.east();
+            var b = center.west();
+            var blockState = TestLootFixture.ORE.getDefaultState();
+            world.setBlockState(a, blockState, 3);
+            world.setBlockState(b, blockState, 3);
+            who.bag().setStack(0, new ItemStack(Items.AMETHYST_SHARD, 9));
+            owner.getInventory().clear();
+            stranger.getInventory().clear();
+            var task = who.tasks().find(ДобычаПоЗаказу.class);
+            context.assertTrue(task.claims(who), "valid order not claimed");
+            task.begin(who);
+            for (int tick = 0; tick < 240 && !task.done(who); tick++) task.tick(who);
+            task.end(who);
+            context.assertTrue(!who.заказДобычи().активен() && who.заказДобычи().добыто() == 2, "server order did not complete");
+            context.assertTrue(world.getBlockState(a).isAir() && world.getBlockState(b).isAir(), "order counted unbroken blocks");
+            var pending = who.снаряжение().returns();
+            context.assertTrue(pending.snapshot().size() == 4, "order did not retain both loot pools");
+            // Save and reload before actual delivery; the old inventory remains separate.
+            NbtCompound saved = new NbtCompound();
+            who.writeCustomDataToNbt(saved);
+            var restored = companion(context, 2, 2);
+            restored.readCustomDataFromNbt(saved);
+            var returns = restored.снаряжение().returns();
+            returns.tick(restored);
+            returns.tick(restored);
+            context.assertTrue(returns.snapshot().isEmpty(), "delivery remained pending");
+            context.assertTrue(owner.getInventory().count(Items.AMETHYST_SHARD) == 6
+                    && owner.getInventory().count(Items.GOLD_NUGGET) == 4, "actual owner delivery differs from loot");
+            context.assertTrue(stranger.getInventory().count(Items.AMETHYST_SHARD) == 0
+                    && stranger.getInventory().count(Items.GOLD_NUGGET) == 0, "loot delivered to stranger");
+            context.assertTrue(restored.bag().getStack(0).getCount() == 9, "old reserves consumed");
+            net.donila.friend.net.RequestGuard.forget(owner);
+            net.donila.friend.net.ЗаказДобычиПакет.принять(request, owner);
+            context.assertFalse(who.заказДобычи().активен(), "replayed screen restarted finished order");
+            context.complete();
+        } finally {
+            owner.currentScreenHandler = owner.playerScreenHandler;
+            net.donila.friend.net.RequestGuard.forget(owner);
+            if (stranger != null) {
+                stranger.currentScreenHandler = stranger.playerScreenHandler;
+                net.donila.friend.net.RequestGuard.forget(stranger);
+                manager.remove(stranger);
+            }
+            manager.remove(owner);
+        }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "finalDeathItems")
+    public void finalKillReturnsRealItemsWithBothKeepInventoryValues(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var keepRule = world.getGameRules().get(net.minecraft.world.GameRules.KEEP_INVENTORY);
+        var mobLoot = world.getGameRules().get(net.minecraft.world.GameRules.DO_MOB_LOOT);
+        boolean oldKeep = keepRule.get(), oldLoot = mobLoot.get();
+        try {
+            mobLoot.set(true, world.getServer());
+            for (boolean keep : new boolean[]{false,true}) {
+                keepRule.set(keep, world.getServer());
+                var who = companion(context, 2, 2);
+                who.bag().setStack(0, new ItemStack(Items.DIAMOND, 7));
+                who.снаряжение().returns().accept(new ItemStack(Items.GOLD_NUGGET, 3), UUID.randomUUID(), who.age);
+                who.onDeath(world.getDamageSources().generic());
+                context.assertTrue(who.погиб() && who.isAlive(), "ordinary lethal hit did not lead to recoverable collapse");
+                who.kill();
+                context.assertFalse(who.isAlive(), "explicit kill did not cause actual death");
+                context.assertTrue(who.снаряжение().returns().snapshot().isEmpty(), "final death left pending items on dead entity");
+                int diamonds = 0, nuggets = 0;
+                for (var item : world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,
+                        new net.minecraft.util.math.Box(who.getBlockPos()).expand(2.0),
+                        e -> e.getStack().isOf(Items.DIAMOND) || e.getStack().isOf(Items.GOLD_NUGGET))) {
+                    if (item.getStack().isOf(Items.DIAMOND)) diamonds += item.getStack().getCount();
+                    else nuggets += item.getStack().getCount();
+                    item.discard();
+                }
+                context.assertTrue(diamonds == 7 && nuggets == 3, "final death duplicated or lost inventory/pending loot: "+diamonds+"/"+nuggets);
+            }
+        } finally {
+            keepRule.set(oldKeep, world.getServer());
+            mobLoot.set(oldLoot, world.getServer());
+        }
+        context.complete();
+    }
 }
