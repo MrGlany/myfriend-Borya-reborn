@@ -20,3 +20,8 @@ javac --release 21 -encoding UTF-8 -d "$tmp" \
 java -cp "$tmp" net.donila.friend.task.BehaviorRegression
 java -cp "$tmp" net.donila.friend.skills.ProfileContextRegression
 java -cp "$tmp" net.donila.friend.task.CombatMemoryRegression
+
+javac --release 21 -encoding UTF-8 -d "$tmp" \
+    src/net/donila/friend/debug/AsyncActionWriter.java \
+    tests/behavior/net/donila/friend/debug/AsyncActionWriterRegression.java
+java -cp "$tmp" net.donila.friend.debug.AsyncActionWriterRegression

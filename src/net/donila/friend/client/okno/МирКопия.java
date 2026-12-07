@@ -72,11 +72,13 @@ implements BlockRenderView {
         while (iterator.hasNext()) {
             ОкноБориМир.Кусок к = iterator.next();
             ChunkSection секция = new ChunkSection(места);
+            PacketByteBuf buffer = new PacketByteBuf(Unpooled.wrappedBuffer(к.блоки()));
             try {
-                секция.readDataPacket(new PacketByteBuf(Unpooled.wrappedBuffer((byte[])к.блоки())));
-            }
-            catch (RuntimeException e) {
+                секция.readDataPacket(buffer);
+            } catch (RuntimeException error) {
                 continue;
+            } finally {
+                buffer.release();
             }
             this.куски.put(к.где(), new Кусок(секция, МирКопия.слой(к.небо()), МирКопия.слой(к.свет())));
             this.грязные.add(к.где());
@@ -138,7 +140,7 @@ implements BlockRenderView {
         int верх = Integer.MIN_VALUE;
         LongIterator longIterator = this.куски.keySet().iterator();
         while (longIterator.hasNext()) {
-            long где = (Long)longIterator.next();
+            long где = longIterator.nextLong();
             if (ChunkSectionPos.unpackX((long)где) != sx || ChunkSectionPos.unpackZ((long)где) != sz) continue;
             низ = Math.min(низ, ChunkSectionPos.unpackY((long)где));
             верх = Math.max(верх, ChunkSectionPos.unpackY((long)где));

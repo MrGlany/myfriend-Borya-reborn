@@ -33,11 +33,14 @@ public record ОкноБориМир(int боря, List<Кусок> куски, 
     private static ОкноБориМир прочитать(RegistryByteBuf buf) {
         int боря = buf.readVarInt();
         int сколько = buf.readVarInt();
-        ArrayList<Кусок> куски = new ArrayList<Кусок>(сколько);
+        if (сколько < 0 || сколько > 75) throw new IllegalArgumentException("Invalid window section count");
+        ArrayList<Кусок> куски = new ArrayList<>(сколько);
         for (int i = 0; i < сколько; ++i) {
-            куски.add(new Кусок(buf.readLong(), buf.readByteArray(), buf.readByteArray(), buf.readByteArray()));
+            куски.add(new Кусок(buf.readLong(), buf.readByteArray(700000), buf.readByteArray(2048), buf.readByteArray(2048)));
         }
-        long[] убрать = new long[buf.readVarInt()];
+        int removed = buf.readVarInt();
+        if (removed < 0 || removed > 75) throw new IllegalArgumentException("Invalid removed section count");
+        long[] убрать = new long[removed];
         for (int i = 0; i < убрать.length; ++i) {
             убрать[i] = buf.readLong();
         }

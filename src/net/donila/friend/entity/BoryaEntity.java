@@ -3606,18 +3606,6 @@ Speaks {
         Panel.forget(this.getId());
     }
 
-    private static float boundedFloat(NbtCompound nbt, String field, float max, float fallback) {
-        if (!nbt.contains(field, net.minecraft.nbt.NbtElement.NUMBER_TYPE)) return fallback;
-        float value = nbt.getFloat(field);
-        return Float.isFinite(value) ? MathHelper.clamp(value, 0.0f, max) : fallback;
-    }
-
-    private static int boundedLevel(NbtCompound nbt, String field, int fallback) {
-        if (!nbt.contains(field, net.minecraft.nbt.NbtElement.NUMBER_TYPE)) return fallback;
-        double value = nbt.getDouble(field);
-        return Double.isFinite(value) ? (int)MathHelper.clamp(value, 0.0, 10.0) : fallback;
-    }
-
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
@@ -3644,19 +3632,19 @@ Speaks {
         this.усталость.load(nbt);
         this.обморокСохранён = nbt.getBoolean("Обморок");
         this.погиб = nbt.getBoolean("Погиб");
-        this.скука = boundedFloat(nbt, "Скука", 100.0f, this.скука);
+        this.скука = EntityNbtValues.boundedFloat(nbt, "Скука", 100.0f, this.скука);
         this.задумалсяДо = nbt.getInt("ЗадумалсяДо");
-        this.бойОпыт = boundedFloat(nbt, "БойОпыт", 600.0f, this.бойОпыт);
-        this.уровеньХп = boundedLevel(nbt, "УровеньХп", this.уровеньХп);
-        this.выносливостьОпыт = boundedFloat(nbt, "ВынОпыт", 1200.0f, this.выносливостьОпыт);
-        this.уровеньВыносливости = boundedLevel(nbt, "УровеньВын", this.уровеньВыносливости);
-        this.едаОпыт = boundedFloat(nbt, "ЕдаОпыт", 300.0f, this.едаОпыт);
-        this.уровеньЕды = boundedLevel(nbt, "УровеньЕды", this.уровеньЕды);
-        this.обида = boundedFloat(nbt, "Обида", 10.0f, this.обида);
-        this.уважение = boundedFloat(nbt, "Уважение", 10.0f, this.уважение);
-        this.доверие = boundedFloat(nbt, "Доверие", 10.0f, this.доверие);
-        this.дальнийОпыт = boundedFloat(nbt, "ДальнийОпыт", 20.0f, this.дальнийОпыт);
-        this.дальнийУровень = boundedLevel(nbt, "ДальнийУровень", this.дальнийУровень);
+        this.бойОпыт = EntityNbtValues.boundedFloat(nbt, "БойОпыт", 600.0f, this.бойОпыт);
+        this.уровеньХп = EntityNbtValues.boundedLevel(nbt, "УровеньХп", this.уровеньХп);
+        this.выносливостьОпыт = EntityNbtValues.boundedFloat(nbt, "ВынОпыт", 1200.0f, this.выносливостьОпыт);
+        this.уровеньВыносливости = EntityNbtValues.boundedLevel(nbt, "УровеньВын", this.уровеньВыносливости);
+        this.едаОпыт = EntityNbtValues.boundedFloat(nbt, "ЕдаОпыт", 300.0f, this.едаОпыт);
+        this.уровеньЕды = EntityNbtValues.boundedLevel(nbt, "УровеньЕды", this.уровеньЕды);
+        this.обида = EntityNbtValues.boundedFloat(nbt, "Обида", 10.0f, this.обида);
+        this.уважение = EntityNbtValues.boundedFloat(nbt, "Уважение", 10.0f, this.уважение);
+        this.доверие = EntityNbtValues.boundedFloat(nbt, "Доверие", 10.0f, this.доверие);
+        this.дальнийОпыт = EntityNbtValues.boundedFloat(nbt, "ДальнийОпыт", 20.0f, this.дальнийОпыт);
+        this.дальнийУровень = EntityNbtValues.boundedLevel(nbt, "ДальнийУровень", this.дальнийУровень);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
         if (this.уровеньХп > 0) {
             WorldSkills.под(this.хозяин);

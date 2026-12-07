@@ -155,10 +155,9 @@ public final class ActionLog {
         float дПоворот = MathHelper.wrapDegrees((float)(поворот - было.поворот));
         float дТело = MathHelper.wrapDegrees((float)(тело - было.тело));
         float дНаклон = наклон - было.наклон;
-        boolean bl = двигались = Math.abs(дПоворот) > 0.3f || Math.abs(дТело) > 0.3f || Math.abs(дНаклон) > 0.3f;
+        двигались = Math.abs(дПоворот) > 0.3f || Math.abs(дТело) > 0.3f || Math.abs(дНаклон) > 0.3f;
         if (TRACE && (двигались || идёт)) {
             ActionLog.писать(who, было, сейчас, "ТИК", ActionLog.тик(who, поворот, дПоворот, тело, дТело, наклон, дНаклон, где, было.гдеТик));
-        
         }
         было.гдеТик = где;
         было.поворот = поворот;

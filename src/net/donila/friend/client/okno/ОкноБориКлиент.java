@@ -61,7 +61,7 @@ public final class ОкноБориКлиент {
             }
         });
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориСостояние.TYPE, (состояние, context) -> context.client().execute(() -> {
-            ОкноБориScreen.состояние = состояние;
+            if (context.client().currentScreen instanceof ОкноБориScreen) ОкноБориScreen.состояние = состояние;
         }));
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориФигура.TYPE, (фигура, context) -> context.client().execute(() -> ОкноБориScreen.фигура(фигура)));
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориМир.TYPE, (мир, context) -> context.client().execute(() -> МирКопия.принять(мир)));

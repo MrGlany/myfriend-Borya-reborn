@@ -403,7 +403,7 @@ extends PathAwareEntity {
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
         this.applyDefaultSpeed();
-        this.readBag(nbt);
+        WalkerBagNbt.read(this.bag, this.getRegistryManager(), nbt);
         if (nbt.contains("Режим")) {
             this.mode = nbt.getBoolean("Режим") ? Mode.DIRECTION : Mode.FULL;
         }
@@ -411,7 +411,7 @@ extends PathAwareEntity {
 
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
-        this.writeBag(nbt);
+        WalkerBagNbt.write(this.bag, this.getRegistryManager(), nbt);
         nbt.putBoolean("Режим", this.mode == Mode.DIRECTION);
     }
 
@@ -431,29 +431,6 @@ extends PathAwareEntity {
 
     public ItemStack stow(ItemStack stack) {
         return this.bag.addStack(stack);
-    }
-
-    private void writeBag(NbtCompound tag) {
-        NbtList list = new NbtList();
-        for (int slot = 0; slot < this.bag.size(); ++slot) {
-            ItemStack stack = this.bag.getStack(slot);
-            if (stack.isEmpty()) continue;
-            NbtCompound one = new NbtCompound();
-            one.putByte("Место", (byte)slot);
-            list.add(stack.encode((RegistryWrapper.WrapperLookup)this.getRegistryManager(), (NbtElement)one));
-        }
-        tag.put("Мешок", (NbtElement)list);
-    }
-
-    private void readBag(NbtCompound tag) {
-        this.bag.clear();
-        NbtList list = tag.getList("Мешок", 10);
-        for (int i = 0; i < list.size(); ++i) {
-            NbtCompound one = list.getCompound(i);
-            int slot = one.getByte("Место") & 0xFF;
-            if (slot >= this.bag.size()) continue;
-            ItemStack.fromNbt((RegistryWrapper.WrapperLookup)this.getRegistryManager(), (NbtElement)one).ifPresent(stack -> this.bag.setStack(slot, stack));
-        }
     }
 
     private void openBag(PlayerEntity player) {

@@ -25,7 +25,7 @@ public record ОкноБориФигура(int боря, double x, double y, dou
     private static final int КОНЕЦ = 255;
 
     public static ОкноБориФигура из(BoryaEntity б) {
-        ArrayList числа = new ArrayList();
+        ArrayList<DataTracker.SerializedEntry<?>> числа = new ArrayList<>();
         for (DataTracker.Entry<?> ч : ((SynchedEntityDataAccess)б.getDataTracker()).mcfriend$все()) {
             if (ч == null) continue;
             числа.add(ч.toSerialized());
@@ -71,7 +71,7 @@ public record ОкноБориФигура(int боря, double x, double y, dou
         double y = buf.readDouble();
         double z = buf.readDouble();
         int тик = buf.readVarInt();
-        ArrayList числа = new ArrayList();
+        ArrayList<DataTracker.SerializedEntry<?>> числа = new ArrayList<>();
         short номер = buf.readUnsignedByte();
         while (номер != 255) {
             числа.add(DataTracker.SerializedEntry.fromBuf((RegistryByteBuf)buf, (int)номер));

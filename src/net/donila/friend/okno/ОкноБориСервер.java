@@ -78,14 +78,10 @@ public final class ОкноБориСервер {
         игрок.openHandledScreen((NamedScreenHandlerFactory)new SimpleNamedScreenHandlerFactory((id, твой, кто) -> new ОкноБори(id, твой, боря), (Text)Text.literal((String)"Боря")));
         if (!(игрок.currentScreenHandler instanceof ОкноБори opened)
                 || opened.чей() != боря || !opened.canUse(игрок)) return;
+        послатьМир(игрок, opened);
         ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСостояние.из(боря));
         ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориФигура.из(боря));
         ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСущества.из(боря));
-        ScreenHandler screenHandler = игрок.currentScreenHandler;
-        if (screenHandler instanceof ОкноБори) {
-            ОкноБори окно = (ОкноБори)screenHandler;
-            ОкноБориСервер.послатьМир(игрок, окно);
-        }
     }
 
     static void послатьМир(ServerPlayerEntity игрок, ОкноБори окно) {
@@ -111,27 +107,20 @@ public final class ОкноБориСервер {
     }
 
     static void тик(MinecraftServer сервер) {
-        Object окно;
-        ScreenHandler screenHandler;
-        for (ServerPlayerEntity игрок : сервер.getPlayerManager().getPlayerList()) {
-            screenHandler = игрок.currentScreenHandler;
-            if (!(screenHandler instanceof ОкноБори)) continue;
-            окно = (ОкноБори)screenHandler;
-            if (!((ОкноБори)окно).canUse(игрок)) { игрок.closeHandledScreen(); continue; }
-            ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориФигура.из(((ОкноБори)(окно)).чей()));
-            ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСущества.из(((ОкноБори)(окно)).чей()));
-        }
-        if (сервер.getTicks() % 5 == 0) {
-            for (ServerPlayerEntity игрок : сервер.getPlayerManager().getPlayerList()) {
-                screenHandler = игрок.currentScreenHandler;
-                if (!(screenHandler instanceof ОкноБори)) continue;
-                окно = (ОкноБори)screenHandler;
-                ОкноБориСервер.послатьМир(игрок, (ОкноБори)(окно));
+        int tick = сервер.getTicks();
+        for (ServerPlayerEntity player : сервер.getPlayerManager().getPlayerList()) {
+            if (!(player.currentScreenHandler instanceof ОкноБори window)) continue;
+            if (!window.canUse(player)) {
+                player.closeHandledScreen();
+                continue;
             }
+            // Stagger expensive section capture across viewers.
+            if (Math.floorMod(tick, МИР) == Math.floorMod(player.getId(), МИР)) послатьМир(player, window);
+            ServerPlayNetworking.send(player, ОкноБориФигура.из(window.чей()));
+            ServerPlayNetworking.send(player, ОкноБориСущества.из(window.чей()));
+            if (tick % ЧАСТО == 0) ServerPlayNetworking.send(player, ОкноБориСостояние.из(window.чей()));
         }
-        if (сервер.getTicks() % 10 != 0) {
-            return;
-        }
+        if (tick % ЧАСТО != 0) return;
         for (ServerWorld мир : сервер.getWorlds()) {
             Iterator<? extends BoryaEntity> iterator = мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive()).iterator();
             while (iterator.hasNext()) {
@@ -142,13 +131,5 @@ public final class ОкноБориСервер {
                 мешок.прибрать(ОкноБориСервер.вРуках(боря));
             }
         }
-        for (ServerPlayerEntity игрок : сервер.getPlayerManager().getPlayerList()) {
-            screenHandler = игрок.currentScreenHandler;
-            if (!(screenHandler instanceof ОкноБори)) continue;
-            окно = (ОкноБори)screenHandler;
-            if (!((ОкноБори)окно).canUse(игрок)) { игрок.closeHandledScreen(); continue; }
-            ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)ОкноБориСостояние.из(((ОкноБори)(окно)).чей()));
-        }
     }
 }
-

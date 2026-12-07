@@ -42,6 +42,7 @@ public final class МирВокругБори {
     public static void forget(BoryaEntity borya) { ВИДНО.remove(borya); }
     public static void clear() { ВИДНО.clear(); }
     static final int ДОЛИТЬ_ДО = 32768;
+    static final int SECTION_BUDGET = 25;
 
     private МирВокругБори() {
     }
@@ -193,84 +194,94 @@ public final class МирВокругБори {
     }
 
     public static ОкноБориМир что(Послано было, BoryaEntity боря) {
-        long[] убрать;
-        boolean залил;
-        World world = боря.getWorld();
-        if (!(world instanceof ServerWorld)) {
-            return null;
-        }
-        ServerWorld мир = (ServerWorld)world;
-        if (было.боря != боря.getId() || было.мир != мир.getRegistryKey()) {
+        if (!(боря.getWorld() instanceof ServerWorld мир)) return null;
+        long started = System.nanoTime();
+        HashSet<Long> reset = new HashSet<>();
+        if (было.боря != боря.getId() || !java.util.Objects.equals(было.мир, мир.getRegistryKey())) {
+            reset.addAll(было.куски.keySet());
             было.куски.clear();
             было.снимки.clear();
             было.видно = null;
+            было.cursor = 0;
             было.боря = боря.getId();
             было.мир = мир.getRegistryKey();
         }
-        int sx = ChunkSectionPos.getSectionCoord((int)боря.getBlockX());
-        int sy = ChunkSectionPos.getSectionCoord((int)боря.getBlockY());
-        int sz = ChunkSectionPos.getSectionCoord((int)боря.getBlockZ());
+        int sx = ChunkSectionPos.getSectionCoord(боря.getBlockX());
+        int sy = ChunkSectionPos.getSectionCoord(боря.getBlockY());
+        int sz = ChunkSectionPos.getSectionCoord(боря.getBlockZ());
         long сейчас = мир.getTime();
         long стоит = боря.getBlockPos().asLong();
-        boolean bl = залил = было.видно == null || было.видноГде != стоит || сейчас - было.видноВ >= 20L || сейчас < было.видноВ;
+        boolean залил = было.видно == null || было.видноГде != стоит
+                || сейчас - было.видноВ >= ЗАЛИВАТЬ_РАЗ_В || сейчас < было.видноВ;
         if (залил) {
-            было.видно = МирВокругБори.залить(мир, боря, sx, sy, sz);
+            было.видно = залить(мир, боря, sx, sy, sz);
             было.видноГде = стоит;
             было.видноВ = сейчас;
             ++было.видноНомер;
             ВИДНО.put(боря, было.видно);
         }
-        HashMap<Long, ОкноБориМир.Кусок> сырые = new HashMap<Long, ОкноБориМир.Кусок>();
+        // Enumerate only loaded sections; serialize a rotating bounded subset.
+        Map<Long, WorldChunk> loaded = new java.util.LinkedHashMap<>();
+        for (int dx = -ВОКРУГ; dx <= ВОКРУГ; dx++) {
+            for (int dz = -ВОКРУГ; dz <= ВОКРУГ; dz++) {
+                WorldChunk chunk = мир.getChunkManager().getWorldChunk(sx + dx, sz + dz);
+                if (chunk == null) continue;
+                for (int dy = -ВВЕРХ_ВНИЗ; dy <= ВВЕРХ_ВНИЗ; dy++) {
+                    int y = sy + dy;
+                    if (y >= мир.getBottomSectionCoord() && y < мир.getTopSectionCoord())
+                        loaded.put(ChunkSectionPos.asLong(sx + dx, y, sz + dz), chunk);
+                }
+            }
+        }
+        List<Long> order = new ArrayList<>(loaded.keySet());
+        order.sort(java.util.Comparator.comparingLong(key -> {
+            long dx = ChunkSectionPos.unpackX(key) - sx;
+            long dy = ChunkSectionPos.unpackY(key) - sy;
+            long dz = ChunkSectionPos.unpackZ(key) - sz;
+            return dx * dx + dy * dy + dz * dz;
+        }));
+        int count = Math.min(SECTION_BUDGET, order.size());
+        int start = order.isEmpty() ? 0 : Math.floorMod(было.cursor, order.size());
+        Map<Long, ОкноБориМир.Кусок> raw = new java.util.LinkedHashMap<>();
         boolean долил = false;
-        for (int dx = -2; dx <= 2; ++dx) {
-            for (int dz = -2; dz <= 2; ++dz) {
-                WorldChunk чанк = мир.getChunkManager().getWorldChunk(sx + dx, sz + dz);
-                if (чанк == null) continue;
-                for (int dy = -1; dy <= 1; ++dy) {
-                    int y = sy + dy;
-                    if (y < мир.getBottomSectionCoord() || y >= мир.getTopSectionCoord()) continue;
-                    long где2 = ChunkSectionPos.asLong((int)(sx + dx), (int)y, (int)(sz + dz));
-                    ОкноБориМир.Кусок как = МирВокругБори.снять(мир, где2, чанк.getSection(чанк.sectionCoordToIndex(y)));
-                    сырые.put(где2, как);
-                    Снимок прежний = было.снимки.get(где2);
-                    if (залил || было.видно == null || прежний == null || прежний.сырой() == МирВокругБори.отпечаток(как)) continue;
-                    долил |= МирВокругБори.долить(мир, было.видно, ChunkSectionPos.from((long)где2));
-                }
-            }
+        for (int i = 0; i < count; i++) {
+            long key = order.get((start + i) % order.size());
+            ОкноБориМир.Кусок snapshot = снять(мир, loaded.get(key), key);
+            raw.put(key, snapshot);
+            Снимок previous = было.снимки.get(key);
+            if (!залил && previous != null && !same(previous.сырой(), snapshot))
+                долил |= долить(мир, было.видно, ChunkSectionPos.from(key));
         }
-        if (долил) {
-            ++было.видноНомер;
+        было.cursor = start + count;
+        if (долил) ++было.видноНомер;
+        ArrayList<ОкноБориМир.Кусок> changed = new ArrayList<>();
+        int bytes = 0;
+        for (Map.Entry<Long, ОкноБориМир.Кусок> entry : raw.entrySet()) {
+            long key = entry.getKey();
+            ОкноБориМир.Кусок next = снятьДляОкна(мир, loaded.get(key), key, было, entry.getValue());
+            if (same(было.куски.get(key), next)) continue;
+            int weight = next.блоки().length + next.небо().length + next.свет().length + 24;
+            if (weight > ПРЕДЕЛ - bytes) continue;
+            changed.add(next);
+            bytes += weight;
+            было.куски.put(key, next);
         }
-        HashSet<Long> нужны = new HashSet<Long>();
-        ArrayList<ОкноБориМир.Кусок> куски = new ArrayList<ОкноБориМир.Кусок>();
-        int размер = 0;
-        for (int dx = -2; dx <= 2; ++dx) {
-            for (int dz = -2; dz <= 2; ++dz) {
-                WorldChunk чанк = мир.getChunkManager().getWorldChunk(sx + dx, sz + dz);
-                if (чанк == null) continue;
-                for (int dy = -1; dy <= 1; ++dy) {
-                    int y = sy + dy;
-                    if (y < мир.getBottomSectionCoord() || y >= мир.getTopSectionCoord()) continue;
-                    long где3 = ChunkSectionPos.asLong((int)(sx + dx), (int)y, (int)(sz + dz));
-                    нужны.add(где3);
-                    ОкноБориМир.Кусок к = МирВокругБори.снятьДляОкна(мир, чанк, где3, было, (ОкноБориМир.Кусок)сырые.get(где3));
-                    int отпечаток = МирВокругБори.отпечаток(к);
-                    Integer прежний = было.куски.get(где3);
-                    if (прежний != null && прежний == отпечаток) continue;
-                    int вес = к.блоки().length + к.небо().length + к.свет().length + 16;
-                    if (!куски.isEmpty() && размер + вес > 700000) continue;
-                    куски.add(к);
-                    размер += вес;
-                    было.куски.put(где3, отпечаток);
-                }
-            }
-        }
-        for (long где4 : убрать = было.куски.keySet().stream().filter(где -> !нужны.contains(где)).mapToLong(Long::longValue).toArray()) {
-            было.куски.remove(где4);
-            было.снимки.remove(где4);
-        }
-        было.снимки.keySet().retainAll(нужны);
-        return куски.isEmpty() && убрать.length == 0 ? null : new ОкноБориМир(боря.getId(), куски, убрать);
+        for (long key : было.куски.keySet()) if (!loaded.containsKey(key)) reset.add(key);
+        for (long key : reset) if (!loaded.containsKey(key)) было.куски.remove(key);
+        было.снимки.keySet().retainAll(loaded.keySet());
+        long[] removed = reset.stream().mapToLong(Long::longValue).toArray();
+        было.scanned += count;
+        было.sent += changed.size();
+        было.bytes += bytes;
+        было.maxScanNanos = Math.max(было.maxScanNanos, System.nanoTime() - started);
+        return changed.isEmpty() && removed.length == 0 ? null : new ОкноБориМир(боря.getId(), changed, removed);
+    }
+
+    private static boolean same(ОкноБориМир.Кусок first, ОкноБориМир.Кусок second) {
+        return first == second || first != null && second != null
+                && Arrays.equals(first.блоки(), second.блоки())
+                && Arrays.equals(first.небо(), second.небо())
+                && Arrays.equals(first.свет(), second.свет());
     }
 
     static ОкноБориМир.Кусок снятьДляОкна(ServerWorld мир, WorldChunk чанк, long где, Послано было) {
@@ -280,14 +291,13 @@ public final class МирВокругБори {
     static ОкноБориМир.Кусок снятьДляОкна(ServerWorld мир, WorldChunk чанк, long где, Послано было, ОкноБориМир.Кусок уже) {
         ChunkSection секция = чанк.getSection(чанк.sectionCoordToIndex(ChunkSectionPos.unpackY((long)где)));
         ОкноБориМир.Кусок как = уже != null ? уже : МирВокругБори.снять(мир, где, секция);
-        int сырой = МирВокругБори.отпечаток(как);
         Снимок прежний = было.снимки.get(где);
-        if (прежний != null && прежний.сырой() == сырой && прежний.заливка() == было.видноНомер) {
+        if (прежний != null && same(прежний.сырой(), как) && прежний.заливка() == было.видноНомер) {
             return прежний.кусок();
         }
         ChunkSection скрытый = было.видно == null ? секция : МирВокругБори.скрыть(мир, секция, ChunkSectionPos.from((long)где), было.видно);
         ОкноБориМир.Кусок вОкно = скрытый == секция ? как : МирВокругБори.снять(мир, где, скрытый);
-        было.снимки.put(где, new Снимок(сырой, было.видноНомер, вОкно));
+        было.снимки.put(где, new Снимок(как, было.видноНомер, вОкно));
         return вОкно;
     }
 
@@ -394,7 +404,11 @@ public final class МирВокругБори {
     public static final class Послано {
         int боря = -1;
         RegistryKey<World> мир;
-        final Map<Long, Integer> куски = new HashMap<Long, Integer>();
+        final Map<Long, ОкноБориМир.Кусок> куски = new HashMap<>();
+        int cursor;
+        long scanned, sent, bytes, maxScanNanos;
+
+        public Stats stats() { return new Stats(scanned, sent, bytes, maxScanNanos); }
         Видно видно;
         long видноГде = Long.MIN_VALUE;
         long видноВ = Long.MIN_VALUE;
@@ -402,7 +416,9 @@ public final class МирВокругБори {
         final Map<Long, Снимок> снимки = new HashMap<Long, Снимок>();
     }
 
-    record Снимок(int сырой, int заливка, ОкноБориМир.Кусок кусок) {
+    public record Stats(long sectionsScanned, long sectionsSent, long payloadBytes, long maxScanNanos) {}
+
+    record Снимок(ОкноБориМир.Кусок сырой, int заливка, ОкноБориМир.Кусок кусок) {
     }
 }
 

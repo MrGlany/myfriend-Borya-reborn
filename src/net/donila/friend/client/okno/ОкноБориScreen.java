@@ -789,6 +789,8 @@ implements ScreenHandlerProvider<ОкноБори> {
             this.menu.onClosed((PlayerEntity)this.client.player);
         }
         кукла = null;
+        состояние = null;
+        ждутКукле.clear();
         МирКопия.ОН.очистить();
         СуществаВОкне.очистить();
         КамераБори.закрыть();
@@ -799,7 +801,7 @@ implements ScreenHandlerProvider<ОкноБори> {
     }
 
     static {
-        ждутКукле = new ArrayDeque();
+        ждутКукле = new ArrayDeque<>();
         РАМКА = McFriend.id("textures/gui/okno/borya_window_frame.png");
         ТАБЛИЧКА = McFriend.id("textures/gui/okno/borya_window_plaque.png");
         КОНЕЦ = Math.max(335.0, 315.0);
