@@ -519,15 +519,16 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.player != null && this.player.getWorld() != who.getWorld()) {
-            McFriend.LOGGER.info("Боря: ты в другом мире — к тебе не иду");
-            this.player = null;
-            this.nextLook = who.age;
-        }
+        PlayerEntity previous = this.player;
         this.look(who);
-        if (this.player == null) {
-            return;
+        if (previous != this.player || this.player == null) {
+            if (this.mine(who)) who.stop();
+            this.trip = -1;
+            this.walking = false;
+            this.aim = null;
+            this.aimedFrom = null;
         }
+        if (this.player == null) return;
         if (this.догнать && this.заТобой(who)) {
             this.догнать = false;
         }
@@ -945,7 +946,8 @@ implements Task {
     private boolean validPlayer(BoryaEntity who) {
         return this.player != null && this.player.isAlive() && !this.player.isRemoved()
                 && !this.player.isSpectator() && this.player.getWorld() == who.getWorld()
-                && who.мой(this.player);
+                && who.мой(this.player)
+                && (who.хозяин() == null || who.хозяин().equals(this.player.getUuid()));
     }
 
     private void look(BoryaEntity who) {

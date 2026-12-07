@@ -220,10 +220,19 @@ public final class Кирка {
     }
 
     void тыДобыл(ServerWorld мир, BoryaEntity who, PlayerEntity ты, BlockPos где, BlockState что) {
-        ПодЗемлёй.Руда какая;
         if (!Кирка.вместе(мир, who, ты)) {
             return;
         }
+        net.donila.friend.skills.WorldSkills.под(who.хозяин());
+        try {
+            this.learnFromOre(где, что);
+        } finally {
+            net.donila.friend.skills.WorldSkills.назад();
+        }
+    }
+
+    private void learnFromOre(BlockPos где, BlockState что) {
+        ПодЗемлёй.Руда какая;
         if (!MineProgress.взят(ЖЕЛЕЗНАЯ)) {
             int уровень = MineProgress.добавитьОпыт(1);
             McFriend.LOGGER.info("Боря: шахта — ты добыл руду при мне, +1 опыта ({} из {}{})", new Object[]{MineProgress.опыт(), MineProgress.нужноОпыта(), уровень > 0 ? ", уровень " + уровень : ""});

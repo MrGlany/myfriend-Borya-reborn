@@ -159,7 +159,8 @@ public final class Talk {
 
     public static void hold(Line line) {
         if (line != null && open.get(line.id) == line && line.answer == null
-                && line.until != Long.MAX_VALUE && line.until < (long)line.session.getServer().getTicks() + 12000L) {
+                && line.until != Long.MAX_VALUE && line.until < line.maxUntil
+                && available(line, line.entity, line.session)) {
             ++line.until;
         }
     }
@@ -247,6 +248,7 @@ public final class Talk {
         ItemStack given = ItemStack.EMPTY;
         PlayerEntity giver;
         long until;
+        final long maxUntil;
         String answer;
         Consumer<String> then;
 
@@ -260,6 +262,7 @@ public final class Talk {
             this.answers = List.copyOf(answers);
             this.wantsGift = wantsGift;
             this.until = until;
+            this.maxUntil = until == Long.MAX_VALUE ? Long.MAX_VALUE : until + 12000L;
         }
 
         public String answer() {

@@ -62,7 +62,7 @@ implements Action {
     @Override
     public Step start(Run run) {
         BoryaEntity who = run.who();
-        this.to = run.player() != null ? run.player() : who.getWorld().getClosestPlayer((Entity)who, 32.0);
+        this.to = run.player() != null ? run.player() : net.donila.friend.task.Threat.companionPlayer(who, 32.0);
         this.said = who.age;
         PlayerEntity playerEntity = this.to;
         if (!(playerEntity instanceof ServerPlayerEntity)) {

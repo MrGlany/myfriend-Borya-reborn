@@ -49,7 +49,7 @@ public final class Threat {
     }
 
     /** A companion's "you" is its actual owner, not another nearby player. */
-    static PlayerEntity companionPlayer(BoryaEntity who, double range) {
+    public static PlayerEntity companionPlayer(BoryaEntity who, double range) {
         PlayerEntity player = who.хозяин() == null ? who.свойРядом(range)
                 : who.getWorld().getPlayerByUuid(who.хозяин());
         return player != null && player.isAlive() && !player.isRemoved() && !player.isSpectator()
