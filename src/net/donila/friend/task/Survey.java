@@ -96,9 +96,13 @@ final class Survey {
 
     private final NearbySurvey nearby;
 
-    Survey(NearbySurvey nearby) { this.nearby = nearby; }
+    private final boolean ownsNearby;
+
+    Survey() { this.nearby = new NearbySurvey(); this.ownsNearby = true; }
+    Survey(NearbySurvey nearby) { this.nearby = nearby; this.ownsNearby = false; }
 
     void tick(BoryaEntity who) {
+        nearby.tick(who, who.age, who.getRandom());
         if (this.точка != null && who.eyes().точка() != this.точка) {
             this.забыть(who);
         }
@@ -146,6 +150,7 @@ final class Survey {
     }
 
     void сброс(BoryaEntity who) {
+        if (ownsNearby) nearby.clear();
         if (this.точка != null) {
             this.кончить(who);
         }

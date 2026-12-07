@@ -229,10 +229,7 @@ extends PathAwareEntity {
     private final RouteSearchStats searchStats = new RouteSearchStats();
     private int ждуЗапасС = -1;
     private static final int ЖДУ_ЗАПАС = 10;
-    private int грёбТик = -1000;
-    private static final int SWIM_DEPTH = 2;
-    private boolean wasAfloat;
-    private float swimPitch;
+    private final WalkerSwimming swimming = new WalkerSwimming();
     private BlockPos закрытьИз;
     private int отходитТиков;
     private Vec3d отходитКуда;
@@ -1697,73 +1694,12 @@ extends PathAwareEntity {
     }
 
     private void swimLook() {
-        EntityPose want;
-        boolean afloat;
-        if (this.getWorld().isClient || this.isSleeping() || this.безСознания()) {
-            return;
-        }
-        boolean bl = afloat = this.deepWater() && this.гребёт();
-        if (afloat != this.isSwimming()) {
-            this.setSwimming(afloat);
-        }
-        want = afloat ? EntityPose.SWIMMING : (this.присесть() ? EntityPose.CROUCHING : EntityPose.STANDING);
-        if (this.getPose() != want) {
-            this.setPose(want);
-        }
-        this.swimTilt(afloat);
+        if (this.getWorld().isClient || this.isSleeping() || this.безСознания()) return;
+        Move next = !this.route.isEmpty() && this.step < this.route.size() ? this.route.move(this.step) : null;
+        swimming.update(this, next, this.thinking != null);
     }
 
-    private boolean гребёт() {
-        if (!this.route.isEmpty() && this.step < this.route.size() || this.thinking != null || this.getVelocity().horizontalLengthSquared() > 9.0E-4) {
-            this.грёбТик = this.age;
-        }
-        return this.age - this.грёбТик <= 20;
-    }
-
-    private boolean deepWater() {
-        int deep;
-        if (!this.isTouchingWater()) {
-            return false;
-        }
-        BlockPos at = this.getBlockPos();
-        if (!Terrain.wet((BlockView)this.getWorld(), at)) {
-            at = at.down();
-        }
-        for (deep = 0; deep < 2 && Terrain.wet((BlockView)this.getWorld(), at.down(deep)); ++deep) {
-        }
-        return deep >= 2;
-    }
-
-    private void swimTilt(boolean afloat) {
-        if (!afloat) {
-            if (this.wasAfloat) {
-                this.setPitch(0.0f);
-                this.wasAfloat = false;
-            }
-            return;
-        }
-        if (!this.wasAfloat) {
-            this.swimPitch = 0.0f;
-        }
-        this.wasAfloat = true;
-        float want = 0.0f;
-        if (!this.route.isEmpty() && this.step < this.route.size()) {
-            want = this.swimWant(this.route.moves().get(this.step));
-        }
-        this.swimPitch += (want - this.swimPitch) * 0.25f;
-        this.setPitch(this.swimPitch);
-    }
-
-    private float swimWant(Move move) {
-        double dx = move.to().getX() - move.from().getX();
-        double dy = move.to().getY() - move.from().getY();
-        double dz = move.to().getZ() - move.from().getZ();
-        double flat = Math.sqrt(dx * dx + dz * dz);
-        if (flat < 0.01 && Math.abs(dy) < 0.01) {
-            return this.swimPitch;
-        }
-        return (float)(-Math.toDegrees(Math.atan2(dy, flat)));
-    }
+    private boolean deepWater() { return WalkerSwimming.deepWater(this); }
 
     protected void mobTick() {
         try {
@@ -2637,56 +2573,8 @@ extends PathAwareEntity {
         return вВоде;
     }
 
-    double водаУНог() {
-        int низ;
-        int y;
-        Box тело = this.getBoundingBox();
-        int x = MathHelper.floor((double)this.getX());
-        int z = MathHelper.floor((double)this.getZ());
-        BlockPos.Mutable к = new BlockPos.Mutable();
-        double верх = Double.NEGATIVE_INFINITY;
-        for (y = низ = MathHelper.floor((double)тело.minY); y <= MathHelper.floor((double)тело.maxY); ++y) {
-            к.set(x, y, z);
-            FluidState вода = this.getWorld().getFluidState((BlockPos)к);
-            if (!вода.isIn(FluidTags.WATER)) continue;
-            верх = Math.max(верх, (double)((float)y + вода.getHeight((BlockView)this.getWorld(), (BlockPos)к)));
-        }
-        if (верх == Double.NEGATIVE_INFINITY) {
-            return 0.0;
-        }
-        for (y = низ; y >= низ - 2; --y) {
-            к.set(x, y, z);
-            if (this.getWorld().getFluidState((BlockPos)к).isIn(FluidTags.WATER)) continue;
-            return y == низ ? Math.max(0.0, верх - ((double)низ + 1.0)) : верх - ((double)y + 1.0);
-        }
-        return 2.0;
-    }
-
-    Vec3d толчокТечения() {
-        Box тело = this.getBoundingBox().contract(0.001);
-        Vec3d сумма = Vec3d.ZERO;
-        int клеток = 0;
-        double глубина = 0.0;
-        BlockPos.Mutable к = new BlockPos.Mutable();
-        for (int x = MathHelper.floor((double)тело.minX); x < MathHelper.ceil((double)тело.maxX); ++x) {
-            for (int y = MathHelper.floor((double)тело.minY); y < MathHelper.ceil((double)тело.maxY); ++y) {
-                for (int z = MathHelper.floor((double)тело.minZ); z < MathHelper.ceil((double)тело.maxZ); ++z) {
-                    double верх;
-                    к.set(x, y, z);
-                    FluidState вода = this.getWorld().getFluidState((BlockPos)к);
-                    if (!вода.isIn(FluidTags.WATER) || (верх = (double)((float)y + вода.getHeight((BlockView)this.getWorld(), (BlockPos)к))) < тело.minY) continue;
-                    глубина = Math.max(верх - тело.minY, глубина);
-                    Vec3d течёт = вода.getVelocity((BlockView)this.getWorld(), (BlockPos)к);
-                    сумма = сумма.add(глубина < 0.4 ? течёт.multiply(глубина) : течёт);
-                    ++клеток;
-                }
-            }
-        }
-        if (клеток == 0 || сумма.length() <= 0.0) {
-            return Vec3d.ZERO;
-        }
-        return сумма.multiply(1.0 / (double)клеток).normalize().multiply(0.014);
-    }
+    double водаУНог() { return WalkerSwimming.footDepth(this); }
+    Vec3d толчокТечения() { return WalkerSwimming.current(this); }
 
     private Vec3d вдольХода() {
         double z;

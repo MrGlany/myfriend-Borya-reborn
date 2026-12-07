@@ -64,7 +64,7 @@ public final class Trees {
         очередь.add(бревно.toImmutable());
         видел.add(бревно.asLong());
         while (!очередь.isEmpty()) {
-            BlockPos б3 = (BlockPos)очередь.poll();
+            BlockPos б3 = очередь.removeFirst();
             брёвна.add(б3);
             if (брёвна.size() > БРЁВЕН_МАКС) {
                 return Trees.отказ(почему, "брёвен больше 400 — не дерево");
@@ -82,7 +82,7 @@ public final class Trees {
             }
         }
         брёвна.sort(Comparator.comparingInt((BlockPos б) -> б.getY()).thenComparingInt(б -> б.getX()).thenComparingInt(б -> б.getZ()));
-        BlockPos низ = (BlockPos)брёвна.get(0);
+        BlockPos низ = брёвна.get(0);
         BlockState под = мир.getBlockState(низ.down());
         boolean висит = под.isAir() || под.getBlock() instanceof FluidBlock;
         Placed отметки = Placed.of(мир);
@@ -95,10 +95,11 @@ public final class Trees {
             твоё |= отметки.выросло(б4);
             for (Direction к : Direction.values()) {
                 BlockPos с = б4.offset(к);
-                if (отметки.есть(с) && !мир.getBlockState(с).isIn(BlockTags.SAPLINGS) && !Trees.факел(мир.getBlockState(с))) {
+                BlockState neighbor = мир.getBlockState(с);
+                if (отметки.есть(с) && !neighbor.isIn(BlockTags.SAPLINGS) && !Trees.факел(neighbor)) {
                     return Trees.отказ(почему, "к дереву прижат блок игрока: " + с.toShortString());
                 }
-                if (!Trees.живаяЛиства(мир.getBlockState(с))) continue;
+                if (!Trees.живаяЛиства(neighbor)) continue;
                 ++листвы;
             }
         }
@@ -110,7 +111,7 @@ public final class Trees {
         if (наКроне != null) {
             return Trees.отказ(почему, "на кроне твоя постройка: " + наКроне.toShortString());
         }
-        if (Trees.вПостройке(мир, брёвна) && Trees.касаетсяПостройки(мир, брёвна)) {
+        if (Trees.касаетсяПостройки(мир, брёвна) && Trees.вПостройке(мир, брёвна)) {
             return Trees.отказ(почему, "в постройке игры");
         }
         if (Trees.улейРядом(мир, брёвна)) {
@@ -127,60 +128,33 @@ public final class Trees {
         return new Дерево(низ, порода, List.copyOf(брёвна), гигант, твоё);
     }
 
-    private static BlockPos твоёНаКроне(ServerWorld мир, Placed отметки, List<BlockPos> брёвна) {
-        int x0 = Integer.MAX_VALUE;
-        int y0 = Integer.MAX_VALUE;
-        int z0 = Integer.MAX_VALUE;
-        int x1 = Integer.MIN_VALUE;
-        int y1 = Integer.MIN_VALUE;
-        int z1 = Integer.MIN_VALUE;
-        LongOpenHashSet свои = new LongOpenHashSet();
-        for (BlockPos б : брёвна) {
-            x0 = Math.min(x0, б.getX());
-            y0 = Math.min(y0, б.getY());
-            z0 = Math.min(z0, б.getZ());
-            x1 = Math.max(x1, б.getX());
-            y1 = Math.max(y1, б.getY());
-            z1 = Math.max(z1, б.getZ());
-            свои.add(б.asLong());
-        }
-        int д = КРОНА + 1;
-        BlockPos центр = new BlockPos((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-        int радиус = Math.max(Math.max(x1 - x0, y1 - y0), z1 - z0) / 2 + д + 1;
-        for (long к : отметки.рядом(центр, радиус)) {
-            BlockState s;
-            BlockPos твоё = BlockPos.fromLong((long)к);
-            if (твоё.getX() < x0 - д || твоё.getX() > x1 + д || твоё.getY() < y0 - д || твоё.getY() > y1 + д || твоё.getZ() < z0 - д || твоё.getZ() > z1 + д || (s = мир.getBlockState(твоё)).isAir() || s.isIn(BlockTags.SAPLINGS) || Trees.факел(s)) continue;
-            for (Direction сторона : Direction.values()) {
-                BlockPos с = твоё.offset(сторона);
-                if (отметки.есть(с) || !Trees.живаяЛиства(мир.getBlockState(с)) || !Trees.держится(мир, с, свои)) continue;
-                return твоё;
+    /** Reverse the original leaf-to-log reachability test: one multi-source BFS. */
+    private static BlockPos твоёНаКроне(ServerWorld world, Placed marks, List<BlockPos> logs) {
+        LongOpenHashSet seen = new LongOpenHashSet();
+        ArrayDeque<BlockPos> queue = new ArrayDeque<>();
+        for (BlockPos log : logs) { seen.add(log.asLong()); queue.addLast(log); }
+        for (int depth = 0; depth <= КРОНА && !queue.isEmpty(); depth++) {
+            int layer = queue.size();
+            for (int i = 0; i < layer; i++) {
+                BlockPos at = queue.removeFirst();
+                if (depth > 0 && !marks.есть(at) && живаяЛиства(world.getBlockState(at))) {
+                    for (Direction side : Direction.values()) {
+                        BlockPos next = at.offset(side);
+                        if (!marks.есть(next)) continue;
+                        BlockState s = world.getBlockState(next);
+                        if (!s.isAir() && !s.isIn(BlockTags.SAPLINGS) && !факел(s)) return next;
+                    }
+                }
+                if (depth == КРОНА) continue;
+                for (Direction side : Direction.values()) {
+                    BlockPos next = at.offset(side);
+                    if (!world.canSetBlock(next) || !seen.add(next.asLong())
+                            || !(world.getBlockState(next).getBlock() instanceof LeavesBlock)) continue;
+                    queue.addLast(next);
+                }
             }
         }
         return null;
-    }
-
-    private static boolean держится(ServerWorld мир, BlockPos лист, LongOpenHashSet свои) {
-        LongOpenHashSet видел = new LongOpenHashSet();
-        ArrayDeque<BlockPos> очередь = new ArrayDeque<BlockPos>();
-        ArrayDeque<Integer> шаги = new ArrayDeque<Integer>();
-        видел.add(лист.asLong());
-        очередь.add(лист);
-        шаги.add(0);
-        while (!очередь.isEmpty()) {
-            BlockPos б = (BlockPos)очередь.poll();
-            int шаг = (Integer)шаги.poll();
-            for (Direction сторона : Direction.values()) {
-                BlockPos с = б.offset(сторона);
-                if (свои.contains(с.asLong())) {
-                    return true;
-                }
-                if (шаг + 1 >= КРОНА || !видел.add(с.asLong()) || !мир.canSetBlock(с) || !(мир.getBlockState(с).getBlock() instanceof LeavesBlock)) continue;
-                очередь.add(с);
-                шаги.add(шаг + 1);
-            }
-        }
-        return false;
     }
 
     private static Дерево отказ(StringBuilder почему, String что) {

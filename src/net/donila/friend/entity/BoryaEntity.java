@@ -658,38 +658,16 @@ Speaks {
     }
 
     protected BodyControl createBodyControl() {
-        return new BodyControl((MobEntity)this){
-            private int головаСтоит;
-            private float головаГде;
+        return new BodyControl(this) {
+            private final CompanionBodyYaw yaw = new CompanionBodyYaw();
 
+            @Override
             public void tick() {
-                BoryaEntity я = BoryaEntity.this;
-                double dx = я.getX() - я.prevX;
-                double dz = я.getZ() - я.prevZ;
-                float предел = я.getMaxHeadRotation();
-                if (dx * dx + dz * dz > 2.500000277905201E-7) {
-                    я.bodyYaw = я.getYaw();
-                    this.головаГде = я.headYaw = MathHelper.clampAngle((float)я.headYaw, (float)я.bodyYaw, (float)предел);
-                    this.головаСтоит = 0;
-                    return;
-                }
-                if (я.getFirstPassenger() instanceof MobEntity) {
-                    return;
-                }
-                if (я.осматривается()) {
-                    я.bodyYaw = MathHelper.clampAngle((float)я.bodyYaw, (float)я.headYaw, (float)(предел - 10.0f));
-                    this.головаГде = я.headYaw;
-                    this.головаСтоит = 0;
-                    return;
-                }
-                if (Math.abs(я.headYaw - this.головаГде) > 15.0f) {
-                    this.головаСтоит = 0;
-                    this.головаГде = я.headYaw;
-                    я.bodyYaw = MathHelper.clampAngle((float)я.bodyYaw, (float)я.headYaw, (float)предел);
-                } else if (++this.головаСтоит > 10) {
-                    float доля = MathHelper.clamp((float)((float)(this.головаСтоит - 10) / 10.0f), (float)0.0f, (float)1.0f);
-                    я.bodyYaw = MathHelper.clampAngle((float)я.bodyYaw, (float)я.headYaw, (float)(предел * (1.0f - доля)));
-                }
+                BoryaEntity who = BoryaEntity.this;
+                var result = yaw.tick(who.getX()-who.prevX, who.getZ()-who.prevZ, who.getYaw(), who.headYaw,
+                        who.bodyYaw, who.getMaxHeadRotation(), who.getFirstPassenger() instanceof MobEntity, who.осматривается());
+                who.bodyYaw = result.body();
+                who.headYaw = result.head();
             }
         };
     }

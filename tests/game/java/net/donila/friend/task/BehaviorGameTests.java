@@ -2408,4 +2408,38 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(scan.landmarks(who,true).isEmpty(),"survey not cleared");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "treeSearch")
+    public void treeSearchKeepsNaturalTreeAndRejectsPlacedCrown(TestContext context) {
+        var world=context.getWorld();
+        BlockPos base=context.getAbsolutePos(new BlockPos(2,1,2));
+        world.setBlockState(base.down(),Blocks.DIRT.getDefaultState());
+        for(int y=0;y<3;y++)world.setBlockState(base.up(y),Blocks.OAK_LOG.getDefaultState());
+        BlockPos crown=base.up(2);
+        for(var direction:net.minecraft.util.math.Direction.Type.HORIZONTAL)
+            world.setBlockState(crown.offset(direction),Blocks.OAK_LEAVES.getDefaultState());
+        var reason=new StringBuilder();
+        var tree=net.donila.friend.wood.Trees.разглядеть(world,base,reason);
+        context.assertTrue(tree!=null,"natural tree rejected: "+reason);
+        var scan=new net.donila.friend.wood.Trees.Поиск(base,4);
+        int slices=0;
+        boolean done;
+        do {
+            long before=scan.visitedCells();
+            done=scan.шаг(world);
+            context.assertTrue(scan.visitedCells()-before<=8192,"tree scan exceeded cell slice");
+            slices++;
+        }while(!done&&slices<200);
+        context.assertTrue(done&&scan.найдено().stream().anyMatch(t->t.низ().equals(base)),"natural tree search lost candidate");
+        BlockPos protectedCell=crown.east().east();
+        world.setBlockState(protectedCell,Blocks.STONE.getDefaultState());
+        var marks=net.donila.friend.home.Placed.of(world);
+        marks.отметить(protectedCell);
+        try {
+            context.assertTrue(net.donila.friend.wood.Trees.разглядеть(world,base,reason)==null,"tree with player crown structure accepted");
+        }finally{marks.снять(protectedCell);}
+        world.setBlockState(protectedCell,Blocks.BEE_NEST.getDefaultState());
+        context.assertTrue(net.donila.friend.wood.Trees.разглядеть(world,base,reason)==null,"tree near hive accepted");
+        context.complete();
+    }
 }
