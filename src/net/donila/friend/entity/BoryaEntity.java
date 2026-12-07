@@ -3276,7 +3276,7 @@ Speaks {
     public Moves.Body body() {
         Moves.Digging копать;
         Moves.Body body = super.body();
-        body = body.digging(body.digging().withShaft());
+        if (this.howMany(Items.OAK_DOOR) > 0 && this.howMany(Items.DIRT) > 0) body = body.digging(body.digging().withShaft());
         if (this.подСебя) {
             Moves.Digging копать2;
             Moves.Digging digging = копать2 = this.ordered ? body.digging() : body.digging().only(Moves.Only.NATURE).own(this.постройка.блоки());

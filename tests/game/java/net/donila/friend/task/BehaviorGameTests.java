@@ -1795,4 +1795,47 @@ public final class BehaviorGameTests implements FabricGameTest {
         foreign.discard();
         context.complete();
     }
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "navigationWork")
+    public void navigationDoorConsumesOneAndRefundsOnlyItsOwnPair(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var who = companion(context, 1, 1);
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var lower = Blocks.OAK_DOOR.getDefaultState();
+        context.assertTrue(net.donila.friend.entity.NavigationWork.placeDoor(who, world, pos, lower) == null, "free door");
+        who.bag().setStack(0, new ItemStack(Items.OAK_DOOR, 2));
+        var memory = net.donila.friend.entity.NavigationWork.placeDoor(who, world, pos, lower);
+        context.assertTrue(memory != null && who.howMany(Items.OAK_DOOR) == 1, "door not paid exactly once");
+        context.assertTrue(net.donila.friend.entity.NavigationWork.removeDoor(who, world, pos, memory), "own door not removed");
+        context.assertTrue(who.howMany(Items.OAK_DOOR) == 2, "door not returned");
+        context.assertFalse(net.donila.friend.entity.NavigationWork.removeDoor(who, world, pos, memory), "door returned twice");
+        var next = net.donila.friend.entity.NavigationWork.placeDoor(who, world, pos, lower);
+        context.assertTrue(next != null, "second door rejected");
+        world.breakBlock(pos, false);
+        world.setBlockState(pos, lower, 18);
+        world.setBlockState(pos.up(), lower.with(net.minecraft.block.DoorBlock.HALF, net.minecraft.block.enums.DoubleBlockHalf.UPPER), 18);
+        context.assertFalse(net.donila.friend.entity.NavigationWork.removeDoor(who, world, pos, next), "replacement door removed");
+        context.assertTrue(who.howMany(Items.OAK_DOOR) == 1, "replacement refunded");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "navigationWork")
+    public void navigationShaftDirtAndDoorCheckPermissionBeforeSpend(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var who = companion(context, 1, 1);
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        who.bag().setStack(0, new ItemStack(Items.DIRT, 2));
+        who.bag().setStack(1, new ItemStack(Items.OAK_DOOR));
+        UUID actor = who.getUuid();
+        net.donila.friend.net.WorldAccess.CHECK.register((level, owner, entity, at, action) ->
+                entity == null || !actor.equals(entity.getUuid()) || !pos.up().equals(at));
+        context.assertTrue(net.donila.friend.entity.NavigationWork.placeDoor(who, world, pos, Blocks.OAK_DOOR.getDefaultState()) == null, "upper veto ignored");
+        context.assertTrue(who.howMany(Items.OAK_DOOR) == 1 && world.getBlockState(pos).isAir(), "denied door spent material or left lower");
+        context.assertFalse(net.donila.friend.entity.NavigationWork.placeDirt(who, world, pos.up()), "denied wall placed");
+        context.assertTrue(who.howMany(Items.DIRT) == 2, "denied dirt spent");
+        context.assertTrue(net.donila.friend.entity.NavigationWork.placeDirt(who, world, pos), "valid wall rejected");
+        context.assertTrue(who.howMany(Items.DIRT) == 1 && world.getBlockState(pos).isOf(Blocks.DIRT), "wall not paid");
+        context.complete();
+    }
 }

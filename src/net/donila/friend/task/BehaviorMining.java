@@ -12,7 +12,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
 /** Shared result accounting for the original autonomous mining and wood tasks.
- * Permission policies for autonomous work are a separate WORLD-01 concern.
+ * Uses the shared WorldAccess authorization contract.
  */
 final class BehaviorMining {
     enum OreResult { FAILED, BROKEN, BONUS }

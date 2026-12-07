@@ -179,6 +179,7 @@ extends PathAwareEntity {
     public static boolean tracing;
     private int traced;
     private BlockPos digging;
+    private BlockState diggingState;
     private double digProgress;
     private int sinceSwing;
     private final List<BlockPos> breaking = new ArrayList<BlockPos>(4);
@@ -372,7 +373,7 @@ extends PathAwareEntity {
     private double всплылY;
     private int всплылТиков;
     private long вверхЗакрыто;
-    private final ArrayDeque<BlockPos> своиДвери = new ArrayDeque();
+    private final Map<BlockPos, NavigationWork.DoorMemory> своиДвери = new java.util.LinkedHashMap<>();
     private BlockPos шахтаГде;
     private int шахтаШаг;
     private int шахтаПауза;
@@ -2021,6 +2022,7 @@ extends PathAwareEntity {
         if (this.squaredDistanceTo(Vec3d.ofCenter((Vec3i)at)) > 9.0) {
             return;
         }
+        if (!(this.getWorld() instanceof ServerWorld world) || !NavigationWork.interact(this, world, at)) return;
         BlockState state = this.getWorld().getBlockState(at);
         if ((Terrain.shut(state) || Terrain.shutGate((BlockView)this.getWorld(), at)) && (mech = Terrain.mechPos((BlockView)this.getWorld(), at, this.getBlockPos())) != null && !Terrain.plate(this.getWorld().getBlockState(mech))) {
             this.toPress = mech;
@@ -2055,6 +2057,10 @@ extends PathAwareEntity {
         }
         if (this.turnTo(this.toPress)) {
             return true;
+        }
+        if (!(this.getWorld() instanceof ServerWorld world) || !NavigationWork.interact(this, world, this.toPress)) {
+            this.toPress = null;
+            return false;
         }
         BlockState state = this.getWorld().getBlockState(this.toPress);
         this.swingHand(Hand.MAIN_HAND);
@@ -2179,6 +2185,11 @@ extends PathAwareEntity {
         }
         if (this.turnTo(this.opened)) {
             return true;
+        }
+        if (!(this.getWorld() instanceof ServerWorld world) || !NavigationWork.interact(this, world, this.opened)) {
+            this.opened = null;
+            this.дверьДела = false;
+            return false;
         }
         BlockState state = this.getWorld().getBlockState(this.opened);
         if (Terrain.openableDoor(state) && !Terrain.shut(state)) {
@@ -2380,9 +2391,10 @@ extends PathAwareEntity {
     }
 
     private void выкапывать(BlockPos клетка, BlockState state) {
-        if (!клетка.equals(this.digging)) {
+        if (!клетка.equals(this.digging) || !state.equals(this.diggingState)) {
             this.stopDigging();
-            this.digging = клетка;
+            this.digging = клетка.toImmutable();
+            this.diggingState = state;
             this.takeBestFor(state);
             McFriend.LOGGER.info(this.ярлык() + "Ходок: выкапываюсь — ломаю {} в {}", state.getBlock().getName().getString(), клетка.toShortString());
         }
@@ -2404,6 +2416,7 @@ extends PathAwareEntity {
         this.getWorld().setBlockBreakingInfo(this.getId(), клетка, Math.min(9, (int)(this.digProgress * 10.0)));
         if (this.digProgress >= 1.0) {
             if (this.getWorld() instanceof ServerWorld world
+                    && !state.hasBlockEntity() && !net.donila.friend.home.Placed.of(world).есть(клетка)
                     && net.donila.friend.net.WorldAccess.breakExpected(this, world, клетка, state, true)) {
                 if (state.getHardness(world, клетка) > 0) this.getMainHandStack().damage(1, this, EquipmentSlot.MAINHAND);
                 this.pickUp(клетка);
@@ -2611,7 +2624,7 @@ extends PathAwareEntity {
             this.getLookControl().lookAt(centre.x, centre.y, centre.z);
         }
         this.takeBrick(brick);
-        if (!this.place(this.getMainHandStack(), against, side)) {
+        if (!this.place(this.getMainHandStack(), against, side, cell)) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: не дал положить блок в {} — пересчитываю", cell.toShortString());
             this.laying = false;
             this.carryOn("блок не лёг");
@@ -2657,7 +2670,7 @@ extends PathAwareEntity {
         return null;
     }
 
-    private boolean place(ItemStack stack, BlockPos against, Direction side) {
+    private boolean place(ItemStack stack, BlockPos against, Direction side, BlockPos expectedCell) {
         Item item = stack.getItem();
         if (!(item instanceof BlockItem)) {
             return false;
@@ -2669,7 +2682,11 @@ extends PathAwareEntity {
         // тратил блок (бесконечный стройматериал), а миксин Placed помечал
         // блоки Бори как поставленные игроком. С null всё как у диспенсера.
         ItemPlacementContext use = new ItemPlacementContext(this.getWorld(), null, Hand.MAIN_HAND, stack, hit){};
-        return block.place(use).isAccepted();
+        if (!(this.getWorld() instanceof ServerWorld world) || !use.getBlockPos().equals(expectedCell)
+                || !net.donila.friend.net.WorldAccess.autonomous(this, world, expectedCell, net.donila.friend.net.WorldAccess.Action.PLACE)
+                || net.donila.friend.home.Placed.of(world).есть(expectedCell)
+                || !world.getBlockState(expectedCell).isReplaceable() || world.getBlockState(expectedCell).hasBlockEntity()) return false;
+        return block.place(use).isAccepted() && world.getBlockState(expectedCell).isOf(block.getBlock());
     }
 
     private boolean mine(Move move) {
@@ -2698,9 +2715,10 @@ extends PathAwareEntity {
             return false;
         }
         BlockState state = this.getWorld().getBlockState(cell);
-        if (!cell.equals(this.digging)) {
+        if (!cell.equals(this.digging) || !state.equals(this.diggingState)) {
             this.stopDigging();
-            this.digging = cell;
+            this.digging = cell.toImmutable();
+            this.diggingState = state;
             if (move.to().equals(move.from().down())) {
                 McFriend.LOGGER.info(this.ярлык() + "Ходок: копаю ПОД СЕБЯ — {} в {}", state.getBlock().getName().getString(), cell.toShortString());
             }
@@ -2730,6 +2748,7 @@ extends PathAwareEntity {
             boolean armed;
             boolean bl = armed = !this.getMainHandStack().isEmpty();
             if (!(this.getWorld() instanceof ServerWorld world)
+                    || state.hasBlockEntity() || net.donila.friend.home.Placed.of(world).есть(cell)
                     || !net.donila.friend.net.WorldAccess.breakExpected(this, world, cell, state, true)) {
                 this.stopDigging();
                 this.carryOn("блок защищён или изменился");
@@ -2753,6 +2772,7 @@ extends PathAwareEntity {
         if (this.digging != null) {
             this.getWorld().setBlockBreakingInfo(this.getId(), this.digging, -1);
             this.digging = null;
+            this.diggingState = null;
         }
         this.digProgress = 0.0;
         this.sinceSwing = 0;
@@ -4218,9 +4238,7 @@ extends PathAwareEntity {
     }
 
     private boolean дверьСтанет(BlockPos at) {
-        BlockPos below;
-        World level = this.getWorld();
-        return !(!level.getBlockState(below = at.down()).isSideSolidFullSquare((BlockView)level, below, Direction.UP) || !level.getBlockState(at).isReplaceable() && level.getFluidState(at).isEmpty() || !level.getBlockState(at.up()).isReplaceable() && level.getFluidState(at.up()).isEmpty());
+        return this.getWorld() instanceof ServerWorld world && NavigationWork.canDoor(this, world, at);
     }
 
     private boolean дверь(BlockPos at) {
@@ -4230,12 +4248,11 @@ extends PathAwareEntity {
             for (Direction side : Direction.Type.HORIZONTAL) {
                 BlockState низ = (BlockState)((BlockState)((BlockState)Blocks.OAK_DOOR.getDefaultState().with((Property)DoorBlock.FACING, (Comparable)side)).with((Property)DoorBlock.OPEN, (Comparable)Boolean.valueOf(true))).with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.LOWER);
                 if (this.створкаЗадевает(низ, at, List.of(this.getBoundingBox().contract(0.01))) || строго == 1 && this.створкаЗадевает(низ, at, выход)) continue;
-                level.setBlockState(at, низ, 3);
-                level.setBlockState(at.up(), (BlockState)низ.with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.UPPER), 3);
-                this.своиДвери.addLast(at.toImmutable());
-                while (this.своиДвери.size() > 16) {
-                    this.своиДвери.removeFirst();
-                }
+                if (!(level instanceof ServerWorld world)) return false;
+                var memory = NavigationWork.placeDoor(this, world, at, низ);
+                if (memory == null) return false;
+                this.своиДвери.put(at.toImmutable(), memory);
+                while (this.своиДвери.size() > 16) this.своиДвери.remove(this.своиДвери.keySet().iterator().next());
                 this.swingHand(Hand.MAIN_HAND);
                 level.playSound(null, at, низ.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 1.0f);
                 return true;
@@ -4294,7 +4311,9 @@ extends PathAwareEntity {
         }
         BlockPos низГде = тут.get((Property)DoorBlock.HALF) == DoubleBlockHalf.UPPER ? at.down() : at;
         BlockState низ = level.getBlockState(низГде);
-        if (!низ.isOf(Blocks.OAK_DOOR) || !this.своиДвери.contains(низГде)) {
+        var memory = this.своиДвери.get(низГде);
+        if (!(level instanceof ServerWorld world) || memory == null || !memory.matches(world, низГде)
+                || !NavigationWork.interact(this, world, низГде)) {
             return;
         }
         int dx = Integer.signum(move.to().getX() - at.getX());
@@ -4310,8 +4329,10 @@ extends PathAwareEntity {
         for (Direction side : Direction.Type.HORIZONTAL) {
             BlockState другой = (BlockState)низ.with((Property)DoorBlock.FACING, (Comparable)side);
             if (this.створкаЗадевает(другой, низГде, выход) || this.створкаЗадевает(другой, низГде, тело)) continue;
-            level.setBlockState(низГде, другой, 3);
-            level.setBlockState(низГде.up(), (BlockState)другой.with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.UPPER), 3);
+            level.setBlockState(низГде, другой, 18);
+            level.setBlockState(низГде.up(), другой.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 18);
+            world.updateNeighbors(низГде, другой.getBlock());
+            world.updateNeighbors(низГде.up(), другой.getBlock());
             McFriend.LOGGER.info(this.ярлык() + "Ходок: створка двери в {} на дороге ({} {}) — повернул дверь", new Object[]{низГде.toShortString(), move.kind(), move.to().toShortString()});
             return;
         }
@@ -4331,7 +4352,7 @@ extends PathAwareEntity {
                 return false;
             }
             Vec3d середина = Vec3d.ofBottomCenter((Vec3i)at);
-            if (!this.дверьСтанет(at)) {
+            if (!this.дверьСтанет(at) || this.howMany(net.minecraft.item.Items.DIRT) < Moves.shaftWalls((BlockView)level, at).size()) {
                 McFriend.LOGGER.info(this.ярлык() + "Ходок: сухая шахта в {} — двери не на что встать, пересчитываю", at.toShortString());
                 this.carryOn("сухая шахта: двери не на что встать");
                 return true;
@@ -4356,7 +4377,10 @@ extends PathAwareEntity {
             if (!стенки.isEmpty()) {
                 BlockPos стенка = стенки.get(0);
                 BlockState земля = Blocks.DIRT.getDefaultState();
-                level.setBlockState(стенка, земля, 3);
+                if (!(level instanceof ServerWorld world) || !NavigationWork.placeDirt(this, world, стенка)) {
+                    this.carryOn("сухая шахта: нет материала или права");
+                    return true;
+                }
                 this.swingHand(Hand.MAIN_HAND);
                 level.playSound(null, стенка, земля.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
                 if (!this.глядетьГлазами(Vec3d.ofCenter((Vec3i)стенка), true)) {
@@ -4364,10 +4388,11 @@ extends PathAwareEntity {
                 }
                 return true;
             }
-            level.removeBlock(at, false);
-            if (level.getBlockState(at.up()).getBlock() instanceof DoorBlock) {
-                level.removeBlock(at.up(), false);
+            if (!(level instanceof ServerWorld world) || !NavigationWork.removeDoor(this, world, at, this.своиДвери.get(at))) {
+                this.carryOn("сухая шахта: дверь изменилась или защищена");
+                return true;
             }
+            this.своиДвери.remove(at);
             this.шахтаШаг = 2;
             return true;
         }

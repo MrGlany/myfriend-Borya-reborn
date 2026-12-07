@@ -49,7 +49,7 @@ public final class WorldAccess {
 
     public static boolean autonomous(LivingEntity actor, ServerWorld world, BlockPos pos, Action action) {
         if (actor == null || actor.getWorld() != world || !actor.isAlive() || !available(world, pos)
-                || !world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) return false;
+                || (action != Action.INTERACT && !world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING))) return false;
         UUID owner = actor instanceof BoryaEntity borya ? borya.хозяин() : null;
         var server = world.getServer();
         var player = owner == null ? null : server.getPlayerManager().getPlayer(owner);
