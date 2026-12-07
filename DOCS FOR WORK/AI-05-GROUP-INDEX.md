@@ -1,6 +1,6 @@
 # AI-05 — актуальный индекс CHANGED/ADDED и доказательства
 
-Код 6c3d71bfef6ad933717db8aee37ed38794752f3f, оригинальный архив из e973c728c6c68c127592a8e7f00216921b02bc0f, CI 47806650823 (70/70). Предыдущий индекс 446 групп сохранён как исторический в AI-05-DELTA-REVIEW.md. Здесь 449 групп по 349 бинарным владельцам. Git blob сравнивается только с именованным pre-fork src, не с авторским JAR. Группа — владелец + ADD/CHANGE, а не количество алгоритмов. SAME не означает доказанную семантику.
+Код bdc89c40910409b546c668b9b65823794157fb3e, оригинальный архив из e973c728c6c68c127592a8e7f00216921b02bc0f, CI 47811694161 (74/74). Здесь 450 групп по 349 бинарным владельцам. Git blob сравнивается только с именованным pre-fork src, не с авторским JAR. Группа — владелец + ADD/CHANGE, а не количество алгоритмов. SAME не означает доказанную семантику. Итоговый статус AI-05 ✅, см. AI-05-FINAL-ACCEPTANCE.md.
 
 ## Происхождение групп
 
@@ -26,12 +26,12 @@
 | okno | 9 | 5 | 0 | 0 |
 | perception | 3 | 0 | 0 | 0 |
 | place | 1 | 3 | 0 | 0 |
-| skills | 9 | 2 | 2 | 0 |
-| talk | 10 | 10 | 0 | 0 |
-| task | 55 | 137 | 24 | 0 |
+| skills | 8 | 3 | 2 | 0 |
+| talk | 6 | 14 | 0 | 0 |
+| task | 52 | 141 | 24 | 0 |
 | wheel | 0 | 6 | 2 | 0 |
 | wood | 7 | 1 | 0 | 0 |
-| Всего | 137 | 273 | 39 | 0 |
+| Всего | 129 | 282 | 39 | 0 |
 
 ## Сопоставление с целевыми проходами
 
@@ -45,7 +45,7 @@
 | skills | Профильный контекст, обучение, изоляция; проход 4 и прежние регрессии | Контекст вне tick, живые события двух игроков |
 | talk, face, perception, mind | Встроенные реплики, настройки, адресат, слух, показ, осмотр, реакции, разрешения EyeWand; проходы 3/5 | Индивидуальные редкие вызовы и визуальные/игровые сценарии; не утверждается полная эквивалентность |
 
-Таблица связывает группы с доказательствами по подсистемам, а не присваивает каждому методу статус «проверен». При следующей сверке отмечать точную группу и существенный переход, предусловие, эффект, остановку и доказательство; не повторять доказанные операции. При отсутствии ручной записи считать группу только инвентаризированной. Статус AI-05 пока 🟪, техническая приёмка блока 6 выполнена.
+Таблица связывает группы с доказательствами по подсистемам, а не присваивает каждому методу статус «проверен». Заключительная предметная сверка перечисленных остаточных переходов и техническая приёмка завершены в AI-05-FINAL-ACCEPTANCE.md. Не считать машинный индекс независимой ручной проверкой каждой строки.
 
 ## Дополнительные удалённые члены
 
@@ -271,7 +271,7 @@ same       AUDIT GROUP ADDED net.donila.friend.skills.BoryaProgress synthetic=0 
 same       AUDIT GROUP CHANGED net.donila.friend.skills.BoryaProgress synthetic=0 declared=<clinit>,взять,естьЧтоВзять,тик
 same       AUDIT GROUP ADDED net.donila.friend.skills.BoryaSkills synthetic=0 declared=<init>,есть
 same       AUDIT GROUP ADDED net.donila.friend.skills.BranchPerks synthetic=0 declared=<init>,есть
-same       AUDIT GROUP ADDED net.donila.friend.skills.BranchPoints synthetic=1 declared=<clinit>,<init>,взять,доступен,заработано,заработать,название,оповестить,очки,своя
+modified   AUDIT GROUP ADDED net.donila.friend.skills.BranchPoints synthetic=2 declared=<clinit>,<init>,взять,доступен,заработано,заработать,название,оповестить,очки,своя
 same       AUDIT GROUP CHANGED net.donila.friend.skills.MineProgress synthetic=0 declared=перваяСказана,плюсРуда,скоро,удача
 same       AUDIT GROUP CHANGED net.donila.friend.skills.OpenSkills synthetic=0 declared=закрытьВетку,инструменты,открыть,переключить
 new        AUDIT GROUP ADDED net.donila.friend.skills.ProfileContext synthetic=0 declared=<init>,clear,current,pop,push,select,state
@@ -280,10 +280,10 @@ same       AUDIT GROUP ADDED net.donila.friend.skills.SkillTiers synthetic=0 dec
 same       AUDIT GROUP CHANGED net.donila.friend.skills.SkillTiers synthetic=0 declared=<clinit>,есть,повысить,показано,показать,поставить,ступень
 modified   AUDIT GROUP ADDED net.donila.friend.skills.WorldSkills synthetic=7 declared=все,держать,назад,под,профиль,прочитать,скопироватьВ,стартовые,статьПустым,тело,чей
 modified   AUDIT GROUP CHANGED net.donila.friend.skills.WorldSkills synthetic=1 declared=<clinit>,<init>,get,load,method_75,изменено,новая,открыт,строки,числа
-same       AUDIT GROUP ADDED net.donila.friend.talk.Bubble synthetic=1 declared=
-same       AUDIT GROUP CHANGED net.donila.friend.talk.Bubble synthetic=0 declared=tick,лицоКуска,моя,начать,оборвать,сказать,стихнуть,числа
-same       AUDIT GROUP ADDED net.donila.friend.talk.Bubble$Ждёт synthetic=0 declared=<init>,когда
-same       AUDIT GROUP CHANGED net.donila.friend.talk.Bubble$Ждёт synthetic=0 declared=equals,hashCode,toString
+modified   AUDIT GROUP ADDED net.donila.friend.talk.Bubble synthetic=2 declared=trimWaiting
+modified   AUDIT GROUP CHANGED net.donila.friend.talk.Bubble synthetic=0 declared=tick,замолчать,лицоКуска,моя,начать,оборвать,сказать,спит,стихнуть,числа
+modified   AUDIT GROUP ADDED net.donila.friend.talk.Bubble$Ждёт synthetic=0 declared=<init>,когда
+modified   AUDIT GROUP CHANGED net.donila.friend.talk.Bubble$Ждёт synthetic=0 declared=equals,hashCode,toString
 same       AUDIT GROUP ADDED net.donila.friend.talk.Lines synthetic=0 declared=прочитатьИз
 same       AUDIT GROUP CHANGED net.donila.friend.talk.Lines synthetic=0 declared=<clinit>,load,все,выполнено,группа,летает,обстановка,подарки,про,прочитать,разобрать,реплика,ручной,сМетками,сМеткой,сидит,собрать,тексты,цветы
 same       AUDIT GROUP CHANGED net.donila.friend.talk.Lines$Фраза synthetic=0 declared=безИспуга,подставить,текст,тон
@@ -294,7 +294,7 @@ same       AUDIT GROUP CHANGED net.donila.friend.talk.Sounds synthetic=0 declare
 modified   AUDIT GROUP ADDED net.donila.friend.talk.Talk synthetic=0 declared=answerNewest,available,clear
 modified   AUDIT GROUP CHANGED net.donila.friend.talk.Talk synthetic=1 declared=answer,begin,buttons,finish,gift,hold,settle,tick
 modified   AUDIT GROUP ADDED net.donila.friend.talk.Talk$Line synthetic=0 declared=<init>
-modified   AUDIT GROUP CHANGED net.donila.friend.talk.TalkAction synthetic=0 declared=aim,fetch,mine,start,thrown
+modified   AUDIT GROUP CHANGED net.donila.friend.talk.TalkAction synthetic=0 declared=aim,fetch,mine,start,stop,thrown,tick
 modified   AUDIT GROUP ADDED net.donila.friend.talk.TalkCommand synthetic=5 declared=новейший
 modified   AUDIT GROUP CHANGED net.donila.friend.talk.TalkCommand synthetic=0 declared=register,test
 modified   AUDIT GROUP CHANGED net.donila.friend.talk.TalkPanel synthetic=0 declared=alive,lan,query,say,start,stop,take,молчание,страница
@@ -333,8 +333,8 @@ modified   AUDIT GROUP CHANGED net.donila.friend.task.Fight synthetic=0 declared
 modified   AUDIT GROUP ADDED net.donila.friend.task.Foe synthetic=4 declared=abandonBlockedExit
 modified   AUDIT GROUP CHANGED net.donila.friend.task.Foe synthetic=0 declared=<init>,begin,end,tick,бежать,бежатьЕсли,бежитКТебе,вКомнате,вНоре,вУкрытии,выбрать,вызыватель,выкапывается,вылезКТебе,выходит,грохнуло,домСтоит,досмотрел,дыра,заСпиной,загнан,закрытьЕсли,замеритьТебя,заметилМетки,зарылся,зарыться,злойСзади,злойУСтолба,игрок,кДвери,кТебе,комнатаГде,комнатыРядом,кудаДома,лежит,можноВДраку,наСтолб,наСтолбе,неМимо,небо,обход,опасноДома,освежитьДом,отКрипера,отдатьМобов,откопали,отходитОтВызывателя,послать,послеУдараДома,пробита,провожаешь,прочь,прочьОт,проёмК,проёмы,прячется,прячетсяЗа,пятится,пятиться,рядомСТобой,сброс,своюДверь,сидитДома,сказатьКакДоехал,слезает,смотритНаЗлого,стрелаНаБегу,строитКоробку,тыУ,уКомнаты,уТебя,убегает,ударНеСбивает,укрытие,щитОтКрипера
 modified   AUDIT GROUP CHANGED net.donila.friend.task.Foe$Поиск synthetic=0 declared=<init>
-modified   AUDIT GROUP ADDED net.donila.friend.task.Follow synthetic=0 declared=validPlayer
-modified   AUDIT GROUP CHANGED net.donila.friend.task.Follow synthetic=0 declared=aimAt,claims,done,look,mine,tick,водаНадТобой,вперёдВТоннеле,глазаВТоннеле,наХоду,рядом,самСтоит,сверитьДорогу,стоитСТобой,столбКТебе
+modified   AUDIT GROUP ADDED net.donila.friend.task.Follow synthetic=0 declared=resetTargetMemory,validPlayer
+modified   AUDIT GROUP CHANGED net.donila.friend.task.Follow synthetic=0 declared=aimAt,begin,claims,done,end,look,mine,tick,водаНадТобой,вперёдВТоннеле,глазаВТоннеле,наХоду,рядом,самСтоит,сверитьДорогу,стоитСТобой,столбКТебе
 new        AUDIT GROUP ADDED net.donila.friend.task.FollowMovement synthetic=0 declared=<init>,followTask,mayRecover,target
 new        AUDIT GROUP ADDED net.donila.friend.task.FurnaceVisit synthetic=0 declared=<init>,open,resolve
 same       AUDIT GROUP CHANGED net.donila.friend.task.Gaze synthetic=0 declared=at,вбокДо,отпустить
@@ -391,7 +391,7 @@ modified   AUDIT GROUP CHANGED net.donila.friend.task.Голод synthetic=0 dec
 modified   AUDIT GROUP ADDED net.donila.friend.task.Готовит synthetic=0 declared=<clinit>,<init>,begin,claims,doing,done,end,name,rank,takeBatch,tick,естьСырое,подошёл,положить,сырое,сырьяБольше
 modified   AUDIT GROUP ADDED net.donila.friend.task.Готовит$Шаг synthetic=1 declared=<clinit>,<init>,valueOf,values
 same       AUDIT GROUP CHANGED net.donila.friend.task.ГрустьОКирке synthetic=0 declared=begin,claims,tick
-modified   AUDIT GROUP CHANGED net.donila.friend.task.ДелаетВещи synthetic=0 declared=begin,claims,end,tick,верни,верстак,взятьДерево,взятьЖелезо,взятьКамень,взятьУголь,делаетРядомСТобой,железо,железоПотом,железоСрочно,наУлице,очередь,подойти,показ,положитьДерево,решить,тыУшёл,уСебя,уСундука,щелчок
+modified   AUDIT GROUP CHANGED net.donila.friend.task.ДелаетВещи synthetic=0 declared=begin,claims,done,end,tick,верни,верстак,взятьДерево,взятьЖелезо,взятьКамень,взятьУголь,делаетРядомСТобой,железо,железоПотом,железоСрочно,наУлице,очередь,подойти,показ,положитьДерево,решить,тыУшёл,уСебя,уСундука,щелчок
 modified   AUDIT GROUP CHANGED net.donila.friend.task.ДеревянныеВещи synthetic=0 declared=вДоски,вПалки,вСундуках,верстакРядом,влезет,вынуть,вынутьКамень,гдеВстать,готоваяВ,досокНа,досокНаНабор,ждутКамня,забратьВерстак,камняВСундуках,можноПоставить,мои,наДерево,нужныВсегда,поставитьВерстак,сделаетИз,сделать,сделатьВерстак,сундукКуда,сундукС,сундукиДома,тыРядом
 modified   AUDIT GROUP CHANGED net.donila.friend.task.ДеревянныеВещи$Вещь synthetic=0 declared=из
 modified   AUDIT GROUP CHANGED net.donila.friend.task.ДержитРыбу synthetic=0 declared=end,tick,смотреть,тыПошёл
@@ -431,8 +431,8 @@ modified   AUDIT GROUP ADDED net.donila.friend.task.Инструменты synth
 modified   AUDIT GROUP CHANGED net.donila.friend.task.Инструменты synthetic=0 declared=<init>,всеНаПерерыве,выбрать,вынуть,есть,кинуть,метки,некудаИскать,пачка,принять,прочитать,сохранить,тик
 modified   AUDIT GROUP ADDED net.donila.friend.task.КБлоку synthetic=0 declared=<init>,begin,claims,done,end,name,rank,tick
 modified   AUDIT GROUP CHANGED net.donila.friend.task.КСундуку synthetic=0 declared=закрыть,начать,подойти,тик
-modified   AUDIT GROUP ADDED net.donila.friend.task.Кирка synthetic=4 declared=learnFromOre,подИгроком
-modified   AUDIT GROUP CHANGED net.donila.friend.task.Кирка synthetic=0 declared=<init>,load,tick,вместе,водаУ,гдеВстать,гдеВстатьБезЛуча,гдеСтоит,гдеСтроить,годнаПомеха,докопал,дотянется,естьХозяйкина,естьЧем,жилаНадЛавой,заслон,искать,лаваУ,местоУЛавы,можноПодСобой,мояЖила,опасныеКлетки,осталось,осталосьОткрыто,открыт,подключить,показная,помеха,пораУчиться,почемуОсталсяБлок,решитьЖилу,рудаЛи,рудноеУНего,своя,сколькоУНего,следующий,сломалась,снятьЗапретыПоМесту,ты,тыВскрылНедавно,тыДобыл,тыПоставилКровать
+modified   AUDIT GROUP ADDED net.donila.friend.task.Кирка synthetic=4 declared=learnFromOre,saturatedAdd,подИгроком
+modified   AUDIT GROUP CHANGED net.donila.friend.task.Кирка synthetic=1 declared=<init>,load,tick,вместе,водаУ,гдеВстать,гдеВстатьБезЛуча,гдеСтоит,гдеСтроить,годнаПомеха,добыл,докопал,дотянется,естьХозяйкина,естьЧем,жилаНадЛавой,заслон,искать,лаваУ,местоУЛавы,можноПодСобой,мояЖила,опасныеКлетки,осталось,осталосьОткрыто,отдал,открыт,подключить,показная,помеха,пораУчиться,почемуОсталсяБлок,решитьЖилу,рудаЛи,рудноеУНего,своя,сколькоУНего,следующий,сломалась,снятьЗапретыПоМесту,ты,тыВскрылНедавно,тыДобыл,тыПоставилКровать
 same       AUDIT GROUP CHANGED net.donila.friend.task.КопаетКамень synthetic=0 declared=begin,claims,done,tick,годна,естьЧтоКопать,копаетРядомСТобой,лесенкаДома,лесенкаРядом,подойти,попробовать,спланировать,стороны,тыУшёл
 same       AUDIT GROUP CHANGED net.donila.friend.task.Лаз synthetic=0 declared=жарко,наЗемле,пол,собрать,считать,шаг
 modified   AUDIT GROUP CHANGED net.donila.friend.task.Лишнее synthetic=0 declared=вЯщик,выкинуть,забит,лишнее,мест,местоЕсть,положить,своё,сундук,цел
@@ -488,9 +488,10 @@ same       AUDIT GROUP CHANGED net.donila.friend.task.Сажалка synthetic=0
 same       AUDIT GROUP CHANGED net.donila.friend.task.СаженцыВСундук synthetic=0 declared=claims,end,tick
 modified   AUDIT GROUP CHANGED net.donila.friend.task.СамВШахту synthetic=0 declared=claims,end,tick,бить,ближняяЦелая,вниз,вокруг,вход,вылазка,гость,готовить,добывать,естьЕда,идти,кончитьДобычу,копатьСтупень,копнуть,край,лазом,наверх,назадСчитан,найтиМесто,отЗлых,послеОпасности,почемуНет,рядом,сторож,уДыры,удар,чинитьПол,этаж
 same       AUDIT GROUP CHANGED net.donila.friend.task.СамПросится synthetic=0 declared=tick,безДела,вчераВШахте,дралисьЭтойНочью,жребий,жребийНочи,оповестить,попросилсяНочью,пораВШахту,пораДраться,прошлойНочьюДрались,тренировочнаяНочь
-same       AUDIT GROUP CHANGED net.donila.friend.task.СвояШахта synthetic=0 declared=save,tick,ближняя,былТут,гдеЯ,засыпатьИЗабыть,обрезать,опасноБлиже,послеДождяПроверить,ценаОпасности,этажГде
-same       AUDIT GROUP CHANGED net.donila.friend.task.СвояШахта$Поход synthetic=0 declared=выкопал,набрал,перенестиВниз
-same       AUDIT GROUP CHANGED net.donila.friend.task.СвояШахта$Этаж synthetic=0 declared=load,клетки,коридорГде,прошёл,следующий
+modified   AUDIT GROUP ADDED net.donila.friend.task.СвояШахта synthetic=0 declared=loadRecent
+modified   AUDIT GROUP CHANGED net.donila.friend.task.СвояШахта synthetic=0 declared=load,save,tick,ближняя,былТут,гдеЯ,запретить,засыпатьИЗабыть,обрезать,опасноБлиже,послеДождяПроверить,согнал,ценаОпасности,этажГде
+modified   AUDIT GROUP CHANGED net.donila.friend.task.СвояШахта$Поход synthetic=0 declared=выкопал,набрал,перенестиВниз
+modified   AUDIT GROUP CHANGED net.donila.friend.task.СвояШахта$Этаж synthetic=0 declared=load,клетки,коридорГде,прошёл,следующий
 same       AUDIT GROUP ADDED net.donila.friend.task.Скука synthetic=0 declared=<init>,begin,claims,done,end,name,rank,tick,идтиПоКругу
 modified   AUDIT GROUP ADDED net.donila.friend.task.Следит synthetic=1 declared=resetPlayer,твойБлок
 modified   AUDIT GROUP CHANGED net.donila.friend.task.Следит synthetic=0 declared=tick
@@ -533,3 +534,9 @@ same       AUDIT GROUP CHANGED net.donila.friend.wood.Trees synthetic=0 declared
 same       AUDIT GROUP CHANGED net.donila.friend.wood.Trees$Дерево synthetic=0 declared=осталось
 same       AUDIT GROUP CHANGED net.donila.friend.wood.Trees$Поиск synthetic=0 declared=кусок,ствол
 ```
+
+### AI-05 — 07.12.2026: итоговая приёмка 6/6
+
+- [e65f810](https://github.com/MrGlany/myfriend-Borya-reborn/commit/e65f810bb8fc3c05351a3c53d4e2a5fc2a7842ad): заключительные правки Follow/Sleep, СвояШахта/Кирка, ДелаетВещи, BranchPoints, TalkAction/Bubble. CI 47811436839 выявил отсутствующий импорт ServerWorld, исправлен [bdc89c4](https://github.com/MrGlany/myfriend-Borya-reborn/commit/bdc89c40910409b546c668b9b65823794157fb3e).
+- [CI 47811694161](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/47811694161) на bdc89c4: **74/74 GameTest**, BUILD SUCCESSFUL, оригинальный архив 59/59, 71 активная задача без дубликатов, 465/465 путей реплик, 460 byte-identical, 968 RU/EN ресурсов. Fabric job 146603457468 и cleanup 146604644420 SUCCESS; предыдущий dev-run 47811436839 удалён.
+- Блоки 5 и 6 ✅, AI-05 ✅ (6/6). [Итоговая приёмка](AI-05-FINAL-ACCEPTANCE.md) содержит конкретные сопоставления авторских/исторических переходов, изменения, тесты и отдельные профильные остатки. Это плановая сравнительная проверка существенного поведения, не доказательство семантики каждого метода. AI-04 остаётся 🟦, раздел 5 — 5/6. Далее раздел 4 MINE/BUILD/WORLD, полные игровые проверки до релиза. Версия 1.5.18, master, без релиза.
