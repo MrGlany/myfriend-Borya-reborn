@@ -80,6 +80,7 @@ implements Task {
     static final double ПОДНЯТЬ_ДАЛЬ = 6.0;
     static final String ХОЧУ = "ягоды";
     private long сбилВ = -1L;
+    private java.util.UUID harvestedBerry;
     private long поднимаетС = -1L;
     private boolean ягодаВнизу;
     private ItemStack вМешке = ItemStack.EMPTY;
@@ -238,6 +239,7 @@ implements Task {
         this.низ = null;
         this.наВерху = 0;
         this.сбилВ = -1L;
+        this.harvestedBerry = null;
         this.поднимаетС = -1L;
         this.ягодаВнизу = false;
     }
@@ -446,32 +448,29 @@ implements Task {
         if (!BehaviorMining.canChange(мир, this.лоза) || !мир.getBlockState(this.лоза).equals(что)
                 || !CaveVines.hasBerries(что)) { this.бросить(who, мир); return; }
         who.swingHand(Hand.MAIN_HAND);
-        CaveVines.pickBerries((Entity)who, (BlockState)что, (World)мир, (BlockPos)this.лоза);
-        if (CaveVines.hasBerries(мир.getBlockState(this.лоза))) { this.недостать(who, мир, "ягода не снята"); return; }
+        ItemEntity berry = BerryHarvest.pick(who, мир, this.лоза, что);
+        if (berry == null) { this.недостать(who, мир, "ягода не снята или защищена"); return; }
+        this.harvestedBerry = berry.getUuid();
         this.поднимаетС = this.сбилВ = мир.getTime();
         this.ягодаВнизу = false;
         this.шаг = Шаг.ПОДБИРАЕТ;
-        Vec3d откуда = Vec3d.ofCenter((Vec3i)this.лоза);
-        who.хочу(ХОЧУ, лежит -> лежит.getStack().isOf(Items.GLOW_BERRIES) && лежит.getPos().distanceTo(откуда) <= 6.0, this.сбилВ + 800L);
+        java.util.UUID expected = harvestedBerry;
+        who.хочу(ХОЧУ, лежит -> expected.equals(лежит.getUuid()), this.сбилВ + 800L);
         McFriend.LOGGER.info("Боря: сбил светящуюся ягоду с лозы {} — подниму и съем", this.лоза.toShortString());
     }
 
     private ItemEntity упавшая(ServerWorld мир, BoryaEntity who) {
-        Vec3d откуда = Vec3d.ofCenter((Vec3i)this.лоза);
-        ItemEntity лучшая = null;
-        for (ItemEntity лежит : мир.getEntitiesByClass(ItemEntity.class, new Box(this.лоза).expand(6.0), л -> л.isAlive() && л.getStack().isOf(Items.GLOW_BERRIES) && л.getPos().distanceTo(откуда) <= 6.0)) {
-            if (лучшая != null && !(лежит.squaredDistanceTo((Entity)who) < лучшая.squaredDistanceTo((Entity)who))) continue;
-            лучшая = лежит;
-        }
-        return лучшая;
+        if (harvestedBerry == null) return null;
+        return мир.getEntity(harvestedBerry) instanceof ItemEntity item && item.isAlive()
+                && item.getStack().isOf(Items.GLOW_BERRIES) ? item : null;
     }
 
     private void подбирать(BoryaEntity who, ServerWorld мир) {
-        BoryaEntity.Подобрал п;
         if (this.столб != null) {
             this.столб.держать(who);
         }
-        if ((п = who.подобрал()) != null && п.что().isOf(Items.GLOW_BERRIES) && п.когда() >= this.сбилВ) {
+        if (harvestedBerry != null && who.подобрано().stream().anyMatch(p -> harvestedBerry.equals(p.entityId())
+                && p.что().isOf(Items.GLOW_BERRIES) && p.когда() >= this.сбилВ)) {
             who.неХочу(ХОЧУ);
             this.начатьЖевать(who, мир);
             return;
@@ -635,6 +634,7 @@ implements Task {
         if (this.лоза != null) {
             Gaze.отпустить(who, Vec3d.ofCenter((Vec3i)this.лоза));
         }
+        this.harvestedBerry = null;
         this.лоза = null;
         this.ты = null;
         this.trip = -1;

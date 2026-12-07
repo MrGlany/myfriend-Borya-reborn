@@ -1877,6 +1877,7 @@ Speaks {
     }
 
     public void sleep(BlockPos pos) {
+        if (!(this.getWorld() instanceof ServerWorld world) || !net.donila.friend.home.BedTransfer.canSleep(this, world, pos)) return;
         this.вКровать = true;
         try {
             super.sleep(pos);
@@ -2545,7 +2546,7 @@ Speaks {
     private void взял(Drops.Taken taken) {
         long когда = this.getWorld().getTime();
         this.noteGift(taken.what(), taken.from());
-        this.подобрал = new Подобрал(taken.what().copy(), taken.from(), когда, когда - (long)taken.возраст());
+        this.подобрал = new Подобрал(taken.what().copy(), taken.from(), когда, когда - (long)taken.возраст(), taken.entityId());
         this.подобрано.addLast(this.подобрал);
         if (this.подобрано.size() > 32) {
             this.подобрано.removeFirst();
@@ -3870,7 +3871,10 @@ Speaks {
 
     }
 
-    public record Подобрал(ItemStack что, PlayerEntity от, long когда, long брошено) {
+    public record Подобрал(ItemStack что, PlayerEntity от, long когда, long брошено, UUID entityId) {
+        public Подобрал(ItemStack что, PlayerEntity от, long когда, long брошено) {
+            this(что, от, когда, брошено, null);
+        }
     }
 
     public record Хочет(Predicate<ItemEntity> что, long до) {

@@ -170,7 +170,7 @@ public final class Земледелие implements Task {
                 || !мир.isChunkLoaded(грядка.getX() >> 4, грядка.getZ() >> 4)
                 || !(мир.getBlockState(грядка).getBlock() instanceof FarmlandBlock)) return false;
         BlockPos над = грядка.up();
-        if (!мир.getBlockState(над).isAir()) return false;
+        if (!BehaviorMining.canChange(мир, над) || !мир.getBlockState(над).isAir()) return false;
         Block культура = культура(who.bag().getStack(слот));
         if (культура == null) return false;
         // Beetroot, stems and pitcher crops do not share one universal AGE property.

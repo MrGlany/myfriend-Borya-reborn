@@ -182,7 +182,7 @@ implements Task {
         Gaze.отпустить(who, this.взгляд);
         this.взгляд = null;
         who.swingHand(Hand.OFF_HAND);
-        if (!BoryaBed.поставить(мир, who, who.кровать().несу(), м.голова(), м.смотрит())) {
+        if (!who.кровать().hasCarriedBed(who) || !BoryaBed.поставить(мир, who, who.кровать().несу(), м.голова(), м.смотрит())) {
             this.неДошёл(who, мир, "установка кровати отклонена");
             return;
         }

@@ -295,7 +295,8 @@ public final class Строит implements Task {
     private static void restoreMaterial(ServerWorld world, BlockPos pos, Inventory source, ItemStack stack) {
         if (stack.isEmpty()) return;
         ItemStack left = net.donila.friend.box.Box.insert(source, stack);
-        if (!left.isEmpty()) Block.dropStack(world, pos, left);
+        if (!left.isEmpty() && !net.donila.friend.drop.DeathReturns.spawn(world, pos, left, null))
+            net.donila.friend.drop.DeathReturns.of(world).retain(pos, left, null);
     }
 
     /** Called only after the explicit order's permission and reach checks. */
@@ -392,32 +393,26 @@ public final class Строит implements Task {
         var returns = who.снаряжение().returns();
         if (!returns.hasRoom()) return false;
         if (item == Items.OAK_PLANKS && Строит.счёт(who.bag(), Items.OAK_LOG) > 0) {
-            if (!Строит.потратить(who.bag(), Items.OAK_LOG, 1)) return false;
-            returns.storeProduced(who, new ItemStack(Items.OAK_PLANKS, 4));
+            ItemStack output = ДеревянныеВещи.доскиИз(мир, new ItemStack(Items.OAK_LOG));
+            if (!output.isOf(Items.OAK_PLANKS) || !Строит.потратить(who.bag(), Items.OAK_LOG, 1)) return false;
+            returns.storeProduced(who, output);
             return Строит.счёт(who.bag(), item) > 0;
         }
         Block блок = Строит.блокДля(item);
         if (блок != null) {
             BlockPos центр = who.getBlockPos();
             Placed отметки = Placed.of(мир);
-            for (int dx = -8; dx <= 8; ++dx) {
-                for (int dy = -4; dy <= 4; ++dy) {
-                    for (int dz = -8; dz <= 8; ++dz) {
-                        BlockPos где = центр.add(dx, dy, dz);
-                        if (!net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), где)) {
-                            continue;
-                        }
-                        if (мир.getBlockState(где).getBlock() != блок || отметки.есть(где)) {
-                            continue;
-                        }
-                        if (who.squaredDistanceTo(Vec3d.ofCenter(где)) > 20.25) continue;
-                        BlockState state = мир.getBlockState(где);
-                        who.инструментДля(state);
-                        if (!OrderHarvest.harvest(who, мир, проект.хозяин(), где, state, null)) continue;
-                        who.swingHand(Hand.MAIN_HAND);
-                        return Строит.счёт(who.bag(), item) > 0;
-                    }
-                }
+            for (BlockPos candidate : BlockPos.iterateOutwards(центр, 4, 4, 4)) {
+                if (who.squaredDistanceTo(Vec3d.ofCenter(candidate)) > 20.25
+                        || !BehaviorMining.canChange(мир, candidate)
+                        || мир.getBlockState(candidate).getBlock() != блок || отметки.есть(candidate)
+                        || !net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), candidate)) continue;
+                BlockPos где = candidate.toImmutable();
+                BlockState state = мир.getBlockState(где);
+                who.инструментДля(state);
+                if (!OrderHarvest.harvest(who, мир, проект.хозяин(), где, state, null)) continue;
+                who.swingHand(Hand.MAIN_HAND);
+                return Строит.счёт(who.bag(), item) > 0;
             }
         }
         return false;

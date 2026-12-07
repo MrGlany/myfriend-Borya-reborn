@@ -44,6 +44,7 @@ public final class WorldAccess {
         var player = world.getServer().getPlayerManager().getPlayer(owner);
         return player != null && player.isAlive() && !player.isSpectator() && player.getWorld() == world
                 && player.canModifyBlocks() && world.canPlayerModifyAt(player, pos)
+                && ClaimCompatibility.allow(world, owner, player, pos, action)
                 && CHECK.invoker().allow(world, owner, player, pos.toImmutable(), action);
     }
 
@@ -62,7 +63,8 @@ public final class WorldAccess {
             if (radius > 0 && Math.max(Math.abs((long)pos.getX() - spawn.getX()),
                     Math.abs((long)pos.getZ() - spawn.getZ())) <= radius) return false;
         }
-        return CHECK.invoker().allow(world, owner, actor, pos.toImmutable(), action);
+        return ClaimCompatibility.allow(world, owner, actor, pos, action)
+                && CHECK.invoker().allow(world, owner, actor, pos.toImmutable(), action);
     }
 
     /** Container access checks real placement attribution and vanilla locks.
@@ -88,7 +90,13 @@ public final class WorldAccess {
 
     public static boolean placeExpected(LivingEntity actor, ServerWorld world, BlockPos pos,
                                         BlockState before, BlockState after, int flags) {
-        return autonomous(actor, world, pos, Action.PLACE) && world.getBlockState(pos).equals(before)
+        return changeExpected(actor, world, pos, before, after, flags, Action.PLACE);
+    }
+
+    /** State-only changes (harvesting, lighting) still require the appropriate permission. */
+    public static boolean changeExpected(LivingEntity actor, ServerWorld world, BlockPos pos,
+                                         BlockState before, BlockState after, int flags, Action action) {
+        return autonomous(actor, world, pos, action) && world.getBlockState(pos).equals(before)
                 && world.setBlockState(pos, after, flags) && world.getBlockState(pos).equals(after);
     }
 }

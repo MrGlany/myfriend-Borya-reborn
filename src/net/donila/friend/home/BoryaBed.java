@@ -420,7 +420,7 @@ public final class BoryaBed {
                 || куда == null || смотрит == null) return;
         BlockPos голова = this.где;
         BlockState s = мир.getBlockState(голова);
-        if (!BedTransfer.remove(мир, голова)) return;
+        if (!BedTransfer.remove(who, мир, голова)) return;
         long ночь = мир.getTimeOfDay() / 24000L;
         if (ночь != this.ночьПереносов) {
             this.ночьПереносов = ночь;
@@ -458,7 +458,7 @@ public final class BoryaBed {
     public static boolean поставить(ServerWorld мир, BoryaEntity who, Block кровать, BlockPos голова, Direction смотрит) {
         if (who.getWorld() != мир || голова == null || смотрит == null
                 || !никого(мир, who, голова, голова.offset(смотрит.getOpposite()))
-                || !BedTransfer.place(мир, кровать, голова, смотрит)) return false;
+                || !BedTransfer.place(who, мир, кровать, голова, смотрит)) return false;
         BlockState s = мир.getBlockState(голова);
         BlockSoundGroup звук = s.getSoundGroup();
         мир.playSound(null, голова, звук.getPlaceSound(), SoundCategory.BLOCKS, (звук.getVolume() + 1.0f) / 2.0f, звук.getPitch() * 0.8f);
@@ -475,8 +475,20 @@ public final class BoryaBed {
         return мир.getEntitiesByClass(LivingEntity.class, где, е -> е != who).isEmpty();
     }
 
+    public boolean hasCarriedBed(BoryaEntity who) {
+        return this.несу != null && who.getOffHandStack().isOf(this.несу.asItem())
+                && who.hasGuaranteedOffhandDrop();
+    }
+
     public void положитьРядом(BoryaEntity who, ServerWorld мир, String почему) {
         if (this.несу == null) {
+            return;
+        }
+        if (!hasCarriedBed(who)) {
+            this.несу = null;
+            this.взялОтсюда = null;
+            this.несуВ = null;
+            this.несуСмотрит = null;
             return;
         }
         Место место = BoryaBed.местоРядом(who, мир);
@@ -485,11 +497,13 @@ public final class BoryaBed {
             this.поставил(who, место.голова(), "рядом с собой — " + почему);
             return;
         }
-        ItemStack осталось = who.stow(new ItemStack((ItemConvertible)this.несу));
+        ItemStack осталось = who.stow(who.getOffHandStack().copyWithCount(1));
         if (осталось.isEmpty()) {
             McFriend.LOGGER.info("Боря: кровать поставить негде — убрал в мешок, поставлю, как найду место ({})", почему);
         } else {
-            if (net.donila.friend.drop.Toss.подНоги(who, осталось, who.getPos()) == null) return;
+            if (net.donila.friend.drop.Toss.подНоги(who, осталось, who.getPos()) == null) {
+                net.donila.friend.drop.DeathReturns.of(мир).retain(who.getBlockPos(), осталось, who.хозяин());
+            }
             McFriend.LOGGER.info("Боря: кровать поставить негде, мешок полон — бросил под ноги ({})", почему);
         }
         this.изРук(who);

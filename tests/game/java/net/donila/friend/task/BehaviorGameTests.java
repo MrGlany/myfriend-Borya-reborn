@@ -1256,22 +1256,23 @@ public final class BehaviorGameTests implements FabricGameTest {
     public void bedTransferPreservesObstaclesAndRequiresBothHalves(TestContext context) {
         floor(context);
         var world = context.getWorld();
+        var who = companion(context, 1, 1);
         var head = context.getAbsolutePos(new BlockPos(2, 1, 2));
         var facing = net.minecraft.util.math.Direction.EAST;
         var foot = head.west();
         world.setBlockState(foot, Blocks.STONE.getDefaultState());
-        context.assertFalse(net.donila.friend.home.BedTransfer.place(world, Blocks.RED_BED, head, facing),
+        context.assertFalse(net.donila.friend.home.BedTransfer.place(who, world, Blocks.RED_BED, head, facing),
                 "bed overwrote an obstacle");
         context.assertTrue(world.getBlockState(foot).isOf(Blocks.STONE) && world.getBlockState(head).isAir(),
                 "rejected placement changed either half");
         world.setBlockState(foot, Blocks.AIR.getDefaultState());
-        context.assertTrue(net.donila.friend.home.BedTransfer.place(world, Blocks.RED_BED, head, facing), "valid bed placement failed");
+        context.assertTrue(net.donila.friend.home.BedTransfer.place(who, world, Blocks.RED_BED, head, facing), "valid bed placement failed");
         context.assertTrue(Sleep.свободна(world, head), "pair is not a usable bed");
         var savedFoot = world.getBlockState(foot);
         world.setBlockState(foot, savedFoot.with(net.minecraft.block.BedBlock.OCCUPIED, true), 18);
-        context.assertFalse(net.donila.friend.home.BedTransfer.remove(world, head), "occupied bed removed");
+        context.assertFalse(net.donila.friend.home.BedTransfer.remove(who, world, head), "occupied bed removed");
         world.setBlockState(foot, savedFoot, 18);
-        context.assertTrue(net.donila.friend.home.BedTransfer.remove(world, head), "valid bed removal failed");
+        context.assertTrue(net.donila.friend.home.BedTransfer.remove(who, world, head), "valid bed removal failed");
         context.assertTrue(world.getBlockState(head).isAir() && world.getBlockState(foot).isAir(), "bed half survived transfer");
         context.complete();
     }
@@ -1836,6 +1837,62 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(who.howMany(Items.DIRT) == 2, "denied dirt spent");
         context.assertTrue(net.donila.friend.entity.NavigationWork.placeDirt(who, world, pos), "valid wall rejected");
         context.assertTrue(who.howMany(Items.DIRT) == 1 && world.getBlockState(pos).isOf(Blocks.DIRT), "wall not paid");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "bedPermissions")
+    public void bedTransferChecksBothCellsAndKnownOwner(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var who = companion(context, 1, 1);
+        var head = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var foot = head.west();
+        var facing = net.minecraft.util.math.Direction.EAST;
+        UUID actor = who.getUuid();
+        boolean[] denied = {true};
+        net.donila.friend.net.WorldAccess.CHECK.register((level, owner, entity, pos, action) ->
+                !denied[0] || !actor.equals(entity.getUuid()) || !foot.equals(pos));
+        context.assertFalse(net.donila.friend.home.BedTransfer.place(who, world, Blocks.RED_BED, head, facing), "protected foot placed");
+        context.assertTrue(world.getBlockState(head).isAir(), "partial bed");
+        denied[0] = false;
+        UUID owner = UUID.randomUUID();
+        who.хозяин(owner);
+        net.donila.friend.home.Placed.duringPlacement(world, owner, () ->
+                net.donila.friend.home.BedTransfer.place(who, world, Blocks.RED_BED, head, facing));
+        var other = companion(context, 3, 3);
+        other.хозяин(UUID.randomUUID());
+        context.assertFalse(net.donila.friend.home.BedTransfer.remove(other, world, head), "foreign bed removed");
+        denied[0] = true;
+        context.assertFalse(net.donila.friend.home.BedTransfer.remove(who, world, head), "protected foot removed");
+        denied[0] = false;
+        context.assertTrue(net.donila.friend.home.BedTransfer.remove(who, world, head), "owner could not remove bed");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "berryPermission")
+    public void berryHarvestAndRedstoneRespectVetoAndExactDrop(TestContext context) {
+        var world = context.getWorld();
+        var who = companion(context, 1, 1);
+        var vine = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(vine.up(), Blocks.STONE.getDefaultState(), 3);
+        var state = Blocks.CAVE_VINES.getDefaultState().with(net.minecraft.block.CaveVines.BERRIES, true);
+        world.setBlockState(vine, state, 3);
+        var ore = context.getAbsolutePos(new BlockPos(2, 1, 3));
+        world.setBlockState(ore, Blocks.REDSTONE_ORE.getDefaultState(), 3);
+        boolean[] denied = {true};
+        UUID actor = who.getUuid();
+        net.donila.friend.net.WorldAccess.CHECK.register((level, owner, entity, pos, action) ->
+                !denied[0] || !actor.equals(entity.getUuid()) || !(vine.equals(pos) || ore.equals(pos)));
+        context.assertTrue(BerryHarvest.pick(who, world, vine, state) == null, "protected vine harvested");
+        context.assertTrue(net.minecraft.block.CaveVines.hasBerries(world.getBlockState(vine)), "veto changed vine");
+        context.assertFalse(Добывает.зажечь(who, world, ore, world.getBlockState(ore)).get(net.minecraft.block.RedstoneOreBlock.LIT), "vetoed ore lit");
+        denied[0] = false;
+        var berry = BerryHarvest.pick(who, world, vine, state);
+        context.assertTrue(berry != null && berry.getStack().isOf(Items.GLOW_BERRIES) && berry.getStack().getCount() == 1, "wrong harvest");
+        context.assertFalse(net.minecraft.block.CaveVines.hasBerries(world.getBlockState(vine)), "vine not harvested");
+        context.assertTrue(BerryHarvest.pick(who, world, vine, state) == null, "repeat berry harvest");
+        context.assertTrue(Добывает.зажечь(who, world, ore, world.getBlockState(ore)).get(net.minecraft.block.RedstoneOreBlock.LIT), "allowed redstone did not light");
+        berry.discard();
         context.complete();
     }
 }

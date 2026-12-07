@@ -134,11 +134,11 @@ implements Task {
         return false;
     }
 
-    private static BlockState зажечь(ServerWorld мир, BlockPos б, BlockState s) {
+    static BlockState зажечь(BoryaEntity who, ServerWorld мир, BlockPos б, BlockState s) {
         if (s.getBlock() instanceof RedstoneOreBlock && !((Boolean)s.get((Property)RedstoneOreBlock.LIT)).booleanValue()) {
             BlockState lit = s.with(RedstoneOreBlock.LIT, true);
-            if (BehaviorMining.canChange(мир, б) && мир.getBlockState(б).equals(s)
-                    && мир.setBlockState(б, lit, 3)) return мир.getBlockState(б);
+            if (net.donila.friend.net.WorldAccess.changeExpected(who, мир, б, s, lit, 3,
+                    net.donila.friend.net.WorldAccess.Action.BREAK)) return мир.getBlockState(б);
         }
         return s;
     }
@@ -570,7 +570,7 @@ implements Task {
                 McFriend.LOGGER.info("Боря: добыча — руда {} под ногами: бью под собой, опущусь на её место; я в {}", б.toShortString(), who.getBlockPos().toShortString());
             }
         }
-        BlockState s = Добывает.зажечь(мир, б, мир.getBlockState(б));
+        BlockState s = Добывает.зажечь(who, мир, б, мир.getBlockState(б));
         if (!б.equals(this.бью) || !s.equals(strikingState)) {
             if (this.бью != null) мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
             this.бью = б.toImmutable();

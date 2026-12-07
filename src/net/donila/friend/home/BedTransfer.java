@@ -1,5 +1,7 @@
 package net.donila.friend.home;
 
+import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.net.WorldAccess;
 import net.minecraft.block.BedBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
@@ -16,25 +18,25 @@ public final class BedTransfer {
     private BedTransfer() {}
 
     public static boolean available(ServerWorld world, BlockPos pos) {
-        return pos != null && world.canSetBlock(pos) && world.getWorldBorder().contains(pos)
-                && world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+        return WorldAccess.available(world, pos);
     }
 
     public static boolean replaceable(ServerWorld world, BlockPos pos) {
         if (!available(world, pos) || !available(world, pos.down())) return false;
         BlockState state = world.getBlockState(pos);
         return state.getFluidState().isEmpty() && state.isReplaceable()
-                && world.getBlockEntity(pos) == null
+                && world.getBlockEntity(pos) == null && !Placed.of(world).есть(pos)
                 && world.getBlockState(pos.down()).isSideSolidFullSquare(world, pos.down(), Direction.UP);
     }
 
-    public static boolean remove(ServerWorld world, BlockPos head) {
+    public static boolean remove(BoryaEntity who, ServerWorld world, BlockPos head) {
         if (!available(world, head)) return false;
         BlockState h = world.getBlockState(head);
         if (!(h.getBlock() instanceof BedBlock) || h.get(BedBlock.PART) != BedPart.HEAD
                 || h.get(BedBlock.OCCUPIED)) return false;
         BlockPos foot = head.offset(h.get(BedBlock.FACING).getOpposite());
-        if (!available(world, foot)) return false;
+        if (!permitted(who, world, head, WorldAccess.Action.BREAK)
+                || !permitted(who, world, foot, WorldAccess.Action.BREAK)) return false;
         BlockState f = world.getBlockState(foot);
         if (f.getBlock() != h.getBlock() || f.get(BedBlock.PART) != BedPart.FOOT
                 || f.get(BedBlock.FACING) != h.get(BedBlock.FACING) || f.get(BedBlock.OCCUPIED)) return false;
@@ -45,13 +47,31 @@ public final class BedTransfer {
         return true;
     }
 
-    public static boolean place(ServerWorld world, Block block, BlockPos head, Direction facing) {
+    public static boolean place(BoryaEntity who, ServerWorld world, Block block, BlockPos head, Direction facing) {
         if (!(block instanceof BedBlock) || head == null || facing == null || !facing.getAxis().isHorizontal()) return false;
         BlockPos foot = head.offset(facing.getOpposite());
-        if (!replaceable(world, head) || !replaceable(world, foot)) return false;
+        if (!replaceable(world, head) || !replaceable(world, foot)
+                || !permitted(who, world, head, WorldAccess.Action.PLACE)
+                || !permitted(who, world, foot, WorldAccess.Action.PLACE)) return false;
         BlockState base = block.getDefaultState().with(BedBlock.FACING, facing);
         return changePair(world, foot, world.getBlockState(foot), base.with(BedBlock.PART, BedPart.FOOT),
                 head, world.getBlockState(head), base.with(BedBlock.PART, BedPart.HEAD));
+    }
+
+    private static boolean permitted(BoryaEntity who, ServerWorld world, BlockPos pos, WorldAccess.Action action) {
+        if (!WorldAccess.autonomous(who, world, pos, action)) return false;
+        var owner = Placed.of(world).containerOwner(pos);
+        return owner == null || owner.equals(who.хозяин());
+    }
+
+    public static boolean canSleep(BoryaEntity who, ServerWorld world, BlockPos head) {
+        if (!WorldAccess.available(world, head)) return false;
+        var state = world.getBlockState(head);
+        if (!(state.getBlock() instanceof BedBlock)) return false;
+        BlockPos foot = state.get(BedBlock.PART) == BedPart.HEAD
+                ? head.offset(state.get(BedBlock.FACING).getOpposite()) : head.offset(state.get(BedBlock.FACING));
+        return WorldAccess.autonomous(who, world, head, WorldAccess.Action.INTERACT)
+                && WorldAccess.autonomous(who, world, foot, WorldAccess.Action.INTERACT);
     }
 
     private static boolean changePair(ServerWorld world, BlockPos a, BlockState beforeA, BlockState afterA,

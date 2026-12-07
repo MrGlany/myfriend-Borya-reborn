@@ -32,7 +32,8 @@ final class BehaviorMining {
                                 BlockState state, ItemStack material) {
         if (who.getWorld() != world || material.isEmpty() || !canChange(world, pos)) return false;
         BlockState before = world.getBlockState(pos);
-        if (!before.isReplaceable() || before.equals(state) || !state.canPlaceAt(world, pos)) return false;
+        if (!before.isReplaceable() || before.hasBlockEntity() || net.donila.friend.home.Placed.of(world).есть(pos)
+                || before.equals(state) || !state.canPlaceAt(world, pos)) return false;
         Inventory bag = who.bag();
         for (int slot = 0; slot < bag.size(); slot++) {
             ItemStack stack = bag.getStack(slot);
