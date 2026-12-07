@@ -362,13 +362,9 @@ Speaks {
     private final RainTalk оДожде = new RainTalk();
     private final Diary diary = new Diary();
     private static final int GATHER_EVERY = 10;
-    private int sinceGathered;
-    private final Map<String, Хочет> хочет;
+    private final CompanionPickupMemory pickups = new CompanionPickupMemory();
     private Request дрова;
-    private UUID найдиЕды;
-    private long найдиЕдыС;
-    private boolean найдиЕдыЗаМной;
-    private boolean найдиЕдыПозвал;
+    private final CompanionFoodRequest foodRequest = new CompanionFoodRequest();
     private boolean уДома;
     private boolean домойПоКнопке;
     private boolean домойРазошлись;
@@ -391,8 +387,6 @@ Speaks {
     private boolean былРядом;
     private boolean пешкомПослеСмерти;
     private int твоихСмертей;
-    private Подобрал подобрал;
-    private final ArrayDeque<Подобрал> подобрано;
     static final int ПОМНИТ_ПОДОБРАННОГО = 32;
     private static final int EVERY = 5;
     private int sinceShown;
@@ -468,12 +462,10 @@ Speaks {
             }
             return обстановка;
         });
-        this.хочет = new HashMap<String, Хочет>();
         this.помощьНеНадо = -2L;
         this.дроваОтказ = "";
         this.едаОтказ = "";
         this.твоихСмертей = -1;
-        this.подобрано = new ArrayDeque();
         this.switches = new LinkedHashMap<String, Boolean>();
         this.switches.put(ЗА_МНОЙ, false);
         this.switches.put(ИЗ_СУНДУКОВ, false);
@@ -2240,7 +2232,7 @@ Speaks {
         }
         ServerWorld мир = (ServerWorld)world;
         HomeMemory.Дом дом = this.дом.дом();
-        boolean кнопка = this.switched(ЗА_МНОЙ) || this.дрова != null && this.дрова.заМной || this.найдиЕды != null && this.найдиЕдыЗаМной;
+        boolean кнопка = this.switched(ЗА_МНОЙ) || this.дрова != null && this.дрова.заМной || foodRequest.followingRequest();
         PlayerEntity ты = this.свойРядом(-1.0);
         if (дом == null || !кнопка || ты == null) {
             if (this.заМнойДалеко) {
@@ -2299,10 +2291,7 @@ Speaks {
         if (this.isInPose(EntityPose.SLEEPING)) {
             return;
         }
-        if (++this.sinceGathered < 10) {
-            return;
-        }
-        this.sinceGathered = 0;
+        if (!pickups.due()) return;
         double reach = Settings.get().pickupReach();
         Box коробка = this.getBoundingBox().expand(reach, 0.5, reach);
         Predicate<ItemEntity> берёт = Drops.ОТЛЕЖАВШЕЕСЯ.and(лежит -> Drops.availableTo(this, лежит)).and(лежит -> this.проситДело((ItemEntity)лежит) || Drops.notFrom((Entity)this).test((ItemEntity)лежит) && (BoryaEntity.брошеноТобой(лежит) && !this.цветокМусор((ItemEntity)лежит) && !this.броски.ждётСуда((ItemEntity)лежит) && !ПодЗемлёй.лишнийКамень(this, лежит) || this.хочетПоднять((ItemEntity)лежит)));
@@ -2315,11 +2304,7 @@ Speaks {
     private void взял(Drops.Taken taken) {
         long когда = this.getWorld().getTime();
         this.noteGift(taken.what(), taken.from());
-        this.подобрал = new Подобрал(taken.what().copy(), taken.from(), когда, когда - (long)taken.возраст(), taken.entityId());
-        this.подобрано.addLast(this.подобрал);
-        if (this.подобрано.size() > 32) {
-            this.подобрано.removeFirst();
-        }
+        pickups.record(taken, когда);
         this.цветы.подобрал(this, taken);
         this.подЗемлёй.подобрал(this, taken);
         this.рыба.подобрал(this, taken);
@@ -2336,59 +2321,18 @@ Speaks {
         return взял;
     }
 
-    private boolean хочетПоднять(ItemEntity лежит) {
-        long сейчас = this.getWorld().getTime();
-        this.хочет.values().removeIf(х -> х.до() < сейчас);
-        for (Хочет х2 : this.хочет.values()) {
-            if (!х2.что().test(лежит)) continue;
-            return true;
-        }
-        return false;
-    }
+    private boolean хочетПоднять(ItemEntity item) { return pickups.wants(item, this.getWorld().getTime()); }
+    private static boolean брошеноТобой(ItemEntity item) { return item.getOwner() instanceof PlayerEntity; }
+    private boolean проситДело(ItemEntity item) { return pickups.wantsReturn(item, this.getWorld().getTime()); }
+    public void хочу(String зачем, Predicate<ItemEntity> что, long до) { pickups.want(зачем, что, до); }
+    public void неХочу(String зачем) { pickups.cancel(зачем); }
 
-    private static boolean брошеноТобой(ItemEntity лежит) {
-        return лежит.getOwner() instanceof PlayerEntity;
-    }
-
-    private boolean проситДело(ItemEntity лежит) {
-        return this.хочет.containsKey("обратно") && this.хочет.get("обратно").что().test(лежит) && this.хочет.get("обратно").до() >= this.getWorld().getTime();
-    }
-
-    public void хочу(String зачем, Predicate<ItemEntity> что, long до) {
-        this.хочет.put(зачем, new Хочет(что, до));
-    }
-
-    public void неХочу(String зачем) {
-        this.хочет.remove(зачем);
-    }
-
-    public UUID найдиЕды() {
-        return this.найдиЕды;
-    }
-
-    public long найдиЕдыС() {
-        return this.найдиЕдыС;
-    }
-
-    public boolean найдиЕдыЗаМной() {
-        return this.найдиЕдыЗаМной;
-    }
-
-    public void найдиЕды(UUID кому, long с, boolean заМной) {
-        this.найдиЕды = кому;
-        this.найдиЕдыС = с;
-        this.найдиЕдыЗаМной = заМной;
-        this.найдиЕдыПозвал = false;
-    }
-
-    public boolean найдиЕдыПозвал() {
-        return this.найдиЕдыПозвал;
-    }
-
-    public void найдиЕдыПозвать() {
-        this.найдиЕдыПозвал = true;
-        this.найдиЕдыЗаМной = true;
-    }
+    public UUID найдиЕды() { return foodRequest.owner(); }
+    public long найдиЕдыС() { return foodRequest.since(); }
+    public boolean найдиЕдыЗаМной() { return foodRequest.follow(); }
+    public void найдиЕды(UUID кому, long с, boolean заМной) { foodRequest.set(кому, с, заМной); }
+    public boolean найдиЕдыПозвал() { return foodRequest.called(); }
+    public void найдиЕдыПозвать() { foodRequest.call(); }
 
     public Request дрова() {
         return this.дрова;
@@ -2595,7 +2539,7 @@ Speaks {
         boolean bl = свободен = !this.ordered() && (сейчас == null || сейчас instanceof NothingToDo || сейчас instanceof УВхода || ЗА_МНОЙ.equals(сейчас.name()));
         if (!свободен) {
             boolean поручениеСКнопкой;
-            boolean bl2 = поручениеСКнопкой = this.дрова != null && this.дрова.заМной || this.найдиЕды != null && this.найдиЕдыЗаМной;
+            boolean bl2 = поручениеСКнопкой = this.дрова != null && this.дрова.заМной || foodRequest.followingRequest();
             if (!(!this.былРядом || this.switched(ЗА_МНОЙ) || поручениеСКнопкой || сейчас instanceof Поесть && this.switched(ЗА_МНОЙ) || сейчас instanceof Fight || сейчас instanceof Foe)) {
                 this.былРядом = false;
             }
@@ -2608,11 +2552,11 @@ Speaks {
     }
 
     public Подобрал подобрал() {
-        return this.подобрал;
+        return pickups.last();
     }
 
     public Collection<Подобрал> подобрано() {
-        return Collections.unmodifiableCollection(this.подобрано);
+        return pickups.history();
     }
 
     private void noteGift(ItemStack what, PlayerEntity from) {
@@ -3379,9 +3323,8 @@ Speaks {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        this.найдиЕды = nbt.containsUuid("НайдиЕды") ? nbt.getUuid("НайдиЕды") : null;
-        this.найдиЕдыС = nbt.getLong("НайдиЕдыС");
-        this.найдиЕдыЗаМной = nbt.getBoolean("НайдиЕдыЗаМной");
+        foodRequest.read(nbt);
+        pickups.clear();
         offhandPresentation.reset(this.dataTracker, SHOWN_OFFHAND, SHOWS);
         // Old saves may contain a display copy in actual equipment. Limit
         // legacy cleanup to the old zero-drop-chance convention.
@@ -3503,11 +3446,7 @@ Speaks {
         if (this.хозяин != null) {
             nbt.putUuid("Хозяин", this.хозяин);
         }
-        if (this.найдиЕды != null) {
-            nbt.putUuid("НайдиЕды", this.найдиЕды);
-            nbt.putLong("НайдиЕдыС", this.найдиЕдыС);
-            nbt.putBoolean("НайдиЕдыЗаМной", this.найдиЕдыЗаМной);
-        }
+        foodRequest.write(nbt);
         nbt.putInt("Проводы", this.проводить.ordinal());
         nbt.putBoolean("ПроводыОтказ", this.отказалиПроводить);
         nbt.putBoolean("ПроводыБросили", this.бросили);

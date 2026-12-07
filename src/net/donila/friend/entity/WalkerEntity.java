@@ -88,9 +88,6 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.particle.BlockStateParticleEffect;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleTypes;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
@@ -102,7 +99,6 @@ import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.BlockSoundGroup;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.state.property.Property;
@@ -178,11 +174,7 @@ extends PathAwareEntity {
     private static final float TILT_EASE = 0.25f;
     public static boolean tracing;
     private int traced;
-    private BlockPos digging;
-    private BlockState diggingState;
-    private double digProgress;
-    private int sinceSwing;
-    private final List<BlockPos> breaking = new ArrayList<BlockPos>(4);
+    private final WalkerDigging diggingWork = new WalkerDigging();
     private int sinceReport;
     public static final double STEP_HEIGHT = 0.6;
     private final SimpleInventory bag = this instanceof BoryaEntity ? new МешокБори() : new SimpleInventory(27);
@@ -786,7 +778,7 @@ extends PathAwareEntity {
     }
 
     public boolean копаетСейчас() {
-        return !this.breaking.isEmpty() || this.age - this.копалДеломВ <= 1;
+        return diggingWork.hasRequired() || this.age - this.копалДеломВ <= 1;
     }
 
     public void копаетДелом() {
@@ -1017,7 +1009,7 @@ extends PathAwareEntity {
     }
 
     protected final void наШаг(String why) {
-        if (!this.running || this.goal == null || this.fleeing || this.leaping || this.laying || !this.breaking.isEmpty() || !this.isOnGround() || this.rejoinAt >= 0) {
+        if (!this.running || this.goal == null || this.fleeing || this.leaping || this.laying || diggingWork.hasRequired() || !this.isOnGround() || this.rejoinAt >= 0) {
             return;
         }
         McFriend.LOGGER.info(this.ярлык() + "Ходок: НА ШАГ — {}", why);
@@ -2272,7 +2264,7 @@ extends PathAwareEntity {
         for (BlockPos клетка : ломать) {
             BlockState state = this.getWorld().getBlockState(клетка);
             double ticks = Breaking.ticks((BlockView)this.getWorld(), клетка, state, (LivingEntity)this);
-            if (ticks >= 1000000.0) continue;
+            if (!WalkerDigging.possible(ticks)) continue;
             this.выкапывать(клетка, state);
             return true;
         }
@@ -2304,41 +2296,17 @@ extends PathAwareEntity {
         return this.getWorld().getBlockState(под).getCollisionShape((BlockView)this.getWorld(), под).isEmpty() ? null : под;
     }
 
-    private void выкапывать(BlockPos клетка, BlockState state) {
-        if (!клетка.equals(this.digging) || !state.equals(this.diggingState)) {
-            this.stopDigging();
-            this.digging = клетка.toImmutable();
-            this.diggingState = state;
+    private void выкапывать(BlockPos cell, BlockState state) {
+        if (diggingWork.select(this, cell, state)) {
             this.takeBestFor(state);
-            McFriend.LOGGER.info(this.ярлык() + "Ходок: выкапываюсь — ломаю {} в {}", state.getBlock().getName().getString(), клетка.toShortString());
+            McFriend.LOGGER.info(this.ярлык() + "Ходок: выкапываюсь — ломаю {} в {}", state.getBlock().getName().getString(), cell.toShortString());
         }
-        Vec3d centre = Vec3d.ofCenter((Vec3i)клетка);
-        this.getNavigation().stop();
-        this.setVelocity(this.getVelocity().multiply(0.6, 1.0, 0.6));
-        if (!this.глядетьГлазами(centre, true)) {
-            this.getLookControl().lookAt(centre.x, centre.y, centre.z);
-        }
-        double ticks = Breaking.ticks((BlockView)this.getWorld(), клетка, state, (LivingEntity)this);
-        if (++this.sinceSwing >= 6) {
-            this.sinceSwing = 0;
-            this.swingHand(Hand.MAIN_HAND);
-            BlockSoundGroup sound = state.getSoundGroup();
-            this.getWorld().playSound(null, клетка, sound.getHitSound(), SoundCategory.BLOCKS, (sound.getVolume() + 1.0f) / 8.0f, sound.getPitch() * 0.5f);
-            this.chips(клетка, state);
-        }
-        this.digProgress += 1.0 / Math.max(ticks, 1.0);
-        this.getWorld().setBlockBreakingInfo(this.getId(), клетка, Math.min(9, (int)(this.digProgress * 10.0)));
-        if (this.digProgress >= 1.0) {
-            if (this.getWorld() instanceof ServerWorld world
-                    && !state.hasBlockEntity() && !net.donila.friend.home.Placed.of(world).есть(клетка)
-                    && net.donila.friend.net.WorldAccess.breakExpected(this, world, клетка, state, true)) {
-                if (state.getHardness(world, клетка) > 0) this.getMainHandStack().damage(1, this, EquipmentSlot.MAINHAND);
-                this.pickUp(клетка);
-            }
-            this.stopDigging();
-            this.полегку = 0;
-            this.выход = null;
-        }
+        WalkerDigging.Step result = diggingWork.advance(this);
+        if (result == WalkerDigging.Step.WORKING) return;
+        if (result == WalkerDigging.Step.READY && diggingWork.commit(this)) this.pickUp(cell);
+        this.stopDigging();
+        this.полегку = 0;
+        this.выход = null;
     }
 
     private List<BlockPos> вБлоках() {
@@ -2589,105 +2557,48 @@ extends PathAwareEntity {
     }
 
     private boolean mine(Move move) {
-        double ticks;
         if (this.fleeing) {
             this.stopDigging();
             return false;
         }
-        this.breaking.clear();
-        Moves.broken((BlockView)this.getWorld(), move.from(), move.to(), this.getHeight(), this.getWidth(), move.kind(), this.breaking);
-        if (this.breaking.isEmpty()) {
+        BlockPos cell = diggingWork.selectRequired(this, move);
+        if (cell == null) {
             this.stopDigging();
             return false;
         }
-        if (move.kind() == Move.Kind.LADDER && this.isClimbing()) {
-            this.getJumpControl().setActive();
-        }
-        BlockPos cell = this.breaking.get(0);
-        for (BlockPos other : this.breaking) {
-            if (other.getY() <= cell.getY()) continue;
-            cell = other;
-        }
-        Vec3d centre = Vec3d.ofCenter((Vec3i)cell);
-        if (this.getEyePos().squaredDistanceTo(centre) > 10.240000000000002) {
+        if (move.kind() == Move.Kind.LADDER && this.isClimbing()) this.getJumpControl().setActive();
+        if (this.getEyePos().squaredDistanceTo(Vec3d.ofCenter(cell)) > REACH * REACH) {
             this.stopDigging();
             return false;
         }
         BlockState state = this.getWorld().getBlockState(cell);
-        if (!cell.equals(this.digging) || !state.equals(this.diggingState)) {
-            this.stopDigging();
-            this.digging = cell.toImmutable();
-            this.diggingState = state;
+        if (diggingWork.select(this, cell, state)) {
             if (move.to().equals(move.from().down())) {
-                McFriend.LOGGER.info(this.ярлык() + "Ходок: копаю ПОД СЕБЯ — {} в {}", state.getBlock().getName().getString(), cell.toShortString());
+                McFriend.LOGGER.debug(this.ярлык() + "Ходок: копаю под себя — {} в {}", state.getBlock().getName().getString(), cell.toShortString());
             }
             this.takeBestFor(state);
         }
-        this.getNavigation().stop();
-        this.setVelocity(this.getVelocity().multiply(0.6, 1.0, 0.6));
-        if (!this.глядетьГлазами(centre, true)) {
-            this.getLookControl().lookAt(centre.x, centre.y, centre.z);
-        }
-        if ((ticks = Breaking.ticks((BlockView)this.getWorld(), cell, state, (LivingEntity)this)) >= 1000000.0) {
-            McFriend.LOGGER.info(this.ярлык() + "Ходок: {} не ломается — пересчитываю", cell.toShortString());
+        WalkerDigging.Step result = diggingWork.advance(this);
+        if (result == WalkerDigging.Step.IMPOSSIBLE) {
             this.stopDigging();
             this.carryOn("блок не ломается");
             return true;
         }
-        if (++this.sinceSwing >= 6) {
-            this.sinceSwing = 0;
-            this.swingHand(Hand.MAIN_HAND);
-            BlockSoundGroup sound = state.getSoundGroup();
-            this.getWorld().playSound(null, cell, sound.getHitSound(), SoundCategory.BLOCKS, (sound.getVolume() + 1.0f) / 8.0f, sound.getPitch() * 0.5f);
-            this.chips(cell, state);
-        }
-        this.digProgress += 1.0 / Math.max(ticks, 1.0);
-        this.getWorld().setBlockBreakingInfo(this.getId(), cell, Math.min(9, (int)(this.digProgress * 10.0)));
-        if (this.digProgress >= 1.0) {
-            boolean armed;
-            boolean bl = armed = !this.getMainHandStack().isEmpty();
-            if (!(this.getWorld() instanceof ServerWorld world)
-                    || state.hasBlockEntity() || net.donila.friend.home.Placed.of(world).есть(cell)
-                    || !net.donila.friend.net.WorldAccess.breakExpected(this, world, cell, state, true)) {
+        if (result == WalkerDigging.Step.READY) {
+            boolean armed = !this.getMainHandStack().isEmpty();
+            if (!diggingWork.commit(this)) {
                 this.stopDigging();
                 this.carryOn("блок защищён или изменился");
                 return true;
             }
-            if (state.getHardness(world, cell) > 0) this.getMainHandStack().damage(1, this, EquipmentSlot.MAINHAND);
             this.pickUp(cell);
             this.stopDigging();
-            if (armed && this.getMainHandStack().isEmpty()) {
-                McFriend.LOGGER.info(this.ярлык() + "Ходок: инструмент сломался — пересчитываю");
-                if (!this.replan()) {
-                    McFriend.LOGGER.info(this.ярлык() + "Ходок: без инструмента дороги нет, стою");
-                    this.stop();
-                }
-            }
+            if (armed && this.getMainHandStack().isEmpty() && !this.replan()) this.stop();
         }
         return true;
     }
 
-    private void stopDigging() {
-        if (this.digging != null) {
-            this.getWorld().setBlockBreakingInfo(this.getId(), this.digging, -1);
-            this.digging = null;
-            this.diggingState = null;
-        }
-        this.digProgress = 0.0;
-        this.sinceSwing = 0;
-    }
-
-    private void chips(BlockPos cell, BlockState state) {
-        World world = this.getWorld();
-        if (!(world instanceof ServerWorld)) {
-            return;
-        }
-        ServerWorld level = (ServerWorld)world;
-        Vec3d centre = Vec3d.ofCenter((Vec3i)cell);
-        Vec3d toMe = this.getEyePos().subtract(centre);
-        Direction face = Direction.getFacing((double)toMe.x, (double)toMe.y, (double)toMe.z);
-        level.spawnParticles((ParticleEffect)new BlockStateParticleEffect(ParticleTypes.BLOCK, state), centre.x + (double)face.getOffsetX() * 0.55, centre.y + (double)face.getOffsetY() * 0.55, centre.z + (double)face.getOffsetZ() * 0.55, 6, 0.12, 0.12, 0.12, 0.02);
-    }
+    private void stopDigging() { diggingWork.reset(this); }
 
     public void travel(Vec3d movementInput) {
         if ((this.isTouchingWater() || this.isInLava()) && movementInput.z > 0.0) {

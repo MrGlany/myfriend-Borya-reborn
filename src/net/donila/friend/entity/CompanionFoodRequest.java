@@ -1,0 +1,30 @@
+package net.donila.friend.entity;
+
+import java.util.UUID;
+import net.minecraft.nbt.NbtCompound;
+
+/** Owner's food search request and acknowledgement; original save format. */
+final class CompanionFoodRequest {
+    private UUID owner;
+    private long since;
+    private boolean follow, called;
+    UUID owner() { return owner; }
+    long since() { return since; }
+    boolean follow() { return follow; }
+    boolean called() { return called; }
+    boolean followingRequest() { return owner != null && follow; }
+    void set(UUID who, long time, boolean followOwner) {
+        owner = who; since = time; follow = followOwner; called = false;
+    }
+    void call() { called = true; follow = true; }
+    void read(NbtCompound nbt) {
+        set(nbt.containsUuid("НайдиЕды") ? nbt.getUuid("НайдиЕды") : null,
+                nbt.getLong("НайдиЕдыС"), nbt.getBoolean("НайдиЕдыЗаМной"));
+    }
+    void write(NbtCompound nbt) {
+        if (owner == null) return;
+        nbt.putUuid("НайдиЕды", owner);
+        nbt.putLong("НайдиЕдыС", since);
+        nbt.putBoolean("НайдиЕдыЗаМной", follow);
+    }
+}

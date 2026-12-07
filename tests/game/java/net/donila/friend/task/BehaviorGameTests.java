@@ -2340,4 +2340,22 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(presence.последний(owner,-6,-6,64,68,2) == now, "latest local visit lost");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "p2FoodRequest")
+    public void foodRequestPersistsButAcknowledgementDoesNot(TestContext context) {
+        BoryaEntity first = companion(context, 1, 1);
+        BoryaEntity second = companion(context, 2, 2);
+        UUID owner = UUID.randomUUID();
+        first.найдиЕды(owner, 42, false);
+        first.найдиЕдыПозвать();
+        context.assertTrue(first.найдиЕдыПозвал() && first.найдиЕдыЗаМной() && second.найдиЕды() == null, "request shared");
+        NbtCompound nbt = new NbtCompound();
+        first.writeCustomDataToNbt(nbt);
+        second.readCustomDataFromNbt(nbt);
+        context.assertTrue(owner.equals(second.найдиЕды()) && second.найдиЕдыС() == 42 && second.найдиЕдыЗаМной()
+                && !second.найдиЕдыПозвал(), "legacy food request lost or transient ack persisted");
+        second.найдиЕды(null, 0, false);
+        context.assertTrue(owner.equals(first.найдиЕды()), "clearing second request changed first");
+        context.complete();
+    }
 }
