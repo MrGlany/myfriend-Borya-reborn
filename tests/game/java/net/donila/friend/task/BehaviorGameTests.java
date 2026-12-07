@@ -1091,4 +1091,35 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(task.done(who), "graph state survived cleanup");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPickupRecipient")
+    public void reservedReturnIsNotCollectedByAnotherCompanion(TestContext context) {
+        BoryaEntity first = companion(context, 1, 1);
+        BoryaEntity second = companion(context, 2, 1);
+        var world = context.getWorld();
+        var item = new net.minecraft.entity.ItemEntity(world, first.getX(), first.getY(), first.getZ(),
+                new ItemStack(Items.DIAMOND, 3));
+        item.setThrower(first);
+        item.setOwner(UUID.randomUUID());
+        context.assertTrue(world.spawnEntity(item), "reserved item spawn failed");
+        try {
+            context.assertTrue(item.getOwner() == first, "thrower and pickup recipient were conflated");
+            var area = item.getBoundingBox().expand(1);
+            var bag = new net.minecraft.inventory.SimpleInventory(3);
+            java.util.function.UnaryOperator<ItemStack> into = stack -> net.donila.friend.box.Box.insert(bag, stack);
+            var wanted = net.donila.friend.drop.Drops.ЛЮБОЕ;
+            context.assertTrue(net.donila.friend.drop.Drops.gather(first, area, into, wanted.and(e -> e == item)).isEmpty(),
+                    "thrower collected a return reserved for a player");
+            context.assertTrue(net.donila.friend.drop.Drops.gather(second, area, into, wanted.and(e -> e == item)).isEmpty(),
+                    "other companion collected a return reserved for a player");
+            context.assertTrue(item.isAlive() && item.getStack().getCount() == 3 && bag.isEmpty(), "reserved item changed");
+            item.setOwner(second.getUuid());
+            var taken = net.donila.friend.drop.Drops.gather(second, area, into, wanted.and(e -> e == item));
+            context.assertTrue(taken.size() == 1 && taken.get(0).what().getCount() == 3
+                    && bag.getStack(0).getCount() == 3 && !item.isAlive(), "intended recipient could not collect item");
+        } finally {
+            if (item.isAlive()) item.discard();
+        }
+        context.complete();
+    }
 }

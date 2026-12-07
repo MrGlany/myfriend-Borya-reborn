@@ -5,6 +5,7 @@ package net.donila.friend.task;
 
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.drop.Drops;
 import net.donila.friend.task.Gaze;
 import net.donila.friend.task.Pickup;
 import net.donila.friend.task.Task;
@@ -43,9 +44,9 @@ implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         if (who.tasks().current() == this) {
-            return this.что != null && this.что.isAlive() && this.что.getWorld() == who.getWorld();
+            return Drops.availableTo(who, this.что);
         }
-        return who.подЗемлёй().обронил() != null && ПодЗемлёй.свободен(who);
+        return Drops.availableTo(who, who.подЗемлёй().обронил()) && ПодЗемлёй.свободен(who);
     }
 
     @Override
@@ -54,7 +55,8 @@ implements Task {
         this.recipient = who.подЗемлёй().candidateRecipient();
         this.с = who.age;
         this.посылка.сброс();
-        if (this.что == null) {
+        if (!Drops.availableTo(who, this.что)) {
+            this.что = null;
             return;
         }
         ItemEntity вещь = this.что;
@@ -64,7 +66,7 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.что == null || !this.что.isAlive() || this.что.getWorld() != who.getWorld()) {
+        if (!Drops.availableTo(who, this.что)) {
             return;
         }
         Gaze.глазами(who, (Entity)this.что);
@@ -77,7 +79,7 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.что == null || !this.что.isAlive() || this.что.getWorld() != who.getWorld() || who.age - this.с > 300;
+        return !Drops.availableTo(who, this.что) || who.age - this.с > 300;
     }
 
     @Override

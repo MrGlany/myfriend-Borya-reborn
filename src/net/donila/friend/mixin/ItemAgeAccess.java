@@ -11,5 +11,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface ItemAgeAccess {
     @Accessor(value="itemAge")
     public void mcfriend$возраст(int var1);
+
+    @Accessor("owner")
+    java.util.UUID mcfriend$pickupRecipient();
 }
 

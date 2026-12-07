@@ -5,6 +5,8 @@ package net.donila.friend.drop;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import net.donila.friend.mixin.ItemAgeAccess;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import net.minecraft.entity.Entity;
@@ -26,7 +28,7 @@ public final class Drops {
     public static List<Taken> gather(LivingEntity who, Box where, UnaryOperator<ItemStack> into, Predicate<ItemEntity> wanted) {
         List<Taken> took = new ArrayList<>();
         for (ItemEntity dropped : who.getWorld().getNonSpectatingEntities(ItemEntity.class, where)) {
-            if (!dropped.isAlive() || !wanted.test(dropped)) continue;
+            if (!availableTo(who, dropped) || !wanted.test(dropped)) continue;
             ItemStack original = dropped.getStack().copy();
             if (original.isEmpty()) continue;
             ItemStack left = into.apply(original.copy());
@@ -47,6 +49,13 @@ public final class Drops {
     private static void pop(LivingEntity who) {
         float pitch = ((who.getRandom().nextFloat() - who.getRandom().nextFloat()) * 0.7f + 1.0f) * 2.0f;
         who.getWorld().playSound(null, who.getX(), who.getY(), who.getZ(), SoundEvents.ENTITY_ITEM_PICKUP, SoundCategory.NEUTRAL, 0.2f, pitch);
+    }
+
+    /** The vanilla pickup recipient is not the thrower returned by getOwner(). */
+    public static boolean availableTo(Entity who, ItemEntity dropped) {
+        if (dropped == null || !dropped.isAlive() || who.getWorld() != dropped.getWorld()) return false;
+        UUID recipient = ((ItemAgeAccess) dropped).mcfriend$pickupRecipient();
+        return recipient == null || recipient.equals(who.getUuid());
     }
 
     public static Predicate<ItemEntity> notFrom(Entity who) {

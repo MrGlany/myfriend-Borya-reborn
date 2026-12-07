@@ -565,7 +565,7 @@ public final class ПодЗемлёй {
             return;
         }
         ItemEntity лучшая = null;
-        for (ItemEntity e2 : мир.getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(16.0), e -> e.isAlive() && e.getOwner() == null && ПодЗемлёй.рудное(e.getStack()))) {
+        for (ItemEntity e2 : мир.getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(16.0), e -> Drops.availableTo(who, e) && e.getOwner() == null && ПодЗемлёй.рудное(e.getStack()))) {
             UUID recipient = this.изВыкопанного(e2);
             PlayerEntity ты = recipient == null ? null : мир.getPlayerByUuid(recipient);
             if (ты == null || !ты.isAlive() || ты.isSpectator() || !who.мой(ты)

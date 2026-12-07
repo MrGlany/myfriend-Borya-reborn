@@ -6,6 +6,7 @@ package net.donila.friend.task;
 import java.util.Locale;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.drop.Drops;
 import net.donila.friend.mind.Settings;
 import net.donila.friend.task.Gaze;
 import net.donila.friend.task.Task;
@@ -40,7 +41,7 @@ implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         ItemEntity e = who.брошеноМне();
-        return e != null && e.isAlive() && e.getWorld() == who.getWorld() && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 && !who.isSleeping() && !who.задумался() && !who.цветокМусор(e);
+        return Drops.availableTo(who, e) && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 && !who.isSleeping() && !who.задумался() && !who.цветокМусор(e);
     }
 
     @Override
@@ -55,7 +56,7 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.что == null || !this.что.isAlive() || this.что.getWorld() != who.getWorld()) {
+        if (!Drops.availableTo(who, this.что)) {
             return;
         }
         Gaze.глазами(who, (Entity)this.что);
@@ -91,7 +92,7 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.что == null || !this.что.isAlive() || this.что.getWorld() != who.getWorld() || who.age - this.с > 200 || (double)this.что.distanceTo((Entity)who) > 12.0;
+        return !Drops.availableTo(who, this.что) || who.age - this.с > 200 || (double)this.что.distanceTo((Entity)who) > 12.0;
     }
 
     @Override

@@ -10,6 +10,9 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.HashSet;
+import java.util.Set;
+import net.donila.friend.drop.Drops;
 import java.util.function.Predicate;
 import net.donila.friend.McFriend;
 import net.donila.friend.debug.ПробаПодарка;
@@ -52,6 +55,7 @@ public final class Броски {
     static final double ЗАБЫТЬ_ДАЛЬ = 24.0;
     static final int ЗАБЫТЬ_ПОСЛЕ = 6000;
     static final int СЛЕД = 6;
+    private static final int MAX_TRACKED_THROWS = 1024;
     private final Map<UUID, Бросок> все = new LinkedHashMap<UUID, Бросок>();
     private final Map<UUID, ArrayDeque<Vec3d>> следы = new HashMap<UUID, ArrayDeque<Vec3d>>();
 
@@ -62,23 +66,26 @@ public final class Броски {
         }
         ServerWorld мир = (ServerWorld)world;
         long сейчас = мир.getTime();
+        Set<UUID> sampled = new HashSet<>();
         for (PlayerEntity ты : мир.getPlayers()) {
-            ArrayDeque след = this.следы.computeIfAbsent(ты.getUuid(), u -> new ArrayDeque());
-            if ((double)ты.distanceTo((Entity)who) > 32.0) {
-                след.clear();
-                continue;
-            }
+            if (!ты.isAlive() || ты.isSpectator() || ты.squaredDistanceTo(who) > 32.0 * 32.0) continue;
+            sampled.add(ты.getUuid());
+            ArrayDeque<Vec3d> след = this.следы.computeIfAbsent(ты.getUuid(), u -> new ArrayDeque<>());
             след.addLast(ты.getPos());
-            while (след.size() > 6) {
-                след.removeFirst();
-            }
+            while (след.size() > СЛЕД) след.removeFirst();
         }
-        for (ItemEntity e : мир.getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(16.0), в -> в.isAlive() && в.getItemAge() <= 2 && в.getOwner() instanceof PlayerEntity)) {
+        this.следы.keySet().retainAll(sampled);
+        for (ItemEntity e : мир.getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(16.0), в -> Drops.availableTo(who, в) && в.getItemAge() <= 2 && в.getOwner() instanceof PlayerEntity)) {
             Поесть поесть;
             PlayerEntity ты;
             Entity entity;
-            if (this.все.containsKey(e.getUuid()) || !((entity = e.getOwner()) instanceof PlayerEntity) || (ты = (PlayerEntity)entity).isSpectator()) continue;
+            if (this.все.containsKey(e.getUuid()) || !((entity = e.getOwner()) instanceof PlayerEntity) || (ты = (PlayerEntity)entity).isSpectator() || !ты.isAlive() || ты.getWorld() != мир) continue;
             Суд суд = Броски.просьба(who, e.getStack(), сейчас) ? Суд.ПРОСЬБА : Суд.ЛЕТИТ;
+            if (this.все.size() >= MAX_TRACKED_THROWS) {
+                var oldest = this.все.keySet().iterator();
+                oldest.next();
+                oldest.remove();
+            }
             this.все.put(e.getUuid(), new Бросок(e, ты, Броски.угол(ты, (Entity)who), ты.distanceTo((Entity)who), this.скорость(ты), суд, сейчас));
             if (суд != Суд.ПРОСЬБА) continue;
             Task task = who.tasks().current();
@@ -90,7 +97,7 @@ public final class Броски {
             boolean легла;
             Бросок б = it.next().getValue();
             ItemEntity e = б.вещь;
-            if (!e.isAlive() || e.getWorld() != мир || (double)e.distanceTo((Entity)who) > 24.0 || e.getItemAge() > 6000) {
+            if (!Drops.availableTo(who, e) || (double)e.distanceTo((Entity)who) > 24.0 || e.getItemAge() > 6000) {
                 it.remove();
                 continue;
             }
@@ -183,7 +190,7 @@ public final class Броски {
         ItemEntity ближний = null;
         for (Бросок б : this.все.values()) {
             ItemEntity e = б.вещь;
-            if (!б.взять() || б.недойти || !e.isAlive() || !какой.test(e.getStack()) || !Pickup.лежит(e) || Pickup.достаёт(who, e) || (double)e.distanceTo((Entity)who) > 8.0 || ближний != null && !(e.squaredDistanceTo((Entity)who) < ближний.squaredDistanceTo((Entity)who))) continue;
+            if (!б.взять() || б.недойти || !Drops.availableTo(who, e) || !какой.test(e.getStack()) || !Pickup.лежит(e) || Pickup.достаёт(who, e) || (double)e.distanceTo((Entity)who) > 8.0 || ближний != null && !(e.squaredDistanceTo((Entity)who) < ближний.squaredDistanceTo((Entity)who))) continue;
             ближний = e;
         }
         return ближний;
@@ -208,7 +215,7 @@ public final class Броски {
 
     public boolean мусорРядом(PlayerEntity ты, BoryaEntity who) {
         for (Бросок б : this.все.values()) {
-            if (б.суд != Суд.МУСОР || б.кто != ты || !б.вещь.isAlive() || !((double)б.вещь.distanceTo((Entity)who) <= 8.0)) continue;
+            if (б.суд != Суд.МУСОР || б.кто != ты || !Drops.availableTo(who, б.вещь) || !((double)б.вещь.distanceTo((Entity)who) <= 8.0)) continue;
             return true;
         }
         return false;
@@ -217,7 +224,7 @@ public final class Броски {
     public int этоТебе(PlayerEntity ты, BoryaEntity who) {
         int стало = 0;
         for (Бросок б : this.все.values()) {
-            if (б.суд != Суд.МУСОР || б.кто != ты || !б.вещь.isAlive() || !((double)б.вещь.distanceTo((Entity)who) <= 8.0)) continue;
+            if (б.суд != Суд.МУСОР || б.кто != ты || !Drops.availableTo(who, б.вещь) || !((double)б.вещь.distanceTo((Entity)who) <= 8.0)) continue;
             б.суд = Суд.ПОДАРОК;
             б.недойти = false;
             ++стало;
