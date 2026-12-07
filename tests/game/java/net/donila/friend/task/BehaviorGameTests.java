@@ -1951,4 +1951,152 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(multiplied, "fortune never multiplied loot in 32 trials");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "externalLoot")
+    public void externalNamespaceLootTableIsUsedExactly(TestContext context) {
+        var who = companion(context, 1, 1);
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var state = TestLootFixture.ORE.getDefaultState();
+        world.setBlockState(pos, state, 3);
+        UUID recipient = UUID.randomUUID();
+        context.assertTrue(ЗаказДобычи.resolve("mcfriend_gametest:fixture_ore") == TestLootFixture.ORE, "registered external block rejected");
+        context.assertTrue(OrderHarvest.harvestNatural(who, world, pos, state, recipient), "external block harvest failed");
+        var entries = who.снаряжение().returns().snapshot();
+        int shards = 0, nuggets = 0;
+        for (var entry : entries) {
+            context.assertTrue(recipient.equals(entry.recipient()), "external loot assigned wrong owner");
+            if (entry.stack().isOf(Items.AMETHYST_SHARD)) shards += entry.stack().getCount();
+            else if (entry.stack().isOf(Items.GOLD_NUGGET)) nuggets += entry.stack().getCount();
+            else throw new AssertionError("unexpected external loot " + entry.stack());
+        }
+        context.assertTrue(shards == 3 && nuggets == 2 && entries.size() == 2, "external loot count or pools lost");
+        context.assertFalse(OrderHarvest.harvestNatural(who, world, pos, state, recipient), "external loot duplicated");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildAcceptance")
+    public void buildRepairExhaustionAndRewardAreVerifiedOnActualBlueprint(TestContext context) {
+        var who = companion(context, 1, 1);
+        var world = context.getWorld();
+        UUID owner = UUID.randomUUID();
+        who.хозяин(owner);
+        var origin = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var kind = net.donila.friend.build.Чертёж.Вид.ДОМ;
+        var elements = net.donila.friend.build.Чертёж.of(kind).элементы();
+        var project = new net.donila.friend.build.Проект(kind, origin, null, owner, world.getRegistryKey().getValue().toString());
+        var task = who.tasks().find(Строит.class);
+        context.assertTrue(who.стройки().tryOrder(project), "project not queued");
+        for (var e : elements) world.setBlockState(origin.add(e.смещение()), e.состояние(), 18);
+        context.assertTrue(Строит.первыйСломанный(world, project, elements) == -1, "fixture blueprint incomplete");
+        int before = buildPoints(owner);
+        var first = origin.add(elements.get(0).смещение());
+        for (int i = 0; i < 5; i++) {
+            world.setBlockState(first, Blocks.AIR.getDefaultState(), 18);
+            project.шаг(elements.size());
+            task.verifyCompletion(who, world, project);
+            context.assertFalse(project.готов(), "broken project accepted");
+            context.assertTrue(buildPoints(owner) == before, "broken project earned reward");
+            if (i < 4) {
+                context.assertTrue(who.стройки().первый() == project && project.шаг() == 0, "repair did not rewind");
+                world.setBlockState(first, elements.get(0).состояние(), 18);
+            }
+        }
+        context.assertTrue(who.стройки().первый() == null, "exhausted project still queued");
+        var success = new net.donila.friend.build.Проект(kind, origin, null, owner, world.getRegistryKey().getValue().toString());
+        world.setBlockState(first, elements.get(0).состояние(), 18);
+        context.assertTrue(who.стройки().tryOrder(success), "second project rejected");
+        success.шаг(elements.size());
+        task.verifyCompletion(who, world, success);
+        context.assertTrue(success.готов() && who.стройки().первый() == null, "intact build not accepted");
+        context.assertTrue(buildPoints(owner) == before + 1, "success did not earn exactly one point");
+        task.verifyCompletion(who, world, success);
+        context.assertTrue(buildPoints(owner) == before + 1, "duplicate acceptance earned reward");
+        context.complete();
+    }
+
+    private static int buildPoints(UUID owner) {
+        net.donila.friend.skills.WorldSkills.под(owner);
+        try { return net.donila.friend.skills.BranchPoints.очки("build"); }
+        finally { net.donila.friend.skills.WorldSkills.назад(); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "orderSearchBudget")
+    public void searchSlicesDoNotLoadRemoteChunks(TestContext context) {
+        var world = context.getWorld();
+        var center = new BlockPos(28000000, 64, 28000000);
+        int cx = center.getX() >> 4, cz = center.getZ() >> 4;
+        context.assertTrue(world.getChunkManager().getWorldChunk(cx, cz, false) == null, "remote chunk already loaded");
+        var search = new OrderSearch(center);
+        UUID owner = UUID.randomUUID();
+        int examined = 0, slices = 0;
+        long max = 0;
+        while (!search.exhausted() && slices < 5000) {
+            long start = System.nanoTime();
+            context.assertTrue(search.next(world, Blocks.DIAMOND_ORE, owner, 8).isEmpty(), "unloaded search returned target");
+            max = Math.max(max, System.nanoTime() - start);
+            context.assertTrue(search.visitedLastSlice() > 0 && search.visitedLastSlice() <= OrderSearch.MAX_POSITIONS, "scan exceeded position budget");
+            examined += search.visitedLastSlice();
+            slices++;
+        }
+        context.assertTrue(search.exhausted() && examined == 65*65*65, "search did not exhaust bounded cube");
+        context.assertTrue(world.getChunkManager().getWorldChunk(cx, cz, false) == null, "search loaded remote chunk");
+        context.assertFalse(search.moved(center.add(8,0,0)), "premature relocation");
+        context.assertTrue(search.moved(center.add(9,0,0)), "relocation ignored");
+        net.donila.friend.McFriend.LOGGER.info("OrderSearch synthetic unloaded scan: {} positions, {} slices, max {} ns", examined, slices, max);
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "fallenKeepsInventory")
+    public void lethalNormalDamageRetainsItemsWithBothKeepInventoryValues(TestContext context) {
+        var world = context.getWorld();
+        var rule = world.getGameRules().get(net.minecraft.world.GameRules.KEEP_INVENTORY);
+        boolean previous = rule.get();
+        try {
+            for (boolean keep : new boolean[]{false,true}) {
+                rule.set(keep, world.getServer());
+                var who = companion(context, 1, 1);
+                who.bag().setStack(0, new ItemStack(Items.DIAMOND, 7));
+                who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+                who.снаряжение().returns().accept(new ItemStack(Items.RAW_IRON, 3), UUID.randomUUID(), who.age);
+                who.onDeath(world.getDamageSources().generic());
+                context.assertTrue(who.погиб() && who.getHealth() == 1 && who.isAlive(), "ordinary lethal damage removed companion");
+                context.assertTrue(who.bag().getStack(0).getCount() == 7 && who.getMainHandStack().isOf(Items.IRON_PICKAXE), "ordinary collapse lost equipment");
+                context.assertTrue(who.снаряжение().returns().snapshot().size() == 1, "collapse drained pending items");
+                who.очнуться();
+                context.assertTrue(!who.погиб() && who.getHealth() == who.getMaxHealth() && who.bag().getStack(0).getCount() == 7, "recovery changed inventory");
+            }
+        } finally { rule.set(previous, world.getServer()); }
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "worldGameRules")
+    public void gamerulesPreventMutationOrLootWithoutChargingInventory(TestContext context) {
+        var world = context.getWorld();
+        var who = companion(context, 1, 1);
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var griefing = world.getGameRules().get(net.minecraft.world.GameRules.DO_MOB_GRIEFING);
+        var drops = world.getGameRules().get(net.minecraft.world.GameRules.DO_TILE_DROPS);
+        boolean previousGriefing = griefing.get(), previousDrops = drops.get();
+        try {
+            griefing.set(false, world.getServer());
+            var dirt = Blocks.DIRT.getDefaultState();
+            world.setBlockState(pos, dirt, 3);
+            context.assertFalse(OrderHarvest.harvestNatural(who, world, pos, dirt, UUID.randomUUID()), "disabled mobGriefing allowed harvest");
+            context.assertTrue(world.getBlockState(pos).equals(dirt) && who.снаряжение().returns().snapshot().isEmpty(), "denied harvest mutated state");
+            world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+            who.bag().setStack(0, new ItemStack(Items.DIRT, 2));
+            context.assertFalse(BehaviorMining.placeFromBag(who, world, pos, dirt, new ItemStack(Items.DIRT)), "disabled mobGriefing allowed placement");
+            context.assertTrue(who.bag().getStack(0).getCount() == 2 && world.getBlockState(pos).isAir(), "denied placement consumed materials");
+            griefing.set(true, world.getServer());
+            drops.set(false, world.getServer());
+            world.setBlockState(pos, dirt, 3);
+            context.assertTrue(OrderHarvest.harvestNatural(who, world, pos, dirt, UUID.randomUUID()), "no-drop legal break failed");
+            context.assertTrue(world.getBlockState(pos).isAir() && who.снаряжение().returns().snapshot().isEmpty(), "doTileDrops=false produced loot");
+        } finally {
+            griefing.set(previousGriefing, world.getServer());
+            drops.set(previousDrops, world.getServer());
+        }
+        context.complete();
+    }
 }

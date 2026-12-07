@@ -5,6 +5,7 @@
   "name": "McFriend Behavior GameTest",
   "environment": "server",
   "entrypoints": {
+    "main": ["net.donila.friend.task.TestLootFixture"],
     "fabric-gametest": [
       "net.donila.friend.task.BehaviorGameTests",
       "net.donila.friend.skills.SkillGameTests"

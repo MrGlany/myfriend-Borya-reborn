@@ -136,18 +136,7 @@ public final class Строит implements Task {
                 return;
             }
             this.проверкаВ = сейчас + 20L;
-            int сломан = this.первыйСломанный(мир, проект, элементы);
-            if (сломан >= 0) {
-                if (!BehaviorMining.canChange(мир, проект.место().add(элементы.get(сломан).смещение()))) {
-                    unavailable(who, мир, проект);
-                } else if (проект.tryRepair()) {
-                    проект.шаг(сломан);
-                } else {
-                    failProject(who, мир, проект, "Боря не смог восстановить повреждённую постройку.");
-                }
-                return;
-            }
-            this.готово(who, мир, проект);
+            verifyCompletion(who, мир, проект);
             return;
         }
         Чертёж.Элемент э = элементы.get(проект.шаг());
@@ -369,6 +358,26 @@ public final class Строит implements Task {
             }
         }
         return -1;
+    }
+
+    /** Shared final acceptance path: only a complete, queued project can earn the reward.
+     * Failure removes the order without marking it as complete. */
+    void verifyCompletion(BoryaEntity who, ServerWorld world, Проект project) {
+        if (who.getWorld() != world || project == null || project.готов()
+                || who.стройки().первый() != project || !java.util.Objects.equals(who.хозяин(), project.хозяин())
+                || !project.inDimension(world.getRegistryKey().getValue().toString())) return;
+        List<Чертёж.Элемент> elements = Чертёж.of(project.вид()).элементы();
+        if (project.шаг() < elements.size()) return;
+        int broken = первыйСломанный(world, project, elements);
+        if (broken < 0) {
+            готово(who, world, project);
+        } else if (!BehaviorMining.canChange(world, project.место().add(elements.get(broken).смещение()))) {
+            unavailable(who, world, project);
+        } else if (project.tryRepair()) {
+            project.шаг(broken);
+        } else {
+            failProject(who, world, project, "Боря не смог восстановить повреждённую постройку.");
+        }
     }
 
     private void готово(BoryaEntity who, ServerWorld мир, Проект проект) {

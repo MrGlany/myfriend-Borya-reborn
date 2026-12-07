@@ -19,6 +19,8 @@ final class OrderSearch {
     private static final long MAX_NANOS = 1_000_000L;
     private final BlockPos center;
     private final Iterator<BlockPos> positions;
+    private int visitedLastSlice;
+    int visitedLastSlice() { return visitedLastSlice; }
 
     OrderSearch(BlockPos center) {
         this.center = center.toImmutable();
@@ -30,12 +32,14 @@ final class OrderSearch {
 
     List<BlockPos> next(ServerWorld world, Block block, UUID owner, int count) {
         List<BlockPos> found = new ArrayList<>();
+        visitedLastSlice = 0;
         if (count <= 0) return found;
         Placed placed = Placed.of(world);
         long started = System.nanoTime();
         for (int n = 0; n < MAX_POSITIONS && positions.hasNext() && found.size() < count; n++) {
             if (n > 0 && (n & 63) == 0 && System.nanoTime() - started >= MAX_NANOS) break;
             BlockPos pos = positions.next();
+            visitedLastSlice++;
             if (pos.getSquaredDistance(center) > RADIUS * RADIUS || world.isOutOfHeightLimit(pos)
                     || !world.isChunkLoaded(pos) || !world.getWorldBorder().contains(pos)) continue;
             BlockState state = world.getBlockState(pos);
