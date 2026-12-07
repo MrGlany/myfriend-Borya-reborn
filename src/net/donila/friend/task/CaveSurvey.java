@@ -66,6 +66,7 @@ final class CaveSurvey {
         return List.copyOf(drip?dripstone:lush);
     }
 
+    BlockPos center() { return center; }
     int visited() { return cursor; }
     static int volume() { return OFFSETS.size(); }
 

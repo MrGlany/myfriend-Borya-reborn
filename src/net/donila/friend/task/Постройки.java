@@ -99,8 +99,7 @@ public final class Постройки {
     private boolean присев;
     private Обзор обзор = Обзор.ПУСТО;
     private CaveSurvey survey;
-    private List<BlockPos> dripstone=List.of(),lush=List.of();
-    private BlockPos surveyCenter;
+    private CaveDecorSelection dripstone, lush;
     private RegistryKey<World> surveyDimension;
     private boolean естьВстреча;
     private Vec3d тыБыл;
@@ -193,6 +192,8 @@ public final class Постройки {
         }
         BlockPos center = BlockPos.ofFloored(who.getEyePos());
         if (survey != null && !survey.matches(мир, center)) { resetSurvey(); }
+        dripstone = advanceDecor(dripstone, мир, who, center, true);
+        lush = advanceDecor(lush, мир, who, center, false);
         if (survey == null) {
             if (Math.floorMod(who.age + who.getId(), 20) != 0) return;
             if (!Теснота.подЗемлёй(мир, who.getBlockPos()) || ПодЗемлёй.ты(who) == null) {
@@ -207,10 +208,17 @@ public final class Постройки {
             return;
         }
         this.обзор = survey.result(who.getEyePos());
-        dripstone=survey.caveDecor(true);lush=survey.caveDecor(false);surveyCenter=center.toImmutable();
+        // Keep unfinished visibility searches across refreshes so distant visible
+        // landmarks can still be found when many closer candidates are hidden.
+        if (dripstone == null || dripstone.done()) {
+            dripstone = new CaveDecorSelection(survey.center(), who.getEyePos(), survey.caveDecor(true));
+        }
+        if (lush == null || lush.done()) {
+            lush = new CaveDecorSelection(survey.center(), who.getEyePos(), survey.caveDecor(false));
+        }
         survey = null;
         this.забытьДальнее(who);
-        boolean bl = this.естьВстреча = this.встреча(мир, who) != null;
+        this.естьВстреча = this.встреча(мир, who) != null;
         if (!ПодЗемлёй.свободен(who) || who.bubble().говорит()) {
             return;
         }
@@ -257,7 +265,8 @@ public final class Постройки {
     private void resetSurvey() {
         survey = null;
         обзор = Обзор.ПУСТО;
-        dripstone=List.of();lush=List.of();surveyCenter=null;
+        dripstone = null;
+        lush = null;
         естьВстреча = false;
     }
 
@@ -361,21 +370,29 @@ public final class Постройки {
         return false;
     }
 
-    List<Vec3d> caveDecor(ServerWorld world,BoryaEntity who,boolean drip) {
-        if(surveyCenter==null || !world.getRegistryKey().equals(surveyDimension)
-                || surveyCenter.getSquaredDistance(who.getBlockPos())>64)return List.of();
-        Vec3d eyes=who.getEyePos();
-        var candidates=new ArrayList<>(drip?dripstone:lush);
-        candidates.sort(Comparator.comparingDouble(p->Vec3d.ofCenter(p).squaredDistanceTo(eyes)));
-        var result=new ArrayList<Vec3d>();
-        for(BlockPos p:candidates) {
-            if(p.getSquaredDistance(who.getBlockPos())>121)continue;
-            var chunk=world.getChunkManager().getWorldChunk(p.getX()>>4,p.getZ()>>4);
-            if(chunk==null)continue;
-            var state=chunk.getBlockState(p);
-            if(!(drip?Разглядывает.сталактит(state):Разглядывает.цветёт(state)) || !Разглядывает.видно(world,who,eyes,p))continue;
-            result.add(Vec3d.ofCenter(p).add(0,drip?-0.3:0,0));
-            if(result.size()>=4)break;
+    private static CaveDecorSelection advanceDecor(CaveDecorSelection selection, ServerWorld world,
+                                                        BoryaEntity who, BlockPos center, boolean drip) {
+        if (selection == null || !selection.matches(center)) return null;
+        selection.advance(p -> decorVisible(world, who, p, drip));
+        return selection;
+    }
+
+    private static boolean decorVisible(ServerWorld world, BoryaEntity who, BlockPos p, boolean drip) {
+        if (p.getSquaredDistance(who.getBlockPos()) > 121) return false;
+        var chunk = world.getChunkManager().getWorldChunk(p.getX() >> 4, p.getZ() >> 4);
+        if (chunk == null) return false;
+        var state = chunk.getBlockState(p);
+        return (drip ? Разглядывает.сталактит(state) : Разглядывает.цветёт(state))
+                && Разглядывает.видно(world, who, who.getEyePos(), p);
+    }
+
+    List<Vec3d> caveDecor(ServerWorld world, BoryaEntity who, boolean drip) {
+        CaveDecorSelection selection = drip ? dripstone : lush;
+        if (selection == null || !world.getRegistryKey().equals(surveyDimension)
+                || !selection.matches(BlockPos.ofFloored(who.getEyePos()))) return List.of();
+        var result = new ArrayList<Vec3d>(CaveDecorSelection.TARGETS);
+        for (BlockPos p : selection.visible()) {
+            if (decorVisible(world, who, p, drip)) result.add(Vec3d.ofCenter(p).add(0, drip ? -0.3 : 0, 0));
         }
         return List.copyOf(result);
     }

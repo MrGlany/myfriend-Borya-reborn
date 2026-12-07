@@ -2461,4 +2461,27 @@ public final class BehaviorGameTests implements FabricGameTest {
         }finally{marks.снять(p);marks.снять(p.up());}
         context.complete();
     }
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "caveDecorBudget")
+    public void caveDecorSearchResumesAfterHiddenCandidates(TestContext context) {
+        var candidates = new java.util.ArrayList<BlockPos>();
+        BlockPos center = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        for (int n = 0; n < 64; n++) candidates.add(center.add(n, 0, 0));
+        var selection = new CaveDecorSelection(center, net.minecraft.util.math.Vec3d.ofCenter(center), candidates);
+        int[] checks = {0};
+        int slices = 0;
+        while (!selection.done() && slices++ < 10) {
+            int before = checks[0];
+            int advanced = selection.advance(p -> { checks[0]++; return p.getX() >= center.getX() + 50; });
+            context.assertTrue(advanced <= CaveDecorSelection.CHECKS_PER_TICK
+                    && checks[0] - before <= CaveDecorSelection.CHECKS_PER_TICK + CaveDecorSelection.TARGETS,
+                    "visibility budget exceeded");
+        }
+        context.assertTrue(slices > 1 && selection.done() && selection.visible().size() == 4,
+                "hidden candidates starved later visible landmarks");
+        context.assertTrue(!selection.matches(center.add(7, 0, 0)), "stale survey accepted");
+        selection.advance(p -> false);
+        context.assertTrue(selection.visible().isEmpty(), "obsolete landmarks kept");
+        context.complete();
+    }
+
 }
