@@ -1618,4 +1618,55 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(restored.все().size() == 32, "queue exceeded limit");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "orderPartialDelivery")
+    public void orderPartialDeliveryRetainsExactRemainderAcrossSave(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        var pending = who.снаряжение().returns();
+        UUID owner = UUID.randomUUID();
+        ItemStack exact = new ItemStack(Items.RAW_IRON, 8);
+        var entry = pending.acceptOrderLoot(exact, owner, who.age);
+        var bag = new net.minecraft.inventory.SimpleInventory(1);
+        bag.setStack(0, new ItemStack(Items.RAW_IRON, 61));
+        context.assertFalse(pending.deposit(entry, stack -> net.donila.friend.box.Box.insert(bag, stack)), "partial delivery removed entire entry");
+        context.assertTrue(bag.getStack(0).getCount() == 64 && entry.stack().getCount() == 5, "partial delivery wrong count");
+        context.assertFalse(pending.deposit(entry, stack -> net.donila.friend.box.Box.insert(bag, stack)), "full inventory accepted more");
+        context.assertTrue(entry.stack().getCount() == 5, "full inventory lost loot");
+        NbtCompound nbt = new NbtCompound();
+        who.writeCustomDataToNbt(nbt);
+        BoryaEntity loaded = companion(context, 2, 1);
+        loaded.readCustomDataFromNbt(nbt);
+        var restored = loaded.снаряжение().returns();
+        var saved = restored.snapshot().get(0);
+        context.assertTrue(owner.equals(saved.recipient()) && saved.stack().getCount() == 5, "partial delivery lost after reload");
+        bag.clear();
+        context.assertTrue(restored.deposit(saved, stack -> net.donila.friend.box.Box.insert(bag, stack)), "remaining loot not delivered");
+        context.assertFalse(restored.deposit(saved, stack -> net.donila.friend.box.Box.insert(bag, stack)), "duplicate delivery after completion");
+        context.assertTrue(bag.getStack(0).getCount() == 5, "duplicate loot");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "workBlockGeneration")
+    public void workBlockGenerationRejectsIdenticalReplacementAndSurvivesPersistence(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(pos, Blocks.FURNACE.getDefaultState(), 3);
+        var memory = new WorkBlockMemory();
+        memory.record(world, pos);
+        var placed = net.donila.friend.home.Placed.of(world);
+        UUID id = placed.trackIdentity(pos);
+        var persistent = placed.writeNbt(new NbtCompound(), world.getRegistryManager());
+        var reloaded = net.donila.friend.home.Placed.load(persistent, world.getRegistryManager());
+        context.assertTrue(reloaded.matchesIdentity(pos, id), "world generation not persisted");
+        var restored = new WorkBlockMemory();
+        restored.load(memory.save());
+        world.setBlockState(pos, world.getBlockState(pos).with(net.minecraft.block.AbstractFurnaceBlock.LIT, true), 3);
+        context.assertTrue(restored.matches(world, pos), "lit state invalidated furnace");
+        world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+        world.setBlockState(pos, Blocks.FURNACE.getDefaultState(), 3);
+        context.assertFalse(restored.matches(world, pos), "identical replacement claimed");
+        context.assertFalse(placed.matchesIdentity(pos, id), "old generation still valid");
+        context.complete();
+    }
 }

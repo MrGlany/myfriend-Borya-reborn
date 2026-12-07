@@ -53,6 +53,13 @@ public final class Box {
         return at(world, pos);
     }
 
+    public static BlockPos otherHalf(World world, BlockPos pos) {
+        if (!available(world, pos)) return null;
+        BlockState state = world.getBlockState(pos);
+        return state.getBlock() instanceof ChestBlock && state.get(Properties.CHEST_TYPE) != ChestType.SINGLE
+                ? partner(world, pos, state) : null;
+    }
+
     private static boolean available(World level, BlockPos where) {
         return where != null && !level.isOutOfHeightLimit(where) && level.isChunkLoaded(where);
     }

@@ -1,7 +1,6 @@
 package net.donila.friend.task;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 import java.util.UUID;
 import net.donila.friend.entity.BoryaEntity;
@@ -22,17 +21,12 @@ import net.minecraft.util.math.Vec3d;
 
 /** Выполняет заказ игрока «добыть N блоков этого типа». */
 public final class ДобычаПоЗаказу implements Task {
-    private static final int РАДИУС = 48;
-    // Бюджет скана за один проход (проход раз в 4 тика). 20k позиций давали
-    // заметный лаг-спайк, 8k — всё ещё тяжёлый тик. 1500 позиций укладываются
-    // в доли миллисекунды, а нужные блоки обычно находятся в первых сотнях.
-    private static final int СКАНИРОВАНИЕ_ЗА_ТИК = 1500;
     // Сколько тиков заказ может висеть без единого выкопанного блока, прежде
     // чем Боря честно сдастся. Раньше недостижимые цели гонялись по кругу и
     // «добывает по заказу» висело вечно (issue #5).
     private static final long ПРЕДЕЛ_БЕЗ_ДОБЫЧИ = 3600L;
 
-    private Iterator<BlockPos> сканер;
+    private OrderSearch сканер;
     private final List<BlockPos> цели = new ArrayList<BlockPos>();
     private long следующая = -1L;
     private long идтиДо = -1L;
@@ -44,7 +38,6 @@ public final class ДобычаПоЗаказу implements Task {
     private int взмах;
     private long последнийДобыт;
     private long orderRevision;
-    private BlockPos scanCenter;
     private BlockState struckState;
 
     @Override
@@ -84,9 +77,6 @@ public final class ДобычаПоЗаказу implements Task {
 
     @Override
     public void end(BoryaEntity who) {
-        if (who.getWorld() instanceof ServerWorld мир && this.бью != null) {
-            мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
-        }
         this.сброситьУдар(who);
         stopOwned(who);
         this.цели.clear();
@@ -110,7 +100,7 @@ public final class ДобычаПоЗаказу implements Task {
         }
         if (orderRevision != заказ.revision() || !validOwner(who)) return;
         ServerPlayerEntity player = владелец(who);
-        if (scanCenter == null || scanCenter.getSquaredDistance(player.getBlockPos()) > 64) {
+        if (сканер == null || сканер.moved(player.getBlockPos())) {
             stopOwned(who);
             this.сброситьУдар(who);
             this.цели.clear();
@@ -141,7 +131,7 @@ public final class ДобычаПоЗаказу implements Task {
             this.следующая = сейчас + 4L;
             this.искать(who, мир, нужный);
             if (this.цели.isEmpty()) {
-                if (this.сканер == null || !this.сканер.hasNext()) {
+                if (this.сканер == null || this.сканер.exhausted()) {
                     Remark.сказать(who, Lines.ЗАКАЗ_НЕТ, null);
                     заказ.сбросить();
                 }
@@ -218,7 +208,6 @@ public final class ДобычаПоЗаказу implements Task {
         if (this.сделано < 1.0) {
             return;
         }
-        мир.setBlockBreakingInfo(who.getId(), цель, -1);
         this.сброситьУдар(who);
         if (!OrderHarvest.harvest(who, мир, заказ.хозяин(), цель, состояние, заказ.хозяин())) {
             this.убратьЦель(who);
@@ -263,11 +252,7 @@ public final class ДобычаПоЗаказу implements Task {
         if (владелец != null && владелец.getServerWorld() == who.getWorld()) {
             центр = владелец.getBlockPos();
         }
-        this.scanCenter = центр.toImmutable();
-        int низ = Math.max(who.getWorld().getBottomY(), центр.getY() - 32);
-        int вверх = Math.min(who.getWorld().getTopY() - 1, центр.getY() + 32);
-        this.сканер = BlockPos.iterate(центр.getX() - РАДИУС, низ, центр.getZ() - РАДИУС,
-                центр.getX() + РАДИУС, вверх, центр.getZ() + РАДИУС).iterator();
+        this.сканер = new OrderSearch(центр);
     }
 
     private static boolean validOwner(BoryaEntity who) {
@@ -286,26 +271,9 @@ public final class ДобычаПоЗаказу implements Task {
     }
 
     private void искать(BoryaEntity who, ServerWorld мир, Block нужный) {
-        Placed отметки = Placed.of(мир);
-        ServerPlayerEntity владелец = ДобычаПоЗаказу.владелец(who);
-        BlockPos рядом = владелец != null && владелец.getServerWorld() == who.getWorld() ? владелец.getBlockPos() : null;
-        int просканировано = 0;
-        while (this.сканер != null && this.сканер.hasNext() && просканировано++ < СКАНИРОВАНИЕ_ЗА_ТИК) {
-            BlockPos где = this.сканер.next();
-            if (отметки.есть(где) || !net.donila.friend.net.BoryaAccess.canModify(мир, who.заказДобычи().хозяин(), где)) {
-                continue;
-            }
-            if (рядом != null && где.getSquaredDistance(рядом) > 1024.0) {
-                continue;
-            }
-            BlockState state = мир.getBlockState(где);
-            if (state.getBlock() == нужный && Breaking.breakable(мир, где, state) && !state.hasBlockEntity()) {
-                this.цели.add(где.toImmutable());
-                if (this.цели.size() >= Math.min(16, who.заказДобычи().надо() - who.заказДобычи().добыто())) {
-                    break;
-                }
-            }
-        }
+        if (сканер == null) return;
+        this.цели.addAll(сканер.next(мир, нужный, who.заказДобычи().хозяин(),
+                Math.min(16, who.заказДобычи().надо() - who.заказДобычи().добыто())));
         if (!this.цели.isEmpty()) {
             this.цели.sort(java.util.Comparator.comparingDouble(п -> п.getSquaredDistance(who.getBlockPos())));
         }

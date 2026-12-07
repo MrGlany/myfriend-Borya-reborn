@@ -226,7 +226,7 @@ public final class Печка {
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, где);
         if (!who.снаряжение().returns().hasRoom() || печь == null || !печь.isEmpty()
                 || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
-        who.workshopBlocks().forget(где);
+        who.workshopBlocks().forget(мир, где);
         who.swingHand(Hand.MAIN_HAND);
         if (!who.снаряжение().returns().storeProduced(who, new ItemStack(Items.FURNACE))) return false;
         return true;

@@ -17,6 +17,9 @@ public final class Проект {
     private boolean готов;
     private int repairAttempts;
     private int routeFailures;
+    private UUID storageIdentity;
+    private BlockPos storageOther;
+    private UUID storageOtherIdentity;
     private static final int MAX_ATTEMPTS = 4;
 
     public Проект(Чертёж.Вид вид, BlockPos место, BlockPos сундук, UUID хозяин) {
@@ -66,6 +69,26 @@ public final class Проект {
         this.шаг = next;
     }
 
+    /** Bind the authorized material container once; never silently accept a replacement. */
+    public boolean bindStorage(net.minecraft.server.world.ServerWorld world) {
+        if (сундук == null || !inDimension(world.getRegistryKey().getValue().toString())
+                || net.donila.friend.box.Box.authorizedAt(world, сундук, хозяин) == null) return false;
+        var marks = net.donila.friend.home.Placed.of(world);
+        BlockPos other = net.donila.friend.box.Box.otherHalf(world, сундук);
+        if (storageIdentity == null) {
+            storageIdentity = marks.trackIdentity(сундук);
+            storageOther = other;
+            storageOtherIdentity = other == null ? null : marks.trackIdentity(other);
+        }
+        return marks.matchesIdentity(сундук, storageIdentity)
+                && java.util.Objects.equals(storageOther, other)
+                && (other == null || marks.matchesIdentity(other, storageOtherIdentity));
+    }
+
+    public net.minecraft.inventory.Inventory storage(net.minecraft.server.world.ServerWorld world) {
+        return bindStorage(world) ? net.donila.friend.box.Box.authorizedAt(world, сундук, хозяин) : null;
+    }
+
     public boolean tryRepair() {
         if (repairAttempts >= MAX_ATTEMPTS) return false;
         repairAttempts++;
@@ -105,6 +128,11 @@ public final class Проект {
         nbt.putBoolean("готов", this.готов);
         nbt.putInt("repairAttempts", repairAttempts);
         nbt.putInt("routeFailures", routeFailures);
+        if (storageIdentity != null) nbt.putUuid("storageIdentity", storageIdentity);
+        if (storageOther != null && storageOtherIdentity != null) {
+            nbt.putLong("storageOther", storageOther.asLong());
+            nbt.putUuid("storageOtherIdentity", storageOtherIdentity);
+        }
         return nbt;
     }
 
@@ -141,6 +169,11 @@ public final class Проект {
         проект.готов(nbt.getBoolean("готов"));
         проект.repairAttempts = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("repairAttempts")));
         проект.routeFailures = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("routeFailures")));
+        if (nbt.containsUuid("storageIdentity")) проект.storageIdentity = nbt.getUuid("storageIdentity");
+        if (nbt.contains("storageOther", NbtElement.LONG_TYPE) && nbt.containsUuid("storageOtherIdentity")) {
+            проект.storageOther = BlockPos.fromLong(nbt.getLong("storageOther"));
+            проект.storageOtherIdentity = nbt.getUuid("storageOtherIdentity");
+        }
         return проект;
     }
 

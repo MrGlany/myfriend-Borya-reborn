@@ -54,7 +54,7 @@ final class OrderHarvest {
         // or bag insertion is possible until the synchronous break has succeeded.
         List<PendingReturns.Entry> reserved = new ArrayList<>(loot.size());
         for (ItemStack stack : loot) {
-            PendingReturns.Entry entry = pending.accept(stack, recipient, who.age);
+            PendingReturns.Entry entry = pending.acceptOrderLoot(stack, recipient, who.age);
             if (entry == null) {
                 reserved.forEach(pending::discard);
                 return false;

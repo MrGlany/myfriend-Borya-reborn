@@ -156,7 +156,8 @@ public final class Строит implements Task {
         if (сейчас < this.следующая) return;
         this.следующая = сейчас + (BuildSkills.скорость() ? 4L : 8L);
         if (!placeElement(мир, где, э, who.bag())) {
-            pause(who);
+            if (!проект.retryRoute()) failProject(who, мир, проект, "Боря не смог безопасно установить блок постройки.");
+            else pause(who);
             return;
         }
         who.swingHand(Hand.MAIN_HAND);
@@ -236,11 +237,11 @@ public final class Строит implements Task {
     private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item) {
         if (materialSlot(who.bag(), item) >= 0) return true;
         BlockPos pos = project.сундук();
-        Inventory source = net.donila.friend.box.Box.authorizedAt(world, pos, project.хозяин());
+        Inventory source = project.storage(world);
         if (materialSlot(source, item) >= 0) {
             if (!approach(who, world, project, pos, 16.0)) return false;
             // Revalidate both halves and permissions at the moment of transfer.
-            source = net.donila.friend.box.Box.authorizedAt(world, pos, project.хозяин());
+            source = project.storage(world);
             if (source != null) net.donila.friend.box.Box.move(source, who.bag(), stack -> stack.isOf(item), 16);
             if (materialSlot(who.bag(), item) >= 0) return true;
             pause(who);

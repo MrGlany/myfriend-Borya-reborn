@@ -27,6 +27,7 @@ final class PendingReturns {
         private final ItemStack stack;
         private final UUID recipient;
         private int readyAt;
+        private boolean directOrder;
         private Entry(ItemStack stack, UUID recipient, int readyAt) {
             this.stack = stack.copy();
             this.recipient = recipient;
@@ -45,6 +46,12 @@ final class PendingReturns {
         if (!hasRoom() || stack.isEmpty()) return null;
         Entry entry = new Entry(stack, recipient, readyAt);
         entries.add(entry);
+        return entry;
+    }
+
+    Entry acceptOrderLoot(ItemStack stack, UUID recipient, int readyAt) {
+        Entry entry = accept(stack, recipient, readyAt);
+        if (entry != null) entry.directOrder = recipient != null;
         return entry;
     }
 
@@ -105,7 +112,29 @@ final class PendingReturns {
         boolean nearby = player != null && player.isAlive() && !player.isSpectator()
                 && player.squaredDistanceTo(who) <= 64;
         if (!force && entry.recipient != null && !nearby) return false;
+        if (entry.directOrder && nearby) {
+            if (deposit(entry, offered -> {
+                player.getInventory().insertStack(offered);
+                return offered;
+            })) return true;
+            if (!force) return false;
+        }
         return deliver(entry, e -> Toss.returnTo(who, e.stack, nearby ? player.getPos() : who.getPos(), e.recipient) != null);
+    }
+
+    /** Partial deposit consumes only the exact accepted count; a full target keeps the debt as real items. */
+    boolean deposit(Entry entry, java.util.function.UnaryOperator<ItemStack> insert) {
+        if (!contains(entry)) return false;
+        ItemStack before = entry.stack.copy();
+        ItemStack left = insert.apply(before.copy());
+        if (left == null || (!left.isEmpty() && (!ItemStack.areItemsAndComponentsEqual(left, before)
+                || left.getCount() > before.getCount()))) return false;
+        if (left.isEmpty()) {
+            entries.remove(entry);
+            return true;
+        }
+        entry.stack.setCount(left.getCount());
+        return false;
     }
 
     boolean deliver(Entry entry, Predicate<Entry> sender) {
@@ -126,6 +155,7 @@ final class PendingReturns {
             NbtCompound tag = new NbtCompound();
             tag.put("stack", entry.stack.encode(registries));
             if (entry.recipient != null) tag.putUuid("recipient", entry.recipient);
+            if (entry.directOrder) tag.putBoolean("directOrder", true);
             list.add(tag);
         }
         root.put(NBT_FIELD, list);
@@ -138,7 +168,10 @@ final class PendingReturns {
             NbtCompound tag = list.getCompound(i);
             if (!tag.contains("stack", NbtElement.COMPOUND_TYPE)) continue;
             UUID recipient = tag.containsUuid("recipient") ? tag.getUuid("recipient") : null;
-            ItemStack.fromNbt(registries, tag.getCompound("stack")).ifPresent(stack -> accept(stack, recipient, age));
+            ItemStack.fromNbt(registries, tag.getCompound("stack")).ifPresent(stack -> {
+                if (tag.getBoolean("directOrder")) acceptOrderLoot(stack, recipient, age);
+                else accept(stack, recipient, age);
+            });
         }
     }
 

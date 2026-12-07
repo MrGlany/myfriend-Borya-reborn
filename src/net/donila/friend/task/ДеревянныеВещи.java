@@ -584,7 +584,7 @@ public final class ДеревянныеВещи {
         if (!who.снаряжение().returns().hasRoom() || !who.workshopBlocks().matches(мир, где) || !мир.getBlockState(где).isOf(Blocks.CRAFTING_TABLE)
                 || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
         who.swingHand(Hand.MAIN_HAND);
-        who.workshopBlocks().forget(где);
+        who.workshopBlocks().forget(мир, где);
         return who.снаряжение().returns().storeProduced(who, new ItemStack(Items.CRAFTING_TABLE));
     }
 
