@@ -39,8 +39,28 @@ public record ОкноБориСущества(List<Существо> кто) im
     private static final int КОНЕЦ = 255;
 
     public static ОкноБориСущества из(BoryaEntity боря) {
-        Box где = боря.getBoundingBox().expand(30.0);
-        List<Entity> рядом = боря.getWorld().getOtherEntities((Entity)боря, где, e -> !e.isRemoved() && !e.isSpectator() && e.getType() != EntityType.MARKER && e.getType() != EntityType.INTERACTION && e.getType() != EntityType.AREA_EFFECT_CLOUD && МирВокругБори.видноБоре(боря, e.getX(), e.getY() + 0.1, e.getZ()));
+        return snapshot(боря, select(боря));
+    }
+
+    private static boolean eligible(BoryaEntity who, Entity entity) {
+        return entity != who && entity.getWorld() == who.getWorld() && !entity.isRemoved()
+                && !entity.isSpectator() && entity.getType() != EntityType.MARKER
+                && entity.getType() != EntityType.INTERACTION && entity.getType() != EntityType.AREA_EFFECT_CLOUD
+                && МирВокругБори.видноБоре(who, entity.getX(), entity.getY() + 0.1, entity.getZ());
+    }
+
+    static ОкноБориСущества snapshot(BoryaEntity who, List<Entity> selected) {
+        Box range = who.getBoundingBox().expand(ВОКРУГ);
+        List<Существо> result = new ArrayList<>(selected.size());
+        for (Entity entity : selected) {
+            if (eligible(who, entity) && range.intersects(entity.getBoundingBox())) result.add(снять(entity));
+        }
+        return new ОкноБориСущества(result);
+    }
+
+    static List<Entity> select(BoryaEntity боря) {
+        Box где = боря.getBoundingBox().expand(ВОКРУГ);
+        List<Entity> рядом = боря.getWorld().getOtherEntities((Entity)боря, где, e -> eligible(боря, e));
         Comparator<Entity> order = Comparator.comparingInt((Entity e) -> e instanceof LivingEntity ? 0 : 1)
                 .thenComparingDouble(боря::squaredDistanceTo).thenComparingInt(Entity::getId);
         java.util.PriorityQueue<Entity> nearest = new java.util.PriorityQueue<>(НЕ_БОЛЬШЕ, order.reversed());
@@ -53,11 +73,7 @@ public record ОкноБориСущества(List<Существо> кто) im
         }
         List<Entity> selected = new ArrayList<>(nearest);
         selected.sort(order);
-        ArrayList<Существо> кто = new ArrayList<>(selected.size());
-        for (Entity e2 : selected) {
-            кто.add(ОкноБориСущества.снять(e2));
-        }
-        return new ОкноБориСущества(кто);
+        return List.copyOf(selected);
     }
 
     static Существо снять(Entity e) {

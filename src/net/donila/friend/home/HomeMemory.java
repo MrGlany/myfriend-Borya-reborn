@@ -55,6 +55,7 @@ public final class HomeMemory {
     }
 
     public void поставить(Дом дом) {
+        clearScan();
         this.дом = дом;
         this.ждёт = null;
     }
@@ -107,6 +108,8 @@ public final class HomeMemory {
         this.ждёт = null;
         return false;
     }
+
+    public void releaseScan() { clearScan(); }
 
     private void clearScan() {
         pendingScan = null;

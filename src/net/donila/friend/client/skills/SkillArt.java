@@ -211,6 +211,7 @@ implements AutoCloseable {
         double ox = (double)(-T) * ((double)(l % 110000L) / 110000.0);
         double oy = (double)T * ((double)(l % 30000L) / 30000.0);
         int i = 0;
+        int[] к = new int[3]; // one scratch array per image, not one per pixel
         for (int j = 0; j < 32; ++j) {
             int k = 0;
             while (k < 32) {
@@ -229,7 +230,6 @@ implements AutoCloseable {
                     int y0 = Math.floorMod(v0, T);
                     int x1 = (x0 + 1) % T;
                     int y1 = (y0 + 1) % T;
-                    int[] к = new int[3];
                     int c = 0;
                     int сдв = 16;
                     while (c < 3) {

@@ -33,6 +33,7 @@ extends ScreenHandler {
     public static final EquipmentSlot[] БРОНЯ = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private final BoryaEntity чей;
     public final МирВокругБори.Послано мир = new МирВокругБори.Послано();
+    final WindowNearbyEntities nearby = new WindowNearbyEntities();
     private boolean worldServed;
     private int lastWorldTick;
 
@@ -65,7 +66,12 @@ extends ScreenHandler {
 
     @Override public void onClosed(PlayerEntity player) {
         super.onClosed(player);
-        if (this.чей != null && !player.getWorld().isClient) МирВокругБори.forget(this.чей);
+        nearby.clear();
+        if (this.чей != null && !player.getWorld().isClient) {
+            if (Boolean.getBoolean("mcfriend.windowProfile")) net.donila.friend.McFriend.LOGGER.info("Borya window server totals: {}", мир.stats());
+            МирВокругБори.forget(this.чей);
+            мир.clear();
+        }
     }
 
     public ItemStack quickMove(PlayerEntity player, int slot) {

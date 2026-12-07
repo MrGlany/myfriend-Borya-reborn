@@ -127,7 +127,9 @@ extends Screen {
     private final Map<String, String> трещиныКлюч = new HashMap<String, String>();
     private int[] текстураБлеска;
     private final Map<String, boolean[]> маски = new HashMap<String, boolean[]>();
-    private final Map<String, SkillArt.Текстура> блески = new HashMap<String, SkillArt.Текстура>();
+    private final Map<String, SkillArt.Текстура> блески = new HashMap<>();
+    private record GlintFrame(long time, int level, boolean gold) {}
+    private final Map<String, GlintFrame> glintFrames = new HashMap<>();
     private final int[] пикселиБлеска = new int[1024];
     private int размерБлеска = 128;
     private static final Identifier ЗАМОК;
@@ -1052,14 +1054,19 @@ extends Screen {
         })) == null) {
             return;
         }
-        SkillArt.блеск(this.текстураБлеска, this.размерБлеска, маска, (float[])(с.золото() ? ЗОЛОТОЙ_БЛЕСК : null), now, this.пикселиБлеска);
-        SkillArt.Картинка кадр = new SkillArt.Картинка(32, 32, this.пикселиБлеска);
-        SkillArt.Текстура т = this.блески.get(h.ветка.id());
-        if (т == null) {
-            т = this.арт.новая(кадр, 1, 0, false);
-            this.блески.put(h.ветка.id(), т);
-        } else {
-            this.арт.залить(т, кадр, 1, 0, false);
+        String branch = h.ветка.id();
+        GlintFrame frame = new GlintFrame(now, ступень, с.золото());
+        SkillArt.Текстура т = this.блески.get(branch);
+        if (т == null || !frame.equals(glintFrames.get(branch))) {
+            SkillArt.блеск(this.текстураБлеска, this.размерБлеска, маска, с.золото() ? ЗОЛОТОЙ_БЛЕСК : null, now, this.пикселиБлеска);
+            SkillArt.Картинка кадр = new SkillArt.Картинка(32, 32, this.пикселиБлеска);
+            if (т == null) {
+                т = this.арт.новая(кадр, 1, 0, false);
+                this.блески.put(branch, т);
+            } else {
+                this.арт.залить(т, кадр, 1, 0, false);
+            }
+            glintFrames.put(branch, frame);
         }
         SkillArt.квад(м, т, x0, y0, x1, y1, 1.0f, 1.0f, 1.0f, 1.0f, true);
     }
@@ -1407,6 +1414,7 @@ extends Screen {
         this.живаяТ = null;
         this.живаяКлюч = null;
         this.блески.clear();
+        this.glintFrames.clear();
         this.трещины.clear();
         this.трещиныКруга.clear();
         this.трещиныКлюч.clear();

@@ -374,6 +374,8 @@ public final class МирВокругБори {
         long scanned, sent, bytes, maxScanNanos, floodVisited, maxFloodSlice;
         private Scan pending;
         boolean needsVisibility() { return видно == null || pending != null; }
+        boolean visibilityReady() { return видно != null; }
+        void clear() { куски.clear(); снимки.clear(); видно = null; pending = null; }
 
         public Stats stats() { return new Stats(scanned, sent, bytes, maxScanNanos, floodVisited, maxFloodSlice); }
         Видно видно;

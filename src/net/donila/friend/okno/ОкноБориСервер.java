@@ -40,6 +40,7 @@ public final class ОкноБориСервер {
         PayloadTypeRegistry.playS2C().register(ОкноБориСущества.TYPE, ОкноБориСущества.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ОкноБориОткрыть.TYPE, (просьба, context) -> ОкноБориСервер.открыть(context.player()));
         ServerTickEvents.END_SERVER_TICK.register(ОкноБориСервер::тик);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> lastWorldViewer = Integer.MIN_VALUE);
     }
 
     public static BoryaEntity чей(ServerPlayerEntity игрок) {
@@ -75,6 +76,7 @@ public final class ОкноБориСервер {
         if (!окно.canUse(игрок)) return;
         ОкноБориМир мир = МирВокругБори.что(окно.мир, окно.чей());
         if (мир != null) ServerPlayNetworking.send(игрок, мир);
+        окно.nearby.refresh(окно.чей(), окно.мир.visibilityReady());
     }
 
     static Set<Integer> вРуках(BoryaEntity боря) {
@@ -104,7 +106,7 @@ public final class ОкноБориСервер {
                 if (player.getId() > lastWorldViewer && (after == null || player.getId() < after.getId())) after = player;
             }
             ServerPlayNetworking.send(player, ОкноБориФигура.из(window.чей()));
-            ServerPlayNetworking.send(player, ОкноБориСущества.из(window.чей()));
+            ServerPlayNetworking.send(player, window.nearby.snapshot(window.чей()));
             if (tick % ЧАСТО == 0) ServerPlayNetworking.send(player, ОкноБориСостояние.из(window.чей()));
         }
         ServerPlayerEntity selected = after != null ? after : first;

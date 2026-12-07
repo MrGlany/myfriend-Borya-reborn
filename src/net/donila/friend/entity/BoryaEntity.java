@@ -3411,6 +3411,7 @@ Speaks {
     public void remove(Entity.RemovalReason reason) {
         if (this.isRemoved()) return;
         mineThreatMemory.clear();
+        this.дом.releaseScan();
         ActionLog.forget(this);
         if (this.getWorld() instanceof ServerWorld world) {
             net.donila.friend.okno.МирВокругБори.forget(this);
