@@ -240,14 +240,8 @@ Speaks {
     private final Object ворчание = new Object();
     private PlayerEntity ворчитНа;
     private static final double ВОРЧАТЬ_ДАЛЬ = 16.0;
-    private long обиделсяДо = -1L;
+    private final CompanionGrievances grievances = new CompanionGrievances();
     public static final long УДАРЫ_ОКНО = 2400L;
-    private UUID дуетсяНа;
-    private long дуетсяДо = -1L;
-    private long обидаЗаСтенуДо = -1L;
-    private long обидаЗаДобычуДо = -1L;
-    private long обидаЗаВодуДо = -1L;
-    private long обидаЗаПечкуДо = -1L;
     private UUID толкнулКто;
     private long толкнулВ = -4611686018427387904L;
     private PlayerEntity сдачиКому;
@@ -835,10 +829,10 @@ Speaks {
         }
         if (!this.getWorld().isClient) {
             long сейчас = this.getWorld().getTime();
-            boolean злится = сейчас < this.обиделсяДо && this.isAlive() && !this.isSleeping() && !this.вОбмороке();
+            boolean злится = grievances.angry(сейчас) && this.isAlive() && !this.isSleeping() && !this.вОбмороке();
             Task дело = this.tasks.current();
             boolean важное = this.bubble.говорит() || дело instanceof Boom || дело instanceof Fear;
-            this.eyes.злиться(злится ? (float)(this.обиделсяДо - сейчас) / 20.0f : 0.0f, важное);
+            this.eyes.злиться(злится ? (float)(grievances.until() - сейчас) / 20.0f : 0.0f, важное);
         }
         if (!this.getWorld().isClient && this.isAlive()) {
             OwnLoading.держать(this);
@@ -1205,62 +1199,28 @@ Speaks {
     public int ударВоСне(long сейчас) { return sleepMemory.hit(сейчас); }
     public void ударыВоСнеЗабыть() { sleepMemory.forgetHits(); }
 
-    public long обиделсяДо() {
-        return this.обиделсяДо;
-    }
-
-    public void обиделсяДо(long когда) {
-        this.обиделсяДо = когда;
-    }
-
-    public void дуться(PlayerEntity на, long до) {
-        this.дуетсяНа = на.getUuid();
-        this.дуетсяДо = до;
-    }
-
+    public long обиделсяДо() { return grievances.until(); }
+    public void обиделсяДо(long когда) { grievances.until(когда); }
+    public void дуться(PlayerEntity на, long до) { grievances.sulk(на.getUuid(), до); }
     public boolean дуетсяНа(Entity кто) {
-        return кто != null && this.дуетсяНа != null && this.дуетсяНа.equals(кто.getUuid()) && this.getWorld().getTime() < this.дуетсяДо;
+        return кто != null && кто.getUuid().equals(grievances.target(this.getWorld().getTime()));
     }
-
     public PlayerEntity дуетсяНаКого() {
-        return this.дуетсяНа == null || this.getWorld().getTime() >= this.дуетсяДо ? null : this.getWorld().getPlayerByUuid(this.дуетсяНа);
+        UUID target = grievances.target(this.getWorld().getTime());
+        return target == null ? null : this.getWorld().getPlayerByUuid(target);
     }
 
-    public void обиделсяЗаСтену(long когда) {
-        this.обиделсяДо = когда;
-        this.обидаЗаСтенуДо = когда;
-    }
+    public void обиделсяЗаСтену(long когда) { grievances.anger(CompanionGrievances.Cause.WALL, когда); }
+    public boolean злитсяЗаСтену() { return grievances.angryAt(CompanionGrievances.Cause.WALL, this.getWorld().getTime()); }
 
-    public boolean злитсяЗаСтену() {
-        return this.злится() && this.обиделсяДо == this.обидаЗаСтенуДо;
-    }
+    public void обиделсяЗаДобычу(long когда) { grievances.anger(CompanionGrievances.Cause.MINING, когда); }
+    public boolean злитсяЗаДобычу() { return grievances.angryAt(CompanionGrievances.Cause.MINING, this.getWorld().getTime()); }
 
-    public void обиделсяЗаДобычу(long когда) {
-        this.обиделсяДо = когда;
-        this.обидаЗаДобычуДо = когда;
-    }
+    public void обиделсяЗаВоду(long когда) { grievances.anger(CompanionGrievances.Cause.WATER, когда); }
+    public boolean злитсяЗаВоду() { return grievances.angryAt(CompanionGrievances.Cause.WATER, this.getWorld().getTime()); }
 
-    public boolean злитсяЗаДобычу() {
-        return this.злится() && this.обиделсяДо == this.обидаЗаДобычуДо;
-    }
-
-    public void обиделсяЗаВоду(long когда) {
-        this.обиделсяДо = когда;
-        this.обидаЗаВодуДо = когда;
-    }
-
-    public boolean злитсяЗаВоду() {
-        return this.злится() && this.обиделсяДо == this.обидаЗаВодуДо;
-    }
-
-    public void обиделсяЗаПечку(long когда) {
-        this.обиделсяДо = когда;
-        this.обидаЗаПечкуДо = когда;
-    }
-
-    public boolean злитсяЗаПечку() {
-        return this.злится() && this.обиделсяДо == this.обидаЗаПечкуДо;
-    }
+    public void обиделсяЗаПечку(long когда) { grievances.anger(CompanionGrievances.Cause.FURNACE, когда); }
+    public boolean злитсяЗаПечку() { return grievances.angryAt(CompanionGrievances.Cause.FURNACE, this.getWorld().getTime()); }
 
     public PlayerEntity толкнул(long тиков) {
         if (this.толкнулКто == null || this.getWorld().getTime() - this.толкнулВ > тиков) {
@@ -1624,7 +1584,7 @@ Speaks {
     }
 
     public boolean злится() {
-        return this.getWorld().getTime() < this.обиделсяДо;
+        return grievances.angry(this.getWorld().getTime());
     }
 
     public BlockPos замуровал() {
@@ -3471,8 +3431,7 @@ Speaks {
         this.заМнойМесто = nbt.contains("ЗаМнойМесто") ? BlockPos.fromLong((long)nbt.getLong("ЗаМнойМесто")) : null;
         this.заМнойС = nbt.getLong("ЗаМнойС");
         sleepMemory.read(nbt, this.getWorld().getTime());
-        this.обиделсяДо = nbt.contains("ОбиделсяДо") ? Math.min(nbt.getLong("ОбиделсяДо"), this.getWorld().getTime() + 1200L) : -1L;
-        this.обидаЗаСтенуДо = nbt.getBoolean("ОбидаЗаСтену") ? this.обиделсяДо : -1L;
+        grievances.read(nbt, this.getWorld().getTime());
         ArrayList<BlockPos> нора = new ArrayList<BlockPos>();
         for (long где : nbt.getLongArray("НораОткрыть")) {
             нора.add(BlockPos.fromLong((long)где));
@@ -3518,8 +3477,6 @@ Speaks {
         this.изЗаписи = true;
         this.голод.load(nbt, this.getWorld().getTime());
         this.постройка.load(nbt);
-        this.дуетсяНа = nbt.containsUuid("ДуетсяНа") ? nbt.getUuid("ДуетсяНа") : null;
-        this.дуетсяДо = nbt.contains("ДуетсяДо") ? Math.min(nbt.getLong("ДуетсяДо"), this.getWorld().getTime() + 1200L) : -1L;
         this.дроваОтказ = nbt.getString("ДроваОтказ");
         if (nbt.contains("Выключатели")) {
             NbtCompound mine = nbt.getCompound("Выключатели");
@@ -3574,8 +3531,7 @@ Speaks {
         }
         nbt.putLong("ЗаМнойС", this.заМнойС);
         sleepMemory.write(nbt);
-        nbt.putLong("ОбиделсяДо", this.обиделсяДо);
-        nbt.putBoolean("ОбидаЗаСтену", this.обиделсяДо == this.обидаЗаСтенуДо);
+        grievances.write(nbt);
         nbt.putLongArray("НораОткрыть", this.нораОткрыть.stream().mapToLong(BlockPos::asLong).toArray());
         nbt.putBoolean("НораСтоя", this.нораСтоя);
         nbt.putLongArray("НораВход", this.нораВход.stream().mapToLong(BlockPos::asLong).toArray());
@@ -3611,10 +3567,6 @@ Speaks {
         this.другойМир.save(nbt);
         this.голод.save(nbt);
         this.постройка.save(nbt);
-        if (this.дуетсяНа != null) {
-            nbt.putUuid("ДуетсяНа", this.дуетсяНа);
-            nbt.putLong("ДуетсяДо", this.дуетсяДо);
-        }
         nbt.putString("ДроваОтказ", this.дроваОтказ);
         NbtCompound mine = new NbtCompound();
         for (Map.Entry<String, Boolean> one : this.switches.entrySet()) {

@@ -4130,7 +4130,7 @@ extends PathAwareEntity {
         for (int строго = 1; строго >= 0; --строго) {
             for (Direction side : Direction.Type.HORIZONTAL) {
                 BlockState низ = (BlockState)((BlockState)((BlockState)Blocks.OAK_DOOR.getDefaultState().with((Property)DoorBlock.FACING, (Comparable)side)).with((Property)DoorBlock.OPEN, (Comparable)Boolean.valueOf(true))).with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.LOWER);
-                if (this.створкаЗадевает(низ, at, List.of(this.getBoundingBox().contract(0.01))) || строго == 1 && this.створкаЗадевает(низ, at, выход)) continue;
+                if (WalkerDoorGeometry.intersects(this.getWorld(), низ, at, List.of(this.getBoundingBox().contract(0.01))) || строго == 1 && WalkerDoorGeometry.intersects(this.getWorld(), низ, at, выход)) continue;
                 if (!(level instanceof ServerWorld world)) return false;
                 var memory = NavigationWork.placeDoor(this, world, at, низ);
                 if (memory == null) return false;
@@ -4156,33 +4156,7 @@ extends PathAwareEntity {
             dx = Integer.signum(this.goal.getX() - at.getX());
             dz = Integer.signum(this.goal.getZ() - at.getZ());
         }
-        return this.полосыВыхода(at, dx, dz);
-    }
-
-    private List<Box> полосыВыхода(BlockPos at, int dx, int dz) {
-        ArrayList<Box> зоны = new ArrayList<Box>();
-        double x = at.getX();
-        double y = at.getY();
-        double z = at.getZ();
-        double пол = (double)this.getWidth() / 2.0;
-        if (dx != 0) {
-            зоны.add(new Box(dx < 0 ? x : x + 1.0 - пол, y, z + 0.5 - пол, dx < 0 ? x + пол : x + 1.0, y + 2.0, z + 0.5 + пол));
-        }
-        if (dz != 0) {
-            зоны.add(new Box(x + 0.5 - пол, y, dz < 0 ? z : z + 1.0 - пол, x + 0.5 + пол, y + 2.0, dz < 0 ? z + пол : z + 1.0));
-        }
-        return зоны;
-    }
-
-    private boolean створкаЗадевает(BlockState низ, BlockPos at, List<Box> коробки) {
-        for (Box створка : низ.getCollisionShape((BlockView)this.getWorld(), at).offset((double)at.getX(), (double)at.getY(), (double)at.getZ()).getBoundingBoxes()) {
-            Box верх = створка.offset(0.0, 1.0, 0.0);
-            for (Box к : коробки) {
-                if (!створка.intersects(к) && !верх.intersects(к)) continue;
-                return true;
-            }
-        }
-        return false;
+        return WalkerDoorGeometry.exitStrips(at, dx, dz, this.getWidth());
     }
 
     private void створкуСДороги(Move move) {
@@ -4205,13 +4179,13 @@ extends PathAwareEntity {
             return;
         }
         List<Box> выход = this.полосыВыхода(низГде, dx, dz);
-        if (!this.створкаЗадевает(низ, низГде, выход)) {
+        if (!WalkerDoorGeometry.intersects(this.getWorld(), низ, низГде, выход)) {
             return;
         }
         List<Box> тело = List.of(this.getBoundingBox().contract(0.01));
         for (Direction side : Direction.Type.HORIZONTAL) {
             BlockState другой = (BlockState)низ.with((Property)DoorBlock.FACING, (Comparable)side);
-            if (this.створкаЗадевает(другой, низГде, выход) || this.створкаЗадевает(другой, низГде, тело)) continue;
+            if (WalkerDoorGeometry.intersects(this.getWorld(), другой, низГде, выход) || WalkerDoorGeometry.intersects(this.getWorld(), другой, низГде, тело)) continue;
             level.setBlockState(низГде, другой, 18);
             level.setBlockState(низГде.up(), другой.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 18);
             world.updateNeighbors(низГде, другой.getBlock());

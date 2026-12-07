@@ -12,10 +12,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.donila.friend.home.Placed;
-import net.donila.friend.home.Presence;
-import net.donila.friend.home.Structures;
-import net.donila.friend.home.Zones;
 import net.donila.friend.move.Terrain;
 import net.minecraft.block.AbstractFurnaceBlock;
 import net.minecraft.block.AbstractSkullBlock;
@@ -29,14 +25,10 @@ import net.minecraft.block.DoorBlock;
 import net.minecraft.block.FenceGateBlock;
 import net.minecraft.block.PaneBlock;
 import net.minecraft.block.TransparentBlock;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.entity.decoration.AbstractDecorationEntity;
-import net.minecraft.inventory.Inventory;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
@@ -56,7 +48,6 @@ public final class HomeGuess {
     private static final int ОБЖИТО_ЗАПАС = 2;
     private static final int ДОРАСТИТЬ_ДО = 32768;
     private static final int МЕСТ_ДО = 16384;
-    private static final int ОБХОД_ДО = 4096;
     private static final int ПРЫЖОК = 3;
 
     private HomeGuess() {
@@ -192,7 +183,7 @@ public final class HomeGuess {
             очередь.add(к);
         }
         BlockPos.Mutable сосед = new BlockPos.Mutable();
-        while (!очередь.isEmpty() && клетки.size() < 32768) {
+        while (!очередь.isEmpty() && клетки.size() < ДОРАСТИТЬ_ДО) {
             к = очередь.removeLong(очередь.size() - 1);
             int x = BlockPos.unpackLongX((long)к);
             int y = BlockPos.unpackLongY((long)к);
@@ -262,9 +253,11 @@ public final class HomeGuess {
         ArrayList<BlockPos> места = new ArrayList<BlockPos>();
         ArrayList<BlockPos> проходы = new ArrayList<BlockPos>();
         BlockPos.Mutable голова = new BlockPos.Mutable();
-        for (int y = зона.низ(); y <= верхНог; ++y) {
+        int seeded = 0;
+        seed: for (int y = зона.низ(); y <= верхНог; ++y) {
             for (int x = x0; x <= x1; ++x) {
                 for (int z = z0; z <= z1; ++z) {
+                    if (++seeded > МЕСТ_ДО) break seed;
                     if (!HomeGuess.внутри(зона, (double)x + 0.5, (double)z + 0.5)) continue;
                     long к = BlockPos.asLong((int)x, (int)y, (int)z);
                     смотрели.add(к);
@@ -272,7 +265,8 @@ public final class HomeGuess {
                 }
             }
         }
-        while (!очередь.isEmpty() && смотрели.size() < 16384) {
+        int processed = 0;
+        while (!очередь.isEmpty() && processed++ < МЕСТ_ДО) {
             long к = очередь.dequeueLong();
             int x = BlockPos.unpackLongX((long)к);
             int y = BlockPos.unpackLongY((long)к);
@@ -289,7 +283,7 @@ public final class HomeGuess {
                 if (!HomeGuess.рядом(зона, (double)nx + 0.5, (double)(nz = z + вбок.getOffsetZ()) + 0.5, 5)) continue;
                 for (int ny = Math.max(зона.низ(), y - 1); ny <= Math.min(верхНог, y + 1); ++ny) {
                     long сосед = BlockPos.asLong((int)nx, (int)ny, (int)nz);
-                    if (!смотрели.add(сосед)) continue;
+                    if (смотрели.size() >= МЕСТ_ДО || !смотрели.add(сосед)) continue;
                     очередь.enqueue(сосед);
                 }
             }
@@ -323,10 +317,10 @@ public final class HomeGuess {
     }
 
     static boolean пройти(ServerWorld level, BlockPos ноги, BlockPos голова) {
-        boolean головаДа;
+        if (level.getChunkManager().getWorldChunk(ноги.getX() >> 4, ноги.getZ() >> 4) == null) return false;
         Block н = HomeGuess.блок(level, ноги).getBlock();
         Block г = HomeGuess.блок(level, голова).getBlock();
-        boolean bl = головаДа = г instanceof DoorBlock || HomeGuess.форма(level, голова).isEmpty();
+        boolean головаДа = г instanceof DoorBlock || HomeGuess.форма(level, голова).isEmpty();
         if (н instanceof DoorBlock || н instanceof FenceGateBlock) {
             return головаДа;
         }

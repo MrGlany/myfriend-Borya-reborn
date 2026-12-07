@@ -45,6 +45,8 @@ public final class HomeMemory {
     private double другойZ;
     private long день = -1L;
     private boolean scanPhaseSet;
+    private static final java.util.Map<net.minecraft.server.MinecraftServer, HomeScanBudget<HomeMemory>> SCAN_BUDGETS = new java.util.WeakHashMap<>();
+    private static final int SCAN_MOVE_LIMIT = 24;
     private HomeGuess.Scan pendingScan;
     private UUID scanOwner;
     private BlockPos scanCenter;
@@ -78,14 +80,17 @@ public final class HomeMemory {
     public boolean tick(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld world)) return false;
         if (!scanPhaseSet) { this.тиков = Math.floorMod(who.getId(), 20); scanPhaseSet = true; }
-        if (pendingScan != null) {
+        if (scanWorld != null) {
             PlayerEntity nearby = who.свойРядом(ИГРОК_ДАЛЬШЕ);
             if (!(nearby instanceof ServerPlayerEntity player) || !player.isAlive() || player.isSpectator()
                     || player.getServerWorld() != scanWorld || !player.getUuid().equals(scanOwner)
-                    || player.getBlockPos().getSquaredDistance(scanCenter) > 64.0) {
+                    || player.getBlockPos().getSquaredDistance(scanCenter) > SCAN_MOVE_LIMIT * SCAN_MOVE_LIMIT) {
                 clearScan();
                 return false;
             }
+            var server = world.getServer();
+            if (!SCAN_BUDGETS.computeIfAbsent(server, ignored -> new HomeScanBudget<>()).allow(this, server.getTicks())) return false;
+            if (pendingScan == null) { pendingScan = new HomeGuess.Scan(world, scanCenter, РАДИУС); return false; }
             if (!pendingScan.advance(world, player)) return false;
             List<HomeGuess.Оценка> result = pendingScan.result();
             clearScan();
@@ -99,7 +104,6 @@ public final class HomeMemory {
             scanOwner = player.getUuid();
             scanCenter = player.getBlockPos().toImmutable();
             scanWorld = world;
-            pendingScan = new HomeGuess.Scan(world, scanCenter, РАДИУС);
             return false;
         }
         this.игрок = null;
@@ -111,6 +115,10 @@ public final class HomeMemory {
     public void releaseScan() { clearScan(); }
 
     private void clearScan() {
+        if (scanWorld != null) {
+            HomeScanBudget<HomeMemory> budget = SCAN_BUDGETS.get(scanWorld.getServer());
+            if (budget != null) budget.release(this);
+        }
         pendingScan = null;
         scanOwner = null;
         scanCenter = null;

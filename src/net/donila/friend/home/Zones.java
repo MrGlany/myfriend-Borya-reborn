@@ -28,6 +28,7 @@ public final class Zones {
     static final class Scan {
         private final LongOpenHashSet remaining;
         private final List<Зона> zones = new ArrayList<>();
+        private final List<Bounds> bounds = new ArrayList<>();
         private LongArrayList group;
         private int groupCursor, first, second = 1;
         private boolean done;
@@ -53,7 +54,9 @@ public final class Zones {
                         if (remaining.remove(neighbor)) group.add(neighbor);
                     }
                     if (groupCursor == group.size()) {
-                        zones.add(зона(group));
+                        Зона next = зона(group);
+                        zones.add(next);
+                        bounds.add(Bounds.of(next));
                         group = null;
                     }
                 }
@@ -63,9 +66,12 @@ public final class Zones {
                 if (first >= zones.size() - 1) { done = true; return true; }
                 if (second >= zones.size()) { second = ++first + 1; continue; }
                 Зона a = zones.get(first), b = zones.get(second);
-                if (пересекаются(a, b)) {
-                    zones.set(first, слить(a,b));
+                if (bounds.get(first).overlaps(bounds.get(second)) && пересекаются(a, b)) {
+                    Зона merged = слить(a,b);
+                    zones.set(first, merged);
+                    bounds.set(first, Bounds.of(merged));
                     zones.remove(second);
+                    bounds.remove(second);
                     first = 0; second = 1;
                 } else second++;
             }
@@ -75,6 +81,15 @@ public final class Zones {
         List<Зона> result() {
             if (!done) throw new IllegalStateException("Zone scan incomplete");
             return List.copyOf(zones);
+        }
+    }
+
+    private record Bounds(double minX, double maxX, double minZ, double maxZ, int bottom, int top) {
+        static Bounds of(Зона z) { return new Bounds(HomeGuess.мин(z.x()), HomeGuess.макс(z.x()),
+                HomeGuess.мин(z.z()), HomeGuess.макс(z.z()), z.низ(), z.верх()); }
+        boolean overlaps(Bounds b) {
+            return bottom <= b.top && b.bottom <= top && maxX >= b.minX - ЩЕЛЬ && b.maxX >= minX - ЩЕЛЬ
+                    && maxZ >= b.minZ - ЩЕЛЬ && b.maxZ >= minZ - ЩЕЛЬ;
         }
     }
 

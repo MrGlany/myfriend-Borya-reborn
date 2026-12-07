@@ -35,3 +35,8 @@ javac --release 21 -encoding UTF-8 -d "$tmp" \
     src/net/donila/friend/move/RouteFailureMemory.java \
     tests/behavior/net/donila/friend/move/RouteFailureMemoryRegression.java
 java -cp "$tmp" net.donila.friend.move.RouteFailureMemoryRegression
+
+javac --release 21 -encoding UTF-8 -d "$tmp" \
+    src/net/donila/friend/home/HomeScanBudget.java \
+    tests/behavior/net/donila/friend/home/HomeScanBudgetRegression.java
+java -cp "$tmp" net.donila.friend.home.HomeScanBudgetRegression
