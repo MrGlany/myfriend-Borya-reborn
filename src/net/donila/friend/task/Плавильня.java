@@ -27,6 +27,8 @@ final class Плавильня {
     static final int ДОЙТИ = 1200;
     static final int СМОТРЕТЬ = 10;
     private final BlockPos печка;
+    private FurnaceVisit visit;
+    private boolean captured;
     private Шаг шаг = Шаг.ИДТИ;
     private int тиков;
     private int trip = -1;
@@ -48,7 +50,11 @@ final class Плавильня {
             return true;
         }
         ЗапасЖелеза ж = who.запасЖелеза();
-        AbstractFurnaceBlockEntity печь = Печка.тут(мир, this.печка);
+        if (!captured) {
+            captured = true;
+            visit = FurnaceVisit.open(мир, this.печка, false);
+        }
+        AbstractFurnaceBlockEntity печь = visit == null ? null : visit.resolve(who, this.шаг != Шаг.ИДТИ);
         if (печь == null) {
             return this.кончить(who, Шаг.НЕ_ВЫШЛО, "печки нет");
         }

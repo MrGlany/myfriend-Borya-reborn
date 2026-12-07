@@ -1,168 +1,164 @@
 package net.donila.friend.task;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import net.donila.friend.McFriend;
 import net.donila.friend.box.Box;
 import net.donila.friend.diary.Where;
-import net.donila.friend.drop.Toss;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.home.Placed;
 import net.donila.friend.home.Structures;
+import net.donila.friend.place.Book;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
-import net.minecraft.block.BlockState;
 import net.minecraft.block.ChestBlock;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
-import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
 
-/**
- * По просьбе через колесо Боря обыскивает ближайший сундук в данже и несёт
- * найденное игроку. Свои вещи из мешка не отдаёт — только то, что взял из ящика.
- */
+/** Reserve the exact loot stacks for the requesting companion's player, not a bag-item count. */
 public final class ЛутаетДанж implements Task {
     static final int RANK = 13;
-    private BlockPos сундук;
-    private final Map<Item, Integer> взятое = new HashMap<Item, Integer>();
-    private PlayerEntity кому;
-    private int конец;
-    private boolean сказал;
+    private static final int LIMIT = 16;
+    private final List<PendingReturns.Entry> loot = new ArrayList<>();
+    private final Посылка route = new Посылка();
+    private ServerWorld world;
+    private BlockPos chest;
+    private PlayerEntity recipient;
+    private int deadline;
+    private boolean said;
+    private boolean collected;
+    private boolean finished;
 
-    @Override
-    public String name() {
-        return "обыскивает данж";
+    @Override public String name() { return "обыскивает данж"; }
+    @Override public int rank() { return RANK; }
+
+    private static boolean вДанже(ServerWorld world, BlockPos pos) {
+        return Where.вШахте(world, pos) || Structures.какая(world, pos) != null;
     }
 
-    @Override
-    public int rank() {
-        return RANK;
-    }
-
-    private static boolean вДанже(ServerWorld мир, BlockPos где) {
-        return Where.вШахте(мир, где) || Structures.какая(мир, где) != null;
+    private static PlayerEntity player(BoryaEntity who) {
+        return who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 24.0,
+                e -> e.isAlive() && !e.isSpectator() && e instanceof PlayerEntity p && who.мой(p));
     }
 
     @Override
     public boolean claims(BoryaEntity who) {
-        if (!who.лутатьДанж() || who.isSleeping() || who.вОбмороке() || who.злится()) {
-            return false;
-        }
-        World world = who.getWorld();
-        if (!(world instanceof ServerWorld)) {
-            return false;
-        }
-        ServerWorld мир = (ServerWorld)world;
-        PlayerEntity ты = мир.getClosestPlayer((net.minecraft.entity.Entity)who, 24.0);
-        return ты != null && !ты.isSpectator() && вДанже(мир, ты.getBlockPos());
+        if (!who.лутатьДанж() || who.isSleeping() || who.вОбмороке() || who.злится()
+                || !(who.getWorld() instanceof ServerWorld world)) return false;
+        PlayerEntity target = player(who);
+        return target != null && вДанже(world, target.getBlockPos());
     }
 
     @Override
     public void begin(BoryaEntity who) {
-        this.сундук = null;
-        this.взятое.clear();
-        this.конец = who.age + 2400;
-        this.сказал = false;
-        ServerWorld мир = (ServerWorld)who.getWorld();
-        this.кому = мир.getClosestPlayer((net.minecraft.entity.Entity)who, 24.0);
-        this.сундук = this.найтиСундук(мир, this.кому == null ? who.getBlockPos() : this.кому.getBlockPos());
-        if (this.сундук == null) {
-            this.конец = who.age;
-        }
+        loot.clear();
+        route.сброс();
+        world = (ServerWorld) who.getWorld();
+        recipient = player(who);
+        deadline = who.age + 2400;
+        said = false;
+        collected = false;
+        chest = recipient == null ? null : findChest(world, recipient.getBlockPos());
+        finished = chest == null;
     }
 
-    private BlockPos найтиСундук(ServerWorld мир, BlockPos центр) {
-        BlockPos.Mutable к = new BlockPos.Mutable();
-        for (int dx = -10; dx <= 10; ++dx) {
-            for (int dz = -10; dz <= 10; ++dz) {
-                for (int dy = -4; dy <= 3; ++dy) {
-                    к.set(центр.getX() + dx, центр.getY() + dy, центр.getZ() + dz);
-                    BlockState s = мир.getBlockState((BlockPos)к);
-                    if (s.getBlock() instanceof ChestBlock && Box.at((World)мир, (BlockPos)к) != null) {
-                        return к.toImmutable();
-                    }
-                }
-            }
-        }
-        return null;
+    private static boolean eligible(ServerWorld world, BlockPos pos) {
+        return BehaviorMining.canChange(world, pos)
+                && world.getBlockState(pos).getBlock() instanceof ChestBlock
+                && !Box.trapped(world, pos) && !Placed.of(world).есть(pos)
+                && Book.of(world).whose(pos) == Book.Whose.UNKNOWN && Box.at(world, pos) != null;
     }
 
-    private static Map<Item, Integer> содержимое(Inventory инв) {
-        HashMap<Item, Integer> карта = new HashMap<Item, Integer>();
-        for (int i = 0; i < инв.size(); ++i) {
-            ItemStack s = инв.getStack(i);
-            if (s.isEmpty()) {
-                continue;
+    private static BlockPos findChest(ServerWorld world, BlockPos center) {
+        BlockPos best = null;
+        double distance = Double.MAX_VALUE;
+        BlockPos.Mutable pos = new BlockPos.Mutable();
+        for (int dx = -10; dx <= 10; dx++) for (int dz = -10; dz <= 10; dz++) for (int dy = -4; dy <= 3; dy++) {
+            pos.set(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
+            double candidate = pos.getSquaredDistance(center);
+            if (candidate < distance && eligible(world, pos)) {
+                best = pos.toImmutable();
+                distance = candidate;
             }
-            карта.merge(s.getItem(), Integer.valueOf(s.getCount()), Integer::sum);
         }
-        return карта;
+        return best;
+    }
+
+    private boolean validRecipient(BoryaEntity who) {
+        return recipient != null && recipient.isAlive() && !recipient.isSpectator()
+                && who.мой(recipient) && recipient.getWorld() == world && who.getWorld() == world;
     }
 
     @Override
     public void tick(BoryaEntity who) {
-        if (!this.сказал) {
-            this.сказал = Remark.сказать(who, Lines.ДАНЖ_ЛУТ, this);
-        }
-        ServerWorld мир = (ServerWorld)who.getWorld();
-        if (this.взятое.isEmpty()) {
-            if (this.сундук == null) {
+        if (finished || !validRecipient(who)) { finished = true; return; }
+        if (!said) said = Remark.сказать(who, Lines.ДАНЖ_ЛУТ, this);
+        if (!collected) {
+            if (!eligible(world, chest)) { finished = true; return; }
+            if (who.squaredDistanceTo(Vec3d.ofCenter(chest)) > 16.0) {
+                route.к(who, chest, Vec3d.ofCenter(chest), 1.5);
                 return;
             }
-            if (who.squaredDistanceTo(Vec3d.ofCenter(this.сундук)) > 16.0) {
-                who.WalkTo(this.сундук);
-                return;
-            }
-            Inventory ящик = Box.at((World)мир, this.сундук);
-            if (ящик == null) {
-                return;
-            }
-            Map<Item, Integer> до = ЛутаетДанж.содержимое(who.bag());
-            Box.open((World)мир, this.сундук);
-            Box.move(ящик, who.bag(), s -> !s.isEmpty(), 16);
-            Box.close((World)мир, this.сундук);
-            Map<Item, Integer> после = ЛутаетДанж.содержимое(who.bag());
-            for (Map.Entry<Item, Integer> e : после.entrySet()) {
-                int прибавилось = e.getValue().intValue() - до.getOrDefault(e.getKey(), Integer.valueOf(0)).intValue();
-                if (прибавилось > 0) {
-                    this.взятое.put(e.getKey(), Integer.valueOf(прибавилось));
+            if (route.идёт(who)) who.stop();
+            route.сброс();
+            ContainerVisit visit = ContainerVisit.open(world, chest);
+            if (visit == null) { finished = true; return; }
+            try {
+                Inventory source = visit.inventory(who);
+                if (source != null) {
+                    PendingReturns queue = who.снаряжение().returns();
+                    int remaining = LIMIT;
+                    for (int i = 0; i < source.size() && remaining > 0; i++) {
+                        ItemStack stack = source.getStack(i);
+                        if (stack.isEmpty()) continue;
+                        int count = Math.min(remaining, stack.getCount());
+                        PendingReturns.Entry entry = queue.accept(stack.copyWithCount(count), recipient.getUuid(), deadline);
+                        if (entry == null) break;
+                        source.removeStack(i, count);
+                        loot.add(entry);
+                        remaining -= count;
+                    }
+                    source.markDirty();
                 }
-            }
-            if (this.взятое.isEmpty()) {
-                this.сундук = null;
-            }
+            } finally { visit.close(); }
+            collected = true;
+            if (loot.isEmpty()) finished = true;
             return;
         }
-        if (this.кому == null || !this.кому.isAlive()) {
+        if (who.squaredDistanceTo(recipient) > 16.0) {
+            route.кТебе(who, recipient.getBlockPos(), recipient.getPos(), 2.0);
             return;
         }
-        if (who.squaredDistanceTo(this.кому) > 16.0) {
-            who.WalkTo(this.кому.getBlockPos());
-            return;
+        PendingReturns queue = who.снаряжение().returns();
+        int sent = 0;
+        for (PendingReturns.Entry entry : loot) {
+            queue.release(who, entry);
+            if (!queue.contains(entry)) sent++;
         }
-        for (Map.Entry<Item, Integer> e : this.взятое.entrySet()) {
-            ItemStack снято = Toss.take(who.bag(), new ItemStack(e.getKey()), e.getValue().intValue());
-            if (!снято.isEmpty()) {
-                Toss.подНоги(who, снято, this.кому.getEyePos());
-            }
-        }
-        who.уважить(0.5f);
-        McFriend.LOGGER.info("Боря: принёс лут из данжа — {} видов", this.взятое.size());
-        who.закончитьЛутать();
+        if (sent > 0) who.уважить(0.5f);
+        McFriend.LOGGER.info("Боря: принёс лут из данжа — {} стопок, остаток в очереди возврата", sent);
+        finished = true;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return !who.лутатьДанж() || who.age >= this.конец || who.isSleeping() || who.вОбмороке();
+        return finished || !who.лутатьДанж() || who.age - deadline >= 0 || who.isSleeping() || who.вОбмороке()
+                || !validRecipient(who);
     }
 
     @Override
     public void end(BoryaEntity who) {
-        who.stop();
+        if (route.идёт(who)) who.stop();
+        route.сброс();
+        for (PendingReturns.Entry entry : loot) who.снаряжение().returns().release(who, entry);
+        loot.clear();
+        recipient = null;
+        world = null;
+        chest = null;
         who.закончитьЛутать();
     }
 }

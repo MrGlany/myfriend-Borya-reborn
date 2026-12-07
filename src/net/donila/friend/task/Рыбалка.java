@@ -19,6 +19,9 @@ import net.minecraft.world.World;
 public final class Рыбалка implements Task {
     static final int RANK = 2;
     private BlockPos вода;
+    private ServerWorld plannedWorld;
+    private int nextScan;
+    private final Посылка route = new Посылка();
     private int конец;
     private int поймал;
     private boolean сказал;
@@ -52,13 +55,18 @@ public final class Рыбалка implements Task {
         if (ты == null && !who.уДома() && !who.рыбачитьПросили()) {
             return false;
         }
-        return this.найтиВоду((ServerWorld)world, центр) != null;
+        if (plannedWorld != world || who.age - nextScan >= 0) {
+            plannedWorld = (ServerWorld)world;
+            nextScan = who.age + 40;
+            this.вода = this.найтиВоду(plannedWorld, центр);
+        }
+        return validWater(who);
     }
 
     /** Ближайший игрок, но только свой: чужому рыбу не отдаём. */
     private static PlayerEntity свой(BoryaEntity who, double радиус) {
-        PlayerEntity ты = who.getWorld().getClosestPlayer((Entity)who, радиус);
-        return ты != null && !ты.isSpectator() && ты.isAlive() && who.мой(ты) ? ты : null;
+        return who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), радиус,
+                player -> player.isAlive() && !player.isSpectator() && player instanceof PlayerEntity p && who.мой(p));
     }
 
     private BlockPos найтиВоду(ServerWorld мир, BlockPos центр) {
@@ -69,7 +77,7 @@ public final class Рыбалка implements Task {
             for (int dx = -8; dx <= 8; ++dx) {
                 for (int dz = -8; dz <= 8; ++dz) {
                     к.set(центр.getX() + dx, центр.getY() + dy, центр.getZ() + dz);
-                    if (мир.getFluidState((BlockPos)к).isIn(FluidTags.WATER)) {
+                    if (BehaviorMining.canChange(мир, к) && мир.getFluidState(к).isIn(FluidTags.WATER)) {
                         return к.toImmutable();
                     }
                 }
@@ -78,7 +86,13 @@ public final class Рыбалка implements Task {
         return null;
     }
 
+    private boolean validWater(BoryaEntity who) {
+        return who.getWorld() == plannedWorld && plannedWorld != null && BehaviorMining.canChange(plannedWorld, вода)
+                && plannedWorld.getFluidState(вода).isIn(FluidTags.WATER);
+    }
+
     private static boolean естьУдочка(BoryaEntity who) {
+        if (who.getMainHandStack().isOf(Items.FISHING_ROD) || who.getOffHandStack().isOf(Items.FISHING_ROD)) return true;
         for (int i = 0; i < who.bag().size(); ++i) {
             ItemStack стек = who.bag().getStack(i);
             if (!стек.isEmpty() && стек.isOf(Items.FISHING_ROD)) {
@@ -91,13 +105,16 @@ public final class Рыбалка implements Task {
     @Override
     public void begin(BoryaEntity who) {
         ServerWorld мир = (ServerWorld)who.getWorld();
-        PlayerEntity ты = Рыбалка.свой(who, 12.0);
-        this.вода = this.найтиВоду(мир, ты != null ? ты.getBlockPos() : who.getBlockPos());
+        route.сброс();
+        if (plannedWorld != мир || !validWater(who)) {
+            this.конец = who.age;
+            return;
+        }
         this.конец = who.age + 1000;
         this.поймал = 0;
         this.сказал = false;
         if (this.вода != null) {
-            who.WalkTo(this.вода);
+            route.к(who, this.вода, net.minecraft.util.math.Vec3d.ofCenter(this.вода), 1.5);
         }
     }
 
@@ -106,47 +123,43 @@ public final class Рыбалка implements Task {
         if (!this.сказал) {
             this.сказал = Remark.сказать(who, Lines.РЫБАЛКА, this);
         }
-        if (this.вода == null || who.age % 120 != 0) {
+        if (!validWater(who) || !естьУдочка(who) || who.age % 120 != 0) {
             return;
         }
         PlayerEntity ты = Рыбалка.свой(who, 12.0);
         if (ты != null) {
             // Готовую рыбу отдаём сразу; сырую сперва жарит задача «Готовит».
-            ItemStack готовое = Рыбалка.взятьГотовое(who);
-            if (!готовое.isEmpty()) {
-                Toss.подНоги(who, готовое, ты.getEyePos());
-                return;
-            }
+            if (returnCooked(who, ты)) return;
         }
         if (who.squaredDistanceTo(net.minecraft.util.math.Vec3d.ofCenter(this.вода)) > 16.0) {
-            who.WalkTo(this.вода);
+            route.к(who, this.вода, net.minecraft.util.math.Vec3d.ofCenter(this.вода), 1.5);
             return;
         }
         int сколько = net.donila.friend.skills.BoryaSkills.есть(net.donila.friend.skills.BoryaSkills.УЛОВ) ? 2 : 1;
         ItemStack рыба = new ItemStack((net.minecraft.item.ItemConvertible)(who.getRandom().nextBoolean() ? Items.COD : Items.SALMON), сколько);
-        ItemStack остаток = who.stow(рыба);
-        if (!остаток.isEmpty()) {
-            McFriend.LOGGER.info("Боря: поймал рыбу, но мешок полон — улов пропал");
-        }
+        if (!who.снаряжение().returns().storeProduced(who, рыба)) return;
         ++this.поймал;
         McFriend.LOGGER.info("Боря: поймал рыбу — {}", рыба.getItem().getName().getString());
     }
 
-    private static ItemStack взятьГотовое(BoryaEntity who) {
-        ItemStack взял = Toss.take(who.bag(), new ItemStack((net.minecraft.item.ItemConvertible)Items.COOKED_COD), 1);
-        if (!взял.isEmpty()) {
-            return взял;
+    private static boolean returnCooked(BoryaEntity who, PlayerEntity player) {
+        for (int i = 0; i < who.bag().size(); i++) {
+            ItemStack stack = who.bag().getStack(i);
+            if (!stack.isOf(Items.COOKED_COD) && !stack.isOf(Items.COOKED_SALMON)) continue;
+            return Toss.returnMatchingTo(who, who.bag(), stack.copyWithCount(1), player, false) > 0;
         }
-        return Toss.take(who.bag(), new ItemStack((net.minecraft.item.ItemConvertible)Items.COOKED_SALMON), 1);
+        return false;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return who.age >= this.конец || this.поймал >= 4 || who.isSleeping() || who.вОбмороке();
+        return who.age - this.конец >= 0 || this.поймал >= 4 || who.isSleeping() || who.вОбмороке()
+                || !validWater(who) || !естьУдочка(who);
     }
 
     @Override
     public void end(BoryaEntity who) {
-        who.stop();
+        if (route.идёт(who)) who.stop();
+        route.сброс();
     }
 }

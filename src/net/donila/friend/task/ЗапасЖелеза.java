@@ -301,7 +301,8 @@ public final class ЗапасЖелеза {
         if (this.сломана == null) {
             return;
         }
-        List<ItemEntity> лежит = мир.getEntitiesByClass(ItemEntity.class, new Box(this.сломана).expand(5.0), Entity::isAlive);
+        List<ItemEntity> лежит = мир.getEntitiesByClass(ItemEntity.class, new Box(this.сломана).expand(5.0),
+                item -> net.donila.friend.drop.Drops.availableTo(who, item));
         int сам = Math.max(0, ЖелезныеВещи.слитковУНего(who) + ЖелезныеВещи.сырьяУНего(who) - this.сЗемлиБыло);
         int железа = Math.max(0, this.сЗемли - сам);
         int топлива = this.сЗемлиТоплива;
@@ -358,27 +359,19 @@ public final class ЗапасЖелеза {
     }
 
     void наказать(BoryaEntity who, ServerWorld мир, ServerPlayerEntity кто) {
-        int n;
-        int отнял = кто == null ? 0 : Печка.отнять(кто, this.долгЧто, this.долгВещь, this.долг);
-        int моё = this.моёВПечке();
-        int слитков = моё + (this.долгЧто == Что.ТОПЛИВО ? 0 : this.долг);
-        if (this.плавит != null && моё > 0) {
-            Печка.убратьМоё(мир, this.плавит, моё);
-        }
-        McFriend.LOGGER.info("Боря: железо — не вернул: долг {} {}, отнял у тебя {}, беру всё сплавленное: {} слитков", new Object[]{this.долг, this.долгЧто, отнял, слитков});
-        for (int осталось = слитков; осталось > 0; осталось -= n) {
-            n = Math.min(осталось, 64);
-            ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.IRON_INGOT, n));
-            if (остаток.isEmpty()) continue;
-            who.dropStack(остаток);
-        }
+        // A nearby/open-screen player is only a heuristic suspect, not proof of theft.
+        // Never synthesize ingots from an unpaid debt or confiscate unrelated inventory.
+        int debt = this.долг;
         this.долг = 0;
         this.долгКто = null;
-        this.кончить();
-        if (кто != null) {
-            кто.sendMessage((Text)Text.translatable((String)"mcfriend.furnace.jerk"), false);
+        if (this.моёВПечке() <= 0) this.кончить();
+        else this.пересчитать();
+        McFriend.LOGGER.info("Боря: железо — не вернул {} {}, обиделся; реальный остаток в печке сохранён", debt, this.долгЧто);
+        if (кто != null && кто.isAlive() && !кто.isSpectator() && кто.getWorld() == мир
+                && who.squaredDistanceTo(кто) <= 36.0) {
+            кто.sendMessage(Text.translatable("mcfriend.furnace.jerk"), false);
             long до = мир.getTime() + 1200L;
-            who.дуться((PlayerEntity)кто, до);
+            who.дуться(кто, до);
             who.обиделсяЗаПечку(до);
         }
     }
@@ -464,7 +457,7 @@ public final class ЗапасЖелеза {
 
     private void следить(BoryaEntity who, ServerWorld мир) {
         int ушло;
-        if (this.плавит == null || !мир.canSetBlock(this.плавит)) {
+        if (!BehaviorMining.canChange(мир, this.плавит)) {
             return;
         }
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, this.плавит);

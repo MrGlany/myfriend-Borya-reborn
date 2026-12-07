@@ -21,7 +21,6 @@ import net.minecraft.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemConvertible;
@@ -346,81 +345,19 @@ public final class Печка {
         return n - остаток.getCount();
     }
 
-    static void убратьМоё(ServerWorld мир, BlockPos где, int сколько) {
-        AbstractFurnaceBlockEntity печь = Печка.тут(мир, где);
-        if (печь == null) {
-            return;
-        }
-        int осталось = сколько;
-        ItemStack выход = печь.getStack(2);
-        if (ЖелезныеВещи.слиток(выход)) {
-            int n = Math.min(осталось, выход.getCount());
-            выход.decrement(n);
-            осталось -= n;
-        }
-        ItemStack вход = печь.getStack(0);
-        if (осталось > 0 && ЖелезныеВещи.сырьё(вход)) {
-            вход.decrement(Math.min(осталось, вход.getCount()));
-        }
-        печь.markDirty();
-    }
-
     static ServerPlayerEntity ктоУПечки(ServerWorld мир, BlockPos p) {
-        Vec3d центр = Vec3d.ofCenter((Vec3i)p);
-        ServerPlayerEntity сМеню = null;
-        ServerPlayerEntity ближний = null;
-        double ближеМеню = 64.0;
-        double ближе = 36.0;
-        for (ServerPlayerEntity игрок : мир.getPlayers()) {
-            if (игрок.isSpectator() || !игрок.isAlive()) continue;
-            double д = игрок.squaredDistanceTo(центр);
-            if (игрок.currentScreenHandler instanceof AbstractFurnaceScreenHandler && д <= ближеМеню) {
-                ближеМеню = д;
-                сМеню = игрок;
-            }
-            if (!(д <= ближе)) continue;
-            ближе = д;
-            ближний = игрок;
+        AbstractFurnaceBlockEntity furnace = тут(мир, p);
+        if (furnace == null) return null;
+        Vec3d center = Vec3d.ofCenter(p);
+        ServerPlayerEntity found = null;
+        for (ServerPlayerEntity player : мир.getPlayers()) {
+            if (player.isSpectator() || !player.isAlive() || player.squaredDistanceTo(center) > 64.0
+                    || !(player.currentScreenHandler instanceof AbstractFurnaceScreenHandler handler)
+                    || handler.getSlot(0).inventory != furnace) continue;
+            if (found != null) return null; // multiple viewers: cannot attribute reliably
+            found = player;
         }
-        return сМеню != null ? сМеню : ближний;
-    }
-
-    static int отнять(ServerPlayerEntity игрок, ЗапасЖелеза.Что что, Item вещь, int сколько) {
-        int осталось = сколько;
-        ItemStack вРуке = игрок.currentScreenHandler.getCursorStack();
-        if (Печка.подходит(вРуке, что, вещь)) {
-            int n = Math.min(осталось, вРуке.getCount());
-            вРуке.decrement(n);
-            осталось -= n;
-        }
-        PlayerInventory инвентарь = игрок.getInventory();
-        for (int круг = 0; круг < 2 && осталось > 0; ++круг) {
-            for (int i = 0; i < инвентарь.size() && осталось > 0; ++i) {
-                boolean годится;
-                ItemStack s = инвентарь.getStack(i);
-                годится = круг == 0 ? Печка.подходит(s, что, вещь) : (что != ЗапасЖелеза.Что.ТОПЛИВО && ЖелезныеВещи.железо(s));
-                if (s.isEmpty() || !годится) continue;
-                int n = Math.min(осталось, s.getCount());
-                s.decrement(n);
-                осталось -= n;
-            }
-        }
-        инвентарь.markDirty();
-        игрок.currentScreenHandler.sendContentUpdates();
-        игрок.playerScreenHandler.sendContentUpdates();
-        return сколько - осталось;
-    }
-
-    private static boolean подходит(ItemStack s, ЗапасЖелеза.Что что, Item вещь) {
-        if (s.isEmpty()) {
-            return false;
-        }
-        return switch (что) {
-            default -> throw new MatchException(null, null);
-            case ЗапасЖелеза.Что.СЛИТКИ -> ЖелезныеВещи.слиток(s);
-            case ЗапасЖелеза.Что.РУДА -> ЖелезныеВещи.сырьё(s);
-            case ЗапасЖелеза.Что.ТОПЛИВО -> s.isOf(вещь);
-        };
+        return found;
     }
 
     public static void сломал(World level, PlayerEntity игрок, BlockPos где, BlockState что) {

@@ -52,6 +52,10 @@ implements Task {
     private long начал;
     private long ждёмС;
     private long искалВ = Long.MIN_VALUE;
+    private ServerWorld plannedWorld;
+    private FurnaceVisit visit;
+    private Item batchRaw;
+    private int batchRemaining;
     private int неВышло;
     private boolean кончил;
 
@@ -114,7 +118,12 @@ implements Task {
             return false;
         }
         long сейчас = мир.getTime();
-        if (сейчас - this.искалВ < (long)ИСКАТЬ_КАЖДЫЕ) {
+        if (plannedWorld != мир) {
+            plannedWorld = мир;
+            this.печка = null;
+            this.искалВ = Long.MIN_VALUE;
+        }
+        if (this.искалВ != Long.MIN_VALUE && сейчас - this.искалВ < ИСКАТЬ_КАЖДЫЕ) {
             return false;
         }
         this.искалВ = сейчас;
@@ -138,7 +147,10 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         ServerWorld мир = (ServerWorld)who.getWorld();
-        this.кончил = this.печка == null;
+        this.visit = plannedWorld == мир && Печка.свободнаЕда(мир, this.печка) ? FurnaceVisit.open(мир, this.печка, true) : null;
+        this.кончил = visit == null;
+        this.batchRaw = null;
+        this.batchRemaining = 0;
         this.шаг = Шаг.ИДТИ;
         this.посылка.сброс();
         this.неВышло = 0;
@@ -157,7 +169,7 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         long сейчас = мир.getTime();
-        AbstractFurnaceBlockEntity печь = Печка.тутЕда(мир, this.печка);
+        AbstractFurnaceBlockEntity печь = visit == null ? null : visit.resolve(who, this.шаг != Шаг.ИДТИ);
         if (печь == null) {
             McFriend.LOGGER.info("Боря: печка {} пропала — еду не жарю", this.печка.toShortString());
             this.кончил = true;
@@ -178,32 +190,38 @@ implements Task {
                     break;
                 }
                 Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.печка));
+                Vec3d target = Vec3d.ofCenter(this.печка);
+                if (!this.посылка.пора(who, target, 1.5)) break;
                 BlockPos куда = ДеревянныеВещи.гдеВстать(мир, who, this.печка);
-                if (куда == null || !this.посылка.к(who, куда, Vec3d.ofCenter((Vec3i)this.печка), 1.5)) {
+                if (куда == null) {
+                    this.посылка.отметить(who);
                     ++this.неВышло;
+                } else if (!this.посылка.к(who, куда, target, 1.5)) {
+                    ++this.неВышло;
+                } else {
+                    this.неВышло = 0;
                 }
                 break;
             }
             case КЛАДУ: {
                 Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.печка));
-                ItemStack вход = печь.getStack(0);
-                if (!вход.isEmpty() && !Готовит.сырое(вход)) {
-                    McFriend.LOGGER.info("Боря: печка {} занята не моей едой — не трогаю", this.печка.toShortString());
+                if (!Печка.свободнаЕда(мир, this.печка)) {
                     this.кончил = true;
                     break;
                 }
-                Item вид = вход.isEmpty() ? Готовит.сырьяБольше(who.bag()) : вход.getItem();
+                Item вид = Готовит.сырьяБольше(who.bag());
                 if (вид == null) {
-                    this.кончил = true;
-                    break;
-                }
-                if (!Печка.топить(who, мир, печь, ПАРТИЯ) && Печка.огня(мир, печь) <= 0) {
-                    McFriend.LOGGER.info("Боря: сырое есть, топить нечем — еду не жарю");
                     this.кончил = true;
                     break;
                 }
                 int легло = Готовит.положить(who, печь, вид, ПАРТИЯ);
                 if (легло <= 0) {
+                    this.кончил = true;
+                    break;
+                }
+                this.batchRaw = вид;
+                this.batchRemaining = легло;
+                if (!Печка.топить(who, мир, печь, легло) && Печка.огня(мир, печь) <= 0) {
                     this.кончил = true;
                     break;
                 }
@@ -219,39 +237,25 @@ implements Task {
                 if ((сейчас - this.ждёмС) % 10L != 0L) {
                     break;
                 }
-                int взял = Готовит.забрать(who, печь);
-                if (взял > 0) {
-                    who.swingHand(Hand.MAIN_HAND);
-                    McFriend.LOGGER.info("Боря: забрал из печки {} готовой еды", взял);
-                }
                 ItemStack вход = печь.getStack(0);
                 ItemStack выход = печь.getStack(2);
-                if (!вход.isEmpty() && !Готовит.сырое(вход)) {
-                    McFriend.LOGGER.info("Боря: в печке {} чужая еда — не трогаю", this.печка.toShortString());
+                if ((!вход.isEmpty() && !вход.isOf(batchRaw))
+                        || (!выход.isEmpty() && !выход.isOf(ЖАРКА.get(batchRaw)))) {
                     this.кончил = true;
                     break;
                 }
-                if (вход.isEmpty() && выход.isEmpty()) {
-                    this.кончил = true;
+                // A missing item is not a future claim on somebody else's food.
+                batchRemaining = Math.min(batchRemaining, вход.getCount() + выход.getCount());
+                int взял = takeBatch(who, печь, 2, ЖАРКА.get(batchRaw));
+                if (взял > 0) who.swingHand(Hand.MAIN_HAND);
+                if (batchRemaining == 0) {
+                    this.шаг = Шаг.КЛАДУ;
                     break;
                 }
                 if (!вход.isEmpty() && Печка.огня(мир, печь) <= 0
-                    && !Печка.топить(who, мир, печь, вход.getCount()) && Печка.огня(мир, печь) <= 0) {
-                    McFriend.LOGGER.info("Боря: в печке {} погасло, топить нечем — бросаю", this.печка.toShortString());
+                        && !Печка.топить(who, мир, печь, Math.min(batchRemaining, вход.getCount()))
+                        && Печка.огня(мир, печь) <= 0) {
                     this.кончил = true;
-                    break;
-                }
-                if (вход.isEmpty()) {
-                    Item вид = Готовит.сырьяБольше(who.bag());
-                    if (вид == null) {
-                        this.кончил = true;
-                        break;
-                    }
-                    if (!Печка.топить(who, мир, печь, ПАРТИЯ) && Печка.огня(мир, печь) <= 0) {
-                        this.кончил = true;
-                        break;
-                    }
-                    this.шаг = Шаг.КЛАДУ;
                     break;
                 }
                 if (сейчас - this.ждёмС > (long)ЖДАТЬ) {
@@ -287,25 +291,23 @@ implements Task {
         return взял.getCount();
     }
 
-    private static int забрать(BoryaEntity who, AbstractFurnaceBlockEntity печь) {
-        ItemStack выход = печь.getStack(2);
-        if (выход.isEmpty()) {
-            return 0;
+    private int takeBatch(BoryaEntity who, AbstractFurnaceBlockEntity furnace, int slot, Item expected) {
+        ItemStack stack = furnace.getStack(slot);
+        if (expected == null || !stack.isOf(expected) || batchRemaining <= 0) return 0;
+        int count = Math.min(stack.getCount(), batchRemaining);
+        ItemStack remainder = who.stow(stack.copyWithCount(count));
+        int moved = count - remainder.getCount();
+        if (moved > 0) {
+            furnace.removeStack(slot, moved);
+            furnace.markDirty();
+            batchRemaining -= moved;
         }
-        ItemStack остаток = who.stow(выход.copy());
-        int взял = выход.getCount() - остаток.getCount();
-        if (взял > 0) {
-            выход.decrement(взял);
-            if (выход.isEmpty()) {
-                печь.setStack(2, ItemStack.EMPTY);
-            }
-        }
-        return взял;
+        return moved;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил;
+        return this.кончил || who.getWorld() != plannedWorld;
     }
 
     @Override
@@ -315,36 +317,21 @@ implements Task {
         }
         if (this.печка != null) {
             Gaze.отпустить(who, Vec3d.ofCenter((Vec3i)this.печка));
-            World world = who.getWorld();
-            if (world instanceof ServerWorld) {
-                this.собрать(who, (ServerWorld)world);
-            }
-        }
-        this.посылка.сброс();
-    }
-
-    /**
-     * Если дело прервали (бой, приказ, сон), не бросаем еду в чужой печке:
-     * готовое забираем, а непрожаренное сырьё возвращаем в мешок.
-     */
-    private void собрать(BoryaEntity who, ServerWorld мир) {
-        AbstractFurnaceBlockEntity печь = Печка.тутЕда(мир, this.печка);
-        if (печь == null) {
-            return;
-        }
-        Готовит.забрать(who, печь);
-        ItemStack вход = печь.getStack(0);
-        if (!вход.isEmpty() && Готовит.сырое(вход)) {
-            ItemStack остаток = who.stow(вход.copy());
-            int взял = вход.getCount() - остаток.getCount();
-            if (взял > 0) {
-                вход.decrement(взял);
-                if (вход.isEmpty()) {
-                    печь.setStack(0, ItemStack.EMPTY);
+            AbstractFurnaceBlockEntity furnace = visit == null ? null : visit.resolve(who, true);
+            if (furnace != null && batchRaw != null && batchRemaining > 0) {
+                ItemStack input = furnace.getStack(0), output = furnace.getStack(2);
+                if ((input.isEmpty() || input.isOf(batchRaw))
+                        && (output.isEmpty() || output.isOf(ЖАРКА.get(batchRaw)))) {
+                    batchRemaining = Math.min(batchRemaining, input.getCount() + output.getCount());
+                    takeBatch(who, furnace, 2, ЖАРКА.get(batchRaw));
+                    takeBatch(who, furnace, 0, batchRaw);
                 }
             }
         }
-        печь.markDirty();
+        this.посылка.сброс();
+        this.visit = null;
+        this.batchRaw = null;
+        this.batchRemaining = 0;
     }
 
     private static enum Шаг {

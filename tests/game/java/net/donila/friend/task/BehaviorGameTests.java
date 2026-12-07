@@ -1395,4 +1395,50 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(diary.last("test").id() == 1, "empty reload retained stale ID");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditFurnaceVisit")
+    public void furnaceVisitAllowsLitChangeButRejectsReplacement(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var who = companion(context, 2, 2);
+        var at = context.getAbsolutePos(new BlockPos(2, 1, 3));
+        world.setBlockState(at, Blocks.FURNACE.getDefaultState());
+        FurnaceVisit visit = FurnaceVisit.open(world, at, true);
+        context.assertTrue(visit != null && visit.resolve(who, true) != null, "furnace visit rejected");
+        world.setBlockState(at, world.getBlockState(at).with(net.minecraft.block.AbstractFurnaceBlock.LIT, true), 3);
+        context.assertTrue(visit.resolve(who, true) != null, "lit transition invalidated same furnace");
+        world.setBlockState(at, Blocks.AIR.getDefaultState());
+        world.setBlockState(at, Blocks.FURNACE.getDefaultState());
+        context.assertTrue(visit.resolve(who, true) == null, "replacement furnace accepted");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditFurnaceDebt")
+    public void furnaceDebtDoesNotCreateIron(TestContext context) {
+        var who = companion(context, 2, 2);
+        var root = new NbtCompound();
+        root.putInt("ЖелезоДолг", 32);
+        root.putUuid("ЖелезоДолгКто", UUID.randomUUID());
+        who.запасЖелеза().прочитать(root);
+        context.assertTrue(who.запасЖелеза().долг() == 32, "debt fixture not loaded");
+        who.запасЖелеза().наказать(who, context.getWorld(), null);
+        context.assertTrue(who.запасЖелеза().долг() == 0, "expired debt not cleared");
+        for (int i = 0; i < who.bag().size(); i++) {
+            context.assertFalse(who.bag().getStack(i).isOf(Items.IRON_INGOT), "unpaid debt generated iron");
+        }
+        context.assertTrue(who.снаряжение().returns().snapshot().isEmpty(), "unpaid debt generated pending items");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditCookFirstClaim")
+    public void cookingCanClaimOnFirstSearch(TestContext context) {
+        floor(context);
+        var who = companion(context, 2, 2);
+        var world = context.getWorld();
+        world.setBlockState(context.getAbsolutePos(new BlockPos(2, 1, 3)), Blocks.FURNACE.getDefaultState());
+        who.bag().setStack(0, new ItemStack(Items.BEEF, 2));
+        who.bag().setStack(1, new ItemStack(Items.COAL, 4));
+        context.assertTrue(who.tasks().find(Готовит.class).claims(who), "first cooking scan suppressed by clock overflow");
+        context.complete();
+    }
 }
