@@ -88,11 +88,11 @@ final class SkillClip {
 
     static SkillClip загрузить(ResourceManager ресурсы) {
         try {
-            Optional r = ресурсы.getResource(McFriend.id("skills/clip.json"));
+            Optional<Resource> r = ресурсы.getResource(McFriend.id("skills/clip.json"));
             if (r.isEmpty()) {
                 return null;
             }
-            try (InputStream in = ((Resource)r.get()).getInputStream()) {
+            try (InputStream in = r.get().getInputStream()) {
                 return SkillClip.прочитать(in);
             }
         }

@@ -343,8 +343,8 @@ public final class SpeedTest {
 
     private WalkerEntity findWalker() {
         Box around = new Box(this.startPos).expand(256.0);
-        List found = ((ServerWorld)this.player.getWorld()).getNonSpectatingEntities(WalkerEntity.class, around);
-        return found.isEmpty() ? null : (WalkerEntity)(found.get(0));
+        List<WalkerEntity> found = ((ServerWorld)this.player.getWorld()).getNonSpectatingEntities(WalkerEntity.class, around);
+        return found.isEmpty() ? null : found.get(0);
     }
 
     private static String name(Leg leg) {

@@ -267,8 +267,8 @@ public final class ЗлойВШахте {
         лучшая.sort((а, б) -> Integer.compare(а.getY(), б.getY()));
         Placed твоё = Placed.of(мир);
         ArrayList<BlockPos> поставил = new ArrayList<BlockPos>();
-        Iterator iterator = лучшая.iterator();
-        while (iterator.hasNext() && Burrow.поставить(who, мир, с = (BlockPos)iterator.next())) {
+        Iterator<BlockPos> iterator = лучшая.iterator();
+        while (iterator.hasNext() && Burrow.поставить(who, мир, с = iterator.next())) {
             твоё.отметить(с);
             who.свояШахта().стена(с);
             поставил.add(с);

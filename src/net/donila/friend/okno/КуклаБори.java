@@ -38,7 +38,7 @@ extends BoryaEntity {
             this.equipStack(место, пришла.copy());
         }
         DataTracker.Entry<?>[] мои = ((SynchedEntityDataAccess)this.getDataTracker()).mcfriend$все();
-        ArrayList новые = new ArrayList();
+        ArrayList<DataTracker.SerializedEntry<?>> новые = new ArrayList<>();
         for (DataTracker.SerializedEntry<?> ч : ф.числа()) {
             DataTracker.Entry<?> моё = ч.id() >= 0 && ч.id() < мои.length ? мои[ч.id()] : null;
             if (моё == null || моё.getData().dataType() != ч.handler() || КуклаБори.равны(моё.get(), ч.value())) continue;

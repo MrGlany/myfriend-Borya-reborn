@@ -54,7 +54,7 @@ extends Item {
     }
 
     private ActionResult add(PlayerEntity player, BlockPos spot) {
-        List points = POINTS.computeIfAbsent(player.getUuid(), id -> new ArrayList());
+        List<BlockPos> points = POINTS.computeIfAbsent(player.getUuid(), id -> new ArrayList<>());
         if (points.size() >= 16) {
             Marker.say(player, "Точек уже 16. Заверши шифтом");
             return ActionResult.FAIL;

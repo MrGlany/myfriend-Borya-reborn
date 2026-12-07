@@ -300,7 +300,7 @@ public final class Sights {
                                 Примета вид = Sights.примета(section.getBlockState(x & 0xF, y & 0xF, z & 0xF));
                                 if (вид == null) continue;
                                 int i = вид.ordinal();
-                                List взяли = (List)по.get(i);
+                                List<Приметное> взяли = по.get(i);
                                 Приметное это = new Приметное(вид, new BlockPos(x, y, z));
                                 int n = i;
                                 всего[n] = всего[n] + 1;

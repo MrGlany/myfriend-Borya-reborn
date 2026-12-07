@@ -64,10 +64,10 @@ public final class Лишнее {
         }
         еда.sort((a, b) -> Double.compare(Food.restores(мешок.getStack(a.intValue())), Food.restores(мешок.getStack(b.intValue()))));
         double набрано = 0.0;
-        Iterator iterator = еда.iterator();
+        Iterator<Integer> iterator = еда.iterator();
         while (iterator.hasNext()) {
             int надо;
-            int i = (Integer)iterator.next();
+            int i = iterator.next();
             if (набрано >= 10.0) break;
             ItemStack s = мешок.getStack(i);
             double даёт = Math.max(0.1, Food.restores(s));

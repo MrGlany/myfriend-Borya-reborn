@@ -432,7 +432,7 @@ public final class ПроверкаСам {
         ArrayDeque<BlockPos> очередь = new ArrayDeque<BlockPos>();
         HashMap<BlockPos, Integer> шаги = new HashMap<BlockPos, Integer>();
         ArrayList<BlockPos> видно = new ArrayList<BlockPos>();
-        ArrayList неВидно = new ArrayList();
+        ArrayList<BlockPos> неВидно = new ArrayList<>();
         очередь.add(я);
         шаги.put(я, 0);
         while (!очередь.isEmpty() && шаги.size() < 6000) {

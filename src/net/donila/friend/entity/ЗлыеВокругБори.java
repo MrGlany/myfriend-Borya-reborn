@@ -95,9 +95,9 @@ public final class ЗлыеВокругБори {
         }
         ArrayList<Long> порядок = new ArrayList<Long>(куски);
         Collections.shuffle(порядок, new Random(мир.random.nextLong()));
-        Iterator iterator = порядок.iterator();
+        Iterator<Long> iterator = порядок.iterator();
         while (iterator.hasNext()) {
-            long к = (Long)iterator.next();
+            long к = iterator.next();
             if (злых[0] >= предел) break;
             WorldChunk кусок = мир.getChunkManager().getWorldChunk(ChunkPos.getPackedX((long)к), ChunkPos.getPackedZ((long)к));
             if (кусок == null) continue;

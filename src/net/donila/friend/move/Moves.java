@@ -447,8 +447,8 @@ public final class Moves {
             Moves.rungBlocked(level, at, up, onto, body.height(), blocked);
             if (blocked.isEmpty()) continue;
             double price = 0.0;
-            Iterator iterator = blocked.iterator();
-            while (iterator.hasNext() && !((price += Moves.price(level, cell = (BlockPos)iterator.next(), body.digging())) >= 1000000.0)) {
+            Iterator<BlockPos> iterator = blocked.iterator();
+            while (iterator.hasNext() && !((price += Moves.price(level, cell = iterator.next(), body.digging())) >= 1000000.0)) {
             }
             if ((price += Moves.fallen(level, blocked, body.digging())) >= 1000000.0 || !Terrain.standable(after = new Carved(level, Set.copyOf(blocked), Set.of(), null), onto, body.height()) || Terrain.footHeight(after, onto) > (double)up.getY() + 0.01 || !Terrain.fits(after, up, body.height())) continue;
             out.add(new Move(at, onto, 14.5034 + price, Move.Kind.LADDER));

@@ -288,8 +288,8 @@ public final class Burrow {
     }
 
     private static MobEntity злойВ(ServerWorld мир, BlockPos где) {
-        List злые = мир.getEntitiesByClass(MobEntity.class, new Box(где), кто -> кто.isAlive() && Enemies.злой(кто));
-        return злые.isEmpty() ? null : (MobEntity)злые.get(0);
+        List<MobEntity> злые = мир.getEntitiesByClass(MobEntity.class, new Box(где), кто -> кто.isAlive() && Enemies.злой(кто));
+        return злые.isEmpty() ? null : злые.get(0);
     }
 
     private static boolean пусто(ServerWorld мир, BlockPos p) {

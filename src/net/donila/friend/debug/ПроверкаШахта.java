@@ -464,7 +464,7 @@ public final class ПроверкаШахта {
     private static void многоЗомби(Проверка.Сцена с) {
         ПроверкаШахта.зал(с, true);
         ПроверкаШахта.встать(с, ЗАЛ, -90.0f).потом(б -> {
-            ArrayList зомби = new ArrayList();
+            ArrayList<ZombieEntity> зомби = new ArrayList<>();
             for (BlockPos н : ЗАЛ_НИШИ) {
                 ПроверкаШахта.ниша(с, н);
             }
@@ -830,7 +830,7 @@ public final class ПроверкаШахта {
     }
 
     static void дубы(ServerWorld мир, BlockPos поле) {
-        Optional дуб = мир.getRegistryManager().get(RegistryKeys.CONFIGURED_FEATURE).getEntry(TreeConfiguredFeatures.OAK);
+        var дуб = мир.getRegistryManager().get(RegistryKeys.CONFIGURED_FEATURE).getEntry(TreeConfiguredFeatures.OAK);
         if (дуб.isEmpty()) {
             return;
         }

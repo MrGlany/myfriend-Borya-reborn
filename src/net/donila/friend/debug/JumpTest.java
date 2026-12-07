@@ -92,8 +92,8 @@ public final class JumpTest {
     }
 
     private WalkerEntity findWalker() {
-        List near = this.player.getServerWorld().getNonSpectatingEntities(WalkerEntity.class, this.player.getBoundingBox().expand(64.0));
-        return near.isEmpty() ? null : (WalkerEntity)(near.get(0));
+        List<WalkerEntity> near = this.player.getServerWorld().getNonSpectatingEntities(WalkerEntity.class, this.player.getBoundingBox().expand(64.0));
+        return near.isEmpty() ? null : near.get(0);
     }
 
     private void beginLeg(int index) {

@@ -59,7 +59,7 @@ public final class Bubbles {
             return;
         }
         TextRenderer шрифт = игра.textRenderer;
-        List строки = шрифт.wrapLines((StringVisitable)Text.literal((String)текст), 140);
+        List<OrderedText> строки = шрифт.wrapLines((StringVisitable)Text.literal((String)текст), 140);
         if (строки.isEmpty()) {
             return;
         }
@@ -71,7 +71,7 @@ public final class Bubbles {
         Objects.requireNonNull(шрифт);
         int высота = всего * 9;
         for (int i = 0; i < всего; ++i) {
-            OrderedText строка = (OrderedText)строки.get(i);
+            OrderedText строка = строки.get(i);
             float слева = (float)(-шрифт.getWidth(строка)) / 2.0f;
             Objects.requireNonNull(шрифт);
             float сверху = i * 9 - высота;

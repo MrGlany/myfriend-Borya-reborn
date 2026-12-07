@@ -46,7 +46,7 @@ implements Enemies.Цель {
         if (!this.mcfriend$наИгрока() || this.mob.getWorld().isClient) {
             return;
         }
-        List бори = this.mob.getWorld().getEntitiesByClass(BoryaEntity.class, this.getSearchBox(this.getFollowRange()), боря -> Foe.прячетсяЗа(боря) == null);
+        List<BoryaEntity> бори = this.mob.getWorld().getEntitiesByClass(BoryaEntity.class, this.getSearchBox(this.getFollowRange()), боря -> Foe.прячетсяЗа(боря) == null);
         if (бори.isEmpty()) {
             return;
         }

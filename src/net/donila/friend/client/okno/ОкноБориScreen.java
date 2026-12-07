@@ -574,12 +574,12 @@ implements ScreenHandlerProvider<ОкноБори> {
         int ty = 80;
         int тx = x + 20;
         this.значокДела(g, с, x, ty);
-        List строки = this.textRenderer.wrapLines((StringVisitable)Text.literal((String)net.donila.friend.talk.Язык.т(с.дело())), 348 - тx);
+        List<OrderedText> строки = this.textRenderer.wrapLines((StringVisitable)Text.literal((String)net.donila.friend.talk.Язык.т(с.дело())), 348 - тx);
         if (строки.size() == 1) {
-            g.drawText(this.textRenderer, (OrderedText)строки.get(0), тx, ty + 4, -1, true);
+            g.drawText(this.textRenderer, строки.get(0), тx, ty + 4, -1, true);
         } else {
             for (int i = 0; i < Math.min(2, строки.size()); ++i) {
-                g.drawText(this.textRenderer, (OrderedText)строки.get(i), тx, ty + i * 10, -1, true);
+                g.drawText(this.textRenderer, строки.get(i), тx, ty + i * 10, -1, true);
             }
         }
         // Здоровье — по одному квадратику на 2 HP: с «Долгожителем» (+4 сердца)

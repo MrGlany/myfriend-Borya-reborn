@@ -47,9 +47,9 @@ implements AutoCloseable {
             return this.картинки.get(ключ);
         }
         Картинка к = null;
-        Optional r = MinecraftClient.getInstance().getResourceManager().getResource(где);
+        Optional<Resource> r = MinecraftClient.getInstance().getResourceManager().getResource(где);
         if (r.isPresent()) {
-            try (InputStream in = ((Resource)r.get()).getInputStream();
+            try (InputStream in = r.get().getInputStream();
                  NativeImage im = NativeImage.read((NativeImage.Format)NativeImage.Format.RGBA, (InputStream)in);){
                 int w = im.getWidth();
                 int h = im.getHeight();

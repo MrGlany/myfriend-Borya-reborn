@@ -191,7 +191,7 @@ final class Bunker {
             return;
         }
         for (BlockPos где : this.надо) {
-            Iterator iterator = мир.getEntitiesByClass(MobEntity.class, new Box(где), кто -> кто.isAlive() && Enemies.злой(кто)).iterator();
+            Iterator<MobEntity> iterator = мир.getEntitiesByClass(MobEntity.class, new Box(где), кто -> кто.isAlive() && Enemies.злой(кто)).iterator();
             if (!iterator.hasNext()) continue;
             MobEntity злой = (MobEntity)iterator.next();
             ++this.толкнул;
@@ -214,7 +214,7 @@ final class Bunker {
     }
 
     List<BlockPos> чтоЛомать(BoryaEntity who, ServerWorld мир) {
-        ArrayList выход = new ArrayList();
+        ArrayList<BlockPos> выход = new ArrayList<>();
         for (int i = this.стороны.size() - 1; i >= 0 && выход.isEmpty(); --i) {
             BlockPos рядом = this.низ.offset(this.стороны.get(i));
             ArrayList<BlockPos> сторона = new ArrayList<BlockPos>();

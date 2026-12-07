@@ -1063,9 +1063,9 @@ implements Task {
         }
         места.sort(Comparator.comparingDouble(i -> Food.restores(ящик.getStack(i.intValue()))));
         int взял = 0;
-        Iterator iterator = места.iterator();
+        Iterator<Integer> iterator = места.iterator();
         while (iterator.hasNext()) {
-            int i3 = (Integer)iterator.next();
+            int i3 = iterator.next();
             ItemStack стопка = ящик.getStack(i3);
             while (есть < 10.0 && !стопка.isEmpty()) {
                 ItemStack один = стопка.split(1);

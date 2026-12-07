@@ -175,11 +175,11 @@ final class Трасса {
     }
 
     private boolean наложилась(List<BlockPos> путь) {
-        HashMap<Long, List> столбы = new HashMap<Long, List>();
+        HashMap<Long, List<Integer>> столбы = new HashMap<>();
         for (BlockPos с : путь) {
-            столбы.computeIfAbsent((long)с.getX() << 32 ^ (long)с.getZ() & 0xFFFFFFFFL, к -> new ArrayList()).add(с.getY());
+            столбы.computeIfAbsent((long)с.getX() << 32 ^ (long)с.getZ() & 0xFFFFFFFFL, к -> new ArrayList<>()).add(с.getY());
         }
-        for (List высоты : столбы.values()) {
+        for (List<Integer> высоты : столбы.values()) {
             Collections.sort(высоты);
             for (int i = 1; i < высоты.size(); ++i) {
                 if ((Integer)высоты.get(i) - (Integer)высоты.get(i - 1) >= 5) continue;

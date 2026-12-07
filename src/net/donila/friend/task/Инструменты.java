@@ -297,7 +297,7 @@ public final class Инструменты {
                 continue block0;
             }
         }
-        for (List все : было.values()) {
+        for (List<ItemStack> все : было.values()) {
             все.removeIf(поднято::contains);
         }
         IdentityHashMap<Подарок, Итог> итоги = new IdentityHashMap<Подарок, Итог>();
@@ -316,7 +316,7 @@ public final class Инструменты {
             } else if (п.некуда()) {
                 итог = Итог.НЕКУДА;
             } else {
-                List свои = (List)было.get(п.род());
+                List<ItemStack> свои = было.get(п.род());
                 свои.sort(Comparator.comparingInt(Инструменты::вес).reversed());
                 int n = свои.size();
                 int в2 = Инструменты.вес(s);

@@ -114,8 +114,8 @@ public final class Trees {
             return Trees.отказ(почему, "рядом улей");
         }
         boolean гигант = false;
-        Iterator iterator = брёвна.iterator();
-        while (iterator.hasNext() && (б2 = (BlockPos)iterator.next()).getY() <= низ.getY() + 3) {
+        Iterator<BlockPos> iterator = брёвна.iterator();
+        while (iterator.hasNext() && (б2 = iterator.next()).getY() <= низ.getY() + 3) {
             if (!мир.getBlockState(б2.east()).isOf(порода) || !мир.getBlockState(б2.south()).isOf(порода) || !мир.getBlockState(б2.east().south()).isOf(порода)) continue;
             гигант = true;
             низ = б2;
