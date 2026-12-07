@@ -17,6 +17,10 @@ public final class TickMeter {
     private static double searchMs;
     private static int searches;
     private static long lastWarn;
+    private static double lastTickMillis;
+
+    /** Most recent completed tick measured by the existing server callbacks. */
+    public static double lastTickMillis() { return lastTickMillis; }
 
     private TickMeter() {
     }
@@ -42,6 +46,7 @@ public final class TickMeter {
     public static void end(MinecraftServer server) {
         long now = System.nanoTime();
         double ms = (double)(now - began) / 1000000.0;
+        lastTickMillis = ms;
         if (searches > 0 && searchEnded > began) {
             double after = (double)(now - searchEnded) / 1000000.0;
             afterMs += (after - afterMs) * 0.1;

@@ -25,6 +25,15 @@ public final class Thinker {
     private static long lastTickNanos;
     private static NavigationProfile profile = NavigationProfile.BALANCED;
     private static final LongAdder REJECTED = new LongAdder(), COMPLETED = new LongAdder(), CANCELLED = new LongAdder();
+    private static final LongAdder VISITED = new LongAdder(), WORK_NANOS = new LongAdder();
+    public record Diagnostics(int captures, int queued, int running, long completed, long deferred, long cancelled, long visited, long workNanos) {}
+
+    /** Read on the server thread; worker counters are monotonic within a server session. */
+    public static Diagnostics diagnostics() {
+        return new Diagnostics(CAPTURES.size(), pool == null ? 0 : pool.getQueue().size(),
+                pool == null ? 0 : pool.getActiveCount(), COMPLETED.sum(), REJECTED.sum(), CANCELLED.sum(), VISITED.sum(), WORK_NANOS.sum());
+    }
+
     public static volatile boolean ПО_РАБОТЕ = false;
 
     private final BlockPos from, goal;
@@ -77,6 +86,7 @@ public final class Thinker {
     private static void startServer(MinecraftServer instance) {
         server = instance;
         lastTickNanos = 0;
+        COMPLETED.reset(); REJECTED.reset(); CANCELLED.reset(); VISITED.reset(); WORK_NANOS.reset();
         profile = NavigationProfile.parse(Settings.get().navigationProfile);
         int threads = profile.workers(Runtime.getRuntime().availableProcessors());
         pool = new ThreadPoolExecutor(threads, threads, 0, TimeUnit.MILLISECONDS,
@@ -193,6 +203,8 @@ public final class Thinker {
             Route aimed = (aiming || cut) && !search.reached() ? search.aiming() : Route.NONE;
             answer = !aimed.isEmpty() ? aimed : search.route();
             chose = search.candidates();
+            VISITED.add(search.visited());
+            WORK_NANOS.add((long)(spent * 1_000_000.0));
             COMPLETED.increment();
             ready = true;
         } catch (RuntimeException failure) {

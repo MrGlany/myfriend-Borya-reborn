@@ -1,0 +1,262 @@
+package net.donila.friend.task;
+
+import java.lang.management.ManagementFactory;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import net.donila.friend.McFriend;
+import net.donila.friend.debug.TickMeter;
+import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.entity.ModEntities;
+import net.donila.friend.entity.OwnLoading;
+import net.donila.friend.entity.WalkerEntity;
+import net.donila.friend.meter.Meters;
+import net.donila.friend.move.Router;
+import net.donila.friend.move.Thinker;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.EntityType;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.test.GameTest;
+import net.minecraft.test.TestContext;
+import net.minecraft.util.math.BlockPos;
+
+/** Integration-level acceptance scenarios; mock server players are not network clients. */
+public final class AcceptanceGameTests implements FabricGameTest {
+    private static BoryaEntity companion(TestContext c, BlockPos pos) {
+        BoryaEntity who = ModEntities.BORYA.create(c.getWorld());
+        c.assertTrue(who != null, "companion creation");
+        who.refreshPositionAndAngles(pos.getX()+0.5, pos.getY(), pos.getZ()+0.5, 0, 0);
+        who.meters().set(Meters.ЭНЕРГИЯ, 10);
+        who.meters().set(Meters.СЫТОСТЬ, 10);
+        who.setOnGround(true);
+        return who;
+    }
+    private static BlockPos base(TestContext c) { return c.getAbsolutePos(new BlockPos(2, 1, 2)); }
+    private static void floor(TestContext c, BlockPos base, int xMin, int xMax, int zMin, int zMax) {
+        for (int x=xMin;x<=xMax;x++) for (int z=zMin;z<=zMax;z++) {
+            c.getWorld().setBlockState(base.add(x,-1,z), Blocks.STONE.getDefaultState(), 18);
+            for (int y=0;y<3;y++) c.getWorld().setBlockState(base.add(x,y,z), Blocks.AIR.getDefaultState(), 18);
+        }
+    }
+    @SuppressWarnings("removal")
+    private static ServerPlayerEntity player(TestContext c, BlockPos pos) {
+        var p = c.createMockCreativeServerPlayerInWorld();
+        p.refreshPositionAndAngles(pos.getX()+0.5, pos.getY(), pos.getZ()+0.5, 0, 0);
+        c.assertTrue(c.getWorld().getServer().getPlayerManager().getPlayer(p.getUuid()) == p, "mock player not registered");
+        return p;
+    }
+    private static void removePlayer(TestContext c, ServerPlayerEntity p) {
+        c.getWorld().getServer().getPlayerManager().remove(p);
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRouteWall")
+    public void actualRouterFindsDetourAroundSolidWall(TestContext c) {
+        var start=base(c).up(8);
+        var goal=start.east(8);
+        floor(c,start,-2,10,-4,4);
+        for (int z=-1;z<=1;z++) for (int y=0;y<3;y++)
+            c.getWorld().setBlockState(start.add(4,y,z), Blocks.OBSIDIAN.getDefaultState(),18);
+        var route=Router.find(c.getWorld(),start,goal,WalkerEntity.defaultBody());
+        c.assertTrue(route.reached() && !route.isEmpty(), "router failed solid wall detour: "+route.why());
+        c.assertTrue(route.target(route.size()-1).equals(goal), "detour ended at wrong target");
+        c.assertTrue(route.positions().stream().anyMatch(p -> Math.abs(p.getZ()-start.getZ())>=2), "route did not bypass wall");
+        for (int i=0;i<route.size();i++) c.assertTrue(!c.getWorld().getBlockState(route.target(i)).isOf(Blocks.OBSIDIAN), "route entered wall");
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceLongFollow")
+    public void longFollowSelectsDistantOwnerAndRespectsOrders(TestContext c) {
+        var start=base(c);
+        var far=start.east(76);
+        var p=player(c,far);
+        var stranger=player(c,start.west());
+        var who=companion(c,start);
+        try {
+            who.хозяин(p.getUuid());
+            who.flip("ходить за мной",true);
+            who.пешкомКТебе();
+            var task=who.tasks().find(Маршрут.class);
+            c.assertTrue(who.distanceTo(p)>74 && FollowMovement.target(who)==p,"far owner replaced by nearby stranger");
+            c.assertTrue(task.claims(who),"long-distance route did not claim");
+            p.refreshPositionAndAngles(far.getX()+16.5,far.getY(),far.getZ()+0.5,0,0);
+            c.assertTrue(task.claims(who),"moving distant owner lost");
+            who.заказДобычи().начать(p.getUuid(),"minecraft:stone",2);
+            c.assertFalse(task.claims(who),"long follow interrupted an active order");
+            c.assertTrue(task.done(who),"long follow did not release for active order");
+            who.заказДобычи().сбросить();
+            c.assertTrue(task.claims(who),"long follow did not resume after cancellation");
+            who.хозяин(stranger.getUuid());
+            c.assertTrue(task.done(who) && FollowMovement.target(who)==stranger,"owner change retained old long route");
+            c.complete();
+        } finally { who.discard(); removePlayer(c,stranger); removePlayer(c,p); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceTwoTickets")
+    public void twoCompanionsInSameChunkHaveIndependentTicketLifecycles(TestContext c) {
+        var pos=base(c);
+        floor(c,pos,-2,2,-2,2);
+        var a=companion(c,pos);
+        var b=companion(c,pos.east());
+        var server=c.getWorld().getServer();
+        c.assertTrue(c.getWorld().spawnEntity(a) && c.getWorld().spawnEntity(b),"spawn failed");
+        try {
+            c.assertTrue(OwnLoading.requestWake(server,a.getUuid()) && OwnLoading.requestWake(server,b.getUuid()), "two companions not independently recorded");
+            a.discard();
+            c.assertFalse(OwnLoading.requestWake(server,a.getUuid()),"removed companion retained record");
+            c.assertTrue(OwnLoading.requestWake(server,b.getUuid()) && c.getWorld().getEntity(b.getUuid())==b, "removal affected surviving companion");
+        } finally { a.discard(); b.discard(); }
+        c.assertFalse(OwnLoading.requestWake(server,b.getUuid()),"second removal retained record");
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceAutonomousSleep")
+    public void exhaustedCompanionFindsBedAndEntersSleepTask(TestContext c) {
+        var pos=base(c);
+        floor(c,pos,-2,2,-2,2);
+        var head=pos.east();
+        var state=Blocks.RED_BED.getDefaultState().with(net.minecraft.block.BedBlock.FACING, net.minecraft.util.math.Direction.EAST);
+        c.getWorld().setBlockState(head.west(),state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.FOOT));
+        c.getWorld().setBlockState(head,state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.HEAD));
+        var who=companion(c,pos.west());
+        var world=c.getWorld();
+        long oldTime=world.getTimeOfDay();
+        try {
+            world.setTimeOfDay(1000);
+            who.кровать().назначить(who,head);
+            who.meters().set(Meters.ЭНЕРГИЯ,0.8);
+            who.age=20;
+            var sleep=who.tasks().find(Sleep.class);
+            c.assertTrue(sleep.claims(who),"exhausted companion did not discover assigned bed");
+            sleep.begin(who);
+            for(int i=0;i<10 && !who.isSleeping() && !sleep.done(who);i++) sleep.tick(who);
+            c.assertTrue(who.isSleeping() && who.getSleepingPosition().orElseThrow().equals(head),"sleep task did not enter selected bed");
+            who.meters().set(Meters.ЭНЕРГИЯ,6);
+            sleep.tick(who);
+            c.assertFalse(who.isSleeping(),"rested companion remained asleep");
+            sleep.end(who);
+            c.assertTrue(Sleep.свободна(world,head),"bed still occupied");
+            c.complete();
+        } finally { if(who.isSleeping())who.wakeUp();who.discard();world.setTimeOfDay(oldTime); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceGarden")
+    public void gardenTaskHarvestsAndPlantsWithoutLosingSeeds(TestContext c) {
+        var pos=base(c).up(5);
+        floor(c,pos,-2,2,-2,2);
+        var world=c.getWorld();
+        var p=player(c,pos);
+        var who=companion(c,pos);
+        try {
+            who.хозяин(p.getUuid());
+            var field=pos.east().down();
+            world.setBlockState(field,Blocks.FARMLAND.getDefaultState());
+            world.setBlockState(field.up(),Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7));
+            var garden=who.tasks().find(Земледелие.class);
+            c.assertTrue(garden.claims(who),"mature crop not discovered");
+            garden.begin(who);garden.tick(who);
+            c.assertTrue(world.getBlockState(field.up()).isAir(),"garden task failed to harvest crop");
+            garden.end(who);
+            who.bag().setStack(0,new ItemStack(Items.BEETROOT_SEEDS,2));
+            // Fresh task instance tests the planting entry independently of the harvest cooldown.
+            var planting=new Земледелие();
+            c.assertTrue(planting.claims(who),"empty farmland not discovered");
+            planting.begin(who);planting.tick(who);planting.end(who);
+            c.assertTrue(world.getBlockState(field.up()).isOf(Blocks.BEETROOTS) && who.bag().getStack(0).getCount()==1,"garden task did not plant exact seed");
+            c.complete();
+        } finally { who.discard();removePlayer(c,p); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceHerd")
+    public void herdTaskFeedsExactlyOnePairAndCompletes(TestContext c) {
+        var pos=base(c);
+        floor(c,pos,-2,2,-2,2);
+        var p=player(c,pos);
+        var who=companion(c,pos);
+        var a=EntityType.COW.create(c.getWorld());
+        var b=EntityType.COW.create(c.getWorld());
+        c.assertTrue(a!=null && b!=null,"cow creation");
+        try {
+            who.хозяин(p.getUuid());
+            a.refreshPositionAndAngles(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5,0,0);
+            b.refreshPositionAndAngles(pos.getX()-0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            a.setBreedingAge(0);b.setBreedingAge(0);
+            c.assertTrue(c.getWorld().spawnEntity(a) && c.getWorld().spawnEntity(b),"cow spawn");
+            who.bag().setStack(0,new ItemStack(Items.WHEAT,2));
+            var herd=who.tasks().find(Животноводство.class);
+            c.assertTrue(herd.claims(who),"pair not found by herd task");
+            herd.begin(who);herd.tick(who);
+            c.assertTrue(a.isInLove() && b.isInLove() && who.bag().getStack(0).isEmpty(),"herd task did not feed pair exactly");
+            c.assertTrue(herd.done(who),"completed pair did not finish herd task");
+            herd.end(who);
+            c.complete();
+        } finally {a.discard();b.discard();who.discard();removePlayer(c,p);}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400, batchId = "acceptancePerformance")
+    public void sampleNavigationAndServerTicksWithOneTwoFourCompanions(TestContext c) {
+        var pos=base(c).up(10);
+        floor(c,pos,-3,10,-3,3);
+        sample(c,pos,1,1);
+        sample(c,pos,2,111);
+        sample(c,pos,4,221);
+        c.runAtTick(330,c::complete);
+    }
+
+    private static void sample(TestContext c,BlockPos pos,int count,int startTick) {
+        var entities=new ArrayList<BoryaEntity>();
+        var requests=new ArrayList<Thinker>();
+        var samples=new double[80];
+        long[] started={0},cpu={0},gc={0},heap={0};
+        int[] peaks={0,0,0};
+        Thinker.Diagnostics[] before={null};
+        c.runAtTick(startTick,()->{
+            before[0]=Thinker.diagnostics();
+            started[0]=System.nanoTime();cpu[0]=cpuNanos();gc[0]=gcCount();heap[0]=heapUsed();
+            for(int i=0;i<count;i++){
+                var from=pos.add(0,0,i-2);
+                var who=companion(c,from);
+                c.assertTrue(c.getWorld().spawnEntity(who),"profile companion spawn");
+                entities.add(who);
+                requests.add(Thinker.start(c.getWorld(),from,from.east(8),who.body(),0,false));
+            }
+        });
+        for(int i=0;i<samples.length;i++){
+            int index=i;
+            c.runAtTick(startTick+i+1,()->{
+                samples[index]=TickMeter.lastTickMillis();
+                var d=Thinker.diagnostics();
+                peaks[0]=Math.max(peaks[0],d.captures());
+                peaks[1]=Math.max(peaks[1],d.queued());
+                peaks[2]=Math.max(peaks[2],d.running());
+                c.assertTrue(d.captures()<=4 && d.queued()<=2 && d.running()<=4,"navigation queue budget exceeded");
+            });
+        }
+        c.runAtTick(startTick+100,()->{
+            try {
+                var after=Thinker.diagnostics();
+                long elapsed=System.nanoTime()-started[0];
+                int ready=0,reached=0,deferred=0,visited=0;
+                double workerMs=0;
+                for(var t:requests){
+                    if(t.ready())ready++;
+                    if(t.deferred())deferred++;
+                    if(t.answer().reached())reached++;
+                    visited+=t.answer().visited();workerMs+=t.spent();
+                }
+                Arrays.sort(samples);
+                double mean=Arrays.stream(samples).average().orElseThrow();
+                c.assertTrue(Double.isFinite(mean) && mean>=0 && samples[79]>0,"invalid tick samples");
+                c.assertTrue(ready>0 && reached>0,"no route completed during synthetic sample");
+                McFriend.LOGGER.info("PERF fixture companions={} samples={} meanMSPT={} p95MSPT={} maxMSPT={} wallMs={} processCpuMs={} heapBeforeBytes={} heapAfterBytes={} gcDelta={} capturesPeak={} queuePeak={} workersPeak={} ready={} reached={} deferred={} routeNodes={} routeWorkerMs={} globalCompletedDelta={} globalNodesDelta={} globalWorkMs={}",
+                    count,samples.length,mean,samples[75],samples[79],elapsed/1e6,(cpuNanos()-cpu[0])/1e6,heap[0],heapUsed(),gcCount()-gc[0],peaks[0],peaks[1],peaks[2],ready,reached,deferred,visited,workerMs,after.completed()-before[0].completed(),after.visited()-before[0].visited(),(after.workNanos()-before[0].workNanos())/1e6);
+            } finally { requests.forEach(Thinker::drop);entities.forEach(BoryaEntity::discard); }
+        });
+    }
+    private static long heapUsed(){return ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();}
+    private static long gcCount(){return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(b->Math.max(0,b.getCollectionCount())).sum();}
+    private static long cpuNanos(){var bean=ManagementFactory.getOperatingSystemMXBean();return bean instanceof com.sun.management.OperatingSystemMXBean os?os.getProcessCpuTime():0;}
+}
