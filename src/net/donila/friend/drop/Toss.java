@@ -137,6 +137,21 @@ public final class Toss {
      */
     public static int returnMatching(LivingEntity who, Inventory bag, ItemStack like,
                                      Vec3d target, boolean includeMainHand) {
+        return transferMatching(who, bag, like, includeMainHand,
+                stack -> подНоги(who, stack, target) != null);
+    }
+
+    /** Same transfer accounting, with the intended recipient reserved on the spawned item. */
+    public static int returnMatchingTo(LivingEntity who, Inventory bag, ItemStack like,
+                                       net.minecraft.entity.player.PlayerEntity player, boolean includeMainHand) {
+        if (player == null || !player.isAlive() || player.isSpectator() || player.getWorld() != who.getWorld()) return 0;
+        return transferMatching(who, bag, like, includeMainHand,
+                stack -> returnTo(who, stack, player.getPos(), player.getUuid()) != null);
+    }
+
+    /** Transfer callback must report success before inventory is consumed. */
+    public static int transferMatching(LivingEntity who, Inventory bag, ItemStack like,
+                                       boolean includeMainHand, java.util.function.Predicate<ItemStack> deliver) {
         if (like.isEmpty()) return 0;
         like = like.copy();
         int left = like.getCount();
@@ -144,14 +159,14 @@ public final class Toss {
             ItemStack stack = bag.getStack(slot);
             if (!ItemStack.areItemsAndComponentsEqual(stack, like)) continue;
             int count = Math.min(left, stack.getCount());
-            if (подНоги(who, stack.copyWithCount(count), target) == null) break;
+            if (!deliver.test(stack.copyWithCount(count))) return like.getCount() - left;
             bag.removeStack(slot, count);
             left -= count;
         }
         ItemStack held = who.getMainHandStack();
         if (includeMainHand && left > 0 && ItemStack.areItemsAndComponentsEqual(held, like)) {
             int count = Math.min(left, held.getCount());
-            if (подНоги(who, held.copyWithCount(count), target) != null) {
+            if (deliver.test(held.copyWithCount(count))) {
                 held.decrement(count);
                 who.setStackInHand(Hand.MAIN_HAND, held.isEmpty() ? ItemStack.EMPTY : held);
                 left -= count;

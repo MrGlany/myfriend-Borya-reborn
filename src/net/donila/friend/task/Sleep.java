@@ -815,6 +815,10 @@ implements Task {
         }
         who.кровать().мимоСнял(Gaze.вбокДо((MobEntity)who, BoryaBed.середина(this.кровать, смотрит)));
         who.кровать().взял(who, мир, this.куда.голова(), this.куда.смотрит());
+        if (!who.кровать().несёт()) {
+            this.неДошёл(who, "не удалось снять кровать");
+            return;
+        }
         this.неГлядеть(who);
         this.кровать = null;
         this.кончил = true;

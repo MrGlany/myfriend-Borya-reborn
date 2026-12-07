@@ -136,11 +136,12 @@ implements Task {
 
     private boolean снять(BoryaEntity who, ServerWorld мир, BlockPos где) {
         SimpleInventory мешок;
-        if (где == null || !(мир.getBlockState(где).getBlock() instanceof BedBlock)) {
+        if (!net.donila.friend.home.BedTransfer.available(мир, где) || !(мир.getBlockState(где).getBlock() instanceof BedBlock)) {
             return false;
         }
         BlockState s = мир.getBlockState(где);
         BlockPos голова = ПослеСна.изголовье(где, s);
+        if (!net.donila.friend.home.BedTransfer.available(мир, голова)) return false;
         BlockState г = мир.getBlockState(голова);
         if (!(г.getBlock() instanceof BedBlock) || голова.equals(who.кровать().где())) {
             return false;
@@ -150,18 +151,9 @@ implements Task {
         if (!(inventory instanceof SimpleInventory) || !(мешок = (SimpleInventory)inventory).canInsert(кровать)) {
             return false;
         }
-        BlockPos ноги = голова.offset(((Direction)г.get((Property)BedBlock.FACING)).getOpposite());
-        BlockState н = мир.getBlockState(ноги);
         who.swingHand(Hand.MAIN_HAND);
-        if (!мир.breakBlock(голова, false, who)) return false;
-        if (н.getBlock() instanceof BedBlock) {
-            мир.syncWorldEvent(2001, ноги, Block.getRawIdFromState((BlockState)н));
-            if (мир.getBlockState(ноги).getBlock() instanceof BedBlock) {
-                мир.removeBlock(ноги, false);
-            }
-        }
-        ItemStack остаток = мешок.addStack(кровать);
-        if (!остаток.isEmpty()) who.dropStack(остаток);
+        if (!who.снаряжение().returns().hasRoom() || !net.donila.friend.home.BedTransfer.remove(мир, голова)) return false;
+        who.снаряжение().returns().storeProduced(who, кровать);
         McFriend.LOGGER.info("Боря: сон в шахте — снял кровать {}, несу тебе", голова.toShortString());
         return true;
     }
@@ -185,7 +177,7 @@ implements Task {
         if (this.кончил || this.ты == null) {
             return;
         }
-        if (!this.ты.isAlive()) {
+        if (!this.ты.isAlive() || this.ты.isSpectator() || this.ты.getWorld() != who.getWorld()) {
             this.кончил = true;
             return;
         }
@@ -202,7 +194,7 @@ implements Task {
         if (this.посылка.пора(who, this.ты.getPos(), 2.0)) {
             BlockPos к = Spots.near((BlockView)who.getWorld(), Spots.of(who.getWorld()), this.ты.getBlockPos(), 1, 2, 2, 2, who.getBlockPos(), who.getHeight());
             this.посылка.кТебе(who, к != null ? к : this.ты.getBlockPos(), this.ты.getPos(), 2.0);
-            this.trip = who.trip();
+            if (this.посылка.идёт(who)) this.trip = who.trip();
         }
     }
 
@@ -222,10 +214,10 @@ implements Task {
         for (int i = 0; i < who.bag().size(); ++i) {
             ItemStack s = who.bag().getStack(i);
             if (!(s.getItem() instanceof BedItem)) continue;
-            ItemStack одна = s.split(1);
-            who.bag().setStack(i, s.isEmpty() ? ItemStack.EMPTY : s);
-            ItemEntity лежит = Toss.подНоги((LivingEntity)who, одна, this.ты.getPos());
-            McFriend.LOGGER.info("Боря: сон в шахте — кинул тебе кровать {}", (лежит == null ? "(не вышло)" : лежит.getBlockPos().toShortString()));
+            ItemEntity лежит = Toss.returnTo(who, s.copyWithCount(1), this.ты.getPos(), this.ты.getUuid());
+            if (лежит == null) { this.кончил = true; return; }
+            who.bag().removeStack(i, 1);
+            McFriend.LOGGER.info("Боря: сон в шахте — кинул тебе кровать {}", лежит.getBlockPos().toShortString());
             break;
         }
         who.кирка().несётКровать = false;

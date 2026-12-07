@@ -1251,4 +1251,42 @@ public final class BehaviorGameTests implements FabricGameTest {
         second.discard();
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBedTransfer")
+    public void bedTransferPreservesObstaclesAndRequiresBothHalves(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var head = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var facing = net.minecraft.util.math.Direction.EAST;
+        var foot = head.west();
+        world.setBlockState(foot, Blocks.STONE.getDefaultState());
+        context.assertFalse(net.donila.friend.home.BedTransfer.place(world, Blocks.RED_BED, head, facing),
+                "bed overwrote an obstacle");
+        context.assertTrue(world.getBlockState(foot).isOf(Blocks.STONE) && world.getBlockState(head).isAir(),
+                "rejected placement changed either half");
+        world.setBlockState(foot, Blocks.AIR.getDefaultState());
+        context.assertTrue(net.donila.friend.home.BedTransfer.place(world, Blocks.RED_BED, head, facing), "valid bed placement failed");
+        context.assertTrue(Sleep.свободна(world, head), "pair is not a usable bed");
+        var savedFoot = world.getBlockState(foot);
+        world.setBlockState(foot, savedFoot.with(net.minecraft.block.BedBlock.OCCUPIED, true), 18);
+        context.assertFalse(net.donila.friend.home.BedTransfer.remove(world, head), "occupied bed removed");
+        world.setBlockState(foot, savedFoot, 18);
+        context.assertTrue(net.donila.friend.home.BedTransfer.remove(world, head), "valid bed removal failed");
+        context.assertTrue(world.getBlockState(head).isAir() && world.getBlockState(foot).isAir(), "bed half survived transfer");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditTransferReject")
+    public void rejectedItemDeliveryKeepsBagAndMainHand(TestContext context) {
+        var who = companion(context, 2, 2);
+        who.bag().setStack(0, new ItemStack(Items.RAW_IRON, 3));
+        who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(Items.RAW_IRON, 2));
+        int sent = net.donila.friend.drop.Toss.transferMatching(who, who.bag(), new ItemStack(Items.RAW_IRON, 4), true, stack -> false);
+        context.assertTrue(sent == 0 && who.bag().getStack(0).getCount() == 3 && who.getMainHandStack().getCount() == 2,
+                "rejected delivery consumed inventory");
+        sent = net.donila.friend.drop.Toss.transferMatching(who, who.bag(), new ItemStack(Items.RAW_IRON, 4), true, stack -> true);
+        context.assertTrue(sent == 4 && who.bag().getStack(0).isEmpty() && who.getMainHandStack().getCount() == 1,
+                "successful delivery did not consume exact count");
+        context.complete();
+    }
 }

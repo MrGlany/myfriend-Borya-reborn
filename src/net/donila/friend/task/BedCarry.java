@@ -182,7 +182,10 @@ implements Task {
         Gaze.отпустить(who, this.взгляд);
         this.взгляд = null;
         who.swingHand(Hand.OFF_HAND);
-        BoryaBed.поставить(мир, who, who.кровать().несу(), м.голова(), м.смотрит());
+        if (!BoryaBed.поставить(мир, who, who.кровать().несу(), м.голова(), м.смотрит())) {
+            this.неДошёл(who, мир, "установка кровати отклонена");
+            return;
+        }
         who.кровать().поставил(who, м.голова(), "под навес");
         if (who.getBoundingBox().intersects(new Box(м.голова()).union(new Box(м.ноги())))) {
             who.setPosition((double)м.голова().getX() + 0.5, (double)м.голова().getY() + 0.5625, (double)м.голова().getZ() + 0.5);

@@ -17,11 +17,9 @@ import net.donila.friend.task.ЖелезныеВещи;
 import net.donila.friend.task.Кирка;
 import net.donila.friend.task.Посылка;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -80,7 +78,8 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         boolean долго;
-        if (this.кончил || this.ты == null) {
+        if (this.кончил || !validRecipient(who)) {
+            this.кончил = true;
             return;
         }
         boolean bl = долго = who.age - this.с > 300;
@@ -99,7 +98,7 @@ implements Task {
         if (this.посылка.пора(who, this.ты.getPos(), 2.0)) {
             BlockPos к = Spots.near((BlockView)who.getWorld(), Spots.of(who.getWorld()), this.ты.getBlockPos(), 1, 2, 2, 2, who.getBlockPos(), who.getHeight());
             this.посылка.кТебе(who, к != null ? к : this.ты.getBlockPos(), this.ты.getPos(), 2.0);
-            this.trip = who.trip();
+            if (this.посылка.идёт(who)) this.trip = who.trip();
         }
     }
 
@@ -108,14 +107,16 @@ implements Task {
         int кинул = 0;
         LinkedHashMap<Item, Integer> отдаёт = new LinkedHashMap<Item, Integer>(к.своя(who));
         int себе = ЖелезныеВещи.оставитьСебе(who, отдаёт);
-        for (Map.Entry е : отдаёт.entrySet()) {
-            ItemStack взял;
-            int осталось = (Integer)е.getValue();
-            while (осталось > 0 && !(взял = Toss.take(who.bag(), new ItemStack((ItemConvertible)е.getKey()), Math.min(осталось, ((Item)е.getKey()).getMaxCount()))).isEmpty()) {
-                осталось -= взял.getCount();
-                кинул += взял.getCount();
-                к.отдал((Item)е.getKey(), взял.getCount());
-                Toss.подНоги((LivingEntity)who, взял, this.ты.getPos());
+        for (Map.Entry<Item, Integer> entry : отдаёт.entrySet()) {
+            int left = entry.getValue();
+            while (left > 0) {
+                int count = Math.min(left, entry.getKey().getMaxCount());
+                int sent = Toss.returnMatchingTo(who, who.bag(), new ItemStack(entry.getKey(), count), this.ты, true);
+                if (sent == 0) break;
+                к.отдал(entry.getKey(), sent);
+                кинул += sent;
+                left -= sent;
+                if (sent < count) break;
             }
         }
         if (кинул > 0) {
@@ -129,7 +130,12 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.ты == null || !this.ты.isAlive();
+        return this.кончил || !validRecipient(who);
+    }
+
+    private boolean validRecipient(BoryaEntity who) {
+        return this.ты != null && this.ты.isAlive() && !this.ты.isSpectator()
+                && this.ты.getWorld() == who.getWorld();
     }
 
     @Override
