@@ -459,7 +459,7 @@ Speaks {
     private long смотрюС;
     private float смотрелПитч;
     // Прокачки от деятельности: драки → HP, бег/рубка → выносливость, еда → сытость.
-    private final BoryaProgress progress = new BoryaProgress();
+    private final CompanionExperience progress = new CompanionExperience();
     // Временная просьба: сходить к блоку, на который смотрит игрок.
     private BlockPos идтиК;
     private long идтиКДо;

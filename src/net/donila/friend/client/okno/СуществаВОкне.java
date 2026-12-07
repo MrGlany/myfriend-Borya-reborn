@@ -41,14 +41,15 @@ import net.minecraft.world.World;
 
 @Environment(value=EnvType.CLIENT)
 public final class СуществаВОкне {
-    private static final Int2ObjectOpenHashMap<Entity> КОПИИ = new Int2ObjectOpenHashMap();
+    private static final Int2ObjectOpenHashMap<Entity> КОПИИ = new Int2ObjectOpenHashMap<>();
     private static List<ОкноБориСущества.Существо> последние = List.of();
-    private static final ArrayDeque<ОкноБориСущества> ЖДУТ = new ArrayDeque();
+    private static final ArrayDeque<ОкноБориСущества> ЖДУТ = new ArrayDeque<>();
 
     private СуществаВОкне() {
     }
 
     static void принять(ОкноБориСущества пакет) {
+        if (!(MinecraftClient.getInstance().currentScreen instanceof ОкноБориScreen)) return;
         ЖДУТ.add(пакет);
         while (ЖДУТ.size() > 3) {
             ЖДУТ.poll();
@@ -119,7 +120,7 @@ public final class СуществаВОкне {
             }
         }
         DataTracker.Entry<?>[] мои = ((SynchedEntityDataAccess)копия.getDataTracker()).mcfriend$все();
-        ArrayList новые = new ArrayList();
+        ArrayList<DataTracker.SerializedEntry<?>> новые = new ArrayList<>();
         for (DataTracker.SerializedEntry<?> ч : с.числа()) {
             DataTracker.Entry<?> моё = ч.id() >= 0 && ч.id() < мои.length ? мои[ч.id()] : null;
             if (моё == null || моё.getData().dataType() != ч.handler() || СуществаВОкне.равны(моё.get(), ч.value())) continue;

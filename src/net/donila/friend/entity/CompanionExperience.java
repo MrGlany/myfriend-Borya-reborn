@@ -3,7 +3,7 @@ package net.donila.friend.entity;
 import net.minecraft.nbt.NbtCompound;
 
 /** Per-companion experience. Reports level changes; entity owns reactions and attributes. */
-final class BoryaProgress {
+final class CompanionExperience {
     private static final int MAX_LEVEL = 10;
     private static final float COMBAT_THRESHOLD = 600.0f;
     private static final float ENDURANCE_THRESHOLD = 1200.0f;
