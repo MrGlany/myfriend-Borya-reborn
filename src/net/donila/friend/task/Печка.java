@@ -205,7 +205,6 @@ public final class Печка {
         if (!who.снаряжение().returns().hasRoom() || !ДеревянныеВещи.вынутьКамень(who, 8)) {
             return false;
         }
-        who.workshopBlocks().forget(где);
         if (!who.снаряжение().returns().storeProduced(who, new ItemStack(Items.FURNACE))) return false;
         McFriend.LOGGER.info("Боря: железо — сделал печку из {} булыжника", 8);
         return true;
@@ -228,6 +227,7 @@ public final class Печка {
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, где);
         if (!who.снаряжение().returns().hasRoom() || печь == null || !печь.isEmpty()
                 || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
+        who.workshopBlocks().forget(где);
         who.swingHand(Hand.MAIN_HAND);
         if (!who.снаряжение().returns().storeProduced(who, new ItemStack(Items.FURNACE))) return false;
         return true;
