@@ -1703,4 +1703,57 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(world.getBlockState(natural).isAir(), "legacy geometry treated as excavation");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "deathReturns")
+    public void rejectedDeathDropSurvivesPersistenceAndRetriesOnce(TestContext context) {
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var queue = new net.donila.friend.drop.DeathReturns();
+        UUID owner = UUID.randomUUID();
+        queue.retain(pos, new ItemStack(Items.RAW_IRON, 7), owner);
+        queue.retry((at, stack, recipient) -> false);
+        context.assertTrue(queue.size() == 1, "failed spawn removed real items");
+        var restored = net.donila.friend.drop.DeathReturns.load(queue.writeNbt(new NbtCompound(), world.getRegistryManager()), world.getRegistryManager());
+        int[] delivered = {0};
+        restored.retry((at, stack, recipient) -> {
+            context.assertTrue(at.equals(pos) && owner.equals(recipient) && stack.isOf(Items.RAW_IRON), "death entry changed");
+            delivered[0] += stack.getCount();
+            return true;
+        });
+        restored.retry((at, stack, recipient) -> { delivered[0] += stack.getCount(); return true; });
+        context.assertTrue(restored.size() == 0 && delivered[0] == 7, "duplicate or lost death items");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildUnavailable")
+    public void unavailableBuildBudgetPersistsAndLegacyStorageIsNotAuthorized(TestContext context) {
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var project = new net.donila.friend.build.Проект(net.donila.friend.build.Чертёж.Вид.ДОМ, pos, pos.east(), UUID.randomUUID(), context.getWorld().getRegistryKey().getValue().toString());
+        context.assertFalse(project.hasAuthorizedStorage(), "legacy automatic storage approved");
+        for (int i = 0; i < 11; i++) context.assertTrue(project.retryUnavailable(), "premature failure");
+        var restored = net.donila.friend.build.Проект.readNbt(project.writeNbt());
+        context.assertFalse(restored.retryUnavailable(), "reload reset unavailable retry budget");
+        context.assertFalse(restored.hasAuthorizedStorage(), "reload authorized unconfirmed storage");
+        restored.шаг(1);
+        context.assertTrue(restored.retryUnavailable(), "confirmed progress did not reset budget");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "worldGate")
+    public void worldPermissionVetoPreventsMutationAndMaterialSpend(TestContext context) {
+        var who = companion(context, 1, 1);
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        UUID actor = who.getUuid();
+        net.donila.friend.net.WorldAccess.CHECK.register((level, owner, entity, at, action) ->
+                entity == null || !actor.equals(entity.getUuid()) || !pos.equals(at));
+        world.setBlockState(pos, Blocks.DIRT.getDefaultState(), 3);
+        context.assertFalse(BehaviorMining.breakExpected(who, world, pos, Blocks.DIRT.getDefaultState(), true), "vetoed block broken");
+        context.assertTrue(world.getBlockState(pos).isOf(Blocks.DIRT), "veto changed block");
+        world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+        who.bag().setStack(0, new ItemStack(Items.DIRT, 2));
+        context.assertFalse(BehaviorMining.placeFromBag(who, world, pos, Blocks.DIRT.getDefaultState(), new ItemStack(Items.DIRT)), "vetoed placement accepted");
+        context.assertTrue(who.bag().getStack(0).getCount() == 2 && world.getBlockState(pos).isAir(), "veto spent material");
+        context.complete();
+    }
 }

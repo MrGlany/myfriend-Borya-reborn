@@ -2072,7 +2072,7 @@ implements Task {
         if (who.getWorld() != мир || this.просьба == null || !BehaviorMining.canChange(мир, где)
                 || Placed.of(мир).есть(где) || !мир.getBlockState(где).isReplaceable()
                 || мир.getBlockState(где).equals(s) || !s.canPlaceAt(мир, где)
-                || !мир.setBlockState(где, s, 3) || !мир.getBlockState(где).equals(s)) return false;
+                || !net.donila.friend.net.WorldAccess.placeExpected(who, мир, где, мир.getBlockState(где), s, 3) || !мир.getBlockState(где).equals(s)) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);

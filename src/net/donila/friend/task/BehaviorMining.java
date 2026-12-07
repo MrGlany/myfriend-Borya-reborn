@@ -1,6 +1,7 @@
 package net.donila.friend.task;
 
 import java.util.List;
+import net.donila.friend.net.WorldAccess;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.skills.MineProgress;
 import net.minecraft.block.Block;
@@ -20,16 +21,12 @@ final class BehaviorMining {
     private BehaviorMining() {}
 
     static boolean canChange(ServerWorld world, BlockPos pos) {
-        return pos != null && world.canSetBlock(pos) && world.getWorldBorder().contains(pos)
-                && world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+        return WorldAccess.available(world, pos);
     }
 
     static boolean breakExpected(BoryaEntity who, ServerWorld world, BlockPos pos,
                                  BlockState expected, boolean drop) {
-        return who.getWorld() == world && canChange(world, pos) && !expected.isAir()
-                && world.getBlockState(pos).equals(expected)
-                && expected.getHardness(world, pos) >= 0
-                && world.breakBlock(pos, drop, who);
+        return WorldAccess.breakExpected(who, world, pos, expected, drop);
     }
 
     /** Consume one exact item only after a replaceable cell was successfully changed. */
@@ -42,7 +39,7 @@ final class BehaviorMining {
         for (int slot = 0; slot < bag.size(); slot++) {
             ItemStack stack = bag.getStack(slot);
             if (stack.isEmpty() || !ItemStack.areItemsAndComponentsEqual(stack, material)) continue;
-            if (!world.setBlockState(pos, state, 3) || !world.getBlockState(pos).equals(state)) return false;
+            if (!WorldAccess.placeExpected(who, world, pos, before, state, 3)) return false;
             bag.removeStack(slot, 1);
             return true;
         }
@@ -53,9 +50,9 @@ final class BehaviorMining {
         if (who.getWorld() != world || !canChange(world, pos) || state.isAir()
                 || !world.getBlockState(pos).equals(state)) return OreResult.FAILED;
         int luck = Math.max(0, Math.min(MineProgress.удача(), Добывает.УДАЧА.length - 1));
-        boolean bonus = luck > 0 && who.getRandom().nextDouble() < Добывает.УДАЧА[luck];
+        boolean bonus = world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS) && luck > 0 && who.getRandom().nextDouble() < Добывает.УДАЧА[luck];
         List<ItemStack> extra = bonus
-                ? Block.getDroppedStacks(state, world, pos, world.getBlockEntity(pos), who, ItemStack.EMPTY)
+                ? Block.getDroppedStacks(state, world, pos, world.getBlockEntity(pos), who, who.getMainHandStack())
                 : List.of();
         if (!breakExpected(who, world, pos, state, true)) return OreResult.FAILED;
         if (!bonus) return OreResult.BROKEN;

@@ -17,6 +17,8 @@ public final class Проект {
     private boolean готов;
     private int repairAttempts;
     private int routeFailures;
+    private int unavailableAttempts;
+    private boolean storageAuthorized;
     private UUID storageIdentity;
     private BlockPos storageOther;
     private UUID storageOtherIdentity;
@@ -65,13 +67,20 @@ public final class Проект {
 
     public void шаг(int n) {
         int next = Math.max(0, Math.min(n, Чертёж.of(вид).элементы().size()));
-        if (next != шаг) routeFailures = 0;
+        if (next != шаг) { routeFailures = 0; unavailableAttempts = 0; }
         this.шаг = next;
     }
 
     /** Bind the authorized material container once; never silently accept a replacement. */
+    boolean authorizeStorage(net.minecraft.server.world.ServerWorld world) {
+        storageAuthorized = true;
+        if (bindStorage(world)) return true;
+        storageAuthorized = false;
+        return false;
+    }
+
     public boolean bindStorage(net.minecraft.server.world.ServerWorld world) {
-        if (сундук == null || !inDimension(world.getRegistryKey().getValue().toString())
+        if (!storageAuthorized || сундук == null || !inDimension(world.getRegistryKey().getValue().toString())
                 || net.donila.friend.box.Box.authorizedAt(world, сундук, хозяин) == null) return false;
         var marks = net.donila.friend.home.Placed.of(world);
         BlockPos other = net.donila.friend.box.Box.otherHalf(world, сундук);
@@ -88,6 +97,14 @@ public final class Проект {
     public net.minecraft.inventory.Inventory storage(net.minecraft.server.world.ServerWorld world) {
         return bindStorage(world) ? net.donila.friend.box.Box.authorizedAt(world, сундук, хозяин) : null;
     }
+
+    /** Missing materials in an intact storage are not a failure; unavailable storage/site is. */
+    public boolean retryUnavailable() {
+        if (unavailableAttempts >= 12) return false;
+        return ++unavailableAttempts < 12;
+    }
+
+    public boolean hasAuthorizedStorage() { return storageAuthorized; }
 
     public boolean tryRepair() {
         if (repairAttempts >= MAX_ATTEMPTS) return false;
@@ -128,6 +145,8 @@ public final class Проект {
         nbt.putBoolean("готов", this.готов);
         nbt.putInt("repairAttempts", repairAttempts);
         nbt.putInt("routeFailures", routeFailures);
+        nbt.putInt("unavailableAttempts", unavailableAttempts);
+        nbt.putBoolean("storageAuthorized", storageAuthorized);
         if (storageIdentity != null) nbt.putUuid("storageIdentity", storageIdentity);
         if (storageOther != null && storageOtherIdentity != null) {
             nbt.putLong("storageOther", storageOther.asLong());
@@ -169,6 +188,8 @@ public final class Проект {
         проект.готов(nbt.getBoolean("готов"));
         проект.repairAttempts = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("repairAttempts")));
         проект.routeFailures = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("routeFailures")));
+        проект.unavailableAttempts = Math.max(0, Math.min(12, nbt.getInt("unavailableAttempts")));
+        проект.storageAuthorized = nbt.getBoolean("storageAuthorized") && nbt.containsUuid("storageIdentity");
         if (nbt.containsUuid("storageIdentity")) проект.storageIdentity = nbt.getUuid("storageIdentity");
         if (nbt.contains("storageOther", NbtElement.LONG_TYPE) && nbt.containsUuid("storageOtherIdentity")) {
             проект.storageOther = BlockPos.fromLong(nbt.getLong("storageOther"));

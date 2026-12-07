@@ -213,6 +213,7 @@ implements ModInitializer {
         UseBlockCallback.EVENT.register(ДелаетВещи::щелчок);
         ServerTickEvents.END_SERVER_TICK.register(server -> safeTick("присутствие", () -> Presence.тик(server)));
         ServerTickEvents.END_WORLD_TICK.register(world -> safeTick("злые вокруг Бори", () -> ЗлыеВокругБори.тик(world)));
+        ServerTickEvents.END_WORLD_TICK.register(world -> safeTick("возврат вещей после смерти", () -> net.donila.friend.drop.DeathReturns.tick(world)));
         ServerTickEvents.START_SERVER_TICK.register(server -> safeTick("замер тиков", () -> TickMeter.begin(server)));
         TalkCommand.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> Talk.clear());

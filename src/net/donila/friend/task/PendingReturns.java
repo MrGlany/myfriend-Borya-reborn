@@ -145,7 +145,11 @@ final class PendingReturns {
 
     void dropOnDeath(BoryaEntity who) {
         for (Entry entry : List.copyOf(entries)) {
-            if (!send(who, entry, true)) McFriend.LOGGER.warn("Could not drop a pending return during final death of {}", who.getUuid());
+            if (send(who, entry, true)) continue;
+            if (who.getWorld() instanceof ServerWorld world) {
+                net.donila.friend.drop.DeathReturns.of(world).retain(who.getBlockPos(), entry.stack, entry.recipient);
+                entries.remove(entry);
+            }
         }
     }
 

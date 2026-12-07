@@ -1,0 +1,80 @@
+package net.donila.friend.net;
+
+import java.util.UUID;
+import net.donila.friend.entity.BoryaEntity;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.EventFactory;
+import net.minecraft.block.BlockState;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.GameRules;
+
+/** Server-side permission gateway. Protection plugins can veto operations without
+ * impersonating a player or changing their held item. A veto never grants access. */
+public final class WorldAccess {
+    public enum Action { BREAK, PLACE, CONTAINER, INTERACT }
+    @FunctionalInterface
+    public interface Permission {
+        boolean allow(ServerWorld world, UUID owner, LivingEntity actor, BlockPos pos, Action action);
+    }
+
+    public static final Event<Permission> CHECK = EventFactory.createArrayBacked(Permission.class,
+            listeners -> (world, owner, actor, pos, action) -> {
+                for (Permission listener : listeners) {
+                    try {
+                        if (!listener.allow(world, owner, actor, pos, action)) return false;
+                    } catch (RuntimeException failure) {
+                        net.donila.friend.McFriend.LOGGER.warn("World permission callback failed; denying {}", action, failure);
+                        return false;
+                    }
+                }
+                return true;
+            });
+
+    private WorldAccess() {}
+
+    public static boolean available(ServerWorld world, BlockPos pos) {
+        return pos != null && world.canSetBlock(pos) && world.getWorldBorder().contains(pos)
+                && world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    public static boolean explicit(ServerWorld world, UUID owner, BlockPos pos, Action action) {
+        if (owner == null || !available(world, pos)) return false;
+        var player = world.getServer().getPlayerManager().getPlayer(owner);
+        return player != null && player.isAlive() && !player.isSpectator() && player.getWorld() == world
+                && player.canModifyBlocks() && world.canPlayerModifyAt(player, pos)
+                && CHECK.invoker().allow(world, owner, player, pos.toImmutable(), action);
+    }
+
+    public static boolean autonomous(LivingEntity actor, ServerWorld world, BlockPos pos, Action action) {
+        if (actor == null || actor.getWorld() != world || !actor.isAlive() || !available(world, pos)
+                || !world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) return false;
+        UUID owner = actor instanceof BoryaEntity borya ? borya.хозяин() : null;
+        var server = world.getServer();
+        var player = owner == null ? null : server.getPlayerManager().getPlayer(owner);
+        if (player != null && (!player.isAlive() || player.isSpectator() || !player.canModifyBlocks()
+                || !world.canPlayerModifyAt(player, pos))) return false;
+        // Offline/unowned companions do not inherit an operator exemption.
+        if (player == null && server.isDedicated() && world == server.getOverworld()) {
+            int radius = server.getSpawnProtectionRadius();
+            BlockPos spawn = world.getSpawnPos();
+            if (radius > 0 && Math.max(Math.abs((long)pos.getX() - spawn.getX()),
+                    Math.abs((long)pos.getZ() - spawn.getZ())) <= radius) return false;
+        }
+        return CHECK.invoker().allow(world, owner, actor, pos.toImmutable(), action);
+    }
+
+    public static boolean breakExpected(LivingEntity actor, ServerWorld world, BlockPos pos,
+                                        BlockState expected, boolean drop) {
+        if (!autonomous(actor, world, pos, Action.BREAK) || expected.isAir()
+                || !world.getBlockState(pos).equals(expected) || expected.getHardness(world, pos) < 0) return false;
+        return world.breakBlock(pos, drop, actor);
+    }
+
+    public static boolean placeExpected(LivingEntity actor, ServerWorld world, BlockPos pos,
+                                        BlockState before, BlockState after, int flags) {
+        return autonomous(actor, world, pos, Action.PLACE) && world.getBlockState(pos).equals(before)
+                && world.setBlockState(pos, after, flags) && world.getBlockState(pos).equals(after);
+    }
+}

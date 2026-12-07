@@ -971,7 +971,11 @@ extends PathAwareEntity {
         for (int slot = 0; slot < this.bag.size(); ++slot) {
             ItemStack stack = this.bag.getStack(slot);
             if (stack.isEmpty()) continue;
-            this.dropStack(stack);
+            if (this instanceof BoryaEntity borya) {
+                if (!net.donila.friend.drop.DeathReturns.spawn(world, this.getBlockPos(), stack, null)) {
+                    net.donila.friend.drop.DeathReturns.of(world).retain(this.getBlockPos(), stack, borya.хозяин());
+                }
+            } else this.dropStack(stack);
         }
         this.bag.clear();
     }
@@ -2399,11 +2403,11 @@ extends PathAwareEntity {
         this.digProgress += 1.0 / Math.max(ticks, 1.0);
         this.getWorld().setBlockBreakingInfo(this.getId(), клетка, Math.min(9, (int)(this.digProgress * 10.0)));
         if (this.digProgress >= 1.0) {
-            if (state.getHardness((BlockView)this.getWorld(), клетка) > 0.0f) {
-                this.getMainHandStack().damage(1, (LivingEntity)this, EquipmentSlot.MAINHAND);
+            if (this.getWorld() instanceof ServerWorld world
+                    && net.donila.friend.net.WorldAccess.breakExpected(this, world, клетка, state, true)) {
+                if (state.getHardness(world, клетка) > 0) this.getMainHandStack().damage(1, this, EquipmentSlot.MAINHAND);
+                this.pickUp(клетка);
             }
-            this.getWorld().breakBlock(клетка, true, (Entity)this);
-            this.pickUp(клетка);
             this.stopDigging();
             this.полегку = 0;
             this.выход = null;
@@ -2725,10 +2729,13 @@ extends PathAwareEntity {
         if (this.digProgress >= 1.0) {
             boolean armed;
             boolean bl = armed = !this.getMainHandStack().isEmpty();
-            if (state.getHardness((BlockView)this.getWorld(), cell) > 0.0f) {
-                this.getMainHandStack().damage(1, (LivingEntity)this, EquipmentSlot.MAINHAND);
+            if (!(this.getWorld() instanceof ServerWorld world)
+                    || !net.donila.friend.net.WorldAccess.breakExpected(this, world, cell, state, true)) {
+                this.stopDigging();
+                this.carryOn("блок защищён или изменился");
+                return true;
             }
-            this.getWorld().breakBlock(cell, true, (Entity)this);
+            if (state.getHardness(world, cell) > 0) this.getMainHandStack().damage(1, this, EquipmentSlot.MAINHAND);
             this.pickUp(cell);
             this.stopDigging();
             if (armed && this.getMainHandStack().isEmpty()) {

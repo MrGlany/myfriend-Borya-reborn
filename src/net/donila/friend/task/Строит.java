@@ -65,8 +65,7 @@ public final class Строит implements Task {
 
     private static boolean eligible(BoryaEntity who, ServerWorld world, Проект project) {
         if (project == null || project.хозяин() == null || !project.хозяин().equals(who.хозяин())
-                || !project.inDimension(world.getRegistryKey().getValue().toString())
-                || !world.isChunkLoaded(project.место())) return false;
+                || !project.inDimension(world.getRegistryKey().getValue().toString())) return false;
         var player = world.getServer().getPlayerManager().getPlayer(project.хозяин());
         return player != null && player.isAlive() && !player.isSpectator() && player.getWorld() == world;
     }
@@ -118,6 +117,14 @@ public final class Строит implements Task {
         ServerWorld мир = (ServerWorld)who.getWorld();
         Проект проект = who.стройки().первый();
         if (проект != active || !eligible(who, мир, проект)) return;
+        if (!проект.hasAuthorizedStorage()) {
+            failProject(who, мир, проект, "Выбери склад заново: посмотри на сундук и повтори /строй.");
+            return;
+        }
+        if (!BehaviorMining.canChange(мир, проект.место())) {
+            unavailable(who, мир, проект);
+            return;
+        }
         Чертёж чертёж = Чертёж.of(проект.вид());
         List<Чертёж.Элемент> элементы = чертёж.элементы();
         long сейчас = мир.getTime();
@@ -132,7 +139,7 @@ public final class Строит implements Task {
             int сломан = this.первыйСломанный(мир, проект, элементы);
             if (сломан >= 0) {
                 if (!BehaviorMining.canChange(мир, проект.место().add(элементы.get(сломан).смещение()))) {
-                    pause(who);
+                    unavailable(who, мир, проект);
                 } else if (проект.tryRepair()) {
                     проект.шаг(сломан);
                 } else {
@@ -145,7 +152,7 @@ public final class Строит implements Task {
         }
         Чертёж.Элемент э = элементы.get(проект.шаг());
         BlockPos где = проект.место().add(э.смещение());
-        if (!permissionForElement(мир, проект, где, э)) { pause(who); return; }
+        if (!permissionForElement(мир, проект, где, э)) { unavailable(who, мир, проект); return; }
         if (matchesAt(мир, где, э.состояние())) {
             проект.шаг(проект.шаг() + 1);
             return;
@@ -170,9 +177,9 @@ public final class Строит implements Task {
     }
 
     private static boolean permissionForElement(ServerWorld world, Проект project, BlockPos pos, Чертёж.Элемент element) {
-        if (!BoryaAccess.canModify(world, project.хозяин(), pos)) return false;
+        if (!BoryaAccess.canPlace(world, project.хозяин(), pos)) return false;
         BlockState state = element.состояние();
-        return !(state.getBlock() instanceof DoorBlock) || BoryaAccess.canModify(world, project.хозяин(),
+        return !(state.getBlock() instanceof DoorBlock) || BoryaAccess.canPlace(world, project.хозяин(),
                 state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? pos.up() : pos.down());
     }
 
@@ -195,6 +202,11 @@ public final class Строит implements Task {
         BlockPos other = lower ? pos.up() : pos.down();
         return BehaviorMining.canChange(world, other) && matches(world.getBlockState(other),
                 expected.with(DoorBlock.HALF, lower ? DoubleBlockHalf.UPPER : DoubleBlockHalf.LOWER));
+    }
+
+    private void unavailable(BoryaEntity who, ServerWorld world, Проект project) {
+        if (!project.retryUnavailable()) failProject(who, world, project, "Боря остановил стройку: участок или склад недоступен. Материалы остались в мешке.");
+        else pause(who);
     }
 
     private void failProject(BoryaEntity who, ServerWorld world, Проект project, String message) {
@@ -238,11 +250,13 @@ public final class Строит implements Task {
         if (materialSlot(who.bag(), item) >= 0) return true;
         BlockPos pos = project.сундук();
         Inventory source = project.storage(world);
+        if (source == null) { unavailable(who, world, project); return false; }
         if (materialSlot(source, item) >= 0) {
             if (!approach(who, world, project, pos, 16.0)) return false;
             // Revalidate both halves and permissions at the moment of transfer.
             source = project.storage(world);
-            if (source != null) net.donila.friend.box.Box.move(source, who.bag(), stack -> stack.isOf(item), 16);
+            if (source == null) { unavailable(who, world, project); return false; }
+            net.donila.friend.box.Box.move(source, who.bag(), stack -> stack.isOf(item), 16);
             if (materialSlot(who.bag(), item) >= 0) return true;
             pause(who);
             return false;

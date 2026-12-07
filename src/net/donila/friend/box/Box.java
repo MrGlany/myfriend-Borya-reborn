@@ -44,13 +44,23 @@ public final class Box {
 
     /** Explicit orders must have permission at every physical container cell. */
     public static Inventory authorizedAt(net.minecraft.server.world.ServerWorld world, BlockPos pos, java.util.UUID owner) {
-        if (!net.donila.friend.net.BoryaAccess.canModify(world, owner, pos)) return null;
+        if (!net.donila.friend.net.BoryaAccess.canAccessContainer(world, owner, pos)) return null;
+        var player = world.getServer().getPlayerManager().getPlayer(owner);
         BlockState state = world.getBlockState(pos);
+        if (!(state.getBlock() instanceof ChestBlock || state.getBlock() instanceof BarrelBlock)
+                || !unlocked(world, pos, player)) return null;
         if (state.getBlock() instanceof ChestBlock && state.get(Properties.CHEST_TYPE) != ChestType.SINGLE) {
             BlockPos other = partner(world, pos, state);
-            if (other == null || !net.donila.friend.net.BoryaAccess.canModify(world, owner, other)) return null;
+            if (other == null || !net.donila.friend.net.BoryaAccess.canAccessContainer(world, owner, other)
+                    || !unlocked(world, other, player)) return null;
         }
         return at(world, pos);
+    }
+
+    private static boolean unlocked(net.minecraft.server.world.ServerWorld world, BlockPos pos,
+                                    net.minecraft.entity.player.PlayerEntity player) {
+        return player != null && world.getBlockEntity(pos) instanceof net.minecraft.block.entity.LockableContainerBlockEntity container
+                && container.checkUnlocked(player);
     }
 
     public static BlockPos otherHalf(World world, BlockPos pos) {

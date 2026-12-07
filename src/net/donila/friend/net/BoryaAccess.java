@@ -23,13 +23,16 @@ public final class BoryaAccess {
         return owns(player, borya) && player.getWorld() == borya.getWorld()
                 && player.squaredDistanceTo(borya) <= 64.0;
     }
-    /** Vanilla spawn protection, world border and loaded chunk; explicit orders only. */
+    /** Existing callers use this for ordinary explicit block work. */
     public static boolean canModify(ServerWorld world, UUID owner, BlockPos pos) {
-        if (owner == null || pos == null || !world.canSetBlock(pos)
-                || !world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return false;
-        var player = world.getServer().getPlayerManager().getPlayer(owner);
-        return player != null && player.isAlive() && !player.isSpectator()
-                && player.getWorld() == world && world.getWorldBorder().contains(pos)
-                && world.canPlayerModifyAt(player, pos) && player.canModifyBlocks();
+        return WorldAccess.explicit(world, owner, pos, WorldAccess.Action.BREAK);
+    }
+
+    public static boolean canPlace(ServerWorld world, UUID owner, BlockPos pos) {
+        return WorldAccess.explicit(world, owner, pos, WorldAccess.Action.PLACE);
+    }
+
+    public static boolean canAccessContainer(ServerWorld world, UUID owner, BlockPos pos) {
+        return WorldAccess.explicit(world, owner, pos, WorldAccess.Action.CONTAINER);
     }
 }

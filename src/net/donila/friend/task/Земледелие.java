@@ -105,7 +105,7 @@ public final class Земледелие implements Task {
         BlockState state = мир.getBlockState(цель);
         boolean убрал = false;
         if (state.getBlock() instanceof CropBlock && ((CropBlock)state.getBlock()).isMature(state)) {
-            убрал = мир.breakBlock(цель, true, who, 0);
+            убрал = BehaviorMining.breakExpected(who, мир, цель, state, true);
         } else if (слот >= 0) {
             // The perk can waive the cost, never the successful placement check.
             int ур = уровень();
@@ -175,7 +175,7 @@ public final class Земледелие implements Task {
         if (культура == null) return false;
         // Beetroot, stems and pitcher crops do not share one universal AGE property.
         BlockState росток = культура.getDefaultState();
-        if (!росток.canPlaceAt(мир, над) || !мир.setBlockState(над, росток, 3)
+        if (!росток.canPlaceAt(мир, над) || !net.donila.friend.net.WorldAccess.placeExpected(who, мир, над, мир.getBlockState(над), росток, 3)
                 || !мир.getBlockState(над).isOf(культура)) return false;
         if (расход) who.bag().removeStack(слот, 1);
         return true;

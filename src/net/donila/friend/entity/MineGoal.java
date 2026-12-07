@@ -34,6 +34,7 @@ extends Goal {
     private final FriendEntity friend;
     private BlockPos target;
     private double progress;
+    private BlockState struckState;
     private int walkedTicks;
     private int sinceSwing;
 
@@ -120,6 +121,7 @@ extends Goal {
         }
         this.friend.getNavigation().stop();
         BlockState state = this.friend.getWorld().getBlockState(this.target);
+        if (!state.equals(struckState)) { this.progress = 0; struckState = state; }
         if (++this.sinceSwing >= 6) {
             this.sinceSwing = 0;
             this.friend.swingHand(Hand.MAIN_HAND);
@@ -130,8 +132,12 @@ extends Goal {
         this.progress += this.stepFor(state);
         this.friend.getWorld().setBlockBreakingInfo(this.friend.getId(), this.target, Math.min(9, (int)(this.progress * 10.0)));
         if (this.progress >= 1.0) {
-            this.friend.getWorld().breakBlock(this.target, true, (Entity)this.friend);
-            this.friend.onMined(this.target);
+            if (this.friend.getWorld() instanceof ServerWorld world
+                    && Eyes.isOre(state) && this.friend.getMainHandStack().isSuitableFor(state)
+                    && net.donila.friend.net.WorldAccess.breakExpected(this.friend, world, this.target, state, true)) {
+                this.friend.getMainHandStack().damage(1, this.friend, EquipmentSlot.MAINHAND);
+                this.friend.onMined(this.target);
+            } else this.friend.forgetMiningTarget(this.target);
             this.clearCracks();
             this.target = null;
         }

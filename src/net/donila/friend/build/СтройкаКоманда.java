@@ -77,9 +77,9 @@ public final class СтройкаКоманда {
             return 0;
         }
         Чертёж чертёж = Чертёж.of(вид);
-        BlockPos сундук = СтройкаКоманда.сундук(мир, игрок, чертёж);
+        BlockPos сундук = selectedStorage(мир, игрок);
         if (сундук == null) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Положи рядом сундук с материалами (в радиусе 10 блоков). Нужно для «") + net.donila.friend.talk.Язык.т(вид.ключ) + net.donila.friend.talk.Язык.т("»: ") + СтройкаКоманда.материалы(чертёж)));
+            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Посмотри на выбранный сундук или бочку с материалами (до 5 блоков) и повтори команду. Нужно для «") + net.donila.friend.talk.Язык.т(вид.ключ) + net.donila.friend.talk.Язык.т("»: ") + СтройкаКоманда.материалы(чертёж)));
             return 0;
         }
         // Без .up(): чертёж начинается с уровня ног игрока. Раньше вся
@@ -96,7 +96,7 @@ public final class СтройкаКоманда {
         // и вообще не берётся за задачи, пока приказ не закончится.
         if (боря.ordered()) боря.stop();
         Проект проект = new Проект(вид, место, сундук, игрок.getUuid(), мир.getRegistryKey().getValue().toString());
-        if (!проект.bindStorage(мир) || !боря.стройки().tryOrder(проект)) return 0;
+        if (!проект.authorizeStorage(мир) || !боря.стройки().tryOrder(проект)) return 0;
         источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря начал строить: ") + net.donila.friend.talk.Язык.т(вид.ключ) + net.donila.friend.talk.Язык.т(". Нужно: ") + СтройкаКоманда.материалы(чертёж) + net.donila.friend.talk.Язык.т(". Материалы берёт из сундука.")));
         return 1;
     }
@@ -135,8 +135,9 @@ public final class СтройкаКоманда {
         }
         for (Чертёж.Элемент э : чертёж.элементы()) {
             BlockPos где = центр.add(э.смещение());
-            if (!net.donila.friend.net.BoryaAccess.canModify(мир, игрок.getUuid(), где)) return false;
+            if (!net.donila.friend.net.BoryaAccess.canPlace(мир, игрок.getUuid(), где)) return false;
             BlockState состояние = мир.getBlockState(где);
+            if (состояние.hasBlockEntity() || net.donila.friend.home.Placed.of(мир).есть(где)) return false;
             if (состояние.isAir() || состояние.isReplaceable()) {
                 continue;
             }
@@ -172,44 +173,12 @@ public final class СтройкаКоманда {
         return null;
     }
 
-    private static BlockPos сундук(ServerWorld мир, PlayerEntity игрок, Чертёж чертёж) {
-        BlockPos центр = игрок.getBlockPos();
-        BlockPos ближайший = null;
-        double ближайшее = Double.MAX_VALUE;
-        BlockPos сМатериалами = null;
-        int лучшаяПольза = 0;
-        double лучшееРасстояние = Double.MAX_VALUE;
-        for (BlockPos где : BlockPos.iterate(центр.getX() - 10, центр.getY() - 5, центр.getZ() - 10, центр.getX() + 10, центр.getY() + 5, центр.getZ() + 10)) {
-            if (!net.donila.friend.net.BoryaAccess.canModify(мир, игрок.getUuid(), где)) {
-                continue;
-            }
-            net.minecraft.block.Block блок = мир.getBlockState(где).getBlock();
-            if (!(блок instanceof ChestBlock) && !(блок instanceof BarrelBlock)) {
-                continue;
-            }
-            Inventory ящик = Box.authorizedAt(мир, где, игрок.getUuid());
-            if (ящик == null) {
-                continue;
-            }
-            double d = где.getSquaredDistance(центр);
-            if (d < ближайшее) {
-                ближайшее = d;
-                ближайший = где.toImmutable();
-            }
-            // Раньше брался просто ближайший сундук. Если рядом стоял пустой
-            // декоративный сундук, Боря говорил «сундук пуст», хотя материалы
-            // лежали в соседнем (issue #5). Теперь выбираем тот, где реально
-            // есть больше всего нужных блоков.
-            int польза = 0;
-            for (Map.Entry<Item, Integer> пара : чертёж.цена().entrySet()) {
-                польза += Math.min(Box.count(ящик, с -> с.getItem() == пара.getKey()), пара.getValue());
-            }
-            if (польза > 0 && (польза > лучшаяПольза || (польза == лучшаяПольза && d < лучшееРасстояние))) {
-                лучшаяПольза = польза;
-                лучшееРасстояние = d;
-                сМатериалами = где.toImmutable();
-            }
-        }
-        return сМатериалами != null ? сМатериалами : ближайший;
+    /** Explicit selection replaces the unsafe search of neighboring inventories. */
+    private static BlockPos selectedStorage(ServerWorld world, PlayerEntity player) {
+        var hit = player.raycast(5.0, 1.0f, false);
+        if (!(hit instanceof net.minecraft.util.hit.BlockHitResult block)
+                || hit.getType() != net.minecraft.util.hit.HitResult.Type.BLOCK) return null;
+        BlockPos pos = block.getBlockPos();
+        return Box.authorizedAt(world, pos, player.getUuid()) != null ? pos.toImmutable() : null;
     }
 }
