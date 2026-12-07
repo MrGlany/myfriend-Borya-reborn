@@ -43,7 +43,7 @@ public final class Оффлайн implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
-        if (who.isSleeping() || who.вОбмороке() || who.ordered() || игрокРядом(who)) {
+        if (who.isSleeping() || who.вОбмороке() || who.ordered() || who.вПутиДомой() || игрокРядом(who)) {
             return false;
         }
         Task дело = who.tasks().current();
@@ -81,7 +81,7 @@ public final class Оффлайн implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return игрокРядом(who) || who.age - this.начал > 1200 || who.isSleeping() || who.вОбмороке();
+        return who.вПутиДомой() || игрокРядом(who) || who.age - this.начал > 1200 || who.isSleeping() || who.вОбмороке();
     }
 
     @Override

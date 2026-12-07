@@ -418,7 +418,12 @@ public final class AcceptanceGameTests implements FabricGameTest {
         tag.put("Дом",home);
         who.дом().load(tag);
         who.хозяин(UUID.randomUUID());
+        var offline=who.tasks().find(Оффлайн.class);
+        c.assertTrue(offline.claims(who),"offline task unavailable before home command");
+        offline.begin(who);
         who.домой();
+        c.assertTrue(offline.done(who) && !offline.claims(who),"offline routine blocks the return home");
+        offline.end(who);
         c.assertTrue(who.вПутиДомой() && who.tasks().find(HomeIdle.class).claims(who),"saved home not accepted");
         c.assertTrue(world.spawnEntity(who),"home companion spawn");
         boolean[] selected={false},arrived={false};
