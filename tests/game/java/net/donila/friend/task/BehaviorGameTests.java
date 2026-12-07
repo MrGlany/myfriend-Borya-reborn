@@ -1024,6 +1024,11 @@ public final class BehaviorGameTests implements FabricGameTest {
         var inventory = net.donila.friend.box.Box.at(world, first);
         context.assertTrue(inventory != null && inventory.size() == 54, "valid double chest rejected");
         world.setBlockState(second, Blocks.BARREL.getDefaultState(), 2);
+        // Vanilla may normalize the surviving half to SINGLE during replacement.
+        // Restore the deliberately malformed state so this tests the double-chest guard.
+        world.setBlockState(first, left, 2);
+        context.assertTrue(world.getBlockState(first).get(net.minecraft.state.property.Properties.CHEST_TYPE)
+                == net.minecraft.block.enums.ChestType.LEFT, "malformed chest fixture was normalized");
         context.assertTrue(net.donila.friend.box.Box.at(world, first) == null, "unrelated replacement accepted as chest half");
         context.complete();
     }
