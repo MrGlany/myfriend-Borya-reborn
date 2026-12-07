@@ -2,8 +2,6 @@ package net.donila.friend.net;
 
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.ЗаказДобычиМеню;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
 import net.minecraft.util.Identifier;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
@@ -45,7 +43,7 @@ public record ЗаказДобычиПакет(String блок, int надо, bo
         String raw = menu.естьОбразец() ? menu.блок() : пакет.блок();
         if (raw == null || raw.isBlank() || raw.length() > 256) return;
         Identifier id = Identifier.tryParse(raw);
-        if (id == null || !Registries.BLOCK.containsId(id) || Registries.BLOCK.get(id) == Blocks.AIR) return;
+        if (id == null || net.donila.friend.task.ЗаказДобычи.resolve(id.toString()) == null) return;
         // Не позволяем новым пакетам перезаписать незавершённый заказ.
         if (боря.заказДобычи().активен()) return;
         боря.заказДобычи().начать(игрок.getUuid(), id.toString(), пакет.надо());

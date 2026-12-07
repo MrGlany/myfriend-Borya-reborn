@@ -1498,4 +1498,64 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertFalse(who.свояШахта().вПоходе(), "foreign delayed order started");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "orderHarvest")
+    public void orderHarvestKeepsActualLootSeparateFromBag(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        UUID recipient = UUID.randomUUID();
+        who.bag().setStack(0, new ItemStack(Items.DIRT, 17));
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 1));
+        var world = context.getWorld();
+        world.setBlockState(at, Blocks.DIRT.getDefaultState(), 3);
+        context.assertTrue(OrderHarvest.harvestNatural(who, world, at, Blocks.DIRT.getDefaultState(), recipient), "valid harvest failed");
+        var entries = who.снаряжение().returns().snapshot();
+        context.assertTrue(entries.size() == 1 && entries.get(0).stack().isOf(Items.DIRT)
+                && entries.get(0).stack().getCount() == 1 && recipient.equals(entries.get(0).recipient()), "actual loot lost");
+        context.assertTrue(who.bag().getStack(0).getCount() == 17, "old reserves touched");
+        context.assertFalse(OrderHarvest.harvestNatural(who, world, at, Blocks.DIRT.getDefaultState(), recipient), "repeat break succeeded");
+        context.assertTrue(who.снаряжение().returns().snapshot().size() == 1, "repeat duplicated loot");
+        who.заказДобычи().сбросить();
+        NbtCompound nbt = new NbtCompound();
+        who.writeCustomDataToNbt(nbt);
+        BoryaEntity restored = companion(context, 1, 2);
+        restored.readCustomDataFromNbt(nbt);
+        var saved = restored.снаряжение().returns().snapshot();
+        context.assertTrue(saved.size() == 1 && recipient.equals(saved.get(0).recipient())
+                && saved.get(0).stack().getCount() == 1, "cancel/reload lost recipient or loot");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "orderCapacity")
+    public void orderHarvestRejectsFullQueueAndWrongTool(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 1));
+        UUID recipient = UUID.randomUUID();
+        world.setBlockState(at, Blocks.DIAMOND_ORE.getDefaultState(), 3);
+        context.assertFalse(OrderHarvest.harvestNatural(who, world, at, Blocks.DIAMOND_ORE.getDefaultState(), recipient), "ore mined without tool");
+        world.setBlockState(at, Blocks.DIRT.getDefaultState(), 3);
+        var pending = who.снаряжение().returns();
+        while (pending.hasRoom()) pending.accept(new ItemStack(Items.STICK), recipient, who.age);
+        context.assertFalse(OrderHarvest.harvestNatural(who, world, at, Blocks.DIRT.getDefaultState(), recipient), "full queue broke block");
+        context.assertTrue(world.getBlockState(at).isOf(Blocks.DIRT), "rejected block disappeared");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "orderValidation")
+    public void miningOrderValidationAndProgressAreBounded(TestContext context) {
+        ЗаказДобычи order = new ЗаказДобычи();
+        UUID owner = UUID.randomUUID();
+        order.начать(owner, "minecraft:missing_block", 1);
+        context.assertFalse(order.активен(), "unknown id accepted");
+        order.начать(owner, "minecraft:chest", 1);
+        context.assertFalse(order.активен(), "container order accepted");
+        order.начать(owner, "minecraft:dirt", 129);
+        context.assertFalse(order.активен(), "excessive order accepted");
+        order.начать(owner, "minecraft:dirt", 2);
+        order.добыл(-1);
+        context.assertTrue(order.добыто() == 0, "negative progress");
+        order.добыл(Integer.MAX_VALUE);
+        context.assertTrue(!order.активен() && order.добыто() == 2, "progress overflow");
+        context.complete();
+    }
 }

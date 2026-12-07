@@ -12,15 +12,11 @@ import net.donila.friend.talk.Remark;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
@@ -47,8 +43,9 @@ public final class ДобычаПоЗаказу implements Task {
     private double сделано;
     private int взмах;
     private long последнийДобыт;
-    private Block отдаюБлок;
-    private int отдаюСколько;
+    private long orderRevision;
+    private BlockPos scanCenter;
+    private BlockState struckState;
 
     @Override
     public String name() {
@@ -65,14 +62,14 @@ public final class ДобычаПоЗаказу implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         return who.заказДобычи().активен() && who.getWorld() instanceof ServerWorld
+            && validOwner(who)
             && !who.isSleeping() && !who.вОбмороке() && !who.ordered()
             && Поесть.сытость(who) >= 2.0;
     }
 
     @Override
     public void begin(BoryaEntity who) {
-        this.отдаюБлок = ДобычаПоЗаказу.блок(who.заказДобычи().блок());
-        this.отдаюСколько = who.заказДобычи().надо();
+        this.orderRevision = who.заказДобычи().revision();
         this.начатьПоиск(who);
         this.цели.clear();
         this.цельПлан = null;
@@ -90,13 +87,10 @@ public final class ДобычаПоЗаказу implements Task {
         if (who.getWorld() instanceof ServerWorld мир && this.бью != null) {
             мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
         }
-        // Заказ отменён или выполнен — отдаём добытое заказчику, а не держим
-        // в мешке. Раньше при прерывании блоки оставались у Бори.
-        if (!who.заказДобычи().активен()) {
-            this.отдатьДобытое(who);
-        }
-        this.бью = null;
-        who.stop();
+        this.сброситьУдар(who);
+        stopOwned(who);
+        this.цели.clear();
+        this.сканер = null;
         this.цельПлан = null;
         this.дойтиДо = -1L;
         this.trip = -1;
@@ -104,7 +98,8 @@ public final class ДобычаПоЗаказу implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return !who.заказДобычи().активен() || Поесть.сытость(who) < 2.0;
+        return !who.заказДобычи().активен() || orderRevision != who.заказДобычи().revision()
+                || !validOwner(who) || Поесть.сытость(who) < 2.0;
     }
 
     @Override
@@ -113,9 +108,15 @@ public final class ДобычаПоЗаказу implements Task {
         if (!заказ.активен() || !(who.getWorld() instanceof ServerWorld мир)) {
             return;
         }
-        if (заказ.хозяин() == null || !заказ.хозяин().equals(who.хозяин()) || владелец(who) == null) {
-            this.последнийДобыт = мир.getTime();
-            return;
+        if (orderRevision != заказ.revision() || !validOwner(who)) return;
+        ServerPlayerEntity player = владелец(who);
+        if (scanCenter == null || scanCenter.getSquaredDistance(player.getBlockPos()) > 64) {
+            stopOwned(who);
+            this.сброситьУдар(who);
+            this.цели.clear();
+            this.цельПлан = null;
+            this.trip = -1;
+            this.начатьПоиск(who);
         }
         long сейчас = мир.getTime();
         // Заказ не может длиться бесконечно: если за отведённое время Боря так
@@ -125,7 +126,7 @@ public final class ДобычаПоЗаказу implements Task {
             заказ.сбросить();
             return;
         }
-        Block нужный = ДобычаПоЗаказу.блок(заказ.блок());
+        Block нужный = ЗаказДобычи.resolve(заказ.блок());
         if (нужный == null || нужный == Blocks.AIR) {
             Remark.сказать(who, Lines.ЗАКАЗ_НЕ_ЗНАЮ, null);
             заказ.сбросить();
@@ -148,9 +149,11 @@ public final class ДобычаПоЗаказу implements Task {
             }
         }
         BlockPos цель = this.цели.get(0);
-        if (!net.donila.friend.net.BoryaAccess.canModify(мир, заказ.хозяин(), цель) || мир.getBlockState(цель).getBlock() != нужный) {
+        if (цель.getSquaredDistance(player.getBlockPos()) > 1024.0
+                || !net.donila.friend.net.BoryaAccess.canModify(мир, заказ.хозяин(), цель)
+                || Placed.of(мир).есть(цель) || мир.getBlockState(цель).getBlock() != нужный) {
             this.убратьЦель(who);
-            this.сброситьУдар();
+            this.сброситьУдар(who);
             return;
         }
         if (!(who.squaredDistanceTo(Vec3d.ofCenter(цель)) <= 16.0)) {
@@ -162,7 +165,7 @@ public final class ДобычаПоЗаказу implements Task {
             // над ним вечно: через минуту выкидываем цель и ищем следующую.
             if (сейчас > this.дойтиДо) {
                 this.убратьЦель(who);
-                this.сброситьУдар();
+                this.сброситьУдар(who);
                 this.цельПлан = null;
                 this.дойтиДо = -1L;
                 return;
@@ -172,7 +175,7 @@ public final class ДобычаПоЗаказу implements Task {
                 // пробуем следующий блок.
                 if (!who.WalkTo(цель)) {
                     this.убратьЦель(who);
-                    this.сброситьУдар();
+                    this.сброситьУдар(who);
                     this.цельПлан = null;
                     this.дойтиДо = -1L;
                     return;
@@ -187,11 +190,13 @@ public final class ДобычаПоЗаказу implements Task {
         BlockState состояние = мир.getBlockState(цель);
         if (!Breaking.breakable(мир, цель, состояние)) {
             this.убратьЦель(who);
-            this.сброситьУдар();
+            this.сброситьУдар(who);
             return;
         }
-        if (!цель.equals(this.бью)) {
+        if (!цель.equals(this.бью) || !состояние.equals(struckState)) {
+            this.сброситьУдар(who);
             this.бью = цель;
+            this.struckState = состояние;
             this.сделано = 0.0;
             this.взмах = 0;
             who.инструментДля(состояние);
@@ -200,7 +205,7 @@ public final class ДобычаПоЗаказу implements Task {
         // Без подходящего инструмента блок не даст дропа — не гробим его зря.
         if (!Breaking.сДобычей(состояние, инструмент)) {
             this.убратьЦель(who);
-            this.сброситьУдар();
+            this.сброситьУдар(who);
             return;
         }
         who.копаетДелом();
@@ -214,30 +219,36 @@ public final class ДобычаПоЗаказу implements Task {
             return;
         }
         мир.setBlockBreakingInfo(who.getId(), цель, -1);
-        this.сброситьУдар();
-        for (ItemStack дроп : Block.getDroppedStacks(состояние, мир, цель, null, who, инструмент)) {
-            if (!(who.bag() instanceof SimpleInventory мешок) || !мешок.addStack(дроп).isEmpty()) {
-                net.donila.friend.drop.Toss.подНоги(who, дроп, Vec3d.ofCenter(цель));
-            }
+        this.сброситьУдар(who);
+        if (!OrderHarvest.harvest(who, мир, заказ.хозяин(), цель, состояние, заказ.хозяин())) {
+            this.убратьЦель(who);
+            return;
         }
-        мир.breakBlock(цель, false, (net.minecraft.entity.Entity)who);
         this.убратьЦель(who);
         заказ.добыл(1);
         this.последнийДобыт = сейчас;
         if (!заказ.активен()) {
             Remark.сказать(who, Lines.ЗАКАЗ_ГОТОВО, null);
-            who.stop();
+            stopOwned(who);
         }
     }
 
-    private void сброситьУдар() {
+    private void stopOwned(BoryaEntity who) {
+        if (trip >= 0 && who.trip() == trip && !who.ordered() && !who.fleeing() && !who.выбирается()) who.stop();
+    }
+
+    private void сброситьУдар(BoryaEntity who) {
+        if (this.бью != null && who.getWorld() instanceof ServerWorld world) world.setBlockBreakingInfo(who.getId(), this.бью, -1);
         this.бью = null;
+        this.struckState = null;
         this.сделано = 0.0;
         this.взмах = 0;
     }
 
     /** Убирает отработанную цель и заново выбирает ближайшую к текущей позиции. */
     private void убратьЦель(BoryaEntity who) {
+        stopOwned(who);
+        trip = -1;
         if (!this.цели.isEmpty()) {
             this.цели.remove(0);
         }
@@ -252,38 +263,17 @@ public final class ДобычаПоЗаказу implements Task {
         if (владелец != null && владелец.getServerWorld() == who.getWorld()) {
             центр = владелец.getBlockPos();
         }
-        int низ = Math.max(-64, центр.getY() - 32);
-        int вверх = Math.min(320, центр.getY() + 32);
+        this.scanCenter = центр.toImmutable();
+        int низ = Math.max(who.getWorld().getBottomY(), центр.getY() - 32);
+        int вверх = Math.min(who.getWorld().getTopY() - 1, центр.getY() + 32);
         this.сканер = BlockPos.iterate(центр.getX() - РАДИУС, низ, центр.getZ() - РАДИУС,
                 центр.getX() + РАДИУС, вверх, центр.getZ() + РАДИУС).iterator();
     }
 
-    private void отдатьДобытое(BoryaEntity who) {
-        if (this.отдаюБлок == null || this.отдаюБлок == Blocks.AIR || this.отдаюСколько <= 0) {
-            return;
-        }
-        ServerPlayerEntity владелец = ДобычаПоЗаказу.владелец(who);
-        int осталось = this.отдаюСколько;
-        Inventory мешок = who.bag();
-        for (int i = 0; i < мешок.size() && осталось > 0; ++i) {
-            ItemStack стек = мешок.getStack(i);
-            if (стек.isEmpty() || стек.getItem() != this.отдаюБлок.asItem()) {
-                continue;
-            }
-            int взять = Math.min(стек.getCount(), осталось);
-            ItemStack дать = стек.split(взять);
-            осталось -= взять;
-            if (дать.isEmpty()) {
-                continue;
-            }
-            if (владелец != null && владелец.getServerWorld() == who.getWorld()) {
-                владелец.getInventory().offerOrDrop(дать);
-            } else {
-                who.dropStack(дать);
-            }
-        }
-        this.отдаюБлок = null;
-        this.отдаюСколько = 0;
+    private static boolean validOwner(BoryaEntity who) {
+        ServerPlayerEntity player = владелец(who);
+        return player != null && player.isAlive() && !player.isSpectator()
+                && player.getWorld() == who.getWorld() && player.getUuid().equals(who.хозяин());
     }
 
     private static ServerPlayerEntity владелец(BoryaEntity who) {
@@ -308,9 +298,10 @@ public final class ДобычаПоЗаказу implements Task {
             if (рядом != null && где.getSquaredDistance(рядом) > 1024.0) {
                 continue;
             }
-            if (мир.getBlockState(где).getBlock() == нужный) {
+            BlockState state = мир.getBlockState(где);
+            if (state.getBlock() == нужный && Breaking.breakable(мир, где, state) && !state.hasBlockEntity()) {
                 this.цели.add(где.toImmutable());
-                if (this.цели.size() >= who.заказДобычи().надо()) {
+                if (this.цели.size() >= Math.min(16, who.заказДобычи().надо() - who.заказДобычи().добыто())) {
                     break;
                 }
             }
@@ -320,12 +311,4 @@ public final class ДобычаПоЗаказу implements Task {
         }
     }
 
-    private static Block блок(String id) {
-        if (id == null || id.isBlank()) {
-            return null;
-        }
-        String полное = id.indexOf(':') < 0 ? "minecraft:" + id : id;
-        Identifier и = Identifier.tryParse(полное);
-        return и == null ? null : Registries.BLOCK.get(и);
-    }
 }

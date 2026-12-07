@@ -95,7 +95,7 @@ public final class СтройкаКоманда {
         // Снимаем прежний приказ «встань туда»: иначе Боря остаётся ordered
         // и вообще не берётся за задачи, пока приказ не закончится.
         if (боря.ordered()) боря.stop();
-        боря.стройки().заказать(new Проект(вид, место, сундук, игрок.getUuid(), мир.getRegistryKey().getValue().toString()));
+        if (!боря.стройки().заказать(new Проект(вид, место, сундук, игрок.getUuid(), мир.getRegistryKey().getValue().toString()))) return 0;
         источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря начал строить: ") + net.donila.friend.talk.Язык.т(вид.ключ) + net.donila.friend.talk.Язык.т(". Нужно: ") + СтройкаКоманда.материалы(чертёж) + net.donila.friend.talk.Язык.т(". Материалы берёт из сундука.")));
         return 1;
     }

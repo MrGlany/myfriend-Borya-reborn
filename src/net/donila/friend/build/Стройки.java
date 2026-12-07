@@ -8,6 +8,7 @@ import net.minecraft.nbt.NbtList;
 
 /** Активные заказы Бори. Хранятся в NBT сущности, как шахта и роща. */
 public final class Стройки {
+    private static final int LIMIT = 32;
     private final List<Проект> проекты = new ArrayList<Проект>();
 
     public List<Проект> все() {
@@ -23,8 +24,14 @@ public final class Стройки {
         return null;
     }
 
-    public void заказать(Проект проект) {
+    public boolean заказать(Проект проект) {
+        if (проект == null || проект.готов() || проект.хозяин() == null || проекты.size() >= LIMIT) return false;
+        for (Проект existing : проекты) {
+            if (existing == проект || (existing.место().equals(проект.место())
+                    && existing.хозяин().equals(проект.хозяин()))) return false;
+        }
         this.проекты.add(проект);
+        return true;
     }
 
     public void убрать(Проект проект) {
@@ -53,11 +60,9 @@ public final class Стройки {
             return;
         }
         NbtList list = nbt.getList("Стройки", NbtElement.COMPOUND_TYPE);
-        for (int i = 0; i < list.size(); ++i) {
+        for (int i = 0; i < Math.min(list.size(), LIMIT); ++i) {
             Проект п = Проект.readNbt(list.getCompound(i));
-            if (п != null) {
-                this.проекты.add(п);
-            }
+            заказать(п);
         }
     }
 }

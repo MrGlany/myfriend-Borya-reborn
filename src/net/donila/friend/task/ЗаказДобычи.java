@@ -1,6 +1,10 @@
 package net.donila.friend.task;
 
 import java.util.UUID;
+import net.minecraft.block.Block;
+import net.minecraft.block.FluidBlock;
+import net.minecraft.registry.Registries;
+import net.minecraft.util.Identifier;
 import net.minecraft.nbt.NbtCompound;
 
 /** Заказ «добыть N блоков», который игрок даёт Боре через окно. */
@@ -10,20 +14,35 @@ public final class ЗаказДобычи {
     private int надо;
     private int добыто;
     private UUID хозяин;
+    private long revision;
+
+    long revision() { return revision; }
+
+    public static Block resolve(String raw) {
+        if (raw == null || raw.isBlank() || raw.length() > 256) return null;
+        Identifier id = Identifier.tryParse(raw);
+        if (id == null || !Registries.BLOCK.containsId(id)) return null;
+        Block block = Registries.BLOCK.get(id);
+        var state = block.getDefaultState();
+        return state.isAir() || state.hasBlockEntity() || block instanceof FluidBlock ? null : block;
+    }
 
     public boolean активен() {
         return this.активен;
     }
 
     public void начать(UUID хозяин, String блок, int надо) {
+        if (хозяин == null || resolve(блок) == null || надо < 1 || надо > 128) return;
+        revision++;
         this.активен = true;
         this.хозяин = хозяин;
         this.блок = блок;
-        this.надо = Math.max(1, Math.min(128, надо));
+        this.надо = надо;
         this.добыто = 0;
     }
 
     public void сбросить() {
+        revision++;
         this.активен = false;
         this.блок = "";
         this.надо = 0;
@@ -48,7 +67,8 @@ public final class ЗаказДобычи {
     }
 
     public void добыл(int n) {
-        this.добыто += n;
+        if (!активен || n <= 0) return;
+        this.добыто += Math.min(n, this.надо - this.добыто);
         if (this.добыто >= this.надо) {
             this.активен = false;
         }
@@ -79,5 +99,11 @@ public final class ЗаказДобычи {
         if (т.containsUuid("хозяин")) {
             this.хозяин = т.getUuid("хозяин");
         }
+        if (хозяин == null || resolve(блок) == null || надо < 1 || надо > 128) {
+            сбросить();
+            return;
+        }
+        добыто = Math.max(0, Math.min(надо, добыто));
+        активен = активен && добыто < надо;
     }
 }

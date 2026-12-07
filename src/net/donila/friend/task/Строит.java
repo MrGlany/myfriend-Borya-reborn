@@ -228,7 +228,7 @@ public final class Строит implements Task {
         BlockState before = world.getBlockState(pos);
         BlockState expected = element.состояние();
         if (matches(before, expected)) return true;
-        if (Placed.of(world).есть(pos) && !before.isAir()) return false;
+        if (before.hasBlockEntity() || (Placed.of(world).есть(pos) && !before.isAir())) return false;
         if (!before.isReplaceable() && !(element.y() == 0 && СтройкаКоманда.природное(before))) return false;
         if (!expected.canPlaceAt(world, pos)) return false;
         int slot = materialSlot(source, element.ресурс());
@@ -349,10 +349,11 @@ public final class Строит implements Task {
                         if (мир.getBlockState(где).getBlock() != блок || отметки.есть(где)) {
                             continue;
                         }
-                        if (who.squaredDistanceTo(Vec3d.ofCenter(где)) > 20.25
-                                || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) continue;
+                        if (who.squaredDistanceTo(Vec3d.ofCenter(где)) > 20.25) continue;
+                        BlockState state = мир.getBlockState(где);
+                        who.инструментДля(state);
+                        if (!OrderHarvest.harvest(who, мир, проект.хозяин(), где, state, null)) continue;
                         who.swingHand(Hand.MAIN_HAND);
-                        returns.storeProduced(who, new ItemStack(item, 1));
                         return Строит.счёт(who.bag(), item) > 0;
                     }
                 }

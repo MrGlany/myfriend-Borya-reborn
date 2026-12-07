@@ -58,7 +58,7 @@ public final class Проект {
     }
 
     public void шаг(int n) {
-        this.шаг = Math.max(0, n);
+        this.шаг = Math.max(0, Math.min(n, Чертёж.of(вид).элементы().size()));
     }
 
     public boolean готов() {

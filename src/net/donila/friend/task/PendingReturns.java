@@ -36,7 +36,8 @@ final class PendingReturns {
         UUID recipient() { return recipient; }
     }
 
-    boolean hasRoom() { return entries.size() < LIMIT; }
+    boolean hasRoom() { return hasRoom(1); }
+    boolean hasRoom(int count) { return count >= 0 && count <= LIMIT - entries.size(); }
     boolean contains(Entry entry) { return entry != null && entries.contains(entry); }
 
     /** Caller transfers ownership only when this returns a non-null entry. */
