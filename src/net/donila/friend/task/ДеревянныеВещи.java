@@ -707,8 +707,7 @@ public final class ДеревянныеВещи {
     }
 
     public static PlayerEntity тыРядом(BoryaEntity who) {
-        PlayerEntity ты = who.getWorld().getClosestPlayer((Entity)who, 16.0);
-        return ты != null && !ты.isSpectator() && ты.isAlive() ? ты : null;
+        return Threat.companionPlayer(who, 16.0);
     }
 
     static {

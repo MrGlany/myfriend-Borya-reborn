@@ -922,4 +922,41 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditWorkBlockMemory")
+    public void workBlockMemorySurvivesNbtButRejectsReplacementAndLegacy(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(at, Blocks.DIRT.getDefaultState());
+        var request = new net.donila.friend.wood.Request(UUID.randomUUID(), at);
+        request.столб.add(at);
+        context.assertFalse(request.temporaryBlocks.matches(world, at), "legacy coordinate treated as owned");
+        request.temporaryBlocks.record(world, at);
+        var loaded = net.donila.friend.wood.Request.load(request.save());
+        context.assertTrue(loaded.temporaryBlocks.matches(world, at), "confirmed work block not restored");
+        world.setBlockState(at, Blocks.COBBLESTONE.getDefaultState());
+        context.assertFalse(loaded.temporaryBlocks.matches(world, at), "replacement claimed");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditRouteBlockMemory")
+    public void routeBlockCleanupRequiresConfirmedState(TestContext context) {
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(at, Blocks.DIRT.getDefaultState());
+        Постройка memory = new Постройка();
+        memory.положил(at);
+        context.assertFalse(memory.matches(world, at), "old unverified coordinate accepted");
+        memory.положил(world, at);
+        NbtCompound nbt = new NbtCompound();
+        memory.save(nbt);
+        Постройка loaded = new Постройка();
+        loaded.load(nbt);
+        context.assertTrue(loaded.matches(world, at), "confirmed route block lost");
+        world.setBlockState(at, Blocks.COBBLESTONE.getDefaultState());
+        context.assertFalse(loaded.matches(world, at), "replacement route block accepted");
+        context.complete();
+    }
+
 }

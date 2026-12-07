@@ -123,6 +123,7 @@ implements Task {
     public static volatile boolean безДобычиНаСтенде;
     private static final int ДОБЫЧА_НЕ_ДОЛЬШЕ = 4800;
     private BlockPos бью;
+    private BlockState strikingState;
     private double сделано;
     private int взмах;
     private int осмотрелНа = -2;
@@ -1884,14 +1885,18 @@ implements Task {
 
     private void бить(BoryaEntity who, ServerWorld мир, СвояШахта.Поход п, BlockPos б, BlockState s) {
         ItemStack кирка;
-        if (!б.equals(this.бью)) {
+        if (!BehaviorMining.canChange(мир, б) || ПодЗемлёй.руда(s) == null
+                || !мир.getBlockState(б).equals(s)) return;
+        if (!б.equals(this.бью) || !s.equals(strikingState)) {
             this.новыйУдар(who, мир, б);
+            strikingState = s;
             Кирка к = who.кирка();
             к.другойКиркой = Кирка.хозяйкинаНеБерёт(who, s);
             who.инструментДля(s);
             к.другойКиркой = false;
         }
         if (!(кирка = who.getMainHandStack()).isSuitableFor(s)) {
+            мир.setBlockBreakingInfo(who.getId(), б, -1);
             this.бью = null;
             return;
         }
@@ -1908,6 +1913,7 @@ implements Task {
         if (result == BehaviorMining.OreResult.FAILED) {
             return;
         }
+        this.дело(who);
         Добывает.находка(who, мир, б);
         who.подобрать(б);
         if (кирка.isDamageable()) {
@@ -1930,8 +1936,11 @@ implements Task {
     }
 
     private void копнуть(BoryaEntity who, ServerWorld мир, BlockPos где, BlockState s) {
-        if (!где.equals(this.бью)) {
+        if (!BehaviorMining.canChange(мир, где) || s.isAir() || s.getHardness(мир, где) < 0
+                || !мир.getBlockState(где).equals(s)) return;
+        if (!где.equals(this.бью) || !s.equals(strikingState)) {
             this.новыйУдар(who, мир, где);
+            strikingState = s;
             who.инструментДля(s);
         }
         float твёрдость = s.getHardness((BlockView)мир, где);
@@ -1940,6 +1949,7 @@ implements Task {
         }
         boolean взять = СамВШахту.блокДляСтройки(s) && Burrow.блоков(who) < 128 && !Лишнее.забит(who);
         if (!BehaviorMining.breakExpected(who, мир, где, s, взять)) return;
+        this.дело(who);
         if (this.наЭтаже >= 0) ++this.пустых;
         if (взять) {
             who.подобрать(где);
@@ -1982,7 +1992,6 @@ implements Task {
         мир.setBlockBreakingInfo(who.getId(), где, -1);
         this.бью = null;
         this.сделано = 0.0;
-        this.дело(who);
         return true;
     }
 

@@ -115,6 +115,8 @@ implements Task {
     private Trees.Дерево дерево;
     private BlockPos рублю;
     private BlockPos бьёт;
+    private BlockState strikingState;
+    private int descentTicks;
     private double сделано;
     private int взмах;
     private BlockPos прыгнулС;
@@ -349,6 +351,10 @@ implements Task {
         this.стоять = null;
         this.дерево = null;
         this.рублю = null;
+        this.бьёт = null;
+        this.strikingState = null;
+        this.сделано = 0;
+        this.descentTicks = 0;
         this.прыгнулС = null;
         this.шагКуда = null;
         this.сидит = false;
@@ -410,15 +416,18 @@ implements Task {
         World world = who.getWorld();
         if (world instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)world;
-            if (this.рублю != null) {
-                мир.setBlockBreakingInfo(who.getId(), this.рублю, -1);
-            }
+            if (this.рублю != null) мир.setBlockBreakingInfo(who.getId(), this.рублю, -1);
+            if (this.бьёт != null) мир.setBlockBreakingInfo(who.getId(), this.бьёт, -1);
         }
         if ((world = who.getWorld()) instanceof ServerWorld) {
             ServerWorld мир2 = (ServerWorld)world;
             this.бросьКрафт(who, мир2);
         }
         this.рублю = null;
+        this.бьёт = null;
+        this.strikingState = null;
+        this.сделано = 0;
+        this.descentTicks = 0;
         this.прыгнулС = null;
         this.шагКуда = null;
         this.сидит = false;
@@ -1740,8 +1749,12 @@ implements Task {
 
     private boolean удар(BoryaEntity who, ServerWorld мир, BlockPos где, BlockState s) {
         Vec3d середина;
-        if (!где.equals(this.бьёт)) {
+        if (who.getWorld() != мир || !BehaviorMining.canChange(мир, где)
+                || s.isAir() || !мир.getBlockState(где).equals(s) || s.getHardness(мир, где) < 0) return false;
+        if (!где.equals(this.бьёт) || !s.equals(strikingState)) {
+            if (this.бьёт != null) мир.setBlockBreakingInfo(who.getId(), this.бьёт, -1);
             this.бьёт = где.toImmutable();
+            this.strikingState = s;
             this.сделано = 0.0;
             this.взмах = 0;
         }
@@ -1985,11 +1998,7 @@ implements Task {
         if (!выше && !долго) {
             return;
         }
-        BlockState вНогах = мир.getBlockState(клетка);
-        if (!вНогах.isAir() && вНогах.isReplaceable()) {
-            мир.breakBlock(клетка, false, (Entity)who);
-        }
-        if (!мир.getBlockState(клетка).isAir() || !this.поставить(who, мир, клетка, р.столб)) {
+        if (!this.поставить(who, мир, клетка, р.столб)) {
             McFriend.LOGGER.info("Боря: дрова — столб: не поставил в {} ({}), выше {}, тиков {}", new Object[]{клетка.toShortString(), мир.getBlockState(клетка).getBlock(), выше, мир.getTime() - this.прыгнулВ});
             this.прыгнулС = null;
             return;
@@ -2060,13 +2069,16 @@ implements Task {
         }
         BlockItem блок = (BlockItem)item;
         BlockState s = блок.getBlock().getDefaultState();
-        if (!BehaviorMining.canChange(мир, где) || !мир.getBlockState(где).isReplaceable()
+        if (who.getWorld() != мир || this.просьба == null || !BehaviorMining.canChange(мир, где)
+                || Placed.of(мир).есть(где) || !мир.getBlockState(где).isReplaceable()
+                || мир.getBlockState(где).equals(s) || !s.canPlaceAt(мир, где)
                 || !мир.setBlockState(где, s, 3) || !мир.getBlockState(где).equals(s)) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
         чем.decrement(1);
-        куда.add(где.toImmutable());
+        if (!куда.contains(где)) куда.add(где.toImmutable());
+        this.просьба.temporaryBlocks.record(мир, где);
         if (this.просьба != null) {
             this.неДерево(this.просьба, где);
         }
@@ -2075,6 +2087,21 @@ implements Task {
 
     private void спуск(BoryaEntity who, ServerWorld мир, Request р) {
         BlockState s;
+        // Never dismantle a coordinate-only legacy block or a replacement.
+        р.столб.removeIf(pos -> BehaviorMining.canChange(мир, pos) && !р.temporaryBlocks.matches(мир, pos));
+        р.мост.removeIf(pos -> BehaviorMining.canChange(мир, pos) && !р.temporaryBlocks.matches(мир, pos));
+        if (++descentTicks > 1200) {
+            McFriend.LOGGER.warn("Borya {} abandoned a blocked wood platform descent", who.getUuid());
+            р.столб.clear();
+            р.мост.clear();
+            р.temporaryBlocks.clear();
+            if (this.бьёт != null) мир.setBlockBreakingInfo(who.getId(), this.бьёт, -1);
+            this.бьёт = null;
+            this.рублю = null;
+            this.кончил = true;
+            р.шаг = Request.Шаг.ИСКАТЬ;
+            return;
+        }
         if (this.поиск != null && !this.поиск.готов()) {
             this.поиск.шаг(мир);
         }
@@ -2119,7 +2146,10 @@ implements Task {
         if (this.рублю == null || !this.рублю.equals(под)) {
             this.рублю = под;
         }
-        if ((s = мир.getBlockState(под)).isAir() || this.удар(who, мир, под, s)) {
+        if (!BehaviorMining.canChange(мир, под)) return;
+        if (!р.temporaryBlocks.matches(мир, под) || this.удар(who, мир, под, мир.getBlockState(под))) {
+            р.temporaryBlocks.forget(под);
+            descentTicks = 0;
             р.столб.remove(i);
             this.рублю = null;
         }
@@ -2220,9 +2250,6 @@ implements Task {
             return true;
         }
         if (под.isAir() || под.isReplaceable()) {
-            if (!под.isAir()) {
-                мир.breakBlock(опора, false, (Entity)who);
-            }
             if (!this.поставить(who, мир, опора, р.мост)) {
                 return false;
             }
@@ -2256,8 +2283,10 @@ implements Task {
             this.шагнуть(who, мир, new Vec3d((double)назад.getX() + 0.5, (double)назад.getY() + 1.0, (double)назад.getZ() + 0.5), true);
             return;
         }
-        BlockState s = мир.getBlockState(последний);
-        if (s.isAir() || this.удар(who, мир, последний, s)) {
+        if (!BehaviorMining.canChange(мир, последний)) return;
+        if (!р.temporaryBlocks.matches(мир, последний) || this.удар(who, мир, последний, мир.getBlockState(последний))) {
+            р.temporaryBlocks.forget(последний);
+            descentTicks = 0;
             р.мост.remove(р.мост.size() - 1);
             this.рублю = null;
         }
@@ -2266,7 +2295,7 @@ implements Task {
     private boolean разобратьСЗемли(BoryaEntity who, ServerWorld мир, Request р) {
         boolean дошёл;
         BlockPos цель;
-        р.столб.removeIf(б -> мир.getBlockState(б).isAir());
+        р.столб.removeIf(б -> BehaviorMining.canChange(мир, б) && !р.temporaryBlocks.matches(мир, б));
         if (р.столб.isEmpty()) {
             this.остатокДо = -1L;
             this.уОстатка = null;
@@ -2282,7 +2311,10 @@ implements Task {
                 who.stop();
                 this.trip = -1;
             }
-            if (this.удар(who, мир, цель, s = мир.getBlockState(цель))) {
+            if (BehaviorMining.canChange(мир, цель) && (!р.temporaryBlocks.matches(мир, цель)
+                    || this.удар(who, мир, цель, s = мир.getBlockState(цель)))) {
+                р.temporaryBlocks.forget(цель);
+                descentTicks = 0;
                 р.столб.remove(цель);
             }
             return false;
@@ -2366,6 +2398,7 @@ implements Task {
     }
 
     private void слез(BoryaEntity who, ServerWorld мир, Request р) {
+        descentTicks = 0;
         if (р.столбКТебе) {
             р.столбКТебе = false;
             this.кВерхуС = -1L;

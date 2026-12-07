@@ -110,6 +110,7 @@ implements Task {
     private Boolean шёлПешком;
     static final int СМЕН = 2;
     private BlockPos бью;
+    private BlockState strikingState;
     private double сделано;
     private int взмах;
     private int бьюС;
@@ -135,8 +136,9 @@ implements Task {
 
     private static BlockState зажечь(ServerWorld мир, BlockPos б, BlockState s) {
         if (s.getBlock() instanceof RedstoneOreBlock && !((Boolean)s.get((Property)RedstoneOreBlock.LIT)).booleanValue()) {
-            s = (BlockState)s.with((Property)RedstoneOreBlock.LIT, (Comparable)Boolean.valueOf(true));
-            мир.setBlockState(б, s, 3);
+            BlockState lit = s.with(RedstoneOreBlock.LIT, true);
+            if (BehaviorMining.canChange(мир, б) && мир.getBlockState(б).equals(s)
+                    && мир.setBlockState(б, lit, 3)) return мир.getBlockState(б);
         }
         return s;
     }
@@ -546,6 +548,12 @@ implements Task {
     private void бить(BoryaEntity who, ServerWorld мир, Кирка к, BlockPos б) {
         ItemStack кирка;
         Кирка.Жила жила = к.жила;
+        if (жила == null || !BehaviorMining.canChange(мир, б) || !Кирка.рудаЛи(мир, б, жила.какая)) {
+            if (this.бью != null) мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
+            this.бью = null;
+            this.цель = null;
+            return;
+        }
         PlayerEntity ты = Кирка.ты(мир, who, 64.0);
         if (Кирка.подТобой(ты, б)) {
             к.недостать(мир, б);
@@ -564,8 +572,10 @@ implements Task {
             }
         }
         BlockState s = Добывает.зажечь(мир, б, мир.getBlockState(б));
-        if (!б.equals(this.бью)) {
-            this.бью = б;
+        if (!б.equals(this.бью) || !s.equals(strikingState)) {
+            if (this.бью != null) мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
+            this.бью = б.toImmutable();
+            this.strikingState = s;
             this.сделано = 0.0;
             this.взмах = 0;
             this.бьюС = who.age;
@@ -574,6 +584,7 @@ implements Task {
             к.другойКиркой = false;
         }
         if (!(кирка = who.getMainHandStack()).isSuitableFor(s)) {
+            мир.setBlockBreakingInfo(who.getId(), б, -1);
             this.бью = null;
             return;
         }

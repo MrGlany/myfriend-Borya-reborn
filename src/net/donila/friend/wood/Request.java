@@ -34,6 +34,7 @@ public final class Request {
     public final LongOpenHashSet нельзя = new LongOpenHashSet();
     public final List<BlockPos> столб = new ArrayList<BlockPos>();
     public final List<BlockPos> мост = new ArrayList<BlockPos>();
+    public final net.donila.friend.task.WorkBlockMemory temporaryBlocks = new net.donila.friend.task.WorkBlockMemory();
     public final List<BlockPos> ямки = new ArrayList<BlockPos>();
     public BlockPos сундук;
     public int вСундуке;
@@ -103,6 +104,7 @@ public final class Request {
         t.put("no", (NbtElement)new NbtLongArray(this.нельзя.toLongArray()));
         t.put("pillar", (NbtElement)new NbtLongArray(this.столб.stream().mapToLong(BlockPos::asLong).toArray()));
         t.put("bridge", (NbtElement)new NbtLongArray(this.мост.stream().mapToLong(BlockPos::asLong).toArray()));
+        t.put("temporaryBlocksV2", temporaryBlocks.save());
         t.put("holes", (NbtElement)new NbtLongArray(this.ямки.stream().mapToLong(BlockPos::asLong).toArray()));
         if (this.сундук != null) {
             t.putLong("chest", this.сундук.asLong());
@@ -157,6 +159,7 @@ public final class Request {
         for (long к : t.getLongArray("no")) {
             р.нельзя.add(к);
         }
+        р.temporaryBlocks.load(t.getCompound("temporaryBlocksV2"));
         for (long к : t.getLongArray("bridge")) {
             р.мост.add(BlockPos.fromLong((long)к));
         }

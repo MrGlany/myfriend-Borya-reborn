@@ -3343,8 +3343,8 @@ Speaks {
 
     @Override
     protected void положил(BlockPos cell) {
-        if (!this.ordered) {
-            this.постройка.положил(cell);
+        if (!this.ordered && this.getWorld() instanceof ServerWorld world) {
+            this.постройка.положил(world, cell);
         }
     }
 

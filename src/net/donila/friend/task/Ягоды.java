@@ -291,6 +291,7 @@ implements Task {
             this.бросить(who, мир);
             return;
         }
+        if (!BehaviorMining.canChange(мир, this.лоза)) { this.бросить(who, мир); return; }
         BlockState что = мир.getBlockState(this.лоза);
         if (!(что.getBlock() instanceof CaveVines) || !CaveVines.hasBerries((BlockState)что)) {
             this.слезтьИли(who, мир);
@@ -440,8 +441,11 @@ implements Task {
     }
 
     private void сбить(ServerWorld мир, BoryaEntity who, BlockState что) {
+        if (!BehaviorMining.canChange(мир, this.лоза) || !мир.getBlockState(this.лоза).equals(что)
+                || !CaveVines.hasBerries(что)) { this.бросить(who, мир); return; }
         who.swingHand(Hand.MAIN_HAND);
         CaveVines.pickBerries((Entity)who, (BlockState)что, (World)мир, (BlockPos)this.лоза);
+        if (CaveVines.hasBerries(мир.getBlockState(this.лоза))) { this.недостать(who, мир, "ягода не снята"); return; }
         this.поднимаетС = this.сбилВ = мир.getTime();
         this.ягодаВнизу = false;
         this.шаг = Шаг.ПОДБИРАЕТ;

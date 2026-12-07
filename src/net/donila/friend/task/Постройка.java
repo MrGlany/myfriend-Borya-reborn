@@ -15,12 +15,22 @@ import net.minecraft.world.World;
 public final class Постройка {
     static final int ПОМНИТ = 512;
     private final List<BlockPos> блоки = new ArrayList<BlockPos>();
+    private final WorkBlockMemory confirmed = new WorkBlockMemory();
+
+    public void положил(net.minecraft.server.world.ServerWorld world, BlockPos pos) {
+        положил(pos);
+        confirmed.record(world, pos);
+    }
+
+    boolean matches(net.minecraft.server.world.ServerWorld world, BlockPos pos) {
+        return confirmed.matches(world, pos);
+    }
 
     public void положил(BlockPos где) {
         this.блоки.remove(где);
         this.блоки.add(где.toImmutable());
         while (this.блоки.size() > 512) {
-            this.блоки.remove(0);
+            confirmed.forget(this.блоки.remove(0));
         }
     }
 
@@ -30,6 +40,7 @@ public final class Постройка {
 
     void забыть(BlockPos где) {
         this.блоки.remove(где);
+        confirmed.forget(где);
     }
 
     static boolean стоит(World мир, BlockPos где) {
@@ -43,12 +54,15 @@ public final class Постройка {
             всё[i] = this.блоки.get(i).asLong();
         }
         tag.putLongArray("Постройка", всё);
+        tag.put("WorkBlocksV2", confirmed.save());
     }
 
     public void load(NbtCompound tag) {
         this.блоки.clear();
-        for (long где : tag.getLongArray("Постройка")) {
-            this.блоки.add(BlockPos.fromLong((long)где));
+        confirmed.load(tag.getCompound("WorkBlocksV2"));
+        long[] saved = tag.getLongArray("Постройка");
+        for (int i = Math.max(0, saved.length - ПОМНИТ); i < saved.length; i++) {
+            this.блоки.add(BlockPos.fromLong(saved[i]));
         }
     }
 }

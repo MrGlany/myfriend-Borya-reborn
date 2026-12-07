@@ -55,6 +55,7 @@ implements Task {
     private final Set<BlockPos> неСтать = new HashSet<BlockPos>();
     private int trip = -1;
     private long идтиДо;
+    private int diggingTicks;
     private boolean кончил;
     private final Map<BlockPos, Long> позже = new HashMap<BlockPos, Long>();
     private final Set<BlockPos> слезает = new HashSet<BlockPos>();
@@ -120,7 +121,9 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         long сейчас = мир.getTime();
-        if (this.цель != null && !Постройка.стоит((World)мир, this.цель)) {
+        if (this.цель != null && (!BehaviorMining.canChange(мир, this.цель)
+                || !who.постройка().matches(мир, this.цель))) {
+            Burrow.cancelDigging(who, мир);
             who.постройка().забыть(this.цель);
             this.новая();
         }
@@ -136,6 +139,7 @@ implements Task {
             this.цель = Разобрать.следующий(мир, вРаботе, new HashSet<BlockPos>(who.постройка().блоки()));
         }
         BlockPos б = this.цель;
+        if (б == null) { this.кончил = true; return; }
         for (PlayerEntity ты : мир.getPlayers()) {
             if (ты.isSpectator() || !ты.getBoundingBox().intersects(new Box(б).stretch(0.0, 1.0, 0.0))) continue;
             this.отложить(who, б, сейчас);
@@ -150,6 +154,11 @@ implements Task {
                 who.stop();
             }
             this.trip = -1;
+            if (++diggingTicks > 400) {
+                Burrow.cancelDigging(who, мир);
+                this.отложить(who, б, сейчас);
+                return;
+            }
             if (Burrow.выкопать(who, мир, б, this)) {
                 who.постройка().забыть(б);
                 McFriend.LOGGER.info("Боря: разобрал свой блок {}, помню ещё {}", б.toShortString(), who.постройка().блоки().size());
@@ -184,6 +193,7 @@ implements Task {
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();
         }
+        if (who.getWorld() instanceof ServerWorld world) Burrow.cancelDigging(who, world);
         if (this.цель != null) {
             who.getWorld().setBlockBreakingInfo(who.getId(), this.цель, -1);
         }
@@ -200,6 +210,7 @@ implements Task {
 
     private void новая() {
         this.цель = null;
+        this.diggingTicks = 0;
         this.стать = null;
         this.мест = 0;
         this.неСтать.clear();
@@ -292,7 +303,7 @@ implements Task {
         ArrayList<BlockPos> есть = new ArrayList<BlockPos>();
         for (BlockPos б : new ArrayList<BlockPos>(постройка.блоки())) {
             if (!мир.isChunkLoaded(б)) continue;
-            if (!Постройка.стоит((World)мир, б)) {
+            if (!постройка.matches(мир, б)) {
                 постройка.забыть(б);
                 continue;
             }
