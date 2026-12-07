@@ -145,13 +145,7 @@ extends PersistentState {
                 || Уход.ушёл(игрок.getServerWorld(), игрок.getUuid())) {
             return;
         }
-        Появление память = Появление.память(сервер);
-        if (память.владельцы.containsKey(игрок.getUuid().toString())) {
-            return;
-        }
-        if (Появление.найтиПоХозяину(сервер, игрок.getUuid()) != null) {
-            return;
-        }
+        if (ужеЕсть(игрок)) return;
         ItemStack яйцо = new ItemStack((ItemConvertible)net.donila.friend.item.ModItems.BORYA_EGG);
         if (!игрок.getInventory().contains(яйцо)) {
             if (!игрок.getInventory().insertStack(яйцо)) return;
@@ -182,7 +176,7 @@ extends PersistentState {
             return;
         }
         for (PlayerEntity игрок : боря.getWorld().getPlayers()) {
-            if (!игрок.isAlive() || игрок.isSpectator() || !Появление.загружен(игрок) || !Teleport.наЭкране(игрок, боря) || !Remark.сказать(боря, Lines.ПЕРВАЯ_ФРАЗА, null)) continue;
+            if (!боря.мой(игрок) || !игрок.isAlive() || игрок.isSpectator() || !Появление.загружен(игрок) || !Teleport.наЭкране(игрок, боря) || !Remark.сказать(боря, Lines.ПЕРВАЯ_ФРАЗА, null)) continue;
             боря.здоровался(true);
             боря.поздороваться(false);
             McFriend.LOGGER.info("Боря: новый мир — ты меня увидел, первая фраза");
@@ -264,6 +258,7 @@ extends PersistentState {
         if (!id.equals(data.владельцы.get(key))) return false;
         BoryaEntity actual = найти(server, id);
         if (actual == null || actual.хозяин() == null || owner.equals(actual.хозяин())) return false;
+        data.reconcileLoaded(server, actual.хозяин(), actual);
         data.reconcileLoaded(server, owner, null);
         if (id.equals(data.владельцы.get(key))) {
             data.владельцы.remove(key);

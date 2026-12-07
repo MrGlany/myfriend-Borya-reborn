@@ -33,6 +33,12 @@ implements Task {
     static final int ПАДАЕТ_ДОЛЬШЕ = 60;
     private boolean убегает;
     private long прочьВ = -1L;
+    private int fleeTrip = -1;
+
+    private void stopFleeTrip(BoryaEntity who) {
+        if (fleeTrip >= 0 && who.trip() == fleeTrip) who.stop();
+        fleeTrip = -1;
+    }
     private long спокойноС = -1L;
     static final double УГРОЗА_БЛИЖЕ = 12.0;
     static final int ПРОЧЬ = 14;
@@ -93,6 +99,7 @@ implements Task {
         this.лежит = false;
         this.убегает = false;
         this.спокойноС = -1L;
+        fleeTrip = -1;
         who.stop();
         if (!дальше && !who.isTouchingWater() && Remark.сказать(who, Lines.ПАДАЮ, this)) {
             this.падает = 0;
@@ -191,6 +198,7 @@ implements Task {
     private void прятаться(BoryaEntity who, ServerWorld мир, MobEntity угроза) {
         if (угроза != null && (double)угроза.distanceTo((Entity)who) < 2.0 && !this.нора.лёг) {
             McFriend.LOGGER.info("Боря: прятался — {} настиг, бегу", угроза.getType().getName().getString());
+            this.нора.cancelMovement(who);
             Burrow.cleanup(who, мир);
             this.нора = null;
             this.прочь(who, угроза);
@@ -198,10 +206,11 @@ implements Task {
         }
         if (!this.нора.tick(who, мир)) {
             McFriend.LOGGER.info("Боря: спрятаться не вышло — {}", this.нора);
+            this.нора.cancelMovement(who);
             Burrow.cleanup(who, мир);
             this.нора = null;
             this.неСпрятаться = true;
-            who.stop();
+            stopFleeTrip(who);
             return;
         }
         if (this.нора.лёг) {
@@ -236,7 +245,7 @@ implements Task {
         }
         this.убегает = false;
         who.удирает(false);
-        who.stop();
+        stopFleeTrip(who);
         who.bubble().спит(true);
         who.setPose(EntityPose.SLEEPING);
         McFriend.LOGGER.info("Боря: угрозы нет — снова падаю");
@@ -249,7 +258,7 @@ implements Task {
                 : new Vec3d(от.x, 0.0, от.z).normalize();
         BlockPos цель = BlockPos.ofFloored((double)(who.getX() + куда.x * 14.0), (double)who.getY(), (double)(who.getZ() + куда.z * 14.0));
         who.удирает(true);
-        who.WalkTo(цель);
+        if (who.WalkTo(цель)) fleeTrip = who.trip();
         this.прочьВ = who.getWorld().getTime();
     }
 
@@ -266,6 +275,8 @@ implements Task {
     public void end(BoryaEntity who) {
         boolean выспался;
         this.падает = -1;
+        stopFleeTrip(who);
+        if (this.нора != null) this.нора.cancelMovement(who);
         this.нора = null;
         this.неСпрятаться = false;
         if (who.getWorld() instanceof ServerWorld мир) {

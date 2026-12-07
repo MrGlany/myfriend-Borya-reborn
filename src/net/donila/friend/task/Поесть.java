@@ -1986,13 +1986,15 @@ implements Task {
         if (this.приВстрече && this.приВстречеДля != who.найдиЕдыС()) {
             this.приВстрече = false;
         }
-        if (ты == null || сейчас - who.найдиЕдыС() > 12000L && !this.приВстрече) {
+        if (ты == null || !ты.isAlive() || ты.isRemoved() || ты.isSpectator() || !who.мой(ты)
+                || сейчас - who.найдиЕдыС() > 12000L && !this.приВстрече) {
             McFriend.LOGGER.info("Боря: «Найди еды» — тебя нет или ищу дольше 10 минут, бросаю");
             who.найдиЕды(null, 0L, false);
             this.приВстрече = false;
             return false;
         }
         if (this.приВстрече) {
+            if (сейчас < this.планДо && !who.снаряжение().returns().hasRoom()) return false;
             if (ты.getWorld() != мир || (double)who.distanceTo((Entity)ты) > 60.0) {
                 return false;
             }
@@ -2080,7 +2082,9 @@ implements Task {
 
     private void отдать(BoryaEntity who, ServerWorld мир, long сейчас) {
         ServerPlayerEntity ты = this.ты;
-        if (ты == null || !ты.isAlive() || ты.getWorld() != мир) {
+        if (ты == null || !ты.isAlive() || ты.isRemoved() || ты.isSpectator()
+                || !who.мой(ты) || ты.getWorld() != мир
+                || мир.getServer().getPlayerManager().getPlayer(ты.getUuid()) != ты) {
             who.найдиЕды(null, 0L, false);
             this.кончил = true;
             return;
@@ -2120,13 +2124,19 @@ implements Task {
                 this.trip = -1;
             }
             int есть = reserveFood(who, ты.getUuid(), -1, true);
+            if (есть == 0 && Поесть.еды(who) > 0) {
+                // A full delivery queue is not an empty bag. Leave the order pending.
+                this.приВстрече = true;
+                this.приВстречеДля = who.найдиЕдыС();
+                this.планДо = сейчас + 100L;
+                this.кончил = true;
+                return;
+            }
             Identifier вид = who.найдиЕдыПозвал() ? (есть == 0 ? Lines.НАЙДИ_ЗА_МНОЙ_ПУСТО : Lines.НАЙДИ_ЗА_МНОЙ_ДЕРЖИ) : (есть == 0 ? Lines.НАЙДИ_НИЧЕГО : (this.далеко ? Lines.НАЙДИ_НАШЁЛ_ТЕБЯ : (ты.getInventory().getEmptySlot() < 0 ? Lines.НАЙДИ_ПОЛНЫЙ : Lines.НАЙДИ_ДЕРЖИ)));
             HashSet<String> метки = new HashSet<String>();
             метки.add("охота");
-            for (int i = 0; i < who.bag().size(); ++i) {
-                if (!СЫРОЕ.contains(who.bag().getStack(i).getItem())) continue;
-                метки.add("сырое");
-            }
+            if (delayedFood.stream().anyMatch(entry -> ты.getUuid().equals(entry.recipient())
+                    && СЫРОЕ.contains(entry.stack().getItem()))) метки.add("сырое");
             if (this.елСам) {
                 метки.add("ел сам");
             }

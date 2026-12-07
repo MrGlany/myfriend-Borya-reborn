@@ -1431,7 +1431,7 @@ implements Task {
         this.nextCheck = who.age + 20;
         PlayerEntity previous = this.player;
         this.player = this.дома ? null : this.player(who);
-        if (previous != this.player) this.следит.кончил();
+        if (previous != this.player) this.следит.resetPlayer(who, who.tasks().current() == this);
         boolean bl = this.company = this.дома || this.player != null && !who.шахта().нельзяЗаТобой();
         if (!this.дома && who.уДома()) {
             this.company = false;

@@ -76,9 +76,15 @@ public final class Tiredness {
         }
         double голод = (сытость = who.meters().value("сытость")) < 2.0 ? 2.0 : (сытость < 5.0 ? 1.2 : 1.0);
         double выносливость = 1.0 - 0.07 * (double)who.уровеньВыносливости();
-        энергия.speed(работа * голод * Math.max(0.3, выносливость));
-        if (энергия.value() > энергия.min()) {
-            this.отнялГолод += энергия.perMinute() * работа * (голод - 1.0) / 1200.0;
+        double base = работа * Math.max(0.3, выносливость);
+        энергия.speed(base * голод);
+        // Refund only the additional energy actually lost this tick to hunger,
+        // not a theoretical drain beyond zero or beyond the stamina discount.
+        double ordinary = Math.max(0, энергия.perMinute() * base / Meter.TICKS_PER_MINUTE);
+        double available = Math.max(0, энергия.value() - энергия.min());
+        double extra = Math.min(available, ordinary * голод) - Math.min(available, ordinary);
+        if (Double.isFinite(extra) && extra > 0) {
+            this.отнялГолод = Math.min(энергия.max() - энергия.min(), this.отнялГолод + extra);
         }
     }
 
@@ -126,7 +132,7 @@ public final class Tiredness {
 
     public void load(NbtCompound tag) {
         double lostToHunger = tag.getDouble("отнялГолод");
-        this.отнялГолод = Double.isFinite(lostToHunger) ? Math.max(0.0, lostToHunger) : 0.0;
+        this.отнялГолод = Double.isFinite(lostToHunger) ? Math.max(0.0, Math.min(10.0, lostToHunger)) : 0.0;
         this.отдыхает = tag.getBoolean("отдыхает");
         this.отказалЗаМной = tag.getBoolean("отказалЗаМной");
     }

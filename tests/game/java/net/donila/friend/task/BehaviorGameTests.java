@@ -808,4 +808,39 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPillarBudget")
+    public void pillarDescentHasBoundedFailureWithoutBreakingPlatform(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        who.bag().setStack(0, new ItemStack(Items.DIRT, 8));
+        Pillar pillar = Pillar.вверх(who, context.getWorld(), 1);
+        context.assertTrue(pillar != null, "pillar setup rejected");
+        BlockPos at = who.getBlockPos();
+        context.getWorld().setBlockState(at, Blocks.DIRT.getDefaultState());
+        pillar.recordPlaced(context.getWorld(), at);
+        who.refreshPositionAndAngles(at.getX()+0.5, at.getY()+1, at.getZ()+0.5, 0, 0);
+        who.setOnGround(false);
+        for (int i = 0; i < 400; i++) context.assertFalse(pillar.разобрать(who, context.getWorld()), "descent ended early");
+        context.assertTrue(pillar.разобрать(who, context.getWorld()) && pillar.abandoned(), "descent did not terminate");
+        context.assertTrue(context.getWorld().getBlockState(at).isOf(Blocks.DIRT), "platform destroyed on timeout");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditHungerDebt")
+    public void hungerEnergyDebtCannotExceedActualDrain(TestContext context) {
+        BoryaEntity who = companion(context, 2, 2);
+        var energy = who.meters().get(Meters.ЭНЕРГИЯ);
+        energy.set(0.0001);
+        energy.perMinute(1200);
+        who.meters().set(Meters.СЫТОСТЬ, 0);
+        who.усталость().tick(who);
+        context.assertTrue(who.усталость().отнялГолод() == 0, "refunded energy that could not be lost");
+        var nbt = new NbtCompound();
+        nbt.putDouble("отнялГолод", 1.0e100);
+        who.усталость().load(nbt);
+        context.assertTrue(who.усталость().отнялГолод() <= 10, "unbounded legacy debt");
+        context.complete();
+    }
+
 }

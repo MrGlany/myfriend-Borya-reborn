@@ -665,10 +665,13 @@ implements Task {
         if (who.ordered()) {
             who.проводить(BoryaEntity.Проводить.НЕТ);
         }
+        if (this.нора != null) this.нора.cancelMovement(who);
         if (who.getWorld() instanceof ServerWorld мир) {
             Burrow.cancelDigging(who, мир);
-            if (!(кто instanceof Faint)) Burrow.cleanup(who, мир);
+            // Faint may inherit a completed shelter, never a partial construction.
+            if (!(кто instanceof Faint) || who.нораОткрыть().isEmpty()) Burrow.cleanup(who, мир);
         }
+        this.коробка = null;
         if (this.лёжа) {
             this.лёжа = false;
             if (!(кто instanceof Faint) && !(кто instanceof Fallen)) {
@@ -2426,9 +2429,15 @@ implements Task {
             return;
         }
         if (this.столб.разобрать(who, мир)) {
-            McFriend.LOGGER.info("Боря: слез, столб разобрал");
+            boolean abandoned = this.столб.abandoned();
             this.столб = null;
-            this.спасся(who);
+            if (abandoned) {
+                McFriend.LOGGER.info("Боря: не смог разобрать столб — оставляю безопасному маршруту");
+                this.кончить(who);
+            } else {
+                McFriend.LOGGER.info("Боря: слез, столб разобрал");
+                this.спасся(who);
+            }
         }
     }
 

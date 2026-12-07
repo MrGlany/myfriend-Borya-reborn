@@ -66,7 +66,7 @@ final class Следит {
             this.убыло((int)Math.min(сейчас - this.былТик - 1L, Integer.MAX_VALUE));
         }
         this.былТик = сейчас;
-        while ((звук = who.уши().взять(сейчас, з -> Следит.твойБлок(who, з))) != null) {
+        while ((звук = who.уши().взять(сейчас, з -> Следит.твойБлок(who, ты, з))) != null) {
             this.блокВ = сейчас;
             this.блоки.add(сейчас);
             if (сейчас - this.перевёлВ < 10L) continue;
@@ -147,8 +147,25 @@ final class Следит {
         this.присел = false;
     }
 
-    private static boolean твойБлок(BoryaEntity who, Ears.Звук з) {
-        return з.кто() instanceof PlayerEntity && (з.это((RegistryEntry.Reference<GameEvent>)GameEvent.BLOCK_PLACE) || з.это((RegistryEntry.Reference<GameEvent>)GameEvent.BLOCK_DESTROY)) && з.где().distanceTo(who.getEyePos()) <= 10.0;
+    void resetPlayer(BoryaEntity who, boolean active) {
+        if (active) this.перестать(who, true);
+        this.кончил();
+        this.сел = false;
+        this.копилка = 0;
+        this.верх = 0;
+        this.надоело = false;
+        this.былТик = -1L;
+        this.тыБыл = null;
+        this.двигалсяВ = Long.MIN_VALUE / 2;
+        this.блок = null;
+        this.блокВ = Long.MIN_VALUE / 2;
+        this.перевёлВ = Long.MIN_VALUE / 2;
+        this.блоки.clear();
+        this.видно = false;
+    }
+
+    private static boolean твойБлок(BoryaEntity who, PlayerEntity player, Ears.Звук з) {
+        return player != null && з.кто() == player && Threat.present(who, player) && !player.isSpectator() && (з.это((RegistryEntry.Reference<GameEvent>)GameEvent.BLOCK_PLACE) || з.это((RegistryEntry.Reference<GameEvent>)GameEvent.BLOCK_DESTROY)) && з.где().distanceTo(who.getEyePos()) <= 10.0;
     }
 }
 

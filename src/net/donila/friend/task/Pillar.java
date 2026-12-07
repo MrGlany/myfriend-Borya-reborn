@@ -35,6 +35,18 @@ final class Pillar {
     private long прыгнулВ;
     private long паузаДо;
     private int неНаЗемле;
+    private int descentTicks;
+    private boolean abandoned;
+
+    boolean abandoned() { return abandoned; }
+
+    private boolean abandon(BoryaEntity who, ServerWorld world) {
+        abandoned = true;
+        this.блоки.clear();
+        placed.clear();
+        Burrow.cancelDigging(who, world);
+        return true;
+    }
 
     private Pillar(BlockPos низ, int высота) {
         this.низ = низ.toImmutable();
@@ -123,6 +135,8 @@ final class Pillar {
     }
 
     boolean строить(BoryaEntity who, ServerWorld мир) {
+        descentTicks = 0;
+        abandoned = false;
         long сейчас = мир.getTime();
         if (this.прыгнулС != null) {
             return this.прыжок(who, мир, сейчас);
@@ -188,10 +202,12 @@ final class Pillar {
     boolean разобрать(BoryaEntity who, ServerWorld мир) {
         // This memory is intentionally local to the active pillar: generic shelter
         // cleanup must not remove the platform from under a standing companion.
-        if (who.getWorld() != мир) return true;
+        if (who.getWorld() != мир) { abandoned = true; return true; }
+        if (++descentTicks > 400) return abandon(who, мир);
         this.блоки.removeIf(б -> {
             if (!BehaviorMining.canChange(мир, б)) return false;
             if (placed.matches(мир, б)) return false;
+            abandoned = true;
             placed.forget(б);
             return true;
         });
@@ -206,26 +222,21 @@ final class Pillar {
         int i = this.блоки.indexOf(под);
         if (i < 0) {
             McFriend.LOGGER.info("Боря: столб от зомби — стою не на нём, {} блоков осталось", this.блоки.size());
-            this.блоки.clear();
-            Burrow.cancelDigging(who, мир);
-            return true;
+            return abandon(who, мир);
         }
         this.держать(who);
         if (!BehaviorMining.canChange(мир, под)) return false;
         if (мир.getBlockState(под).getHardness(мир, под) < 0) {
-            this.блоки.clear();
-            Burrow.cancelDigging(who, мир);
-            return true;
+            return abandon(who, мир);
         }
         if (!placed.matches(мир, под)) {
             placed.forget(под);
-            this.блоки.clear();
-            Burrow.cancelDigging(who, мир);
-            return true;
+            return abandon(who, мир);
         }
         if (Burrow.выкопать(who, мир, под, this)) {
             placed.forget(под);
             this.блоки.remove(i);
+            descentTicks = 0;
         }
         double поворот = Math.toRadians(who.getHeadYaw());
         who.eyes().ноги(new Vec3d((double)под.getX() + 0.5 - Math.sin(поворот) * 0.35, (double)под.getY() + 1.0, (double)под.getZ() + 0.5 + Math.cos(поворот) * 0.35), true);

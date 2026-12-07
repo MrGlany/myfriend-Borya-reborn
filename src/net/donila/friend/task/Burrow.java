@@ -369,7 +369,13 @@ public final class Burrow {
         return всего;
     }
 
+    void cancelMovement(BoryaEntity who) {
+        if (this.trip >= 0 && who.trip() == this.trip) who.stop();
+        this.trip = -1;
+    }
+
     boolean tick(BoryaEntity who, ServerWorld мир) {
+        if (who.getWorld() != мир) return false;
         switch (this.шаг.ordinal()) {
             case 0: {
                 return this.идёт(who);
@@ -412,7 +418,10 @@ public final class Burrow {
     }
 
     private boolean копает(BoryaEntity who, ServerWorld мир) {
-        while (this.номер < this.копать.size() && мир.getBlockState(this.копать.get(this.номер)).isAir()) {
+        while (this.номер < this.копать.size()) {
+            BlockPos next = this.копать.get(this.номер);
+            if (!BehaviorMining.canChange(мир, next)) return false;
+            if (!мир.getBlockState(next).isAir()) break;
             ++this.номер;
         }
         if (this.номер >= this.копать.size()) {
@@ -472,7 +481,10 @@ public final class Burrow {
             --this.пауза;
             return true;
         }
-        while (this.номер < this.закрыть.size() && !Burrow.пусто(мир, this.закрыть.get(this.номер))) {
+        while (this.номер < this.закрыть.size()) {
+            BlockPos next = this.закрыть.get(this.номер);
+            if (!BehaviorMining.canChange(мир, next)) return false;
+            if (Burrow.пусто(мир, next)) break;
             ++this.номер;
         }
         if (this.номер >= this.закрыть.size()) {
@@ -489,7 +501,7 @@ public final class Burrow {
         BlockPos куда = null;
         for (int i = this.номер; i < this.закрыть.size() && куда == null; ++i) {
             BlockPos где = this.закрыть.get(i);
-            if (!Burrow.пусто(мир, где) || Burrow.злойВ(мир, где) != null) continue;
+            if (!BehaviorMining.canChange(мир, где) || !Burrow.пусто(мир, где) || Burrow.злойВ(мир, где) != null) continue;
             куда = где;
         }
         if (куда == null) {
@@ -655,7 +667,10 @@ public final class Burrow {
             boolean valid = pos.getSquaredDistance(who.getBlockPos()) <= 64
                     && мир.canSetBlock(pos) && мир.getWorldBorder().contains(pos);
             boolean loaded = valid && мир.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
-            if (valid && !loaded && memory.retryExit(pos)) return ExitResult.WORKING;
+            if (valid && !loaded && memory.retryExit(pos)) {
+                who.нораОткрыть(remaining);
+                return ExitResult.WORKING;
+            }
             if (loaded) {
                 BlockState state = мир.getBlockState(pos);
                 if (state.isAir()) {

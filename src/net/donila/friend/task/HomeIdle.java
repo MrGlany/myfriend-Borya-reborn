@@ -101,6 +101,9 @@ implements Task {
     public void begin(BoryaEntity who) {
         this.trip = -1;
         this.стоитДо = 0L;
+        this.идтиНеРаньше = 0L;
+        this.обходил = Set.of();
+        this.обходилВ = who.getWorld().getTime();
         this.делает = "";
         this.сперваДомой = true;
         this.неВышло = 0;
@@ -124,6 +127,7 @@ implements Task {
             this.обходилВ = мир.getTime();
         }
         if (способ <= 2 && идёт && who.age % 10 == 0 && who.вПутиДомой() && (способ < 1 || !who.ищетДорогу()) && this.обойтиЗаново(who, мир.getTime())) {
+            who.stop();
             this.trip = -1;
             this.идтиНеРаньше = 0L;
             идёт = false;
