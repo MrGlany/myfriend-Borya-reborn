@@ -209,9 +209,7 @@ extends PathAwareEntity {
     private int ответНеРаньше;
     private int rejoinAt = -1;
     private Move missed;
-    private final Map<Router.Leap, Tally> failures = new HashMap<Router.Leap, Tally>();
-    private static final int FAILS_TO_BAN = 3;
-    private static final long BAN_TICKS = 1200L;
+    private final net.donila.friend.move.RouteFailureMemory<Router.Leap> failures = new net.donila.friend.move.RouteFailureMemory<>();
     private static final double REJOIN_REACH = 8.0;
     private static final int СДВИНУЛО_ХОДОВ = 8;
     /** Последняя «сырая» цель, которую просили у WalkTo/sendTo. Нужна, чтобы
@@ -236,10 +234,7 @@ extends PathAwareEntity {
     private int quietRefresh;
     private static final double AHEAD_MS = 2000.0;
     private UUID orderedBy;
-    private float searchMillis;
-    private int searchCells;
-    private int searchesTotal;
-    private double searchMillisTotal;
+    private final RouteSearchStats searchStats = new RouteSearchStats();
     private int ждуЗапасС = -1;
     private static final int ЖДУ_ЗАПАС = 10;
     private int грёбТик = -1000;
@@ -1400,39 +1395,14 @@ extends PathAwareEntity {
     }
 
     private void blame(Move move, String why) {
-        int times;
-        if (move == null) {
-            return;
-        }
-        Router.Leap leap = new Router.Leap(move.from(), move.to());
-        long now = this.getWorld().getTime();
-        Tally was = this.failures.get(leap);
-        int n = times = was == null ? 1 : was.times() + 1;
-        if (times < 3) {
-            this.failures.put(leap, new Tally(times, 0L));
-            return;
-        }
-        this.failures.put(leap, new Tally(times, now + 1200L));
-        McFriend.LOGGER.info(this.ярлык() + "Ходок: ХОД ЗАПРЕЩЁН на минуту — {} {} -> {} ({}, попыток {})", new Object[]{move.kind(), move.from().toShortString(), move.to().toShortString(), why, times});
+        if (move == null) return;
+        int times = failures.record(new Router.Leap(move.from(), move.to()), this.getWorld().getTime());
+        if (times >= 3) McFriend.LOGGER.debug(this.ярлык() + "Ходок: ход запрещён на минуту — {} {} -> {} ({}, попыток {})",
+                move.kind(), move.from().toShortString(), move.to().toShortString(), why, times);
     }
 
     private Set<Router.Leap> banned() {
-        if (this.failures.isEmpty()) {
-            return Set.of();
-        }
-        long now = this.getWorld().getTime();
-        HashSet<Router.Leap> live = new HashSet<Router.Leap>();
-        this.failures.entrySet().removeIf(seen -> {
-            Tally tally = (Tally)seen.getValue();
-            if (tally.until() > 0L && tally.until() <= now) {
-                return true;
-            }
-            if (tally.until() > now) {
-                live.add((Router.Leap)seen.getKey());
-            }
-            return false;
-        });
-        return live;
+        return failures.banned(this.getWorld().getTime());
     }
 
     private Set<BlockPos> stickyCells() {
@@ -1489,10 +1459,7 @@ extends PathAwareEntity {
         boolean trial = this.thinkingTrial;
         boolean keep = this.thinkingKeep;
         this.thinking = null;
-        this.searchMillis = (float)spent;
-        this.searchCells = found.visited();
-        ++this.searchesTotal;
-        this.searchMillisTotal += spent;
+        searchStats.completed(spent, found.visited());
         McFriend.LOGGER.info(this.ярлык() + "Ходок: {} {} ({}) — кусок {}, {} ходов, до цели {} бл, {} | клеток {}, {} мс В СТОРОНЕ, кусков мира {}{}", new Object[]{this.mode == Mode.DIRECTION ? "[направление]" : "[полный]", this.thinkingRun ? "БЕГОМ" : "ШАГОМ", this.thinkingWhy, found.isEmpty() ? "нет" : "до " + found.target(found.size() - 1).toShortString(), found.size(), String.format("%.0f", this.away()), found.why(), found.visited(), String.format("%.0f", spent), chunks, (keep ? " (в запас)" : "") + (edged ? " · упёрся в край мира" : "")});
         if (this.rejoinAt >= 0) {
             int back = this.rejoinAt;
@@ -1600,11 +1567,11 @@ extends PathAwareEntity {
     }
 
     public int searchesTotal() {
-        return this.searchesTotal;
+        return searchStats.count();
     }
 
     public double searchMillisTotal() {
-        return this.searchMillisTotal;
+        return searchStats.totalMillis();
     }
 
     public Route plan() {
@@ -1641,7 +1608,7 @@ extends PathAwareEntity {
         int patience;
         this.счёт.пересчётов.merge(why, 1, Integer::sum);
         McFriend.LOGGER.info(this.ярлык() + "Ходок: БРОСАЮ МАРШРУТ — {} | пройдено {} из {}, до цели {} бл", new Object[]{why, this.step, this.route.size(), String.format("%.0f", this.away())});
-        McFriend.LOGGER.info(this.ярлык() + "Ходок: рядом — {}", this.ктоРядом());
+        if (McFriend.LOGGER.isDebugEnabled()) McFriend.LOGGER.debug(this.ярлык() + "Ходок: рядом — {}", this.ктоРядом());
         double now = this.away();
         if (this.next.isEmpty() && this.thinking != null) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: кусок кончился, продолжение ЕЩЁ СЧИТАЕТСЯ — стою");
@@ -4331,7 +4298,7 @@ extends PathAwareEntity {
         }
         ServerWorld server = (ServerWorld)world;
         this.sinceReport = 0;
-        RouteReport report = new RouteReport(this.getId(), this.route.positions(), WalkerRouteMath.kinds(this.route), this.step, this.goal, 0, this.searchMillis, this.searchCells);
+        RouteReport report = new RouteReport(this.getId(), this.route.positions(), WalkerRouteMath.kinds(this.route), this.step, this.goal, 0, searchStats.lastMillis(), searchStats.lastCells());
         for (ServerPlayerEntity player : server.getPlayers()) {
             if (!(player.squaredDistanceTo((Entity)this) < 4096.0)) continue;
             ServerPlayNetworking.send((ServerPlayerEntity)player, (CustomPayload)report);
@@ -4369,7 +4336,5 @@ extends PathAwareEntity {
         public final Map<String, Integer> пересчётов = new TreeMap<String, Integer>();
     }
 
-    private record Tally(int times, long until) {
-    }
 }
 

@@ -30,3 +30,8 @@ javac --release 21 -encoding UTF-8 -d "$tmp" \
     src/net/donila/friend/okno/VisibilityFlood.java \
     tests/behavior/net/donila/friend/okno/VisibilityFloodRegression.java
 java -cp "$tmp" net.donila.friend.okno.VisibilityFloodRegression
+
+javac --release 21 -encoding UTF-8 -d "$tmp" \
+    src/net/donila/friend/move/RouteFailureMemory.java \
+    tests/behavior/net/donila/friend/move/RouteFailureMemoryRegression.java
+java -cp "$tmp" net.donila.friend.move.RouteFailureMemoryRegression

@@ -409,7 +409,7 @@ Speaks {
     private BlockPos заМнойМесто;
     private long заМнойС;
     private final Tasks tasks;
-    private Task offhandPresenter;
+    private final OffhandPresentation offhandPresentation = new OffhandPresentation();
     private final BehaviorTicks behaviorTicks = new BehaviorTicks();
     private final TeleportMemory teleportMemory = new TeleportMemory();
 
@@ -524,21 +524,11 @@ Speaks {
 
     public void showOffhand(Task owner, ItemStack stack) {
         if (this.getWorld().isClient) return;
-        java.util.Objects.requireNonNull(owner, "presentation owner");
-        java.util.Objects.requireNonNull(stack, "presentation stack");
-        if (stack.isEmpty()) {
-            clearOffhand(owner);
-            return;
-        }
-        this.offhandPresenter = owner;
-        this.dataTracker.set(SHOWN_OFFHAND, stack.copyWithCount(1));
+        offhandPresentation.show(owner, stack, this.dataTracker, SHOWN_OFFHAND, SHOWS);
     }
 
     public void clearOffhand(Task owner) {
-        if (owner == null || this.offhandPresenter != owner) return;
-        this.offhandPresenter = null;
-        this.dataTracker.set(SHOWN_OFFHAND, ItemStack.EMPTY);
-        this.показывать(false);
+        offhandPresentation.clear(owner, this.dataTracker, SHOWN_OFFHAND, SHOWS);
     }
 
     public ItemStack shownOffhand() {
@@ -3432,9 +3422,7 @@ Speaks {
         this.найдиЕды = nbt.containsUuid("НайдиЕды") ? nbt.getUuid("НайдиЕды") : null;
         this.найдиЕдыС = nbt.getLong("НайдиЕдыС");
         this.найдиЕдыЗаМной = nbt.getBoolean("НайдиЕдыЗаМной");
-        this.offhandPresenter = null;
-        this.dataTracker.set(SHOWN_OFFHAND, ItemStack.EMPTY);
-        this.показывать(false);
+        offhandPresentation.reset(this.dataTracker, SHOWN_OFFHAND, SHOWS);
         // Old saves may contain a display copy in actual equipment. Limit
         // legacy cleanup to the old zero-drop-chance convention.
         if (!nbt.getBoolean("VisualOffhandV2") && this.getDropChance(EquipmentSlot.OFFHAND) == 0.0f) {
