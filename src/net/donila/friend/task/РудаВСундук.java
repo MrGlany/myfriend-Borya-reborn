@@ -138,7 +138,7 @@ implements Task {
             double d;
             if (Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p)
                 || (d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p))) > 4096.0
-                || (ящик = Box.at((World)мир, p)) == null
+                || (ящик = Box.autonomousAt(who, мир, p)) == null
                 || !РудаВСундук.местоЕсть(ящик, руда)
                 || (род = РудаВСундук.род(ящик, руда)) >= лучшийРод && (род != лучшийРод || !(d < ближе))) {
                 continue;
@@ -207,7 +207,7 @@ implements Task {
             double dx = who.getX() - ((double)this.сундук.getX() + 0.5);
             if (Math.hypot(dx, dz = who.getZ() - ((double)this.сундук.getZ() + 0.5)) <= 1.8 && Math.abs(who.getY() - (double)this.сундук.getY()) < 2.5) {
                 this.стоп(who);
-                this.открыт = ContainerVisit.open(мир, this.сундук);
+                this.открыт = ContainerVisit.open(мир, this.сундук, who);
                 if (this.открыт == null) { this.дальше(who, мир); return; }
                 Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
                 this.шаг = 1;

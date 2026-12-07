@@ -45,22 +45,28 @@ public final class Box {
     /** Explicit orders must have permission at every physical container cell. */
     public static Inventory authorizedAt(net.minecraft.server.world.ServerWorld world, BlockPos pos, java.util.UUID owner) {
         if (!net.donila.friend.net.BoryaAccess.canAccessContainer(world, owner, pos)) return null;
-        var player = world.getServer().getPlayerManager().getPlayer(owner);
         BlockState state = world.getBlockState(pos);
         if (!(state.getBlock() instanceof ChestBlock || state.getBlock() instanceof BarrelBlock)
-                || !unlocked(world, pos, player)) return null;
+                || !net.donila.friend.net.WorldAccess.containerAllowed(world, pos, owner)) return null;
         if (state.getBlock() instanceof ChestBlock && state.get(Properties.CHEST_TYPE) != ChestType.SINGLE) {
             BlockPos other = partner(world, pos, state);
             if (other == null || !net.donila.friend.net.BoryaAccess.canAccessContainer(world, owner, other)
-                    || !unlocked(world, other, player)) return null;
+                    || !net.donila.friend.net.WorldAccess.containerAllowed(world, other, owner)) return null;
         }
         return at(world, pos);
     }
 
-    private static boolean unlocked(net.minecraft.server.world.ServerWorld world, BlockPos pos,
-                                    net.minecraft.entity.player.PlayerEntity player) {
-        return player != null && world.getBlockEntity(pos) instanceof net.minecraft.block.entity.LockableContainerBlockEntity container
-                && container.checkUnlocked(player);
+    public static Inventory autonomousAt(net.donila.friend.entity.BoryaEntity who, net.minecraft.server.world.ServerWorld world, BlockPos pos) {
+        var action = net.donila.friend.net.WorldAccess.Action.CONTAINER;
+        if (!net.donila.friend.net.WorldAccess.autonomous(who, world, pos, action)
+                || !net.donila.friend.net.WorldAccess.containerAllowed(world, pos, who.хозяин())) return null;
+        BlockState state = world.getBlockState(pos);
+        if (state.getBlock() instanceof ChestBlock && state.get(Properties.CHEST_TYPE) != ChestType.SINGLE) {
+            BlockPos other = partner(world, pos, state);
+            if (other == null || !net.donila.friend.net.WorldAccess.autonomous(who, world, other, action)
+                    || !net.donila.friend.net.WorldAccess.containerAllowed(world, other, who.хозяин())) return null;
+        }
+        return at(world, pos);
     }
 
     public static BlockPos otherHalf(World world, BlockPos pos) {

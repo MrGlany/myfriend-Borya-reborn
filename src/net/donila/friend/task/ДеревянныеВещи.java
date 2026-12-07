@@ -192,7 +192,7 @@ public final class ДеревянныеВещи {
     public static int камняВСундуках(BoryaEntity who, ServerWorld мир) {
         int всего = 0;
         for (BlockPos p : ДеревянныеВещи.сундукиДома(who, мир)) {
-            Inventory ящик = net.donila.friend.box.Box.at((World)мир, p);
+            Inventory ящик = net.donila.friend.box.Box.autonomousAt(who, мир, p);
             if (ящик == null) continue;
             всего += net.donila.friend.box.Box.count(ящик, ДеревянныеВещи::камень);
         }
@@ -428,7 +428,7 @@ public final class ДеревянныеВещи {
     public static Дерево вСундуках(BoryaEntity who, ServerWorld мир) {
         Дерево всего = new Дерево(0, 0, 0);
         for (BlockPos p : ДеревянныеВещи.сундукиДома(who, мир)) {
-            Inventory ящик = net.donila.friend.box.Box.at((World)мир, p);
+            Inventory ящик = net.donila.friend.box.Box.autonomousAt(who, мир, p);
             if (ящик == null) continue;
             всего = всего.плюс(ДеревянныеВещи.вЯщике(ящик));
         }
@@ -437,7 +437,7 @@ public final class ДеревянныеВещи {
 
     public static BlockPos сундукС(BoryaEntity who, ServerWorld мир, Predicate<ItemStack> что) {
         for (BlockPos p : ДеревянныеВещи.сундукиДома(who, мир)) {
-            Inventory ящик = net.donila.friend.box.Box.at((World)мир, p);
+            Inventory ящик = net.donila.friend.box.Box.autonomousAt(who, мир, p);
             if (ящик == null || !net.donila.friend.box.Box.has(ящик, что)) continue;
             return p;
         }
@@ -447,7 +447,7 @@ public final class ДеревянныеВещи {
     public static BlockPos сундукКуда(BoryaEntity who, ServerWorld мир, Predicate<ItemStack> что) {
         Inventory мешок = who.bag();
         for (BlockPos p : ДеревянныеВещи.сундукиДома(who, мир)) {
-            Inventory ящик = net.donila.friend.box.Box.at((World)мир, p);
+            Inventory ящик = net.donila.friend.box.Box.autonomousAt(who, мир, p);
             if (ящик == null) continue;
             for (int i = 0; i < мешок.size(); ++i) {
                 ItemStack s = мешок.getStack(i);

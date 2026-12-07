@@ -28,6 +28,7 @@ final class PendingReturns {
         private final UUID recipient;
         private int readyAt;
         private boolean directOrder;
+        private boolean ownOre;
         private Entry(ItemStack stack, UUID recipient, int readyAt) {
             this.stack = stack.copy();
             this.recipient = recipient;
@@ -55,6 +56,12 @@ final class PendingReturns {
         return entry;
     }
 
+    Entry acceptOreLoot(ItemStack stack, int readyAt) {
+        Entry entry = accept(stack, null, readyAt);
+        if (entry != null) entry.ownOre = true;
+        return entry;
+    }
+
     /** Keep any produced remainder as an actual persisted stack until delivery succeeds.
      * Producers check capacity before consuming ingredients on the server thread.
      */
@@ -70,6 +77,8 @@ final class PendingReturns {
     void stowReserved(BoryaEntity who, Entry entry) {
         if (!contains(entry) || entry.recipient != null) return;
         ItemStack remainder = who.stow(entry.stack.copy());
+        int inserted = entry.stack.getCount() - remainder.getCount();
+        if (entry.ownOre && inserted > 0 && ПодЗемлёй.рудное(entry.stack)) who.кирка().добыл(entry.stack.getItem(), inserted);
         if (remainder.isEmpty()) entries.remove(entry);
         else entry.stack.setCount(remainder.getCount());
     }
@@ -112,6 +121,10 @@ final class PendingReturns {
         boolean nearby = player != null && player.isAlive() && !player.isSpectator()
                 && player.squaredDistanceTo(who) <= 64;
         if (!force && entry.recipient != null && !nearby) return false;
+        if (entry.ownOre && !force) {
+            stowReserved(who, entry);
+            return !contains(entry);
+        }
         if (entry.directOrder && nearby) {
             if (deposit(entry, offered -> {
                 player.getInventory().insertStack(offered);
@@ -160,6 +173,7 @@ final class PendingReturns {
             tag.put("stack", entry.stack.encode(registries));
             if (entry.recipient != null) tag.putUuid("recipient", entry.recipient);
             if (entry.directOrder) tag.putBoolean("directOrder", true);
+            if (entry.ownOre) tag.putBoolean("ownOre", true);
             list.add(tag);
         }
         root.put(NBT_FIELD, list);
@@ -173,7 +187,8 @@ final class PendingReturns {
             if (!tag.contains("stack", NbtElement.COMPOUND_TYPE)) continue;
             UUID recipient = tag.containsUuid("recipient") ? tag.getUuid("recipient") : null;
             ItemStack.fromNbt(registries, tag.getCompound("stack")).ifPresent(stack -> {
-                if (tag.getBoolean("directOrder")) acceptOrderLoot(stack, recipient, age);
+                if (tag.getBoolean("ownOre") && recipient == null) acceptOreLoot(stack, age);
+                else if (tag.getBoolean("directOrder")) acceptOrderLoot(stack, recipient, age);
                 else accept(stack, recipient, age);
             });
         }

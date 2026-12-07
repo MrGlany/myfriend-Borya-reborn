@@ -105,7 +105,7 @@ public final class ЛутаетДанж implements Task {
             }
             if (route.идёт(who)) who.stop();
             route.сброс();
-            ContainerVisit visit = ContainerVisit.open(world, chest);
+            ContainerVisit visit = ContainerVisit.open(world, chest, who);
             if (visit == null) { finished = true; return; }
             try {
                 Inventory source = visit.inventory(who);

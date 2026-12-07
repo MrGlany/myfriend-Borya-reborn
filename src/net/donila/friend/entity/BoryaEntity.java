@@ -2274,6 +2274,7 @@ Speaks {
             // Настоящая смерть (например, /kill): снимаем запись хозяина, чтобы
             // яйцо снова могло призвать Борю, а не писало «Боря уже с тобой».
             if (!this.getWorld().isClient) {
+                this.снаряжение.dropPendingReturns(this);
                 Появление.забыть(this);
             }
             super.onDeath(damageSource);

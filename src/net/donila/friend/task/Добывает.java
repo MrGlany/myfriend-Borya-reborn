@@ -620,7 +620,6 @@ implements Task {
             McFriend.LOGGER.info("Боря: удача — двойная добыча в {}", б.toShortString());
         }
         Добывает.находка(who, мир, б);
-        who.подобрать(б);
         ++жила.добыто;
         if (к.сам() && who.свояШахта().пол(б)) {
             к.полВыбит.add(б.toImmutable());
@@ -634,7 +633,6 @@ implements Task {
         for (Map.Entry<Item, Integer> е : стало.entrySet()) {
             int сколько = е.getValue() - было.getOrDefault(е.getKey(), 0);
             if (сколько <= 0) continue;
-            к.добыл(е.getKey(), сколько);
             прибыло.add(е.getKey());
         }
         int уровень = MineProgress.добавитьОпыт(Добывает.вес(жила.какая));

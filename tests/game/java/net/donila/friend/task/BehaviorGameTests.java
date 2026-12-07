@@ -966,7 +966,7 @@ public final class BehaviorGameTests implements FabricGameTest {
         var world = context.getWorld();
         BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 3));
         world.setBlockState(at, Blocks.CHEST.getDefaultState());
-        ContainerVisit visit = ContainerVisit.open(world, at);
+        ContainerVisit visit = ContainerVisit.open(world, at, who);
         context.assertTrue(visit != null && visit.inventory(who) != null, "original chest rejected");
         var before = who.getPos();
         who.refreshPositionAndAngles(before.x + 10, before.y, before.z, 0, 0);
@@ -1754,6 +1754,45 @@ public final class BehaviorGameTests implements FabricGameTest {
         who.bag().setStack(0, new ItemStack(Items.DIRT, 2));
         context.assertFalse(BehaviorMining.placeFromBag(who, world, pos, Blocks.DIRT.getDefaultState(), new ItemStack(Items.DIRT)), "vetoed placement accepted");
         context.assertTrue(who.bag().getStack(0).getCount() == 2 && world.getBlockState(pos).isAir(), "veto spent material");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "containerOwner")
+    public void actualContainerOwnershipPersistsAndRejectsOtherCompanion(TestContext context) {
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        UUID owner = UUID.randomUUID();
+        net.donila.friend.home.Placed.duringPlacement(world, owner,
+                () -> world.setBlockState(pos, Blocks.CHEST.getDefaultState(), 3));
+        var marks = net.donila.friend.home.Placed.of(world);
+        context.assertTrue(owner.equals(marks.containerOwner(pos)), "placement did not record owner");
+        var saved = marks.writeNbt(new NbtCompound(), world.getRegistryManager());
+        var loaded = net.donila.friend.home.Placed.load(saved, world.getRegistryManager());
+        context.assertTrue(owner.equals(loaded.containerOwner(pos)), "container ownership not persisted");
+        var who = companion(context, 1, 1);
+        who.хозяин(UUID.randomUUID());
+        context.assertTrue(net.donila.friend.box.Box.autonomousAt(who, world, pos) == null, "foreign container accepted");
+        who.хозяин(owner);
+        context.assertTrue(net.donila.friend.box.Box.autonomousAt(who, world, pos) != null, "owner denied unlocked container");
+        world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+        context.assertTrue(marks.containerOwner(pos) == null, "stale owner survived removal");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "autonomousExactLoot")
+    public void autonomousOreOnlyCreditsActualHarvest(TestContext context) {
+        var who = companion(context, 1, 1);
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND, new ItemStack(Items.IRON_PICKAXE));
+        world.setBlockState(pos, Blocks.IRON_ORE.getDefaultState(), 3);
+        var foreign = new net.minecraft.entity.ItemEntity(world, pos.getX()+0.5, pos.getY()+0.5, pos.getZ()+0.5, new ItemStack(Items.RAW_IRON, 17));
+        context.assertTrue(world.spawnEntity(foreign), "foreign item spawn failed");
+        context.assertTrue(HarvestTransaction.collect(who, world, pos, Blocks.IRON_ORE.getDefaultState(), null, true, 1, false), "ore harvest failed");
+        context.assertTrue(who.кирка().своя(who, Items.RAW_IRON) == 1, "foreign drops credited to harvest");
+        context.assertTrue(foreign.isAlive() && foreign.getStack().getCount() == 17, "neighbor drop consumed");
+        context.assertFalse(HarvestTransaction.collect(who, world, pos, Blocks.IRON_ORE.getDefaultState(), null, true, 1, false), "duplicate harvest");
+        foreign.discard();
         context.complete();
     }
 }

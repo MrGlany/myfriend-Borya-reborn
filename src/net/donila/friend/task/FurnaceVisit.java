@@ -30,6 +30,7 @@ final class FurnaceVisit {
         if (!who.isAlive() || who.getWorld() != world || furnace.isRemoved()
                 || requireNear && who.squaredDistanceTo(Vec3d.ofCenter(pos)) > 16.0) return null;
         AbstractFurnaceBlockEntity current = food ? Печка.тутЕда(world, pos) : Печка.тут(world, pos);
-        return current == furnace ? furnace : null;
+        return current == furnace && net.donila.friend.net.WorldAccess.autonomous(who, world, pos, net.donila.friend.net.WorldAccess.Action.CONTAINER)
+                && net.donila.friend.net.WorldAccess.containerAllowed(world, pos, who.хозяин()) ? furnace : null;
     }
 }

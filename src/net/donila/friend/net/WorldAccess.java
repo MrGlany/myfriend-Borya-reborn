@@ -65,6 +65,20 @@ public final class WorldAccess {
         return CHECK.invoker().allow(world, owner, actor, pos.toImmutable(), action);
     }
 
+    /** Container access checks real placement attribution and vanilla locks.
+     * Unknown legacy ownership stays unknown; no proximity-based ownership claim. */
+    public static boolean containerAllowed(ServerWorld world, BlockPos pos, UUID owner) {
+        if (!available(world, pos)) return false;
+        UUID placedBy = net.donila.friend.home.Placed.of(world).containerOwner(pos);
+        if (placedBy != null && !placedBy.equals(owner)) return false;
+        if (!(world.getBlockEntity(pos) instanceof net.minecraft.block.entity.LockableContainerBlockEntity container)
+                || container.isRemoved()) return false;
+        var player = owner == null ? null : world.getServer().getPlayerManager().getPlayer(owner);
+        if (player != null && player.getWorld() == world) return container.checkUnlocked(player);
+        // No real key is available while the owner is offline. Empty locks remain usable.
+        return container.createNbt(world.getRegistryManager()).getString("Lock").isEmpty();
+    }
+
     public static boolean breakExpected(LivingEntity actor, ServerWorld world, BlockPos pos,
                                         BlockState expected, boolean drop) {
         if (!autonomous(actor, world, pos, Action.BREAK) || expected.isAir()

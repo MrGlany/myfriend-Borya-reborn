@@ -1,10 +1,8 @@
 package net.donila.friend.task;
 
-import java.util.List;
 import net.donila.friend.net.WorldAccess;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.skills.MineProgress;
-import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.item.ItemStack;
 import net.minecraft.inventory.Inventory;
@@ -46,17 +44,18 @@ final class BehaviorMining {
         return false;
     }
 
+    static boolean collectExpected(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState state) {
+        return HarvestTransaction.collect(who, world, pos, state, null, false, 1, false);
+    }
+
     static OreResult breakOre(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState state) {
         if (who.getWorld() != world || !canChange(world, pos) || state.isAir()
                 || !world.getBlockState(pos).equals(state)) return OreResult.FAILED;
         int luck = Math.max(0, Math.min(MineProgress.удача(), Добывает.УДАЧА.length - 1));
         boolean bonus = world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS) && luck > 0 && who.getRandom().nextDouble() < Добывает.УДАЧА[luck];
-        List<ItemStack> extra = bonus
-                ? Block.getDroppedStacks(state, world, pos, world.getBlockEntity(pos), who, who.getMainHandStack())
-                : List.of();
-        if (!breakExpected(who, world, pos, state, true)) return OreResult.FAILED;
+        if (net.donila.friend.home.Placed.of(world).есть(pos) || ПодЗемлёй.руда(state) == null
+                || !HarvestTransaction.collect(who, world, pos, state, null, true, bonus ? 2 : 1, false)) return OreResult.FAILED;
         if (!bonus) return OreResult.BROKEN;
-        for (ItemStack stack : extra) Block.dropStack(world, pos, stack);
         Vec3d center = Vec3d.ofCenter(pos);
         world.spawnParticles(ParticleTypes.HAPPY_VILLAGER, center.x, center.y, center.z,
                 14, 0.45, 0.45, 0.45, 0.0);

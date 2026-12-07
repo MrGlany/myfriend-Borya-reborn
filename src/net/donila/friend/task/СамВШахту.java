@@ -1907,7 +1907,6 @@ implements Task {
         if (!this.удар(who, мир, б, s)) {
             return;
         }
-        Map<Item, Integer> было = Кирка.рудноеУНего(who);
         Vec3d середина = Vec3d.ofCenter((Vec3i)б);
         BehaviorMining.OreResult result = BehaviorMining.breakOre(who, мир, б, s);
         if (result == BehaviorMining.OreResult.FAILED) {
@@ -1916,14 +1915,8 @@ implements Task {
         who.свояШахта().recordExcavated(мир, б);
         this.дело(who);
         Добывает.находка(who, мир, б);
-        who.подобрать(б);
         if (кирка.isDamageable()) {
             кирка.damage(1, (LivingEntity)who, EquipmentSlot.MAINHAND);
-        }
-        for (Map.Entry entry : Кирка.рудноеУНего(who).entrySet()) {
-            int сколько = (Integer)entry.getValue() - было.getOrDefault(entry.getKey(), 0);
-            if (сколько <= 0) continue;
-            who.кирка().добыл((Item)entry.getKey(), сколько);
         }
         ПодЗемлёй.Руда какая = ПодЗемлёй.руда(s);
         int n = СвояШахта.пояс(б.getY());

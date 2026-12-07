@@ -1779,8 +1779,7 @@ implements Task {
         }
         мир.setBlockBreakingInfo(who.getId(), где, -1);
         this.бьёт = null;
-        if (!BehaviorMining.breakExpected(who, мир, где, s, true)) return false;
-        who.подобрать(где);
+        if (!BehaviorMining.collectExpected(who, мир, где, s)) return false;
         return true;
     }
 

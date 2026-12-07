@@ -24,7 +24,7 @@ public final class ЗаказДобычи {
         if (id == null || !Registries.BLOCK.containsId(id)) return null;
         Block block = Registries.BLOCK.get(id);
         var state = block.getDefaultState();
-        return state.isAir() || state.hasBlockEntity() || block instanceof FluidBlock ? null : block;
+        return state.isAir() || !HarvestTransaction.singleBlock(state) || block instanceof FluidBlock ? null : block;
     }
 
     public boolean активен() {

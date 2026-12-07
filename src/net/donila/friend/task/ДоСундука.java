@@ -22,6 +22,7 @@ final class ДоСундука {
     static final int ПАУЗА = 10;
     private BlockPos сундук;
     private World chestWorld;
+    private ContainerVisit visit;
     private int шаг;
     private int пауза;
     private int начал;
@@ -32,7 +33,9 @@ final class ДоСундука {
 
     void начать(BoryaEntity who, BlockPos сундук) {
         this.сундук = сундук;
+        if (visit != null) visit.close();
         this.chestWorld = who.getWorld();
+        this.visit = chestWorld instanceof ServerWorld world ? ContainerVisit.capture(world, сундук, who) : null;
         this.шаг = 0;
         this.пауза = 0;
         this.начал = who.age;
@@ -44,7 +47,7 @@ final class ДоСундука {
     }
 
     Итог тик(ServerWorld мир, BoryaEntity who, Consumer<Inventory> дело) {
-        if (this.сундук == null || this.chestWorld != мир || who.getWorld() != мир
+        if (this.сундук == null || visit == null || this.chestWorld != мир || who.getWorld() != мир
                 || !BehaviorMining.canChange(мир, this.сундук)) return Итог.НЕ_ДОШЁЛ;
         if (this.шаг != 0 && (who.getPos().squaredDistanceTo(Vec3d.ofCenter(this.сундук)) > 12.25
                 || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock))) {
@@ -56,10 +59,9 @@ final class ДоСундука {
             double dx = who.getX() - ((double)this.сундук.getX() + 0.5);
             if (Math.hypot(dx, dz = who.getZ() - ((double)this.сундук.getZ() + 0.5)) <= 1.8 && Math.abs(who.getY() - (double)this.сундук.getY()) < 2.5) {
                 this.стоп(who);
-                if (!(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock) || Box.at((World)мир, this.сундук) == null) {
+                if (!(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock) || !visit.open(who)) {
                     return Итог.НЕ_ДОШЁЛ;
                 }
-                Box.open((World)мир, this.сундук);
                 Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
                 this.шаг = 1;
                 this.пауза = 10;
@@ -77,7 +79,7 @@ final class ДоСундука {
             return Итог.ИДЁТ;
         }
         if (this.шаг == 1) {
-            Inventory ящик = Box.at((World)мир, this.сундук);
+            Inventory ящик = visit.inventory(who);
             if (ящик == null) {
                 закрыть(мир);
                 return Итог.НЕ_ДОШЁЛ;
@@ -90,15 +92,14 @@ final class ДоСундука {
             this.пауза = 10;
             return Итог.ИДЁТ;
         }
-        Box.close((World)мир, this.сундук);
+        visit.close();
         this.шаг = 3;
         return Итог.ГОТОВО;
     }
 
     void закрыть(ServerWorld мир) {
-        if (this.chestWorld == мир && this.сундук != null && (this.шаг == 1 || this.шаг == 2)) {
-            Box.close(мир, this.сундук);
-        }
+        if (visit != null) visit.close();
+        visit = null;
         this.шаг = 0;
     }
 

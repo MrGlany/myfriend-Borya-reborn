@@ -41,6 +41,8 @@ extends PersistentState {
     private final Map<Long, Placement> recentActors = new LinkedHashMap<>();
     private static final int IDENTITY_LIMIT = 8192;
     private final Map<Long, UUID> identities = new LinkedHashMap<>();
+    // Authoritative placement data, not a time-limited cache. Deleted with the block.
+    private final Map<Long, UUID> containerOwners = new LinkedHashMap<>();
     private final LongOpenHashSet выросло = new LongOpenHashSet();
     private long саженецУбран = Long.MIN_VALUE;
     private long саженецКогда = -1L;
@@ -84,6 +86,7 @@ extends PersistentState {
         PlacementScope scope = SCOPES.get().peek();
         отметки.recentActors.remove(pos.asLong());
         if (отметки.identities.remove(pos.asLong()) != null) отметки.markDirty();
+        if (отметки.containerOwners.remove(pos.asLong()) != null) отметки.markDirty();
         UUID actor = scope != null && scope.world() == level ? scope.player() : null;
         net.donila.friend.place.Watch.changed(level, pos, было, стало, actor);
         if (scope != null && (scope.world() == null || scope.world() == level && scope.player() != null)
@@ -91,6 +94,10 @@ extends PersistentState {
             отметки.отметить(pos);
             отметки.запомнить(pos, level.getTime());
             if (scope.player() != null) {
+                if (стало.hasBlockEntity()) {
+                    отметки.containerOwners.put(pos.asLong(), scope.player());
+                    отметки.markDirty();
+                }
                 отметки.recentActors.put(pos.asLong(), new Placement(scope.player(), level.getTime()));
                 if (отметки.recentActors.size() > ПРЕДЕЛ) {
                     var iterator = отметки.recentActors.keySet().iterator();
@@ -132,6 +139,8 @@ extends PersistentState {
     /** Persistent generation for explicitly tracked cells, scoped to this world's state.
      * A block-type transition invalidates the generation, including removal and identical replacement.
      */
+    public UUID containerOwner(BlockPos pos) { return containerOwners.get(pos.asLong()); }
+
     public UUID trackIdentity(BlockPos pos) {
         long key = pos.asLong();
         UUID current = identities.get(key);
@@ -256,6 +265,14 @@ extends PersistentState {
             tracked.add(entry);
         });
         nbt.put("identitiesV1", tracked);
+        NbtList owners = new NbtList();
+        containerOwners.forEach((pos, owner) -> {
+            NbtCompound entry = new NbtCompound();
+            entry.putLong("pos", pos);
+            entry.putUuid("owner", owner);
+            owners.add(entry);
+        });
+        nbt.put("containerOwnersV1", owners);
         return nbt;
     }
 
@@ -278,6 +295,13 @@ extends PersistentState {
             NbtCompound entry = tracked.getCompound(i);
             if (entry.contains("pos", NbtElement.LONG_TYPE) && entry.containsUuid("id")) {
                 отметки.identities.put(entry.getLong("pos"), entry.getUuid("id"));
+            }
+        }
+        NbtList owners = tag.getList("containerOwnersV1", NbtElement.COMPOUND_TYPE);
+        for (int i = 0; i < owners.size(); i++) {
+            NbtCompound entry = owners.getCompound(i);
+            if (entry.contains("pos", NbtElement.LONG_TYPE) && entry.containsUuid("owner")) {
+                отметки.containerOwners.put(entry.getLong("pos"), entry.getUuid("owner"));
             }
         }
         return отметки;

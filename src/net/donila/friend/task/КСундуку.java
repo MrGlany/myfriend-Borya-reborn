@@ -23,6 +23,7 @@ final class КСундуку {
     private final double даль;
     private BlockPos сундук;
     private World chestWorld;
+    private ContainerVisit visit;
     private BlockPos открыт;
     private boolean уСундука;
     private boolean переложил;
@@ -42,7 +43,9 @@ final class КСундуку {
 
     void начать(BoryaEntity who, BlockPos сундук, long сейчас) {
         this.сундук = сундук;
+        if (visit != null) visit.close();
         this.chestWorld = who.getWorld();
+        this.visit = chestWorld instanceof ServerWorld world ? ContainerVisit.capture(world, сундук, who) : null;
         this.шагС = сейчас;
         this.уСундука = false;
         this.переложил = false;
@@ -65,7 +68,7 @@ final class КСундуку {
             закрыть(мир);
             return Итог.НЕ_ДОШЁЛ;
         }
-        if (!Лишнее.цел(мир, this.сундук)) {
+        if (visit == null || !Лишнее.цел(мир, this.сундук)) {
             this.закрыть(мир);
             return this.следующий(who, мир, сейчас) ? Итог.ИДЁТ : Итог.ГОТОВО;
         }
@@ -78,7 +81,7 @@ final class КСундуку {
                 return Итог.ИДЁТ;
             }
             this.стоп(who);
-            Box.open((World)мир, this.сундук);
+            if (!visit.open(who)) { закрыть(мир); return Итог.НЕ_ДОШЁЛ; }
             this.открыт = this.сундук;
             Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
             this.уСундука = true;
@@ -90,7 +93,7 @@ final class КСундуку {
             return Итог.ИДЁТ;
         }
         if (!this.переложил) {
-            Inventory ящик = Box.at((World)мир, this.сундук);
+            Inventory ящик = visit.inventory(who);
             int n = ящик == null ? 0 : Лишнее.положить(who, ящик);
             this.положено += n;
             McFriend.LOGGER.info("Боря: инвентарь — положил лишнее в сундук {}: {} шт., лишнего осталось мест {}", new Object[]{this.сундук.toShortString(), n, Лишнее.мест(who)});
@@ -166,10 +169,9 @@ final class КСундуку {
     }
 
     void закрыть(ServerWorld мир) {
-        if (this.открыт != null) {
-            if (this.chestWorld == мир) Box.close(мир, this.открыт);
-            this.открыт = null;
-        }
+        if (visit != null) visit.close();
+        visit = null;
+        this.открыт = null;
     }
 
     static enum Итог {

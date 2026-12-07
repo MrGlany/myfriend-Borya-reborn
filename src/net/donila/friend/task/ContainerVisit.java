@@ -21,6 +21,7 @@ final class ContainerVisit {
     private final BlockPos other;
     private final BlockState otherState;
     private final BlockEntity otherEntity;
+    private boolean opened;
 
     private ContainerVisit(ServerWorld world, BlockPos pos, BlockState state, BlockEntity entity,
                            BlockPos other, BlockState otherState, BlockEntity otherEntity) {
@@ -33,8 +34,13 @@ final class ContainerVisit {
         this.otherEntity = otherEntity;
     }
 
-    static ContainerVisit open(ServerWorld world, BlockPos pos) {
-        if (!BehaviorMining.canChange(world, pos)) return null;
+    static ContainerVisit open(ServerWorld world, BlockPos pos, BoryaEntity who) {
+        ContainerVisit visit = capture(world, pos, who);
+        return visit != null && visit.open(who) ? visit : null;
+    }
+
+    static ContainerVisit capture(ServerWorld world, BlockPos pos, BoryaEntity who) {
+        if (Box.autonomousAt(who, world, pos) == null) return null;
         BlockState state = world.getBlockState(pos);
         BlockEntity entity = world.getBlockEntity(pos);
         if (entity == null || entity.isRemoved()) return null;
@@ -49,9 +55,7 @@ final class ContainerVisit {
             if (otherEntity == null || otherEntity.isRemoved()) return null;
         }
         if (Box.at(world, pos) == null) return null;
-        ContainerVisit visit = new ContainerVisit(world, pos, state, entity, other, otherState, otherEntity);
-        Box.open(world, pos);
-        return visit;
+        return new ContainerVisit(world, pos, state, entity, other, otherState, otherEntity);
     }
 
     private boolean same(BlockPos at, BlockState expected, BlockEntity original) {
@@ -63,13 +67,21 @@ final class ContainerVisit {
         return same(pos, state, entity) && (other == null || same(other, otherState, otherEntity));
     }
 
+    boolean open(BoryaEntity who) {
+        if (inventory(who) == null) return false;
+        Box.open(world, pos);
+        opened = true;
+        return true;
+    }
+
     Inventory inventory(BoryaEntity who) {
         if (who.getWorld() != world || !who.isAlive() || who.getPos().squaredDistanceTo(Vec3d.ofCenter(pos)) > 16.0
                 || !intact()) return null;
-        return Box.at(world, pos);
+        return Box.autonomousAt(who, world, pos);
     }
 
     void close() {
-        if (intact()) Box.close(world, pos);
+        if (opened && intact()) Box.close(world, pos);
+        opened = false;
     }
 }
