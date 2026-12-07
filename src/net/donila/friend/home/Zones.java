@@ -99,17 +99,17 @@ public final class Zones {
         LongOpenHashSet колонки = new LongOpenHashSet();
         for (int i = 0; i < группа.size(); ++i) {
             long к = группа.getLong(i);
-            низ = Math.min(низ, BlockPos.unpackLongY((long)к));
-            верх = Math.max(верх, BlockPos.unpackLongY((long)к) + 1);
-            колонки.add(BlockPos.asLong((int)BlockPos.unpackLongX((long)к), (int)0, (int)BlockPos.unpackLongZ((long)к)));
+            низ = Math.min(низ, BlockPos.unpackLongY(к));
+            верх = Math.max(верх, BlockPos.unpackLongY(к) + 1);
+            колонки.add(BlockPos.asLong((int)BlockPos.unpackLongX(к), (int)0, (int)BlockPos.unpackLongZ(к)));
         }
         double[][] точки = new double[колонки.size() * 4][];
         int n = 0;
         LongIterator longIterator = колонки.iterator();
         while (longIterator.hasNext()) {
             long к = longIterator.nextLong();
-            double x = BlockPos.unpackLongX((long)к);
-            double z = BlockPos.unpackLongZ((long)к);
+            double x = BlockPos.unpackLongX(к);
+            double z = BlockPos.unpackLongZ(к);
             точки[n++] = new double[]{x - 1.0, z - 1.0};
             точки[n++] = new double[]{x + 1.0 + 1.0, z - 1.0};
             точки[n++] = new double[]{x + 1.0 + 1.0, z + 1.0 + 1.0};
@@ -161,9 +161,9 @@ public final class Zones {
             double nx = а.z()[j] - а.z()[i];
             double nz = а.x()[i] - а.x()[j];
             double аМин = Double.MAX_VALUE;
-            double аМакс = -1.7976931348623157E308;
+            double аМакс = -Double.MAX_VALUE;
             double бМин = Double.MAX_VALUE;
-            double бМакс = -1.7976931348623157E308;
+            double бМакс = -Double.MAX_VALUE;
             for (k = 0; k < n; ++k) {
                 p = а.x()[k] * nx + а.z()[k] * nz;
                 аМин = Math.min(аМин, p);
@@ -181,7 +181,7 @@ public final class Zones {
     }
 
     static double[][] оболочка(double[][] точки) {
-        double[][] p = (double[][])точки.clone();
+        double[][] p = точки.clone();
         Arrays.sort(p, (a, b) -> a[0] != b[0] ? Double.compare(a[0], b[0]) : Double.compare(a[1], b[1]));
         double[][] out = new double[p.length * 2][];
         int k = 0;
@@ -199,7 +199,7 @@ public final class Zones {
             }
             out[k++] = q;
         }
-        return (double[][])Arrays.copyOf(out, Math.max(0, k - 1));
+        return Arrays.copyOf(out, Math.max(0, k - 1));
     }
 
     private static double поворот(double[] a, double[] b, double[] c) {

@@ -8,9 +8,6 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import net.donila.friend.home.HomeGuess;
-import net.donila.friend.home.Placed;
-import net.donila.friend.home.Zones;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtIntArray;
@@ -34,7 +31,7 @@ extends PersistentState {
     private final Map<UUID, Long2ObjectOpenHashMap<Копилка>> игроки = new HashMap<UUID, Long2ObjectOpenHashMap<Копилка>>();
 
     public static Presence of(ServerWorld level) {
-        return (Presence)level.getPersistentStateManager().getOrCreate(FACTORY, ИМЯ);
+        return level.getPersistentStateManager().getOrCreate(FACTORY, ИМЯ);
     }
 
     public static void тик(MinecraftServer server) {
@@ -45,7 +42,7 @@ extends PersistentState {
             if (игрок.isSpectator() || !игрок.isAlive()) continue;
             ServerWorld level = игрок.getServerWorld();
             BlockPos где = игрок.getBlockPos();
-            if (!Placed.of(level).естьРядом(где, 6)) continue;
+            if (!Placed.of(level).естьРядом(где, РЯДОМ)) continue;
             Presence.of(level).побыть(игрок.getUuid(), где, level.isNight() ? 2.0 : 1.0, level.getTime());
         }
         if (server.getTicks() % 1200 == 0) {
@@ -56,7 +53,7 @@ extends PersistentState {
     }
 
     private static long клетка(BlockPos где) {
-        return BlockPos.asLong((int)(где.getX() >> 2), (int)(где.getY() >> 2), (int)(где.getZ() >> 2));
+        return BlockPos.asLong(где.getX() >> КЛЕТКА, где.getY() >> КЛЕТКА, где.getZ() >> КЛЕТКА);
     }
 
     private static double тает(double секунд, long было, long сейчас) {
@@ -67,7 +64,7 @@ extends PersistentState {
 
     public void побыть(UUID кто, BlockPos где, double секунд, long сейчас) {
         if (кто == null || где == null || !Double.isFinite(секунд) || секунд <= 0.0 || сейчас < 0L) return;
-        Копилка к = (Копилка)this.игроки.computeIfAbsent(кто, u -> new Long2ObjectOpenHashMap<>()).computeIfAbsent(Presence.клетка(где), ключ -> new Копилка());
+        Копилка к = this.игроки.computeIfAbsent(кто, u -> new Long2ObjectOpenHashMap<>()).computeIfAbsent(Presence.клетка(где), ключ -> new Копилка());
         к.секунд = Math.min(Float.MAX_VALUE, Presence.тает(к.секунд, к.тик, сейчас) + секунд);
         к.тик = сейчас;
         this.markDirty();
@@ -83,40 +80,65 @@ extends PersistentState {
         return сумма;
     }
 
-    private static double sum(Long2ObjectOpenHashMap<Копилка> cells, Zones.Зона зона, int запас, long сейчас) {
-        double сумма = 0.0;
-        for (Long2ObjectMap.Entry<Копилка> е : cells.long2ObjectEntrySet()) {
-                long ключ = е.getLongKey();
-                double cx = (double)(BlockPos.unpackLongX((long)ключ) << 2) + 2.0;
-                double cy = (double)(BlockPos.unpackLongY((long)ключ) << 2) + 2.0;
-                double cz = (double)(BlockPos.unpackLongZ((long)ключ) << 2) + 2.0;
-                if (cy < (double)(зона.низ() - запас) || cy > (double)(зона.верх() + запас) || !HomeGuess.рядом(зона, cx, cz, запас)) continue;
-                сумма += Presence.тает(е.getValue().секунд, е.getValue().тик, сейчас);
-        }
-        return сумма;
+    private static double sum(Long2ObjectOpenHashMap<Копилка> cells, Zones.Зона zone, int margin, long now) {
+        double[] total = {0.0};
+        visitBox(cells, HomeGuess.мин(zone.x()) - margin, zone.низ() - (double)margin, HomeGuess.мин(zone.z()) - margin,
+                HomeGuess.макс(zone.x()) + margin, zone.верх() + (double)margin, HomeGuess.макс(zone.z()) + margin,
+                (key, value) -> {
+                    double x = center(BlockPos.unpackLongX(key)), z = center(BlockPos.unpackLongZ(key));
+                    if (HomeGuess.рядом(zone, x, z, margin)) total[0] += тает(value.секунд, value.тик, now);
+                });
+        return total[0];
     }
 
-    public long последний(UUID кто, double x, double z, int низ, int верх, double радиус) {
-        Long2ObjectOpenHashMap<Копилка> клетки = this.игроки.get(кто);
-        long когда = Long.MIN_VALUE;
-        if (клетки == null) {
-            return когда;
+    public long последний(UUID who, double x, double z, int bottom, int top, double radius) {
+        Long2ObjectOpenHashMap<Копилка> cells = игроки.get(who);
+        if (cells == null || !Double.isFinite(radius) || radius < 0 || !Double.isFinite(x) || !Double.isFinite(z))
+            return Long.MIN_VALUE;
+        long[] latest = {Long.MIN_VALUE};
+        visitBox(cells, x - radius, bottom - radius, z - radius, x + radius, top + radius, z + radius,
+                (key, value) -> {
+                    if (Math.hypot(center(BlockPos.unpackLongX(key)) - x, center(BlockPos.unpackLongZ(key)) - z) <= radius)
+                        latest[0] = Math.max(latest[0], value.тик);
+                });
+        return latest[0];
+    }
+
+    @FunctionalInterface
+    private interface CellVisitor { void visit(long key, Копилка cell); }
+
+    private static double center(int coordinate) { return coordinate * 4.0 + 2.0; }
+
+    /** Choose local grid probes when cheaper than scanning a player's entire history. */
+    private static void visitBox(Long2ObjectOpenHashMap<Копилка> cells, double minX, double minY, double minZ,
+                                 double maxX, double maxY, double maxZ, CellVisitor visitor) {
+        if (cells.isEmpty() || minX > maxX || minY > maxY || minZ > maxZ) return;
+        long x0 = (long)Math.ceil((minX - 2) / 4), x1 = (long)Math.floor((maxX - 2) / 4);
+        long y0 = (long)Math.ceil((minY - 2) / 4), y1 = (long)Math.floor((maxY - 2) / 4);
+        long z0 = (long)Math.ceil((minZ - 2) / 4), z1 = (long)Math.floor((maxZ - 2) / 4);
+        if (x0 > x1 || y0 > y1 || z0 > z1) return;
+        boolean representable = x0 >= -33554432L && x1 <= 33554431L && z0 >= -33554432L && z1 <= 33554431L
+                && y0 >= -2048L && y1 <= 2047L;
+        double volume = ((double)x1 - x0 + 1) * ((double)y1 - y0 + 1) * ((double)z1 - z0 + 1);
+        if (representable && volume <= cells.size()) {
+            for (long x = x0; x <= x1; x++) for (long y = y0; y <= y1; y++) for (long z = z0; z <= z1; z++) {
+                long key = BlockPos.asLong((int)x, (int)y, (int)z);
+                Копилка value = cells.get(key);
+                if (value != null) visitor.visit(key, value);
+            }
+            return;
         }
-        for (Long2ObjectMap.Entry<Копилка> е : клетки.long2ObjectEntrySet()) {
-            long ключ = е.getLongKey();
-            double cx = (double)(BlockPos.unpackLongX((long)ключ) << 2) + 2.0;
-            double cy = (double)(BlockPos.unpackLongY((long)ключ) << 2) + 2.0;
-            double cz = (double)(BlockPos.unpackLongZ((long)ключ) << 2) + 2.0;
-            if (!(cy >= (double)низ - радиус) || !(cy <= (double)верх + радиус) || !(Math.hypot(cx - x, cz - z) <= радиус)) continue;
-            когда = Math.max(когда, е.getValue().тик);
+        for (Long2ObjectMap.Entry<Копилка> entry : cells.long2ObjectEntrySet()) {
+            long key = entry.getLongKey();
+            int x = BlockPos.unpackLongX(key), y = BlockPos.unpackLongY(key), z = BlockPos.unpackLongZ(key);
+            if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1) visitor.visit(key, entry.getValue());
         }
-        return когда;
     }
 
     public void подмести(long сейчас) {
         boolean было = false;
         for (Long2ObjectOpenHashMap<Копилка> клетки : this.игроки.values()) {
-            было |= клетки.values().removeIf(к -> Presence.тает(к.секунд, к.тик, сейчас) < 1.0);
+            было |= клетки.values().removeIf(к -> Presence.тает(к.секунд, к.тик, сейчас) < ЗАБЫТО);
         }
         this.игроки.values().removeIf(Map::isEmpty);
         if (было) {

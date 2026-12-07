@@ -2304,4 +2304,40 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(first.разбудилиВ() == now, "sleep state shared");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "p2Grievance")
+    public void grievanceCausesAndOldWallNbtRemainIndependent(TestContext context) {
+        BoryaEntity first = companion(context, 1, 1);
+        BoryaEntity second = companion(context, 2, 2);
+        long now = context.getWorld().getTime();
+        first.обиделсяЗаСтену(now + 100);
+        context.assertTrue(first.злитсяЗаСтену() && !second.злится(), "anger shared");
+        NbtCompound save = new NbtCompound();
+        first.writeCustomDataToNbt(save);
+        second.readCustomDataFromNbt(save);
+        context.assertTrue(second.злитсяЗаСтену() && second.обиделсяДо() == now + 100, "legacy wall anger lost");
+        second.обиделсяЗаВоду(now + 200);
+        context.assertTrue(second.злитсяЗаВоду() && !second.злитсяЗаСтену() && first.злитсяЗаСтену(), "anger causes lost");
+        second.обиделсяДо(now);
+        context.assertFalse(second.злится(), "expired anger still active");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "p2Presence")
+    public void presenceLocalProbeMatchesSparseAndNegativeCoordinates(TestContext context) {
+        var presence = new net.donila.friend.home.Presence();
+        UUID owner = UUID.randomUUID(), other = UUID.randomUUID();
+        BlockPos at = new BlockPos(-6, 66, -6);
+        long now = 100L;
+        var zone = new net.donila.friend.home.Zones.Зона(new double[]{-8,-4,-4,-8}, new double[]{-8,-8,-4,-4},64,68,1);
+        presence.побыть(owner, at, 4, now);
+        presence.побыть(other, at, 7, now);
+        double sparse = presence.сколько(owner, zone, 0, now);
+        context.assertTrue(sparse == 4.0, "sparse negative coordinate mismatch");
+        for (int i = 0; i < 64; i++) presence.побыть(owner, new BlockPos(1000+i*4,66,1000), 2, now);
+        context.assertTrue(presence.сколько(owner, zone, 0, now) == sparse, "dense probe changed owner total");
+        context.assertTrue(presence.сколько(null, zone, 0, now) == 11.0, "combined total mismatch");
+        context.assertTrue(presence.последний(owner,-6,-6,64,68,2) == now, "latest local visit lost");
+        context.complete();
+    }
 }

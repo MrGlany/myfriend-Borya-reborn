@@ -116,53 +116,53 @@ final class HomeEvidenceScan {
     private boolean completeInterior() { return коробка >= 2 && подКрышей >= 2 && площадь > 3 && выход; }
 
     private void inspectMark(ServerWorld level) {
-            WorldChunk кусок;
-            long к = marks.nextLong();
-            int x = BlockPos.unpackLongX(к);
-            int y = BlockPos.unpackLongY(к);
-            int z = BlockPos.unpackLongZ(к);
-            if (y < зона.низ() || y >= зона.верх() || !HomeGuess.внутри(зона, (double)x + 0.5, (double)z + 0.5) || (кусок = level.getChunkManager().getWorldChunk(x >> 4, z >> 4)) == null) return;
-            pos.set(x, y, z);
-            BlockState state = кусок.getBlockState(pos);
-            Block блок = state.getBlock();
-            if (блок instanceof DoorBlock) {
-                улики |= Улика.ДВЕРЬ.бит();
-                return;
-            }
-            if (блок instanceof BedBlock) {
-                улики |= Улика.КРОВАТЬ.бит();
-                return;
-            }
-            if (блок instanceof ChestBlock || блок instanceof BarrelBlock) {
-                улики |= Улика.СУНДУКИ.бит();
-                BlockEntity blockEntity = кусок.getBlockEntity(pos);
-                if (!(blockEntity instanceof Inventory ящик) || ящик.isEmpty()) return;
-                улики |= Улика.ВЕЩИ.бит();
-                return;
-            }
-            if (HomeGuess.печь(state)) {
-                улики |= Улика.ПЕЧЬ.бит();
-                return;
-            }
-            if (HomeGuess.рабочий(state)) {
-                улики |= Улика.ВЕРСТАК.бит();
-                return;
-            }
-            if (state.getLuminance() > 0) {
-                улики |= Улика.СВЕТ.бит();
-                return;
-            }
-            if (блок instanceof TransparentBlock || блок instanceof PaneBlock) {
-                улики |= Улика.ОКНА.бит();
-                return;
-            }
-            if (HomeGuess.декор(state)) {
-                улики |= Улика.ДЕКОР.бит();
-                return;
-            }
-            if (state.getCollisionShape(кусок, pos).isEmpty()) return;
-            int n = HomeGuess.материал(state).ordinal();
-            материал[n]++;
+        WorldChunk кусок;
+        long к = marks.nextLong();
+        int x = BlockPos.unpackLongX(к);
+        int y = BlockPos.unpackLongY(к);
+        int z = BlockPos.unpackLongZ(к);
+        if (y < зона.низ() || y >= зона.верх() || !HomeGuess.внутри(зона, x + 0.5, z + 0.5) || (кусок = level.getChunkManager().getWorldChunk(x >> 4, z >> 4)) == null) return;
+        pos.set(x, y, z);
+        BlockState state = кусок.getBlockState(pos);
+        Block блок = state.getBlock();
+        if (блок instanceof DoorBlock) {
+            улики |= Улика.ДВЕРЬ.бит();
+            return;
+        }
+        if (блок instanceof BedBlock) {
+            улики |= Улика.КРОВАТЬ.бит();
+            return;
+        }
+        if (блок instanceof ChestBlock || блок instanceof BarrelBlock) {
+            улики |= Улика.СУНДУКИ.бит();
+            BlockEntity blockEntity = кусок.getBlockEntity(pos);
+            if (!(blockEntity instanceof Inventory ящик) || ящик.isEmpty()) return;
+            улики |= Улика.ВЕЩИ.бит();
+            return;
+        }
+        if (HomeGuess.печь(state)) {
+            улики |= Улика.ПЕЧЬ.бит();
+            return;
+        }
+        if (HomeGuess.рабочий(state)) {
+            улики |= Улика.ВЕРСТАК.бит();
+            return;
+        }
+        if (state.getLuminance() > 0) {
+            улики |= Улика.СВЕТ.бит();
+            return;
+        }
+        if (блок instanceof TransparentBlock || блок instanceof PaneBlock) {
+            улики |= Улика.ОКНА.бит();
+            return;
+        }
+        if (HomeGuess.декор(state)) {
+            улики |= Улика.ДЕКОР.бит();
+            return;
+        }
+        if (state.getCollisionShape(кусок, pos).isEmpty()) return;
+        int n = HomeGuess.материал(state).ordinal();
+        материал[n]++;
     }
 
     private boolean inspectDecor(ServerWorld level) {
@@ -190,40 +190,39 @@ final class HomeEvidenceScan {
     }
 
     private void inspectInterior(ServerWorld level, long к) {
-            int x = BlockPos.unpackLongX(к);
-            int y = BlockPos.unpackLongY(к);
-            int z = BlockPos.unpackLongZ(к);
-            голова.set(x, y + 1, z);
-            if (level.getChunkManager().getWorldChunk(x >> 4, z >> 4) == null || !HomeGuess.форма(level, голова).isEmpty()) return;
-            boolean подСводом = HomeGuess.свод(level, голова);
-            int удары = HomeGuess.окружена(level, зона, голова, клетки, дырявая && подСводом ? 1 : 0);
-            if (удары < 0 && !подСводом) return;
-            for (Direction вбок : Direction.Type.HORIZONTAL) {
-                int nz;
-                int nx = x + вбок.getOffsetX();
-                if (!HomeGuess.рядом(зона, (double)nx + 0.5, (double)(nz = z + вбок.getOffsetZ()) + 0.5, 5)) continue;
-                for (int ny = Math.max(зона.низ(), y - 1); ny <= Math.min(верхНог, y + 1); ++ny) {
-                    long сосед = BlockPos.asLong((int)nx, (int)ny, (int)nz);
-                    // Interior seeds are processed in the original Y/X/Z order before queued exterior cells.
-                    if (insideSeed(nx, ny, nz) || !смотрели.add(сосед)) continue;
-                    очередь.enqueue(сосед);
-                }
+        int x = BlockPos.unpackLongX(к);
+        int y = BlockPos.unpackLongY(к);
+        int z = BlockPos.unpackLongZ(к);
+        голова.set(x, y + 1, z);
+        if (level.getChunkManager().getWorldChunk(x >> 4, z >> 4) == null || !HomeGuess.форма(level, голова).isEmpty()) return;
+        boolean подСводом = HomeGuess.свод(level, голова);
+        int удары = HomeGuess.окружена(level, зона, голова, клетки, дырявая && подСводом ? 1 : 0);
+        if (удары < 0 && !подСводом) return;
+        for (Direction вбок : Direction.Type.HORIZONTAL) {
+            int nx = x + вбок.getOffsetX(), nz = z + вбок.getOffsetZ();
+            if (!HomeGuess.рядом(зона, nx + 0.5, nz + 0.5, 5)) continue;
+            for (int ny = Math.max(зона.низ(), y - 1); ny <= Math.min(верхНог, y + 1); ++ny) {
+                long сосед = BlockPos.asLong((int)nx, (int)ny, (int)nz);
+                // Interior seeds are processed in the original Y/X/Z order before queued exterior cells.
+                if (insideSeed(nx, ny, nz) || !смотрели.add(сосед)) continue;
+                очередь.enqueue(сосед);
             }
-            if (удары < 0) return;
-            if (columns.add(BlockPos.asLong(x, 0, z))) ++площадь;
-            ноги.set(x, y, z);
-            boolean стоять = HomeGuess.встать(level, ноги);
-            if (!стоять && !HomeGuess.мебель(HomeGuess.блок(level, ноги))) return;
-            ++коробка;
-            природных += удары & 7;
-            чужих += удары >> 3;
-            if (HomeGuess.крыша(level, зона, голова, клетки)) {
-                ++подКрышей;
-            }
-            if (!выход && стоять && !обошли.contains(ноги.asLong()) && HomeGuess.пройти(level, ноги, голова)) {
-                exit = new ExitSearch(ноги, обошли);
-            }
-            if (completeInterior()) phase = Phase.FINISH;
+        }
+        if (удары < 0) return;
+        if (columns.add(BlockPos.asLong(x, 0, z))) ++площадь;
+        ноги.set(x, y, z);
+        boolean стоять = HomeGuess.встать(level, ноги);
+        if (!стоять && !HomeGuess.мебель(HomeGuess.блок(level, ноги))) return;
+        ++коробка;
+        природных += удары & 7;
+        чужих += удары >> 3;
+        if (HomeGuess.крыша(level, зона, голова, клетки)) {
+            ++подКрышей;
+        }
+        if (!выход && стоять && !обошли.contains(ноги.asLong()) && HomeGuess.пройти(level, ноги, голова)) {
+            exit = new ExitSearch(ноги, обошли);
+        }
+        if (completeInterior()) phase = Phase.FINISH;
     }
 
     private Признаки finish(ServerWorld level, ServerPlayerEntity игрок) {

@@ -4129,7 +4129,8 @@ extends PathAwareEntity {
         List<Box> выход = this.выходИзКлетки(at);
         for (int строго = 1; строго >= 0; --строго) {
             for (Direction side : Direction.Type.HORIZONTAL) {
-                BlockState низ = (BlockState)((BlockState)((BlockState)Blocks.OAK_DOOR.getDefaultState().with((Property)DoorBlock.FACING, (Comparable)side)).with((Property)DoorBlock.OPEN, (Comparable)Boolean.valueOf(true))).with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.LOWER);
+                BlockState низ = Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING, side)
+                        .with(DoorBlock.OPEN, true).with(DoorBlock.HALF, DoubleBlockHalf.LOWER);
                 if (WalkerDoorGeometry.intersects(this.getWorld(), низ, at, List.of(this.getBoundingBox().contract(0.01))) || строго == 1 && WalkerDoorGeometry.intersects(this.getWorld(), низ, at, выход)) continue;
                 if (!(level instanceof ServerWorld world)) return false;
                 var memory = NavigationWork.placeDoor(this, world, at, низ);
@@ -4166,7 +4167,7 @@ extends PathAwareEntity {
         if (!тут.isOf(Blocks.OAK_DOOR)) {
             return;
         }
-        BlockPos низГде = тут.get((Property)DoorBlock.HALF) == DoubleBlockHalf.UPPER ? at.down() : at;
+        BlockPos низГде = тут.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? at.down() : at;
         BlockState низ = level.getBlockState(низГде);
         var memory = this.своиДвери.get(низГде);
         if (!(level instanceof ServerWorld world) || memory == null || !memory.matches(world, низГде)
@@ -4178,7 +4179,7 @@ extends PathAwareEntity {
         if (dx == 0 && dz == 0) {
             return;
         }
-        List<Box> выход = this.полосыВыхода(низГде, dx, dz);
+        List<Box> выход = WalkerDoorGeometry.exitStrips(низГде, dx, dz, this.getWidth());
         if (!WalkerDoorGeometry.intersects(this.getWorld(), низ, низГде, выход)) {
             return;
         }

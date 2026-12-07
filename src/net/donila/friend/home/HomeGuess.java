@@ -68,10 +68,10 @@ public final class HomeGuess {
         }
         Ступень[] все = Ступень.values();
         int i = было.ordinal();
-        while (i + 1 < все.length && p >= все[i + 1].от + 0.05) {
+        while (i + 1 < все.length && p >= все[i + 1].от + ЗАПАС) {
             ++i;
         }
-        while (i > 0 && p < все[i].от - 0.05) {
+        while (i > 0 && p < все[i].от - ЗАПАС) {
             --i;
         }
         return все[i];
@@ -98,7 +98,7 @@ public final class HomeGuess {
     }
 
     public static double вероятность(Признаки п) {
-        double сумма = -2.74;
+        double сумма = ОСНОВА;
         for (Улика улика : Улика.values()) {
             if (!п.есть(улика)) continue;
             сумма += улика.вес;
@@ -106,8 +106,8 @@ public final class HomeGuess {
         for (Материал material : Материал.values()) {
             сумма += material.вес * п.доля(material);
         }
-        сумма += -0.33 * (double)п.природные();
-        return 1.0 / (1.0 + Math.exp(-(сумма += 1.2 * (double)п.обжито())));
+        сумма += ПРИРОДНЫЕ * п.природные();
+        return 1.0 / (1.0 + Math.exp(-(сумма += ОБЖИТО_ВЕС * п.обжито())));
     }
 
     public static List<Оценка> оценить(ServerWorld level, BlockPos центр, int радиус) {
@@ -185,9 +185,9 @@ public final class HomeGuess {
         BlockPos.Mutable сосед = new BlockPos.Mutable();
         while (!очередь.isEmpty() && клетки.size() < ДОРАСТИТЬ_ДО) {
             к = очередь.removeLong(очередь.size() - 1);
-            int x = BlockPos.unpackLongX((long)к);
-            int y = BlockPos.unpackLongY((long)к);
-            int z = BlockPos.unpackLongZ((long)к);
+            int x = BlockPos.unpackLongX(к);
+            int y = BlockPos.unpackLongY(к);
+            int z = BlockPos.unpackLongZ(к);
             for (int dx = -1; dx <= 1; ++dx) {
                 for (int dy = -1; dy <= 1; ++dy) {
                     for (int dz = -1; dz <= 1; ++dz) {
@@ -448,7 +448,7 @@ public final class HomeGuess {
     }
 
     static double макс(double[] a) {
-        double m = -1.7976931348623157E308;
+        double m = -Double.MAX_VALUE;
         for (double v : a) {
             m = Math.max(m, v);
         }
