@@ -2751,8 +2751,10 @@ Speaks {
             if (до > 60.0) {
                 this.домойРазошлись = true;
             }
-            // Два перехода CFR («ещё не разошлись» и «ещё далеко от дома») вели в один блок.
-            if (домЕсть && !this.switched("ходить за мной") && this.домойРазошлись && до <= (this.домДошёл ? 60.0 : 20.0)) {
+            // Keep the home command until the owner has departed and actually returned.
+            // The original intermediary branches converge when NOT separated OR still far away.
+            if (домЕсть && !this.switched("ходить за мной")
+                    && (!this.домойРазошлись || до > (this.домДошёл ? 60.0 : 20.0))) {
                 this.уДома = true;
                 this.былЗанят = занят;
                 return;

@@ -524,4 +524,46 @@ public final class AcceptanceGameTests implements FabricGameTest {
             }finally{Fight.всегда=old;mob.discard();who.discard();}
         });
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200, batchId = "acceptanceHomeSeparation")
+    public void homeCommandWaitsForOwnerToDepartThenAcceptsReturn(TestContext c) {
+        var start=base(c).up(8);
+        var goal=start.east(18);
+        floor(c,start,-4,80,-4,4);
+        var who=companion(c,start);
+        var p=player(c,start.west());
+        var world=c.getWorld();
+        var tag=new net.minecraft.nbt.NbtCompound();
+        var home=new net.minecraft.nbt.NbtCompound();
+        home.putDouble("x",goal.getX()+0.5);
+        home.putDouble("z",goal.getZ()+0.5);
+        home.putInt("низ",goal.getY());
+        home.putInt("верх",goal.getY()+3);
+        home.putDouble("вероятность",1.0);
+        home.putString("ступень","ПОСТРОЙКА");
+        home.putLong("с",world.getTime());
+        home.putUuid("чей",p.getUuid());
+        tag.put("Дом",home);
+        who.дом().load(tag);
+        who.хозяин(p.getUuid());
+        who.домой();
+        c.assertTrue(world.spawnEntity(who),"home companion spawn");
+        boolean[] beforeDeparture={false},whileAway={false},afterReturn={false};
+        c.runAtTick(10,()->{
+            beforeDeparture[0]=who.домойПоКнопке() && who.уДома();
+            p.refreshPositionAndAngles(start.getX()+76.5,start.getY(),start.getZ()+0.5,0,0);
+        });
+        c.runAtTick(30,()->{
+            whileAway[0]=who.домойПоКнопке() && who.уДома();
+            p.refreshPositionAndAngles(who.getX()+1,who.getY(),who.getZ(),0,0);
+        });
+        c.runAtTick(45,()->{
+            afterReturn[0]=!who.домойПоКнопке() && !who.уДома();
+            try{
+                c.assertTrue(beforeDeparture[0] && whileAway[0] && afterReturn[0],
+                    "home command separation/return failed: before="+beforeDeparture[0]+", away="+whileAway[0]+", returned="+afterReturn[0]);
+                c.complete();
+            }finally{who.discard();removePlayer(c,p);}
+        });
+    }
 }
