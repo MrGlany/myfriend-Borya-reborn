@@ -347,4 +347,181 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.complete();
         }finally{who.discard();removePlayer(c,p);}
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceWaterRoute")
+    public void actualRouterSwimsUpWaterColumn(TestContext c) {
+        var start=base(c).up(8);
+        var goal=start.up(2);
+        var world=c.getWorld();
+        world.setBlockState(start.down(),Blocks.OBSIDIAN.getDefaultState(),18);
+        for(int y=0;y<=4;y++){
+            var cell=start.up(y);
+            world.setBlockState(cell,Blocks.WATER.getDefaultState(),18);
+            for(var side:net.minecraft.util.math.Direction.Type.HORIZONTAL)
+                world.setBlockState(cell.offset(side),Blocks.OBSIDIAN.getDefaultState(),18);
+        }
+        var route=Router.find(world,start,goal,WalkerEntity.defaultBody());
+        c.assertTrue(route.reached() && route.moves().size()==2,"water column route failed: "+route.why());
+        c.assertTrue(route.moves().stream().allMatch(m->m.kind()==net.donila.friend.move.Move.Kind.SWIM && m.breaks().isEmpty()),"water route used non-swimming or destructive moves");
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceLadderRoute")
+    public void actualRouterClimbsSupportedLadder(TestContext c) {
+        var start=base(c).up(8);
+        var goal=start.up(3);
+        var world=c.getWorld();
+        world.setBlockState(start.down(),Blocks.STONE.getDefaultState(),18);
+        for(int y=0;y<=5;y++){
+            world.setBlockState(start.up(y).west(),Blocks.STONE.getDefaultState(),18);
+            world.setBlockState(start.up(y),Blocks.LADDER.getDefaultState().with(net.minecraft.block.LadderBlock.FACING,net.minecraft.util.math.Direction.EAST),18);
+        }
+        var route=Router.find(world,start,goal,WalkerEntity.defaultBody());
+        c.assertTrue(route.reached() && route.moves().size()==3,"ladder route failed: "+route.why());
+        c.assertTrue(route.moves().stream().allMatch(m->m.kind()==net.donila.friend.move.Move.Kind.LADDER && m.breaks().isEmpty()),"ladder route did not climb safely");
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceTunnelRoute")
+    public void actualRouterTraversesNarrowTunnelWithoutBreakingWalls(TestContext c) {
+        var start=base(c).up(8);
+        var goal=start.east(8);
+        floor(c,start,-1,9,-2,2);
+        var world=c.getWorld();
+        for(int x=0;x<=8;x++){
+            world.setBlockState(start.add(x,2,0),Blocks.OBSIDIAN.getDefaultState(),18);
+            for(int y=0;y<=2;y++)for(int z:new int[]{-1,1})
+                world.setBlockState(start.add(x,y,z),Blocks.OBSIDIAN.getDefaultState(),18);
+        }
+        var route=Router.find(world,start,goal,WalkerEntity.defaultBody());
+        c.assertTrue(route.reached() && route.moves().size()==8,"tunnel route failed: "+route.why());
+        c.assertTrue(route.moves().stream().allMatch(m->m.kind()==net.donila.friend.move.Move.Kind.WALK && m.to().getZ()==start.getZ() && m.to().getY()==start.getY() && m.breaks().isEmpty()),"tunnel route escaped or broke wall");
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 450, batchId = "acceptanceHome")
+    public void returnHomeUsesSavedLocationAndPhysicalMovement(TestContext c) {
+        var start=base(c).up(8);
+        var goal=start.east(18);
+        floor(c,start,-4,24,-4,4);
+        var who=companion(c,start);
+        var world=c.getWorld();
+        var tag=new net.minecraft.nbt.NbtCompound();
+        var home=new net.minecraft.nbt.NbtCompound();
+        home.putDouble("x",goal.getX()+0.5);
+        home.putDouble("z",goal.getZ()+0.5);
+        home.putInt("низ",goal.getY());
+        home.putInt("верх",goal.getY()+3);
+        home.putDouble("вероятность",1.0);
+        home.putString("ступень","ПОСТРОЙКА");
+        home.putLong("с",world.getTime());
+        tag.put("Дом",home);
+        who.дом().load(tag);
+        who.хозяин(UUID.randomUUID());
+        who.домой();
+        c.assertTrue(who.вПутиДомой() && who.tasks().find(HomeIdle.class).claims(who),"saved home not accepted");
+        c.assertTrue(world.spawnEntity(who),"home companion spawn");
+        boolean[] selected={false},arrived={false};
+        double[] maxWalk={0},previous={who.getX()},maxStep={0};
+        for(int i=1;i<=360;i++)c.runAtTick(i,()->{
+            selected[0]|=who.tasks().current() instanceof HomeIdle;
+            maxWalk[0]=Math.max(maxWalk[0],who.getX()-(start.getX()+0.5));
+            maxStep[0]=Math.max(maxStep[0],Math.abs(who.getX()-previous[0]));
+            previous[0]=who.getX();
+            arrived[0]|=Math.hypot(who.getX()-(goal.getX()+0.5),who.getZ()-(goal.getZ()+0.5))<=6 && !who.вПутиДомой();
+        });
+        c.runAtTick(370,()->{
+            try{
+                c.assertTrue(selected[0] && arrived[0] && maxWalk[0]>=12 && maxStep[0]<2,"home return failed: selected="+selected[0]+", arrived="+arrived[0]+", walked="+maxWalk[0]+", maxStep="+maxStep[0]);
+                c.complete();
+            }finally{who.discard();}
+        });
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceMineAbort")
+    public void mineTripWithoutPickaxeTerminatesWithoutInventedOre(TestContext c) {
+        var pos=base(c).up(6);
+        floor(c,pos,-2,2,-2,2);
+        var p=player(c,pos.east());
+        var who=companion(c,pos);
+        try {
+            who.хозяин(p.getUuid());
+            var trip=who.свояШахта().начать(p.getUuid(),c.getWorld().getTime(),9,false);
+            var task=who.tasks().find(СамВШахту.class);
+            c.assertTrue(!who.естьКирка() && trip.шаг==СвояШахта.Шаг.МЕСТО && task.claims(who),"mine trip fixture not accepted");
+            task.begin(who);
+            task.tick(who);
+            c.assertTrue(who.свояШахта().поход()==null && task.done(who),"missing pickaxe did not end mine trip");
+            c.assertTrue(trip.всего()==0 && who.кирка().своя(who).isEmpty(),"empty trip fabricated ore");
+            task.end(who);
+            c.complete();
+        }finally{who.discard();removePlayer(c,p);}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceWoodHarvest")
+    public void resumedWoodRequestHarvestsRealLogAndAdvancesExactlyOnce(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-3,3,-3,3);
+        var world=c.getWorld();
+        var p=player(c,pos.west());
+        var who=companion(c,pos);
+        var log=pos.east();
+        try {
+            who.хозяин(p.getUuid());
+            who.age=200;
+            world.setBlockState(log,Blocks.OAK_LOG.getDefaultState(),18);
+            var request=new net.donila.friend.wood.Request(p.getUuid(),pos);
+            request.сколько=1;
+            request.руками=true;
+            request.дерево=log;
+            request.брёвнаДерева.add(log.asLong());
+            request.шаг=net.donila.friend.wood.Request.Шаг.РУБИТЬ;
+            request=net.donila.friend.wood.Request.load(request.save());
+            who.дрова(request);
+            var task=who.tasks().find(Wood.class);
+            c.assertTrue(task.claims(who),"resumed wood request not accepted");
+            task.begin(who);
+            // Isolate actual harvesting phase after the route has arrived.
+            request.шаг=net.donila.friend.wood.Request.Шаг.РУБИТЬ;
+            for(int i=0;i<200 && request.нарублено==0;i++){who.age++;task.tick(who);}
+            c.assertTrue(request.нарублено==1 && world.getBlockState(log).isAir(),"wood harvest did not remove and count log exactly once: "+request.нарублено);
+            int logs=0;
+            for(int i=0;i<who.bag().size();i++)if(who.bag().getStack(i).isOf(Items.OAK_LOG))logs+=who.bag().getStack(i).getCount();
+            c.assertTrue(logs==1,"wood harvest did not retain actual log: "+logs);
+            task.end(who);
+            c.complete();
+        }finally{who.discard();removePlayer(c,p);}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 300, batchId = "acceptanceCombat")
+    public void combatReactsToRealMobAndStopsAfterVictory(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-5,5,-5,5);
+        var world=c.getWorld();
+        var who=companion(c,pos);
+        var mob=EntityType.HUSK.create(world);
+        c.assertTrue(mob!=null,"combat mob creation");
+        boolean old=Fight.всегда;
+        // Test an unlocked combat behavior, not progression prerequisites.
+        Fight.всегда=true;
+        who.setHealth(who.getMaxHealth());
+        who.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+        mob.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+2.0,180,0);
+        mob.setAiDisabled(true);
+        mob.setHealth(2);
+        c.assertTrue(world.spawnEntity(who) && world.spawnEntity(mob),"combat entities spawn");
+        mob.setTarget(who);
+        boolean[] fought={false},victory={false};
+        for(int i=1;i<=220;i++)c.runAtTick(i,()->{
+            if(mob.isAlive())mob.setTarget(who);
+            fought[0]|=who.tasks().current() instanceof Fight;
+            victory[0]|=!mob.isAlive() && fought[0] && !(who.tasks().current() instanceof Fight);
+        });
+        c.runAtTick(230,()->{
+            try{
+                c.assertTrue(fought[0] && victory[0] && who.isAlive(),"combat did not select fight, defeat mob and release task: fought="+fought[0]+", dead="+!mob.isAlive()+", task="+who.tasks().now());
+                c.complete();
+            }finally{Fight.всегда=old;mob.discard();who.discard();}
+        });
+    }
 }
