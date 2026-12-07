@@ -63,6 +63,11 @@ public final class Snapshot implements BlockView {
         return c == null || i < 0 || i >= c.sections.size() ? null : c.sections.get(i);
     }
 
+    boolean available(BlockPos pos) {
+        return pos.getY() >= minY && pos.getY() < minY + height
+                && column(pos.getX() >> 4, pos.getZ() >> 4) != null;
+    }
+
     @Override public BlockState getBlockState(BlockPos pos) {
         if (pos.getY() < minY || pos.getY() >= minY + height) return AIR;
         Column c = column(pos.getX() >> 4, pos.getZ() >> 4);

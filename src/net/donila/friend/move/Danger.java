@@ -10,6 +10,10 @@ import net.minecraft.util.math.Vec3d;
 
 public record Danger(List<Vec3d> где) implements Hazard
 {
+    public Danger {
+        где = List.copyOf(где);
+    }
+
     public static final Danger NONE = new Danger(List.of());
     public static final double РАДИУС = 16.0;
     static final double ЗА_БЛОК = 2.0;

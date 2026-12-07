@@ -11,6 +11,10 @@ import net.minecraft.util.math.BlockPos;
 public record Route(List<Move> moves, boolean reached, int visited, boolean exhausted, int clipped) {
     public static final Route NONE = new Route(List.of(), false, 0, false, 0);
 
+    public Route {
+        moves = List.copyOf(moves);
+    }
+
     public String why() {
         if (this.reached) {
             return "дошёл";

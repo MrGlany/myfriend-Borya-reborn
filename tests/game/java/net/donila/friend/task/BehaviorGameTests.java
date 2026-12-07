@@ -1197,4 +1197,37 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(Строит.placeElement(world, at.east(), water, bag) && bag.getStack(1).isOf(Items.BUCKET), "empty bucket lost");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditLoadedHazards")
+    public void liveHazardAndRouteQueriesDoNotLoadUnknownChunks(TestContext context) {
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        BlockPos far = new BlockPos(at.getX() > 0 ? -29000000 : 29000000, at.getY(), 29000000);
+        int cx = far.getX() >> 4, cz = far.getZ() >> 4;
+        context.assertTrue(world.getChunkManager().getWorldChunk(cx, cz, false) == null, "far fixture is already loaded");
+        var heat = net.donila.friend.move.Heat.of(world);
+        context.assertTrue(heat.at(far) == 0, "unknown chunk considered cold and safe");
+        context.assertFalse(net.donila.friend.move.Flood.around(world, far).flowing(), "unknown chunk created a water source");
+        var body = net.donila.friend.entity.WalkerEntity.defaultBody();
+        context.assertTrue(net.donila.friend.move.Escape.find(world, far, body, heat).isEmpty(), "escape originated in unknown terrain");
+        var unreachable = net.donila.friend.move.Router.find(world, far, far, body);
+        context.assertFalse(unreachable.reached(), "unknown origin reported reached");
+        var arrived = net.donila.friend.move.Router.find(world, at, at, body);
+        context.assertTrue(arrived.reached() && arrived.isEmpty(), "zero-length loaded route was reported as failed");
+        context.assertTrue(world.getChunkManager().getWorldChunk(cx, cz, false) == null, "hazard or route lookup loaded a distant chunk");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditImmutableRoute")
+    public void routeAndDangerRetainDetachedLists(TestContext context) {
+        var moves = new java.util.ArrayList<net.donila.friend.move.Move>();
+        var route = new net.donila.friend.move.Route(moves, true, 0, false, 0);
+        moves.add(null);
+        context.assertTrue(route.isEmpty(), "caller changed published route");
+        var threats = new java.util.ArrayList<net.minecraft.util.math.Vec3d>();
+        var danger = new net.donila.friend.move.Danger(threats);
+        threats.add(net.minecraft.util.math.Vec3d.ZERO);
+        context.assertFalse(danger.есть(), "caller changed published threat snapshot");
+        context.complete();
+    }
 }

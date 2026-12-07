@@ -182,7 +182,9 @@ public final class Router {
         }
 
         Search(BlockView level, BlockPos start, BlockPos goal, Moves.Body body, Watcher watcher) {
-            this.level = level;
+            this.level = LoadedView.wrap(level);
+            start = start.toImmutable();
+            goal = goal.toImmutable();
             this.start = start;
             this.goal = goal;
             this.body = body;
@@ -191,7 +193,12 @@ public final class Router {
             this.closestAny = start;
             this.поЗемле = Math.hypot(goal.getX() - start.getX(), goal.getZ() - start.getZ()) > 32.0;
             this.heat = Heat.of(level);
+            if (!LoadedView.known(this.level, start)) {
+                this.over = true;
+                return;
+            }
             if (start.equals(goal)) {
+                this.reached = true;
                 this.over = true;
                 return;
             }
@@ -478,7 +485,7 @@ public final class Router {
 
         public Route route() {
             if (this.start.equals(this.goal)) {
-                return Route.NONE;
+                return new Route(List.of(), this.reached, 0, true, 0);
             }
             BlockPos end = this.reached ? this.goal : (this.closest.equals(this.start) ? this.closestAny : this.closest);
             return Router.build(this.cameFrom, this.start, end, this.reached, this.visited, this.queue.isEmpty(), this.clipped);

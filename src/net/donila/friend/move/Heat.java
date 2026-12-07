@@ -62,7 +62,7 @@ implements Hazard {
             return new Heat(level, snapshot::section, snapshot.ultraWarm());
         }
         if (level instanceof World && !(live = (World)level).isClient()) {
-            return new Heat(level, (x, y, z) -> Heat.section(live, x, y, z), live.getDimension().ultrawarm());
+            return new Heat(new LoadedView(live), (x, y, z) -> Heat.section(live, x, y, z), live.getDimension().ultrawarm());
         }
         return NONE;
     }
@@ -90,6 +90,7 @@ implements Hazard {
         if (this.sections == null) {
             return 6;
         }
+        if (!LoadedView.known(this.level, pos)) return 0; // unknown is not a safe destination
         byte[] field = this.field(pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4);
         if (field == COLD_FIELD) {
             return 6;

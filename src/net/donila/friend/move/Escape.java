@@ -46,6 +46,8 @@ public final class Escape {
     }
 
     public static Route find(BlockView level, BlockPos start, Moves.Body body, Hazard heat, int enough, int радиус, int клеток, Set<Router.Leap> нельзя) {
+        level = LoadedView.wrap(level);
+        if (!LoadedView.known(level, start)) return Route.NONE;
         Moves.Body light = new Moves.Body(body.walkCost(), body.stepHeight(), body.height(), false, body.width(), body.honest(), body.airKeep(), Moves.Digging.NO, Moves.Laying.NO, false);
         HashSet<BlockPos> burning = new HashSet<BlockPos>();
         for (BlockPos cell : List.of(start, start.up())) {

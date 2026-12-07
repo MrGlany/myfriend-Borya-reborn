@@ -73,6 +73,8 @@ implements Hazard {
     }
 
     public static Flood around(ServerWorld level, BlockPos centre) {
+        BlockView view = new LoadedView(level);
+        if (!LoadedView.known(view, centre)) return NONE;
         ArrayList<BlockPos> flowing = new ArrayList<BlockPos>();
         BlockPos.Mutable cell = new BlockPos.Mutable();
         int fromX = centre.getX() - 8 >> 4;
@@ -99,7 +101,7 @@ implements Hazard {
                                 FluidState fluid = section.getBlockState(x, y, z).getFluidState();
                                 if (!fluid.isIn(FluidTags.WATER)) continue;
                                 cell.set(baseX + x, baseY + y, baseZ + z);
-                                if (Math.abs(cell.getX() - centre.getX()) > 8 || Math.abs(cell.getY() - centre.getY()) > 8 || Math.abs(cell.getZ() - centre.getZ()) > 8 || !level.getFluidTickScheduler().isQueued((BlockPos)cell, Fluids.WATER) && !level.getFluidTickScheduler().isQueued((BlockPos)cell, Fluids.FLOWING_WATER) || !Flood.moves(level, (BlockPos)cell, fluid)) continue;
+                                if (Math.abs(cell.getX() - centre.getX()) > 8 || Math.abs(cell.getY() - centre.getY()) > 8 || Math.abs(cell.getZ() - centre.getZ()) > 8 || !level.getFluidTickScheduler().isQueued((BlockPos)cell, Fluids.WATER) && !level.getFluidTickScheduler().isQueued((BlockPos)cell, Fluids.FLOWING_WATER) || !Flood.moves(view, cell, fluid)) continue;
                                 flowing.add(cell.toImmutable());
                             }
                         }
@@ -116,7 +118,7 @@ implements Hazard {
             if (levels.put(pos.asLong(), (byte)0) != null) continue;
             wave.add(pos);
         }
-        Flood.spread(level, flowing, levels, wave);
+        Flood.spread(view, flowing, levels, wave);
         for (int step = 1; step <= 2 && !wave.isEmpty(); ++step) {
             ArrayList<BlockPos> next = new ArrayList<BlockPos>();
             for (BlockPos from : wave) {
@@ -126,7 +128,8 @@ implements Hazard {
                             BlockState state2;
                             BlockPos to = from.add(ox, oy, oz);
                             long key = to.asLong();
-                            if (levels.containsKey(key) || !(state2 = level.getBlockState(to)).getCollisionShape((BlockView)level, to).isEmpty()) continue;
+                            if (levels.containsKey(key) || !LoadedView.known(view, to)
+                                    || !(state2 = view.getBlockState(to)).getCollisionShape(view, to).isEmpty()) continue;
                             levels.put(key, (byte)step);
                             next.add(to);
                         }
@@ -138,7 +141,7 @@ implements Hazard {
         return new Flood(levels);
     }
 
-    private static void spread(ServerWorld level, List<BlockPos> flowing, Map<Long, Byte> levels, List<BlockPos> wave) {
+    private static void spread(BlockView level, List<BlockPos> flowing, Map<Long, Byte> levels, List<BlockPos> wave) {
         ArrayList<Flow> frontier = new ArrayList<Flow>();
         Iterator<BlockPos> iterator = flowing.iterator();
         while (iterator.hasNext()) {
@@ -175,7 +178,7 @@ implements Hazard {
         next.add(new Flow(pos, amount, false));
     }
 
-    private static boolean moves(ServerWorld level, BlockPos pos, FluidState fluid) {
+    private static boolean moves(BlockView level, BlockPos pos, FluidState fluid) {
         if (Flood.holds(level, pos.down())) {
             return true;
         }
@@ -189,7 +192,8 @@ implements Hazard {
         return false;
     }
 
-    private static boolean holds(ServerWorld level, BlockPos pos) {
+    private static boolean holds(BlockView level, BlockPos pos) {
+        if (!LoadedView.known(level, pos)) return false;
         BlockState state = level.getBlockState(pos);
         return state.getFluidState().isEmpty() && state.canBucketPlace((Fluid)Fluids.WATER);
     }

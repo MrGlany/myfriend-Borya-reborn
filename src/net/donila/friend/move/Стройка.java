@@ -12,7 +12,7 @@ implements Hazard {
     private final List<BlockPos> блоки;
 
     public Стройка(List<BlockPos> блоки) {
-        this.блоки = блоки;
+        this.блоки = блоки.stream().map(BlockPos::toImmutable).toList();
     }
 
     @Override
