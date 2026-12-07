@@ -101,6 +101,7 @@ implements ModInitializer {
         Settings.get(); // migrate obsolete configuration before any game or debug feature is used
         ModEntities.register();
         BoryaBag.register();
+        net.donila.friend.entity.ЗаказДобычиМеню.register();
         Peepers.register();
         Sounds.register();
         boolean client = FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT;
