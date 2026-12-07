@@ -559,7 +559,7 @@ implements Task,
             }
             who.stop();
             this.trip = -1;
-            this.открыт = ContainerVisit.open(мир, this.сундук);
+            this.открыт = ContainerVisit.open(мир, this.сундук, who);
             if (this.открыт == null) { this.кончил = true; return; }
             Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
             this.уСундука = true;
