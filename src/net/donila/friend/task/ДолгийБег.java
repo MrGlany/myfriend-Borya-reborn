@@ -38,7 +38,7 @@ public final class ДолгийБег {
     private long стоим;
     private boolean второй;
     private int сказано;
-    private final ArrayDeque<Vec3d> тыБыл = new ArrayDeque();
+    private final ArrayDeque<Vec3d> тыБыл = new ArrayDeque<>();
     private UUID чей;
     private long записан = -4611686018427387904L;
     private String ждёт = "";

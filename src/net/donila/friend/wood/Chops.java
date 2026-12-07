@@ -126,8 +126,8 @@ public final class Chops {
         }
 
         void рубка(UUID кто, Рубка р) {
-            Deque мои = this.рубки.computeIfAbsent(кто, к -> new ArrayDeque());
-            if (мои.isEmpty() || р.когда() - ((Рубка)мои.peekFirst()).когда() > 600L) {
+            Deque<Рубка> мои = this.рубки.computeIfAbsent(кто, к -> new ArrayDeque<>());
+            if (мои.isEmpty() || р.когда() - мои.peekFirst().когда() > 600L) {
                 this.серии.put(кто, р.когда());
             }
             мои.addFirst(р);
@@ -157,7 +157,7 @@ public final class Chops {
         void срубил(UUID кто, Block порода) {
             Deque мои;
             Identifier имя = Registries.BLOCK.getId(порода);
-            if (имя.equals((мои = this.породы.computeIfAbsent(кто, к -> new ArrayDeque())).peekFirst())) {
+            if (имя.equals((мои = this.породы.computeIfAbsent(кто, к -> new ArrayDeque<>())).peekFirst())) {
                 return;
             }
             мои.remove(имя);

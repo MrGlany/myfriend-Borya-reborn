@@ -64,7 +64,7 @@ implements Task {
     static final int ДОЙТИ_КЛЕТОК = 4000;
     static final double ДОМ_РЯДОМ = 3.5;
     static final int ДОЙТИ_ЗА_ТИК = 500;
-    private static final Set<BlockPos> ЕЩЁ_СЧИТАЮ = Collections.unmodifiableSet(new HashSet());
+    private static final Set<BlockPos> ЕЩЁ_СЧИТАЮ = Collections.unmodifiableSet(new HashSet<>());
     private BlockPos дойдётДля;
     private Set<BlockPos> дойдётОткуда;
     private ArrayDeque<BlockPos> дойдётОчередь;
@@ -236,7 +236,7 @@ implements Task {
         if (сНачала) {
             this.дойдётДля = б.toImmutable();
             this.дойдётОткуда = new HashSet<BlockPos>();
-            this.дойдётОчередь = new ArrayDeque();
+            this.дойдётОчередь = new ArrayDeque<>();
             this.дойдётГотово = false;
             this.дойдётМс = 0.0;
             this.дойдётДолгийТик = 0.0;

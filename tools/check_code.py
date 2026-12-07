@@ -38,8 +38,8 @@ PATTERNS = [
     ("raw Iterator", re.compile(r"\bIterator\s+[а-яА-ЯA-Za-z_]\w*\s*=|for\s*\(\s*Iterator\s+[а-яА-ЯA-Za-z_]\w*\s*:")),
     ("raw ArrayList", re.compile(r"\bArrayList\s+[а-яА-ЯA-Za-z_]\w*\s*=")),
     ("raw Optional", re.compile(r"\bOptional\s+[а-яА-ЯA-Za-z_]\w*\s*=")),
-    ("raw collection constructor", re.compile(r"\bnew\s+(?:ArrayList|HashMap|HashSet|ArrayDeque|LinkedHashMap|LinkedHashSet|TreeMap|TreeSet|PriorityQueue|WeakHashMap)\s*\(")),
-    ("raw Map/Set/Deque", re.compile(r"\b(?:Map|Set|Deque|HashMap|HashSet|ArrayDeque|Collection)\s+[а-яА-ЯA-Za-z_]\w*\s*(?:=|:)")),
+    ("raw collection constructor", re.compile(r"\bnew\s+(?:ArrayList|HashMap|HashSet|ArrayDeque|LinkedHashMap|LinkedHashSet|TreeMap|TreeSet|PriorityQueue|WeakHashMap|IdentityHashMap)\s*\(")),
+    ("raw Map/Set/Deque", re.compile(r"\b(?:Map|Set|Deque|HashMap|HashSet|ArrayDeque|Collection|IdentityHashMap)\s+[а-яА-ЯA-Za-z_]\w*\s*(?:=|:)")),
 ]
 
 

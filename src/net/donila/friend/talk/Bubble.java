@@ -51,7 +51,7 @@ public final class Bubble {
     private boolean спит;
     private static final long НЕ_ЗНАЕМ = Long.MIN_VALUE;
     private long звучалоВ = Long.MIN_VALUE;
-    private final ArrayDeque<Прозвучала> прозвучали = new ArrayDeque();
+    private final ArrayDeque<Прозвучала> прозвучали = new ArrayDeque<>();
     static final int МУРЧАТЬ = 70;
     private String текст = "";
     private String какСейчас = "спокойно";

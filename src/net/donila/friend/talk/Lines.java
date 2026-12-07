@@ -777,7 +777,7 @@ public final class Lines {
                 continue;
             }
             if (реплика.текст().isEmpty()) continue;
-            ПРО.computeIfAbsent(вид, любой -> new ArrayList()).add(реплика);
+            ПРО.computeIfAbsent(вид, любой -> new ArrayList<>()).add(реплика);
         }
     }
 

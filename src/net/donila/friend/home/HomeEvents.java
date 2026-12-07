@@ -362,7 +362,7 @@ public final class HomeEvents {
         }
         LinkedHashSet<String> метки = new LinkedHashSet<String>(место.метки);
         if (место.метки.contains(Как.ЧУЖОЙ.слово) && выбрал.признаки().природные() < 0.5f) {
-            метки = new LinkedHashSet();
+            метки = new LinkedHashSet<>();
             метки.add(Как.СТРОИТ.слово);
             метки.addAll(HomeEvents.своё(игрок.getServerWorld(), выбрал));
         }

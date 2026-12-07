@@ -21,7 +21,7 @@ public final class Met {
     private boolean молчит;
 
     public Set<String> колода(Identifier вид) {
-        return this.колода.computeIfAbsent(вид, любой -> new HashSet());
+        return this.колода.computeIfAbsent(вид, любой -> new HashSet<>());
     }
 
     public String прошлая(Identifier вид) {

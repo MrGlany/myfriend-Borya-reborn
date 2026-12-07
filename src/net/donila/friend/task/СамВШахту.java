@@ -974,7 +974,7 @@ implements Task {
             this.назадГотов = false;
             this.назадТиков = 0;
             this.назад = new HashSet<Long>();
-            this.назадОчередь = new ArrayDeque();
+            this.назадОчередь = new ArrayDeque<>();
             if (Terrain.standable((BlockView)мир, я, рост) && this.назад.add(я.asLong())) {
                 this.назадОчередь.add(я);
             }

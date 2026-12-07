@@ -284,7 +284,7 @@ public final class Инструменты {
         List<Подарок> пачка = this.пачка();
         EnumMap<Род, List<ItemStack>> было = new EnumMap<Род, List<ItemStack>>(Род.class);
         IdentityHashMap<Подарок, ItemStack> чьё = new IdentityHashMap<Подарок, ItemStack>();
-        Set поднято = Collections.newSetFromMap(new IdentityHashMap());
+        Set<ItemStack> поднято = Collections.newSetFromMap(new IdentityHashMap<>());
         block0: for (Подарок п : пачка) {
             if (п.некуда()) {
                 if (this.некуда.containsKey(п.что())) чьё.put(п, п.что());
@@ -306,7 +306,7 @@ public final class Инструменты {
         StringBuilder словами = new StringBuilder();
         for (Подарок п : пачка) {
             Итог итог;
-            ItemStack s = (ItemStack)чьё.get(п);
+            ItemStack s = чьё.get(п);
             if (s == null) continue;
             if (п.род() == Род.УДОЧКА) {
                 итог = Итог.УДОЧКА;

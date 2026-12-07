@@ -1310,7 +1310,7 @@ implements Task {
             Item что = e.getStack().getItem();
             for (ServerPlayerEntity ты : мир.getPlayers()) {
                 if (!((double)ты.distanceTo((Entity)e) <= 32.0)) continue;
-                this.былоУТебя.computeIfAbsent(ты.getUuid(), к -> new HashMap()).putIfAbsent(что, ты.getInventory().count(что));
+                this.былоУТебя.computeIfAbsent(ты.getUuid(), к -> new HashMap<>()).putIfAbsent(что, ты.getInventory().count(что));
             }
         }
         return забрал;

@@ -368,7 +368,7 @@ implements Task {
     }
 
     static BlockPos ничьяРядом(ServerWorld мир, BoryaEntity who, long сейчас, int даль, boolean твоюМожно, boolean жителяМожно) {
-        Set игроков = твоюМожно ? Set.of() : BoryaBed.кроватиТвои(мир, who);
+        Set<BlockPos> игроков = твоюМожно ? Set.of() : BoryaBed.кроватиТвои(мир, who);
         return мир.getPointOfInterestStorage().getNearestPosition(тип -> тип.matchesKey(PointOfInterestTypes.HOME), где -> Sleep.свободна(мир, где) && !игроков.contains(где) && who.кровать().доступна((BlockPos)где, мир) && !who.кровать().уступлена((BlockPos)где, сейчас), who.getBlockPos(), даль, жителяМожно ? PointOfInterestStorage.OccupationStatus.ANY : PointOfInterestStorage.OccupationStatus.HAS_SPACE).orElse(null);
     }
 

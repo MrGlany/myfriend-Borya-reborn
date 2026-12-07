@@ -30,12 +30,12 @@ implements GameEventListener {
     private static final int ПОМНИТ = 100;
     private static final int НЕ_БОЛЬШЕ = 32;
     private final PositionSource где;
-    private final ArrayDeque<Звук> звуки = new ArrayDeque();
+    private final ArrayDeque<Звук> звуки = new ArrayDeque<>();
     private static final List<RegistryEntry.Reference<GameEvent>> СЛУШАЕМ = List.of(GameEvent.EXPLODE, GameEvent.PRIME_FUSE, GameEvent.BLOCK_DESTROY, GameEvent.BLOCK_PLACE, GameEvent.CONTAINER_OPEN, GameEvent.BLOCK_OPEN, GameEvent.EAT);
     public static final int МОЛНИЮ_СЛЫШНО = 48;
     public static final int ВЗРЫВ_СЛЫШНО = 25;
     private final List<Entity> вотВот = new ArrayList<Entity>();
-    private final LinkedHashSet<Integer> молнии = new LinkedHashSet();
+    private final LinkedHashSet<Integer> молнии = new LinkedHashSet<>();
 
     public Ears(Entity who) {
         this.где = new EntityPositionSource(who, 1.0f);

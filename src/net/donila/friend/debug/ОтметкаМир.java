@@ -115,7 +115,7 @@ public final class ОтметкаМир {
     }
 
     private static void вокруг(Map<ServerWorld, Set<ChunkPos>> куски, ServerWorld мир, ChunkPos середина) {
-        Set свои = куски.computeIfAbsent(мир, м -> new LinkedHashSet());
+        Set<ChunkPos> свои = куски.computeIfAbsent(мир, м -> new LinkedHashSet<>());
         for (int dx = -2; dx <= 2; ++dx) {
             for (int dz = -2; dz <= 2; ++dz) {
                 свои.add(new ChunkPos(середина.x + dx, середина.z + dz));

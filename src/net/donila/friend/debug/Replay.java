@@ -147,7 +147,7 @@ public final class Replay {
                         break;
                     }
                     case "мб": {
-                        з.злые.computeIfAbsent(Integer.parseInt(ч[1]), т -> new ArrayList()).add(new Злой(Integer.parseInt(ч[2]), ч[3], Double.parseDouble(ч[4]), Double.parseDouble(ч[5]), Double.parseDouble(ч[6]), Float.parseFloat(ч[7]), Float.parseFloat(ч[8]), Float.parseFloat(ч[9]), "1".equals(ч[10]), ч[11]));
+                        з.злые.computeIfAbsent(Integer.parseInt(ч[1]), т -> new ArrayList<>()).add(new Злой(Integer.parseInt(ч[2]), ч[3], Double.parseDouble(ч[4]), Double.parseDouble(ч[5]), Double.parseDouble(ч[6]), Float.parseFloat(ч[7]), Float.parseFloat(ч[8]), Float.parseFloat(ч[9]), "1".equals(ч[10]), ч[11]));
                         break;
                     }
                     case "ты": {
@@ -680,13 +680,13 @@ public final class Replay {
         int плохих;
         final List<Кадр> кадры = new ArrayList<Кадр>();
         final List<Блок> блоки = new ArrayList<Блок>();
-        final TreeMap<Integer, Путь> пути = new TreeMap();
-        final TreeMap<Integer, String> руки = new TreeMap();
+        final TreeMap<Integer, Путь> пути = new TreeMap<>();
+        final TreeMap<Integer, String> руки = new TreeMap<>();
         final Set<Integer> взмахи = new HashSet<Integer>();
-        final TreeMap<Integer, String> удары = new TreeMap();
+        final TreeMap<Integer, String> удары = new TreeMap<>();
         final Map<Integer, List<Злой>> злые = new HashMap<Integer, List<Злой>>();
         final Map<Integer, Игрок> ты = new HashMap<Integer, Игрок>();
-        final TreeMap<Integer, String> дела = new TreeMap();
+        final TreeMap<Integer, String> дела = new TreeMap<>();
         final Map<Integer, String> слова = new HashMap<Integer, String>();
 
         private Запись() {

@@ -46,7 +46,7 @@ final class Лаз {
     private final List<Vec3d> злые;
     private final Heat жар;
     private final Placed твоё;
-    private final PriorityQueue<Узел> очередь = new PriorityQueue();
+    private final PriorityQueue<Узел> очередь = new PriorityQueue<>();
     private final Map<Long, Integer> лучшее = new HashMap<Long, Integer>();
     private final Map<Long, Long> откуда = new HashMap<Long, Long>();
     private final Map<Long, Integer> пустить = new HashMap<Long, Integer>();
