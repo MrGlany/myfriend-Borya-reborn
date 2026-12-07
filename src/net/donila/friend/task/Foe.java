@@ -2190,6 +2190,7 @@ implements Task {
     private void прячется(BoryaEntity who, ServerWorld мир) {
         MobEntity нацелился = who.враги().нацелился(who);
         if (нацелился != null && (double)нацелился.distanceTo((Entity)who) < 2.0 && !this.нора.лёг && !this.загнан) {
+            this.нора.cancelMovement(who);
             Burrow.cleanup(who, мир);
             this.нора = null;
             this.моб = нацелился;
@@ -2207,6 +2208,7 @@ implements Task {
         }
         if (!this.нора.tick(who, мир)) {
             McFriend.LOGGER.info("Боря: спрятаться не вышло — {}", this.нора);
+            this.нора.cancelMovement(who);
             Burrow.cleanup(who, мир);
             this.нора = null;
             this.нораСноваВ = мир.getTime() + 100L;
@@ -2282,11 +2284,12 @@ implements Task {
 
     private void строитКоробку(BoryaEntity who, ServerWorld мир) {
         MobEntity нацелился;
-        if (this.коробка.готов()) {
+        if (this.коробка.готов(мир)) {
             McFriend.LOGGER.info("Боря: окопался — {} блоков, {}", this.коробка.поставлено.size(), this.коробка.низ.toShortString());
             ArrayList<BlockPos> ломать = new ArrayList<BlockPos>(who.нораОткрыть());
             ломать.addAll(this.коробка.чтоЛомать(who, мир));
-            who.нораОткрыть(ломать);
+            who.нораОткрыть(ломать.stream().distinct().toList());
+            who.нораВход(this.коробка.requiredCells());
             who.нораСтоя(true);
             this.коробка = null;
             this.загнан = false;
@@ -2337,9 +2340,10 @@ implements Task {
     }
 
     private boolean дыра(BoryaEntity who, ServerWorld мир) {
-        for (BlockPos где : who.нораОткрыть()) {
-            if (!мир.getBlockState(где).isAir()) continue;
-            return true;
+        List<BlockPos> cells = who.нораВход().isEmpty() ? who.нораОткрыть() : who.нораВход();
+        for (BlockPos где : cells) {
+            if (!BehaviorMining.canChange(мир, где)) continue;
+            if (!мир.getBlockState(где).isFullCube(мир, где)) return true;
         }
         return false;
     }
@@ -2566,10 +2570,10 @@ implements Task {
             return false;
         }
         List<BlockPos> list = вход = who.нораВход().isEmpty() ? who.нораОткрыть() : who.нораВход();
-        if (вход.stream().noneMatch(где -> мир.getBlockState(где).isAir())) {
+        if (вход.stream().noneMatch(где -> BehaviorMining.canChange(мир, где) && мир.getBlockState(где).isAir())) {
             return false;
         }
-        McFriend.LOGGER.info("Боря: ты меня откопал");
+        McFriend.LOGGER.info("Боря: вход в нору открыт, рядом хозяин");
         List<MobEntity> злые = who.враги().уНоры(who, ты);
         if (!злые.isEmpty() && Burrow.вРост(who)) {
             Burrow.cleanup(who, мир);

@@ -843,4 +843,45 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBunkerRecheck")
+    public void bunkerRechecksDestroyedWallBeforeReportingReady(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        who.setOnGround(true);
+        who.bag().setStack(0, new ItemStack(Items.DIRT, 64));
+        var world = context.getWorld();
+        Bunker bunker = Bunker.вокруг(who, world, null);
+        context.assertTrue(bunker != null, "bunker setup failed");
+        var cells = bunker.requiredCells();
+        context.assertTrue(!cells.isEmpty(), "empty enclosure");
+        for (BlockPos pos : cells) world.setBlockState(pos, Blocks.STONE.getDefaultState());
+        context.assertTrue(bunker.готов(world), "completed enclosure not recognized");
+        BlockPos hole = cells.get(0);
+        world.setBlockState(hole, Blocks.AIR.getDefaultState());
+        context.assertFalse(bunker.готов(world), "destroyed wall reported ready");
+        context.assertTrue(bunker.строить(who, world), "repair rejected");
+        context.assertTrue(bunker.готов(world) && world.getBlockState(hole).isOf(Blocks.DIRT), "missing cell not repaired");
+        context.assertTrue(who.shelterMemory().matches(world, hole), "repair not tracked");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditExplicitAliasUnlink")
+    public void explicitForeignUnlinkPreservesActualOwnerAndTicket(TestContext context) {
+        BoryaEntity who = companion(context, 2, 2);
+        UUID oldOwner = UUID.randomUUID(), actual = UUID.randomUUID();
+        who.хозяин(oldOwner);
+        var world = context.getWorld();
+        context.assertTrue(world.spawnEntity(who), "spawn failed");
+        who.хозяин(actual);
+        var server = world.getServer();
+        context.assertTrue(net.donila.friend.entity.Появление.unlinkForeign(server, oldOwner, who.getUuid()), "foreign alias rejected");
+        var status = net.donila.friend.entity.Появление.recoveryStatus(server, who.getUuid());
+        context.assertTrue(status.contains("indexed owner: " + actual) && !status.contains("indexed owner: " + oldOwner), "owner index incorrect");
+        context.assertTrue(net.donila.friend.entity.OwnLoading.requestWake(server, who.getUuid()) && who.isAlive(), "live entity or ticket lost");
+        context.assertFalse(net.donila.friend.entity.Появление.unlinkForeign(server, actual, who.getUuid()), "actual owner can be unlinked");
+        who.discard();
+        context.complete();
+    }
+
 }

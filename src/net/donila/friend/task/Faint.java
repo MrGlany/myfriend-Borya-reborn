@@ -152,6 +152,7 @@ implements Task {
         }
         if (this.нора != null && this.нора.лёг && this.нора.шаг != Burrow.Шаг.ЛЕЖИТ) {
             if (!this.нора.tick(who, мир)) {
+                this.нора.cancelMovement(who);
                 Burrow.cleanup(who, мир);
                 this.нора = null;
                 this.неСпрятаться = true;

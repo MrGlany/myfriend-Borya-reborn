@@ -39,6 +39,10 @@ final class Bunker {
     static final double НА_МЕСТЕ = 0.8;
     final BlockPos низ;
     private final List<BlockPos> надо = new ArrayList<BlockPos>();
+    private final List<BlockPos> required = new ArrayList<>();
+    private int buildTicks;
+
+    List<BlockPos> requiredCells() { return List.copyOf(required); }
     final List<BlockPos> поставлено = new ArrayList<BlockPos>();
     private final List<Direction> стороны = new ArrayList<Direction>();
     private int верх;
@@ -76,6 +80,7 @@ final class Bunker {
 
     private boolean расчёт(BoryaEntity who, ServerWorld мир, MobEntity от) {
         this.надо.clear();
+        this.required.clear();
         this.стороны.clear();
         double ноги = who.isOnGround() && this.низ.equals(who.getBlockPos()) ? who.getY() : Terrain.footHeight((BlockView)мир, this.низ);
         this.верх = MathHelper.floor((double)(ноги + (double)who.getHeight() - 0.001));
@@ -96,6 +101,8 @@ final class Bunker {
     }
 
     private boolean учесть(ServerWorld мир, BlockPos где) {
+        if (!BehaviorMining.canChange(мир, где)) return false;
+        required.add(где.toImmutable());
         BlockState s = мир.getBlockState(где);
         if (s.isFullCube((BlockView)мир, где)) {
             return true;
@@ -111,8 +118,9 @@ final class Bunker {
         return this.ждал > 0;
     }
 
-    boolean готов() {
-        return this.надо.isEmpty();
+    boolean готов(ServerWorld world) {
+        return !required.isEmpty() && required.stream().allMatch(pos ->
+                BehaviorMining.canChange(world, pos) && world.getBlockState(pos).isFullCube(world, pos));
     }
 
     boolean наМесте(BoryaEntity who) {
@@ -129,12 +137,22 @@ final class Bunker {
     }
 
     boolean строить(BoryaEntity who, ServerWorld мир) {
+        if (who.getWorld() != мир || ++buildTicks > 400) return false;
         long сейчас = мир.getTime();
         this.держать(who);
         if (сейчас < this.ставитьВ) {
             return true;
         }
-        this.надо.removeIf(где -> мир.getBlockState(где).isFullCube((BlockView)мир, где));
+        // Re-evaluate the entire enclosure, including previously existing walls.
+        // Destroyed cells may need repair; do not certify a stale placement list.
+        this.надо.clear();
+        for (BlockPos pos : required) {
+            if (!BehaviorMining.canChange(мир, pos)) return false;
+            BlockState state = мир.getBlockState(pos);
+            if (state.isFullCube(мир, pos)) continue;
+            if (!state.isReplaceable()) return false;
+            this.надо.add(pos);
+        }
         if (this.надо.isEmpty()) {
             return true;
         }
@@ -162,7 +180,7 @@ final class Bunker {
             return false;
         }
         this.надо.remove(куда);
-        this.поставлено.add(куда);
+        if (!this.поставлено.contains(куда)) this.поставлено.add(куда);
         who.shelterMemory().record(мир, куда);
         this.ставитьВ = сейчас + (long)(who.враги().рядом(who, 3.0) ? 2 : 4);
         return true;
@@ -208,6 +226,7 @@ final class Bunker {
         }
         ArrayList<BlockPos> что = new ArrayList<BlockPos>(выход);
         for (BlockPos где : this.поставлено) {
+            if (!who.shelterMemory().matches(мир, где)) continue;
             BlockState s = мир.getBlockState(где);
             if (что.contains(где) || !(Breaking.ticks((BlockView)мир, где, s, Burrow.лучшийДля(who, s)) <= 60.0)) continue;
             что.add(где);

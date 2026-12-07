@@ -736,30 +736,14 @@ implements Task {
         if (who.шахта().тыНедоступен()) {
             return null;
         }
-        ServerPlayerEntity ближний = null;
-        double ближе = 4096.0;
-        for (ServerPlayerEntity п : мир.getPlayers()) {
-            double d = п.squaredDistanceTo((Entity)who);
-            if (!п.isAlive() || п.isSpectator() || !(d <= ближе)) continue;
-            ближний = п;
-            ближе = d;
-        }
-        return ближний;
+        return Threat.companionPlayer(who, 64.0) instanceof ServerPlayerEntity player ? player : null;
     }
 
     private static ServerPlayerEntity ктоНибудь(BoryaEntity who, ServerWorld мир) {
         if (who.шахта().тыНедоступен()) {
             return null;
         }
-        ServerPlayerEntity ближний = null;
-        double ближе = Double.MAX_VALUE;
-        for (ServerPlayerEntity п : мир.getPlayers()) {
-            double d = п.squaredDistanceTo((Entity)who);
-            if (!п.isAlive() || п.isSpectator() || !(d < ближе)) continue;
-            ближний = п;
-            ближе = d;
-        }
-        return ближний;
+        return Threat.companionPlayer(who, -1.0) instanceof ServerPlayerEntity player ? player : null;
     }
 
     private static boolean можноОхотиться(BoryaEntity who, ServerWorld мир, double сыт) {
@@ -784,15 +768,7 @@ implements Task {
         if (who.злится() || !who.голод().можноПросить(who, сейчас) || who.шахта().тыНедоступен()) {
             return null;
         }
-        ServerPlayerEntity ближний = null;
-        double ближе = 4096.0;
-        for (ServerPlayerEntity п : мир.getPlayers()) {
-            double d;
-            if (!п.isAlive() || п.isSpectator() || !((d = п.squaredDistanceTo((Entity)who)) <= ближе)) continue;
-            ближний = п;
-            ближе = d;
-        }
-        return ближний;
+        return Threat.companionPlayer(who, 64.0) instanceof ServerPlayerEntity player ? player : null;
     }
 
     private void ухожу(BoryaEntity who) {
@@ -1994,7 +1970,7 @@ implements Task {
             return false;
         }
         if (this.приВстрече) {
-            if (сейчас < this.планДо && !who.снаряжение().returns().hasRoom()) return false;
+            if (!who.снаряжение().returns().hasRoom() && Поесть.еды(who) > 0) return false;
             if (ты.getWorld() != мир || (double)who.distanceTo((Entity)ты) > 60.0) {
                 return false;
             }
