@@ -1311,4 +1311,88 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertFalse(first.workshopBlocks().matches(world, at), "ownership survived removal");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditContainerMemory")
+    public void containerMemoryFollowsActualPlacementAndRemoval(TestContext context) {
+        var world = context.getWorld();
+        var at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var book = net.donila.friend.place.Book.of(world);
+        var owner = UUID.randomUUID();
+        net.donila.friend.home.Placed.duringPlacement(world, owner, () ->
+                world.setBlockState(at, Blocks.CHEST.getDefaultState()));
+        context.assertTrue(book.whose(at) == net.donila.friend.place.Book.Whose.OWN, "actual placement not remembered");
+        book.looked(at, java.util.Set.of("old contents"), world.getTime());
+        world.setBlockState(at, Blocks.AIR.getDefaultState());
+        world.setBlockState(at, Blocks.CHEST.getDefaultState());
+        context.assertTrue(book.whose(at) == net.donila.friend.place.Book.Whose.UNKNOWN, "replacement inherited ownership");
+        context.assertFalse(book.found(at, "old contents", world.getTime()), "replacement inherited contents");
+        book.own(at, net.donila.friend.place.Book.Whose.OWN);
+        book.setDirty(false);
+        book.own(at, net.donila.friend.place.Book.Whose.UNKNOWN);
+        context.assertTrue(book.isDirty(), "forgetting ownership was not persisted");
+        var tag = new NbtCompound();
+        book.save(tag);
+        var restored = new net.donila.friend.place.Book();
+        restored.load(tag);
+        context.assertTrue(restored.whose(at) == net.donila.friend.place.Book.Whose.UNKNOWN, "forgotten ownership restored");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditHomeMemory")
+    public void homeMemoryRejectsBrokenGeometryAndPresenceRecords(TestContext context) {
+        var root = new NbtCompound();
+        var home = new NbtCompound();
+        home.putDouble("x", 2);
+        home.putDouble("z", 2);
+        home.putInt("низ", 0);
+        home.putInt("верх", 4);
+        home.putIntArray("углыX", new int[]{0, Float.floatToIntBits(4), Float.floatToIntBits(4), 0});
+        home.putIntArray("углыZ", new int[]{0, 0, Float.floatToIntBits(4), Float.floatToIntBits(4)});
+        home.putDouble("вероятность", 0.8);
+        root.put("Дом", home);
+        var memory = new net.donila.friend.home.HomeMemory();
+        memory.load(root);
+        context.assertTrue(memory.дом() != null, "valid old home rejected");
+        home.putIntArray("углыZ", new int[]{0});
+        memory.load(root);
+        context.assertTrue(memory.дом() == null, "unequal polygon arrays accepted");
+        home.putDouble("x", Double.NaN);
+        memory.load(root);
+        context.assertTrue(memory.дом() == null, "nonfinite home accepted");
+        var player = UUID.randomUUID();
+        var data = new NbtCompound();
+        var list = new net.minecraft.nbt.NbtList();
+        var missing = new NbtCompound();
+        missing.putLongArray("cells", new long[]{0});
+        missing.putIntArray("seconds", new int[]{Float.floatToIntBits(5)});
+        missing.putLongArray("ticks", new long[]{10});
+        list.add(missing);
+        var valid = missing.copy();
+        valid.putUuid("player", player);
+        valid.putLongArray("cells", new long[]{0, 1});
+        valid.putIntArray("seconds", new int[]{Float.floatToIntBits(5), Float.floatToIntBits(Float.NaN)});
+        valid.putLongArray("ticks", new long[]{10, 10});
+        list.add(valid);
+        data.put("players", list);
+        var presence = net.donila.friend.home.Presence.load(data, context.getWorld().getRegistryManager());
+        var zone = new net.donila.friend.home.Zones.Зона(new double[]{0,4,4,0}, new double[]{0,0,4,4}, 0, 8, 1);
+        context.assertTrue(presence.сколько(player, zone, 4, 10) == 5.0, "valid presence lost or NaN contaminated memory");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditDiaryMemory")
+    public void diaryReloadResetsTransientStateAndRejectsFutureEvents(TestContext context) {
+        var diary = new net.donila.friend.diary.Diary();
+        diary.write(100, "test", "", "", 1, "");
+        context.assertTrue(diary.times(90, "test", 20) == 0, "future diary event counted");
+        var saved = new NbtCompound();
+        diary.save(saved);
+        diary.load(saved);
+        diary.write(101, "test", "", "", 1, "");
+        context.assertTrue(diary.last("test").id() == 2, "diary IDs were not restored");
+        diary.load(new NbtCompound());
+        diary.write(102, "test", "", "", 1, "");
+        context.assertTrue(diary.last("test").id() == 1, "empty reload retained stale ID");
+        context.complete();
+    }
 }

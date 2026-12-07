@@ -46,15 +46,25 @@ extends PersistentState {
         if (whose == Whose.UNKNOWN) {
             Note note = this.notes.get(where);
             if (note != null) {
-                note.whose = Whose.UNKNOWN;
-                if (note.empty()) {
-                    this.notes.remove(where);
+                if (note.whose != Whose.UNKNOWN) {
+                    note.whose = Whose.UNKNOWN;
+                    this.markDirty();
                 }
+                if (note.empty()) this.notes.remove(where);
             }
             return;
         }
-        this.at((BlockPos)where).whose = whose;
-        this.markDirty();
+        Note note = this.at(where);
+        if (note.whose != whose) {
+            note.whose = whose;
+            this.markDirty();
+        }
+    }
+
+    /** Block identity changed: invalidate both persistent classification and observed contents. */
+    public void forget(BlockPos where) {
+        Note removed = notes.remove(where);
+        if (removed != null && removed.whose != Whose.UNKNOWN) markDirty();
     }
 
     public BlockPos nearestOwn(BlockPos from, double radius, Predicate<BlockPos> fits) {
@@ -83,7 +93,7 @@ extends PersistentState {
 
     public long since(BlockPos where, long now) {
         Note note = this.notes.get(where);
-        if (note == null || note.lookedAt < 0L || now - note.lookedAt > 6000L) {
+        if (note == null || note.lookedAt < 0L || now < note.lookedAt || now - note.lookedAt > FRESH) {
             return -1L;
         }
         return now - note.lookedAt;
@@ -109,7 +119,7 @@ extends PersistentState {
     }
 
     private void maybeTidy(long now) {
-        if (this.notes.size() > 2000 || now - this.tidied >= 20L) {
+        if (this.tidied == Long.MIN_VALUE || now < this.tidied || now - this.tidied >= TIDY_EVERY) {
             this.tidy(now);
         }
     }
@@ -120,7 +130,7 @@ extends PersistentState {
         int shortOnes = 0;
         while (walk.hasNext()) {
             Note note = walk.next().getValue();
-            if (note.lookedAt >= 0L && now - note.lookedAt > 6000L) {
+            if (note.lookedAt >= 0L && (now < note.lookedAt || now - note.lookedAt > FRESH)) {
                 note.lookedAt = -1L;
                 note.found = Set.of();
             }
@@ -163,16 +173,20 @@ extends PersistentState {
 
     public void load(NbtCompound tag) {
         this.notes.clear();
+        this.tidied = Long.MIN_VALUE;
         NbtList list = tag.getList("Места", 10);
         for (int i = 0; i < list.size(); ++i) {
             Whose whose;
             NbtCompound note = list.getCompound(i);
+            if (!note.contains("х", NbtElement.NUMBER_TYPE) || !note.contains("у", NbtElement.NUMBER_TYPE)
+                    || !note.contains("з", NbtElement.NUMBER_TYPE)) continue;
             try {
                 whose = Whose.valueOf(note.getString("чьё"));
             }
             catch (IllegalArgumentException unknown) {
                 continue;
             }
+            if (whose == Whose.UNKNOWN) continue;
             this.at((BlockPos)new BlockPos((int)note.getInt((String)"х"), (int)note.getInt((String)"у"), (int)note.getInt((String)"з"))).whose = whose;
         }
     }

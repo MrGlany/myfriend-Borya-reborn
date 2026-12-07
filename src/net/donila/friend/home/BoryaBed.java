@@ -365,7 +365,7 @@ public final class BoryaBed {
         int n = x.length;
         double px = (double)p.getX() + 0.5;
         double pz = (double)p.getZ() + 0.5;
-        if (n < 3) {
+        if (n < 3 || z.length != n) {
             return false;
         }
         for (int i = 0; i < n; ++i) {

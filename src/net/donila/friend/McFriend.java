@@ -43,7 +43,6 @@ import net.donila.friend.home.Presence;
 import net.donila.friend.item.ModItems;
 import net.donila.friend.mind.Settings;
 import net.donila.friend.okno.ОкноБориСервер;
-import net.donila.friend.place.Watch;
 import net.donila.friend.place.ЦелитсяВБорю;
 import net.donila.friend.skills.WorldSkills;
 import net.donila.friend.skills.ОкноШахты;
@@ -239,7 +238,6 @@ implements ModInitializer {
             Печка.сломал(level, player, pos, state);
         });
         ModItems.register();
-        Watch.register();
         ЦелитсяВБорю.register();
         ПодЗемлёй.подключить();
         Постройки.подключить();

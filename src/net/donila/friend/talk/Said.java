@@ -199,12 +199,15 @@ public final class Said {
     }
 
     public void load(NbtCompound tag, long сейчас) {
-        this.когда.clear();
+        this.забыть();
+        this.молчит = false;
         NbtCompound когда = tag.getCompound("Молчание");
         for (String вид : когда.getKeys()) {
             Identifier кто = Identifier.tryParse((String)вид);
             if (кто == null) continue;
-            this.когда.put(кто, Math.min(когда.getLong(вид), сейчас));
+            if (когда.contains(вид, NbtElement.NUMBER_TYPE) && когда.getLong(вид) >= 0L) {
+                this.когда.put(кто, Math.min(когда.getLong(вид), сейчас));
+            }
         }
     }
 }

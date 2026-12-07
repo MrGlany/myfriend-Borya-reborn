@@ -47,7 +47,7 @@ public final class Met {
         if (this.молчит) {
             return;
         }
-        this.сколько.merge(вид, 1, Integer::sum);
+        this.сколько.merge(вид, 1, (a, b) -> a == Integer.MAX_VALUE ? a : a + 1);
     }
 
     public boolean сказанаРаз(Identifier вид, String текст) {
@@ -110,6 +110,7 @@ public final class Met {
         this.сказаноРаз.clear();
         this.колода.clear();
         this.прошлая.clear();
+        this.молчит = false;
         if (!tag.contains("Встречи")) {
             return;
         }
@@ -118,7 +119,7 @@ public final class Met {
         for (String вид : встречи.getKeys()) {
             Identifier кто = Identifier.tryParse((String)вид);
             if (кто == null) continue;
-            this.сколько.put(кто, встречи.getInt(вид));
+            if (встречи.contains(вид, NbtElement.NUMBER_TYPE)) this.сколько.put(кто, Math.max(0, встречи.getInt(вид)));
         }
         NbtList раз = всё.getList("один раз", 8);
         for (int i = 0; i < раз.size(); ++i) {

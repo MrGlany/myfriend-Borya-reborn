@@ -176,6 +176,7 @@ public final class HomeEvents {
     }
 
     public void проверить(BoryaEntity who, ServerPlayerEntity игрок, List<HomeGuess.Оценка> рядом) {
+        if (игрок == null || !игрок.isAlive() || игрок.isSpectator() || игрок.getWorld() != who.getWorld()) return;
         ServerWorld мир = игрок.getServerWorld();
         long сейчас = мир.getTime();
         ArrayList<double[]> прошлые = new ArrayList<double[]>(this.выше);
@@ -552,12 +553,7 @@ public final class HomeEvents {
     }
 
     public void load(NbtCompound tag, long сейчас) {
-        this.места.clear();
-        this.выше.clear();
-        this.домом.clear();
-        this.ждёт = null;
-        this.звучит = null;
-        this.последнее = -4611686018427387904L;
+        this.сбросить();
         if (!tag.contains("СобытияДома")) {
             return;
         }
@@ -565,6 +561,7 @@ public final class HomeEvents {
         NbtList прежние = с.getList("объявлено", 10);
         for (int i = 0; i < прежние.size(); ++i) {
             NbtCompound точка = прежние.getCompound(i);
+            if (!validLocation(точка)) continue;
             Место м = new Место(точка.getDouble("x"), точка.getDouble("z"), Set.of());
             м.положен[Пункт.НАЧАЛ.ordinal()] = true;
             м.сказан[Пункт.НАЧАЛ.ordinal()] = сейчас;
@@ -573,6 +570,7 @@ public final class HomeEvents {
         NbtList список = с.getList("места", 10);
         for (int i = 0; i < список.size(); ++i) {
             NbtCompound точка = список.getCompound(i);
+            if (!validLocation(точка)) continue;
             NbtList метки = точка.getList("метки", 8);
             LinkedHashSet<String> своё = new LinkedHashSet<String>();
             for (int k = 0; k < метки.size(); ++k) {
@@ -613,6 +611,11 @@ public final class HomeEvents {
         if (с.contains("последнее")) {
             this.последнее = Math.min(с.getLong("последнее"), сейчас);
         }
+    }
+
+    private static boolean validLocation(NbtCompound tag) {
+        return tag.contains("x", NbtElement.NUMBER_TYPE) && tag.contains("z", NbtElement.NUMBER_TYPE)
+                && Double.isFinite(tag.getDouble("x")) && Double.isFinite(tag.getDouble("z"));
     }
 
     private static boolean вещь(BlockState state) {

@@ -42,7 +42,7 @@ extends PersistentState {
             return;
         }
         for (ServerPlayerEntity игрок : server.getPlayerManager().getPlayerList()) {
-            if (игрок.isSpectator()) continue;
+            if (игрок.isSpectator() || !игрок.isAlive()) continue;
             ServerWorld level = игрок.getServerWorld();
             BlockPos где = игрок.getBlockPos();
             if (!Placed.of(level).естьРядом(где, 6)) continue;
@@ -60,12 +60,15 @@ extends PersistentState {
     }
 
     private static double тает(double секунд, long было, long сейчас) {
-        return секунд * Math.pow(0.5, (double)Math.max(0L, сейчас - было) / 120000.0);
+        if (!Double.isFinite(секунд) || секунд <= 0.0) return 0.0;
+        double age = Math.max(0.0, (double)сейчас - (double)было);
+        return секунд * Math.pow(0.5, age / ПОЛУРАСПАД);
     }
 
     public void побыть(UUID кто, BlockPos где, double секунд, long сейчас) {
+        if (кто == null || где == null || !Double.isFinite(секунд) || секунд <= 0.0 || сейчас < 0L) return;
         Копилка к = (Копилка)this.игроки.computeIfAbsent(кто, u -> new Long2ObjectOpenHashMap()).computeIfAbsent(Presence.клетка(где), ключ -> new Копилка());
-        к.секунд = Presence.тает(к.секунд, к.тик, сейчас) + секунд;
+        к.секунд = Math.min(Float.MAX_VALUE, Presence.тает(к.секунд, к.тик, сейчас) + секунд);
         к.тик = сейчас;
         this.markDirty();
     }
@@ -144,18 +147,20 @@ extends PersistentState {
         NbtList список = tag.getList("players", 10);
         for (int i = 0; i < список.size(); ++i) {
             NbtCompound один = список.getCompound(i);
+            if (!один.containsUuid("player")) continue;
             long[] ключи = один.getLongArray("cells");
             int[] секунды = один.getIntArray("seconds");
             long[] тики = один.getLongArray("ticks");
-            Long2ObjectOpenHashMap клетки = new Long2ObjectOpenHashMap();
+            Long2ObjectOpenHashMap<Копилка> клетки = new Long2ObjectOpenHashMap<>();
             for (int j = 0; j < Math.min(ключи.length, Math.min(секунды.length, тики.length)); ++j) {
                 Копилка к = new Копилка();
                 к.секунд = Float.intBitsToFloat(секунды[j]);
                 к.тик = тики[j];
+                if (!Double.isFinite(к.секунд) || к.секунд <= 0.0 || к.тик < 0L) continue;
                 клетки.put(ключи[j], к);
             }
             if (клетки.isEmpty()) continue;
-            p.игроки.put(один.getUuid("player"), (Long2ObjectOpenHashMap<Копилка>)клетки);
+            p.игроки.computeIfAbsent(один.getUuid("player"), ignored -> new Long2ObjectOpenHashMap<>()).putAll(клетки);
         }
         return p;
     }

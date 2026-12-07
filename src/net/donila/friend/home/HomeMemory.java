@@ -76,15 +76,19 @@ public final class HomeMemory {
         }
         ServerWorld мир = (ServerWorld)world;
         this.тиков = 0;
-        PlayerEntity playerEntity = мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), 128.0, EntityPredicates.EXCEPT_SPECTATOR);
+        PlayerEntity playerEntity = who.свойРядом(128.0);
         if (playerEntity instanceof ServerPlayerEntity && (игрок = (ServerPlayerEntity)playerEntity).isAlive()) {
             this.проверить(who, игрок);
             return true;
         }
+        this.игрок = null;
+        this.последние = List.of();
+        this.ждёт = null;
         return false;
     }
 
     public void проверить(BoryaEntity who, ServerPlayerEntity игрок) {
+        if (игрок == null || !игрок.isAlive() || игрок.isSpectator() || игрок.getWorld() != who.getWorld()) return;
         ServerWorld мир = игрок.getServerWorld();
         long сейчас = мир.getTime();
         List<HomeGuess.Оценка> рядом = HomeGuess.оценить(мир, игрок.getBlockPos(), 48, игрок);
@@ -273,9 +277,17 @@ public final class HomeMemory {
         HomeGuess.Ступень ступень;
         this.дом = null;
         this.ждёт = null;
-        this.ночей = tag.getInt("ДомНочей");
+        this.игрок = null;
+        this.последние = List.of();
+        this.тиков = 0;
+        this.ночей = Math.max(0, tag.getInt("ДомНочей"));
         this.другойX = tag.getDouble("ДомДругойX");
         this.другойZ = tag.getDouble("ДомДругойZ");
+        if (!Double.isFinite(this.другойX) || !Double.isFinite(this.другойZ)) {
+            this.другойX = 0;
+            this.другойZ = 0;
+            this.ночей = 0;
+        }
         long l = this.день = tag.contains("ДомДень") ? tag.getLong("ДомДень") : -1L;
         if (!tag.contains("Дом")) {
             return;
@@ -287,7 +299,17 @@ public final class HomeMemory {
         catch (IllegalArgumentException беда) {
             ступень = HomeGuess.Ступень.ПОСТРОЙКА;
         }
-        this.дом = new Дом(д.getDouble("x"), д.getDouble("z"), д.getInt("низ"), д.getInt("верх"), HomeMemory.числа(д.getIntArray("углыX")), HomeMemory.числа(д.getIntArray("углыZ")), ступень, д.getDouble("вероятность"), д.getBoolean("ночует"), д.getLong("с"), д.containsUuid("чей") ? д.getUuid("чей") : null);
+        double x = д.getDouble("x"), z = д.getDouble("z"), probability = д.getDouble("вероятность");
+        int bottom = д.getInt("низ"), top = д.getInt("верх");
+        float[] xs = числа(д.getIntArray("углыX")), zs = числа(д.getIntArray("углыZ"));
+        if (!д.contains("x", NbtElement.NUMBER_TYPE) || !д.contains("z", NbtElement.NUMBER_TYPE)
+                || !Double.isFinite(x) || !Double.isFinite(z) || bottom > top
+                || !Double.isFinite(probability) || xs.length != zs.length) return;
+        for (int i = 0; i < xs.length; i++) {
+            if (!Float.isFinite(xs[i]) || !Float.isFinite(zs[i])) return;
+        }
+        this.дом = new Дом(x, z, bottom, top, xs, zs, ступень, Math.max(0.0, Math.min(1.0, probability)),
+                д.getBoolean("ночует"), д.getLong("с"), д.containsUuid("чей") ? д.getUuid("чей") : null);
     }
 
     private static int[] биты(float[] a) {

@@ -113,7 +113,7 @@ public final class Diary {
         long since = now - within;
         int count = 0;
         for (Entry entry : this.entries) {
-            if (entry.when() < since || !entry.what().equals(what) || !fits.test(entry)) continue;
+            if (entry.when() > now || entry.when() < since || !entry.what().equals(what) || !fits.test(entry)) continue;
             ++count;
         }
         return count;
@@ -123,7 +123,7 @@ public final class Diary {
         long since = now - within;
         int sum = 0;
         for (Entry entry : this.entries) {
-            if (entry.when() < since || !entry.what().equals(what)) continue;
+            if (entry.when() > now || entry.when() < since || !entry.what().equals(what)) continue;
             sum += entry.count();
         }
         return sum;
@@ -146,7 +146,7 @@ public final class Diary {
     }
 
     public void forget(long now) {
-        this.entries.removeIf(entry -> now - entry.when() > Diary.life(entry.what()));
+        this.entries.removeIf(entry -> entry.when() > now || (double)now - entry.when() > Diary.life(entry.what()));
     }
 
     public boolean isEmpty() {
@@ -198,6 +198,10 @@ public final class Diary {
 
     public void load(NbtCompound tag) {
         this.entries.clear();
+        this.nextId = 1L;
+        this.мелочи.clear();
+        this.обстановкаМелочей = Обстановка.НЕ_ЗНАЕМ;
+        java.util.HashSet<Long> ids = new java.util.HashSet<>();
         if (!tag.contains("Журнал")) {
             return;
         }
@@ -205,6 +209,7 @@ public final class Diary {
         for (int i = 0; i < list.size(); ++i) {
             NbtCompound one = list.getCompound(i);
             long id = one.getLong("номер");
+            if (id <= 0L || id >= Long.MAX_VALUE - Integer.MAX_VALUE || !ids.add(id) || one.getString("что").isEmpty()) continue;
             // «пора» — новый ключ. У старых сохранений её может не быть,
             // тогда пробуем прежний «когда» (он там был строкой).
             String пора = one.contains("пора") ? one.getString("пора") : one.getString("когда");

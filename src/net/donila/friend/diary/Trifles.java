@@ -48,13 +48,18 @@ public final class Trifles {
             части.add(про.isEmpty() ? одна.getKey() : одна.getKey() + ": " + String.join((CharSequence)", ", про));
         }
         long было = this.тиков;
-        this.куски.clear();
-        this.начало = -1L;
-        this.тиков = 0L;
+        clear();
         if (было < 600L || части.isEmpty()) {
             return null;
         }
         return Trifles.сколько(было) + " — " + String.join((CharSequence)"; ", части);
+    }
+
+    void clear() {
+        this.куски.clear();
+        this.начало = -1L;
+        this.тиков = 0L;
+        this.глава = "";
     }
 
     private static String сколько(long тиков) {

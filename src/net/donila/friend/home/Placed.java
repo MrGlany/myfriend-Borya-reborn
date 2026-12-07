@@ -81,6 +81,8 @@ extends PersistentState {
         Placed отметки = Placed.of(level);
         PlacementScope scope = SCOPES.get().peek();
         отметки.recentActors.remove(pos.asLong());
+        UUID actor = scope != null && scope.world() == level ? scope.player() : null;
+        net.donila.friend.place.Watch.changed(level, pos, было, стало, actor);
         if (scope != null && (scope.world() == null || scope.world() == level && scope.player() != null)
                 && !стало.isAir() && !(стало.getBlock() instanceof FluidBlock)) {
             отметки.отметить(pos);
