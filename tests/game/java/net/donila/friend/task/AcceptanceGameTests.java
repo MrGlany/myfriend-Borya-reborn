@@ -113,34 +113,41 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.complete();
     }
 
-    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceAutonomousSleep")
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 450, batchId = "acceptanceAutonomousSleep")
     public void exhaustedCompanionFindsBedAndEntersSleepTask(TestContext c) {
-        var pos=base(c);
-        floor(c,pos,-2,2,-2,2);
-        var head=pos.east();
+        var pos=base(c).up(6);
+        floor(c,pos,-5,7,-4,4);
+        var head=pos.east(4);
         var state=Blocks.RED_BED.getDefaultState().with(net.minecraft.block.BedBlock.FACING, net.minecraft.util.math.Direction.EAST);
         c.getWorld().setBlockState(head.west(),state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.FOOT));
         c.getWorld().setBlockState(head,state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.HEAD));
         var who=companion(c,pos.west());
         var world=c.getWorld();
         long oldTime=world.getTimeOfDay();
-        try {
-            world.setTimeOfDay(1000);
-            who.кровать().назначить(who,head);
-            who.meters().set(Meters.ЭНЕРГИЯ,0.8);
-            who.age=20;
-            var sleep=who.tasks().find(Sleep.class);
-            c.assertTrue(sleep.claims(who),"exhausted companion did not discover assigned bed");
-            sleep.begin(who);
-            for(int i=0;i<10 && !who.isSleeping() && !sleep.done(who);i++) sleep.tick(who);
-            c.assertTrue(who.isSleeping() && who.getSleepingPosition().orElseThrow().equals(head),"sleep task did not enter selected bed");
-            who.meters().set(Meters.ЭНЕРГИЯ,6);
-            sleep.tick(who);
-            c.assertFalse(who.isSleeping(),"rested companion remained asleep");
-            sleep.end(who);
-            c.assertTrue(Sleep.свободна(world,head),"bed still occupied");
-            c.complete();
-        } finally { if(who.isSleeping())who.wakeUp();who.discard();world.setTimeOfDay(oldTime); }
+        world.setTimeOfDay(1000);
+        who.кровать().назначить(who,head);
+        who.meters().set(Meters.ЭНЕРГИЯ,0.8);
+        who.age=19;
+        c.assertTrue(world.spawnEntity(who),"sleep companion spawn");
+        boolean[] selected={false},slept={false};
+        double[] travelled={0};
+        for(int i=1;i<=360;i++) c.runAtTick(i,()->{
+            selected[0]|=who.tasks().current() instanceof Sleep;
+            travelled[0]=Math.max(travelled[0],who.getX()-(pos.getX()-0.5));
+            if(!slept[0] && who.isSleeping()){
+                c.assertTrue(who.getSleepingPosition().orElseThrow().equals(head),"sleep entered wrong bed");
+                slept[0]=true;
+                who.meters().set(Meters.ЭНЕРГИЯ,6);
+            }
+        });
+        c.runAtTick(370,()->{
+            try {
+                c.assertTrue(selected[0] && slept[0] && travelled[0]>=2,"sleep task did not physically approach and enter bed: selected="+selected[0]+", slept="+slept[0]+", movement="+travelled[0]+", task="+who.tasks().now());
+                c.assertFalse(who.isSleeping(),"rested companion remained asleep");
+                c.assertTrue(Sleep.свободна(world,head),"bed still occupied");
+                c.complete();
+            } finally { if(who.isSleeping())who.wakeUp();who.discard();world.setTimeOfDay(oldTime); }
+        });
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceGarden")
@@ -259,4 +266,85 @@ public final class AcceptanceGameTests implements FabricGameTest {
     private static long heapUsed(){return ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed();}
     private static long gcCount(){return ManagementFactory.getGarbageCollectorMXBeans().stream().mapToLong(b->Math.max(0,b.getCollectionCount())).sum();}
     private static long cpuNanos(){var bean=ManagementFactory.getOperatingSystemMXBean();return bean instanceof com.sun.management.OperatingSystemMXBean os?os.getProcessCpuTime():0;}
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 1000, batchId = "acceptanceLongPhysical")
+    public void distantOwnerIsReachedByActualWalkingWithRetarget(TestContext c) {
+        var start=base(c).up(12);
+        floor(c,start,-4,100,-4,4);
+        var p=player(c,start.east(76));
+        var who=companion(c,start);
+        who.хозяин(p.getUuid());who.flip("ходить за мной",true);who.пешкомКТебе();
+        c.assertTrue(c.getWorld().spawnEntity(who),"long-distance companion spawn");
+        double[] previous={who.getX()},largestStep={0},maxWalked={0};
+        boolean[] longTask={false},shortRange={false},unexpectedJump={false};
+        for(int i=1;i<=800;i++){
+            int tick=i;
+            c.runAtTick(tick,()->{
+                double dx=Math.abs(who.getX()-previous[0]);
+                largestStep[0]=Math.max(largestStep[0],dx);
+                if(!shortRange[0] && dx>8)unexpectedJump[0]=true;
+                previous[0]=who.getX();
+                maxWalked[0]=Math.max(maxWalked[0],who.getX()-(start.getX()+0.5));
+                longTask[0]|=who.tasks().current() instanceof Маршрут;
+                if(tick==100)p.refreshPositionAndAngles(start.getX()+90.5,start.getY(),start.getZ()+0.5,0,0);
+                if(tick>100 && who.distanceTo(p)<=32)shortRange[0]=true;
+            });
+        }
+        c.runAtTick(810,()->{
+            try{
+                McFriend.LOGGER.info("NAV physical long follow: walked={}, maxStep={}, distance={}, longTask={}, within32={}, jump={}",maxWalked[0],largestStep[0],who.distanceTo(p),longTask[0],shortRange[0],unexpectedJump[0]);
+                c.assertTrue(longTask[0] && shortRange[0] && maxWalked[0]>=58 && !unexpectedJump[0],"long-distance walker did not reach moving owner's range without teleport");
+                c.complete();
+            }finally{who.discard();removePlayer(c,p);}
+        });
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceFear")
+    public void fearReleasesMovementWhenNonHostileBeeDisappears(TestContext c) {
+        var pos=base(c).up(5);
+        floor(c,pos,-3,3,-3,3);
+        var who=companion(c,pos);
+        var bee=EntityType.BEE.create(c.getWorld());
+        c.assertTrue(bee!=null,"bee creation");
+        try {
+            bee.refreshPositionAndAngles(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5,0,0);
+            bee.setAiDisabled(true);
+            c.assertTrue(c.getWorld().spawnEntity(bee),"bee spawn");
+            var fear=who.tasks().find(Fear.class);
+            c.assertTrue(!Threat.угроза(bee) && Fear.страшный(who,3)==bee && fear.claims(who),"nonhostile bee did not trigger fear");
+            fear.begin(who);
+            c.assertFalse(fear.done(who),"fear ended before reaction");
+            bee.discard();fear.tick(who);
+            c.assertTrue(fear.done(who),"removed bee left fear stuck");
+            fear.end(who);
+            c.assertFalse(fear.claims(who),"missing bee reclaimed fear");
+            c.complete();
+        }finally{bee.discard();who.discard();}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceGift")
+    public void interruptedGiftReturnReleasesExactlyOnceAndClearsPresentation(TestContext c) {
+        var pos=base(c).up(5);
+        floor(c,pos,-2,2,-2,2);
+        var p=player(c,pos.east());
+        var who=companion(c,pos);
+        try {
+            who.хозяин(p.getUuid());
+            who.bag().setStack(0,new ItemStack(Items.ARROW,7));
+            who.setStackInHand(net.minecraft.util.Hand.OFF_HAND,new ItemStack(Items.SHIELD));
+            c.assertTrue(who.снаряжение().подержатьИВернуть(who,new ItemStack(Items.ARROW,3),p),"gift reservation rejected");
+            var task=who.tasks().find(Вернуть.class);
+            c.assertTrue(task.claims(who),"gift task did not claim");
+            task.begin(who);
+            c.assertTrue(who.shownOffhand().isOf(Items.ARROW) && who.getOffHandStack().isOf(Items.SHIELD),"gift preview changed actual equipment");
+            task.end(who);task.end(who);
+            c.assertTrue(who.shownOffhand().isEmpty() && who.getOffHandStack().isOf(Items.SHIELD) && who.bag().getStack(0).getCount()==4,"gift cleanup changed equipment or quantity");
+            int delivered=0;
+            for(var item:c.getWorld().getEntitiesByClass(net.minecraft.entity.ItemEntity.class,new net.minecraft.util.math.Box(pos).expand(4),e->e.getStack().isOf(Items.ARROW))){
+                delivered+=item.getStack().getCount();item.discard();
+            }
+            c.assertTrue(delivered==3 && who.снаряжение().returns().snapshot().isEmpty(),"gift interrupt lost or duplicated returned stack: "+delivered);
+            c.complete();
+        }finally{who.discard();removePlayer(c,p);}
+    }
 }
