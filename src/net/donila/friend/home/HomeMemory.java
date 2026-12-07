@@ -44,6 +44,7 @@ public final class HomeMemory {
     private double другойX;
     private double другойZ;
     private long день = -1L;
+    private boolean scanPhaseSet;
 
     public Дом дом() {
         return this.дом;
@@ -71,7 +72,9 @@ public final class HomeMemory {
     public boolean tick(BoryaEntity who) {
         ServerPlayerEntity игрок;
         World world;
-        if (++this.тиков < 200 || !((world = who.getWorld()) instanceof ServerWorld)) {
+        // Distribute periodic home scans across companions without changing the 200-tick period.
+        if (!scanPhaseSet) { this.тиков = Math.floorMod(who.getId(), 20); scanPhaseSet = true; }
+        if (++this.тиков < КАЖДЫЕ || !((world = who.getWorld()) instanceof ServerWorld)) {
             return false;
         }
         ServerWorld мир = (ServerWorld)world;

@@ -205,6 +205,16 @@ extends PersistentState {
             for (int cz = minZ >> 4; cz <= maxZ >> 4; cz++) {
                 LongOpenHashSet cells = this.куски.get(ChunkPos.toLong(cx, cz));
                 if (cells == null) continue;
+                // Dense chunks near a small query: probe the bounded box instead of every marked cell.
+                int x0 = Math.max(minX, cx << 4), x1 = Math.min(maxX, (cx << 4) + 15);
+                int z0 = Math.max(minZ, cz << 4), z1 = Math.min(maxZ, (cz << 4) + 15);
+                long volume = (long)(x1 - x0 + 1) * (z1 - z0 + 1) * (maxY - minY + 1);
+                if (volume < cells.size()) {
+                    for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++)
+                        for (int y = minY; y <= maxY; y++)
+                            if (cells.contains(BlockPos.asLong(x, y, z))) return true;
+                    continue;
+                }
                 LongIterator iterator = cells.iterator();
                 while (iterator.hasNext()) {
                     long cell = iterator.nextLong();

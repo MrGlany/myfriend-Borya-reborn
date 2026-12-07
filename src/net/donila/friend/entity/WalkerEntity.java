@@ -1477,23 +1477,6 @@ extends PathAwareEntity {
         return отсюда;
     }
 
-    private static Route безПодСебя(Route found) {
-        for (int i = 0; i < found.size(); ++i) {
-            Move ход = found.move(i);
-            if (ход.kind() != Move.Kind.DIG || !ход.to().equals(ход.from().down())) continue;
-            return new Route(List.copyOf(found.moves().subList(0, i)), false, found.visited(), true, found.clipped());
-        }
-        return found;
-    }
-
-    private static Route безСтройки(Route found) {
-        for (int i = 0; i < found.size(); ++i) {
-            if (Moves.placed(found.move(i)) == null) continue;
-            return new Route(List.copyOf(found.moves().subList(0, i)), false, found.visited(), true, found.clipped());
-        }
-        return found;
-    }
-
     private void take() {
         Thinker finished = this.thinking;
         Route found = finished.answer();
@@ -1548,10 +1531,10 @@ extends PathAwareEntity {
             found = Route.NONE;
         }
         if (!found.reached() && found.exhausted() && this.body().laying().careful()) {
-            found = WalkerEntity.безСтройки(found);
+            found = RouteConstraints.безСтройки(found);
         }
         if (!found.reached() && found.exhausted()) {
-            found = WalkerEntity.безПодСебя(found);
+            found = RouteConstraints.безПодСебя(found);
         }
         if (found.reached() && this.goal != null && this.thinkingGoal != null && !this.thinkingGoal.equals(this.goal) && this.выходНаверх == null) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: досчитал к прежней цели {}, а цель уже {} — дойду и пойду дальше", this.thinkingGoal.toShortString(), this.goal.toShortString());

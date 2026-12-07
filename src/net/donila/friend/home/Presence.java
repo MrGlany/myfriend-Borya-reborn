@@ -67,7 +67,7 @@ extends PersistentState {
 
     public void побыть(UUID кто, BlockPos где, double секунд, long сейчас) {
         if (кто == null || где == null || !Double.isFinite(секунд) || секунд <= 0.0 || сейчас < 0L) return;
-        Копилка к = (Копилка)this.игроки.computeIfAbsent(кто, u -> new Long2ObjectOpenHashMap()).computeIfAbsent(Presence.клетка(где), ключ -> new Копилка());
+        Копилка к = (Копилка)this.игроки.computeIfAbsent(кто, u -> new Long2ObjectOpenHashMap<>()).computeIfAbsent(Presence.клетка(где), ключ -> new Копилка());
         к.секунд = Math.min(Float.MAX_VALUE, Presence.тает(к.секунд, к.тик, сейчас) + секунд);
         к.тик = сейчас;
         this.markDirty();
@@ -75,16 +75,23 @@ extends PersistentState {
 
     public double сколько(UUID кто, Zones.Зона зона, int запас, long сейчас) {
         double сумма = 0.0;
-        for (Map.Entry<UUID, Long2ObjectOpenHashMap<Копилка>> игрок : this.игроки.entrySet()) {
-            if (кто != null && !кто.equals(игрок.getKey())) continue;
-            for (Long2ObjectMap.Entry е : игрок.getValue().long2ObjectEntrySet()) {
+        if (кто != null) {
+            var cells = this.игроки.get(кто);
+            return cells == null ? 0.0 : sum(cells, зона, запас, сейчас);
+        }
+        for (var cells : this.игроки.values()) сумма += sum(cells, зона, запас, сейчас);
+        return сумма;
+    }
+
+    private static double sum(Long2ObjectOpenHashMap<Копилка> cells, Zones.Зона зона, int запас, long сейчас) {
+        double сумма = 0.0;
+        for (Long2ObjectMap.Entry<Копилка> е : cells.long2ObjectEntrySet()) {
                 long ключ = е.getLongKey();
                 double cx = (double)(BlockPos.unpackLongX((long)ключ) << 2) + 2.0;
                 double cy = (double)(BlockPos.unpackLongY((long)ключ) << 2) + 2.0;
                 double cz = (double)(BlockPos.unpackLongZ((long)ключ) << 2) + 2.0;
                 if (cy < (double)(зона.низ() - запас) || cy > (double)(зона.верх() + запас) || !HomeGuess.рядом(зона, cx, cz, запас)) continue;
-                сумма += Presence.тает(((Копилка)е.getValue()).секунд, ((Копилка)е.getValue()).тик, сейчас);
-            }
+                сумма += Presence.тает(е.getValue().секунд, е.getValue().тик, сейчас);
         }
         return сумма;
     }
@@ -95,13 +102,13 @@ extends PersistentState {
         if (клетки == null) {
             return когда;
         }
-        for (Long2ObjectMap.Entry е : клетки.long2ObjectEntrySet()) {
+        for (Long2ObjectMap.Entry<Копилка> е : клетки.long2ObjectEntrySet()) {
             long ключ = е.getLongKey();
             double cx = (double)(BlockPos.unpackLongX((long)ключ) << 2) + 2.0;
             double cy = (double)(BlockPos.unpackLongY((long)ключ) << 2) + 2.0;
             double cz = (double)(BlockPos.unpackLongZ((long)ключ) << 2) + 2.0;
             if (!(cy >= (double)низ - радиус) || !(cy <= (double)верх + радиус) || !(Math.hypot(cx - x, cz - z) <= радиус)) continue;
-            когда = Math.max(когда, ((Копилка)е.getValue()).тик);
+            когда = Math.max(когда, е.getValue().тик);
         }
         return когда;
     }
@@ -125,10 +132,10 @@ extends PersistentState {
             int[] секунды = new int[n];
             long[] тики = new long[n];
             int i = 0;
-            for (Long2ObjectMap.Entry е : игрок.getValue().long2ObjectEntrySet()) {
+            for (Long2ObjectMap.Entry<Копилка> е : игрок.getValue().long2ObjectEntrySet()) {
                 ключи[i] = е.getLongKey();
-                секунды[i] = Float.floatToIntBits((float)((Копилка)е.getValue()).секунд);
-                тики[i] = ((Копилка)е.getValue()).тик;
+                секунды[i] = Float.floatToIntBits((float)е.getValue().секунд);
+                тики[i] = е.getValue().тик;
                 ++i;
             }
             NbtCompound один = new NbtCompound();

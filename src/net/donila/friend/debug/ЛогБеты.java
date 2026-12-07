@@ -27,6 +27,7 @@ public final class ЛогБеты {
     }
 
     public static void подключить() {
+        if (!Boolean.getBoolean("mcfriend.betaLog")) return;
         ServerLifecycleEvents.SERVER_STARTED.register(ЛогБеты::вошёл);
         ServerTickEvents.END_SERVER_TICK.register(ЛогБеты::тик);
     }
@@ -45,7 +46,7 @@ public final class ЛогБеты {
         McFriend.LOGGER.info("ВЕРСИЯ | мод {}; сборка для ребят: {}", версия, ЛогБеты.сборка());
         ServerWorld верх = сервер.getOverworld();
         long играли = верх.getTime();
-        McFriend.LOGGER.info("МИР | «{}», зерно {}; в нём уже играли {} мин (день {}); {}", new Object[]{сервер.getSaveProperties().getLevelName(), верх.getSeed(), играли / 1200L, верх.getTimeOfDay() / 24000L + 1L, играли < 1200L ? "новый мир" : "старый мир"});
+        McFriend.LOGGER.info("МИР | в нём уже играли {} мин (день {}); {}", играли / 1200L, верх.getTimeOfDay() / 24000L + 1L, играли < 1200L ? "новый мир" : "старый мир");
     }
 
     private static void тик(MinecraftServer сервер) {

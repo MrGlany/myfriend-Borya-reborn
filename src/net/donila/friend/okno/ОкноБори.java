@@ -58,6 +58,11 @@ extends ScreenHandler {
         return this.чей;
     }
 
+    @Override public void onClosed(PlayerEntity player) {
+        super.onClosed(player);
+        if (this.чей != null && !player.getWorld().isClient) МирВокругБори.forget(this.чей);
+    }
+
     public ItemStack quickMove(PlayerEntity player, int slot) {
         return ItemStack.EMPTY;
     }

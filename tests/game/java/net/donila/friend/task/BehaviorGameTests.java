@@ -2213,4 +2213,69 @@ public final class BehaviorGameTests implements FabricGameTest {
         }
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "p2Persistence")
+    public void progressRelationshipAndBagComponentsRoundTrip(TestContext context) {
+        BoryaEntity first = companion(context, 1, 1);
+        BoryaEntity second = companion(context, 2, 2);
+        first.обидеть(2.0f);
+        first.уважить(Float.NaN);
+        first.доверить(100.0f);
+        for (int i = 0; i < 20; i++) first.засчитатьДальнийВыстрел();
+        first.bag().setStack(0, new ItemStack(Items.BREAD, 3));
+        context.assertTrue(first.обида() == 2.0f && first.уважение() == 5.0f && first.доверие() == 10.0f,
+                "relationship bounds or non-finite value");
+        context.assertTrue(second.обида() == 0.0f && second.доверие() == 5.0f && second.дальнийУровень() == 0,
+                "companion state shared");
+        NbtCompound nbt = new NbtCompound();
+        first.writeCustomDataToNbt(nbt);
+        second.readCustomDataFromNbt(nbt);
+        context.assertTrue(second.обида() == 2.0f && second.доверие() == 10.0f && second.дальнийУровень() == 1
+                && second.дальнийОпыт() == 0.0f, "state keys not restored");
+        context.assertTrue(second.bag().getStack(0).isOf(Items.BREAD)
+                && second.bag().getStack(0).getCount() == 3, "bag codec lost item");
+        second.обидеть(1.0f);
+        context.assertTrue(first.обида() == 2.0f && second.обида() == 3.0f, "loaded state shared");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "p2Window")
+    public void windowSectionBudgetAndDeduplication(TestContext context) {
+        BoryaEntity who = companion(context, 2, 2);
+        var window = new net.donila.friend.okno.МирВокругБори.Послано();
+        long firstSent = 0;
+        for (int i = 0; i < 3; i++) {
+            var before = window.stats();
+            var update = net.donila.friend.okno.МирВокругБори.что(window, who);
+            var after = window.stats();
+            context.assertTrue(after.sectionsScanned() - before.sectionsScanned() <= 25, "scan budget exceeded");
+            context.assertTrue(after.payloadBytes() - before.payloadBytes() <= 700000, "packet budget exceeded");
+            if (update != null) firstSent += update.куски().size();
+        }
+        context.assertTrue(firstSent > 0 && firstSent <= 75, "initial section set missing or duplicated");
+        var before = window.stats();
+        for (int i = 0; i < 3; i++) {
+            var update = net.donila.friend.okno.МирВокругБори.что(window, who);
+            context.assertTrue(update == null, "unchanged section was sent again");
+        }
+        context.assertTrue(window.stats().sectionsSent() == before.sectionsSent(), "dedup failed");
+        net.donila.friend.okno.МирВокругБори.forget(who);
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "p2Placed")
+    public void placementIndexMatchesCubeAcrossNegativeChunkBoundary(TestContext context) {
+        var index = new net.donila.friend.home.Placed();
+        BlockPos center = new BlockPos(-16, 100, -16);
+        BlockPos outside = center.add(7, 0, 0);
+        BlockPos edge = center.add(-6, 6, -6);
+        index.отметить(outside);
+        context.assertFalse(index.естьРядом(center, 6), "outside placement counted");
+        index.отметить(edge);
+        context.assertTrue(index.естьРядом(center, 6), "inclusive edge was not found");
+        index.снять(edge);
+        context.assertFalse(index.естьРядом(center, 6), "removed placement counted");
+        context.assertTrue(index.естьРядом(center, 7), "expanded cube lost placement");
+        context.complete();
+    }
 }

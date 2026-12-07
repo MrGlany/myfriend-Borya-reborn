@@ -459,25 +459,15 @@ Speaks {
     private long смотрюС;
     private float смотрелПитч;
     // Прокачки от деятельности: драки → HP, бег/рубка → выносливость, еда → сытость.
-    private float бойОпыт;
-    private int уровеньХп;
-    private float выносливостьОпыт;
-    private int уровеньВыносливости;
-    private float едаОпыт;
-    private int уровеньЕды;
+    private final BoryaProgress progress = new BoryaProgress();
     // Временная просьба: сходить к блоку, на который смотрит игрок.
     private BlockPos идтиК;
     private long идтиКДо;
     // Взаимоотношения с игроком (0..10 каждое).
-    private float обида;
-    private float уважение = 5.0f;
-    private float доверие = 5.0f;
+    private final BoryaRelationships relationships = new BoryaRelationships();
     // Временная просьба обыскать данж рядом с игроком.
     private boolean лутатьДанж;
     private long лутатьДанжДо;
-    // Дальний бой прокачивается выстрелами из лука/арбалета.
-    private float дальнийОпыт;
-    private int дальнийУровень;
     // В мультиплеере у каждого игрока свой Боря.
     private UUID хозяин;
 
@@ -603,23 +593,12 @@ Speaks {
         return игрок != null && (this.хозяин == null || this.хозяин.equals(игрок.getUuid()));
     }
 
-    public int дальнийУровень() {
-        return this.дальнийУровень;
-    }
+    public int дальнийУровень() { return progress.rangedLevel(); }
 
-    public float дальнийОпыт() {
-        return this.дальнийОпыт;
-    }
+    public float дальнийОпыт() { return progress.rangedExperience(); }
 
     public void засчитатьДальнийВыстрел() {
-        this.дальнийОпыт += 1.0f;
-        if (this.дальнийОпыт >= 20.0f) {
-            this.дальнийОпыт = 0.0f;
-            if (this.дальнийУровень < 10) {
-                ++this.дальнийУровень;
-                McFriend.LOGGER.info("Боря: дальний бой повысился до {}", this.дальнийУровень);
-            }
-        }
+        if (progress.shot()) McFriend.LOGGER.info("Боря: дальний бой повысился до {}", progress.rangedLevel());
     }
 
     public void попроситьЛутать() {
@@ -636,42 +615,17 @@ Speaks {
         this.лутатьДанжДо = -1L;
     }
 
-    public float обида() {
-        return this.обида;
-    }
-
-    public float уважение() {
-        return this.уважение;
-    }
-
-    public float доверие() {
-        return this.доверие;
-    }
+    public float обида() { return relationships.resentment(); }
+    public float уважение() { return relationships.respect(); }
+    public float доверие() { return relationships.trust(); }
 
     /** Общая оценка отношения: 0 — ненависть, 10 — лучший друг. */
-    public float отношение() {
-        return Math.max(0.0f, Math.min(10.0f, 5.0f + this.уважение * 0.3f + this.доверие * 0.3f - this.обида * 0.6f));
-    }
-
-    public boolean дружит() {
-        return this.отношение() >= 6.0f;
-    }
-
-    public boolean плохоОтносится() {
-        return this.отношение() <= 3.0f;
-    }
-
-    public void обидеть(float сколько) {
-        this.обида = Math.min(10.0f, this.обида +Math.max(0.0f, сколько));
-    }
-
-    public void уважить(float сколько) {
-        this.уважение = Math.min(10.0f, this.уважение + Math.max(0.0f, сколько));
-    }
-
-    public void доверить(float сколько) {
-        this.доверие = Math.min(10.0f, this.доверие + Math.max(0.0f, сколько));
-    }
+    public float отношение() { return relationships.score(); }
+    public boolean дружит() { return отношение() >= 6.0f; }
+    public boolean плохоОтносится() { return отношение() <= 3.0f; }
+    public void обидеть(float сколько) { relationships.offend(сколько); }
+    public void уважить(float сколько) { relationships.respect(сколько); }
+    public void доверить(float сколько) { relationships.trust(сколько); }
 
     public void попроситьИдти(BlockPos куда) {
         if (куда == null) {
@@ -690,45 +644,21 @@ Speaks {
         this.идтиКДо = -1L;
     }
 
-    public int уровеньХп() {
-        return this.уровеньХп;
-    }
-
-    public int уровеньВыносливости() {
-        return this.уровеньВыносливости;
-    }
-
-    public int уровеньЕды() {
-        return this.уровеньЕды;
-    }
-
-    public float доляХп() {
-        return Math.min(1.0f, this.бойОпыт / 600.0f);
-    }
-
-    public float доляВыносливости() {
-        return Math.min(1.0f, this.выносливостьОпыт / 1200.0f);
-    }
-
-    public float доляЕды() {
-        return Math.min(1.0f, this.едаОпыт / 300.0f);
-    }
+    public int уровеньХп() { return progress.healthLevel(); }
+    public int уровеньВыносливости() { return progress.enduranceLevel(); }
+    public int уровеньЕды() { return progress.foodLevel(); }
+    public float доляХп() { return progress.healthFraction(); }
+    public float доляВыносливости() { return progress.enduranceFraction(); }
+    public float доляЕды() { return progress.foodFraction(); }
 
     public void отметитьЕду() {
-        ++this.едаОпыт;
-        if (this.едаОпыт >= 300.0f) {
-            this.едаОпыт = 0.0f;
-            if (this.уровеньЕды < 10) {
-                ++this.уровеньЕды;
-                this.повышение("еда");
-            }
-        }
+        if (progress.ate()) this.повышение("еда");
     }
 
     private void применитьБонусХп() {
         EntityAttributeInstance а = this.getAttributeInstance(EntityAttributes.GENERIC_MAX_HEALTH);
         if (а != null) {
-            double бонус = (double)this.уровеньХп * 2.0 + (BoryaSkills.есть(BoryaSkills.ДОЛГОЖИТЕЛЬ) ? 4.0 : 0.0);
+            double бонус = (double)progress.healthLevel() * 2.0 + (BoryaSkills.есть(BoryaSkills.ДОЛГОЖИТЕЛЬ) ? 4.0 : 0.0);
             а.setBaseValue(20.0 + бонус);
         }
     }
@@ -747,34 +677,15 @@ Speaks {
     }
 
     private void прогрессТик() {
-        if (this.isSleeping() || this.вОбмороке()) {
-            return;
-        }
+        if (this.isSleeping() || this.вОбмороке()) return;
         Task дело = this.tasks.current();
-        if (дело instanceof Fight || дело instanceof Foe) {
-            this.бойОпыт += 1.0f;
-            if (this.бойОпыт >= 600.0f) {
-                this.бойОпыт = 0.0f;
-                if (this.уровеньХп < 10) {
-                    ++this.уровеньХп;
-                    this.применитьБонусХп();
-                    this.setHealth(this.getHealth() + 2.0f);
-                    this.повышение("здоровье");
-                }
-            }
+        if ((дело instanceof Fight || дело instanceof Foe) && progress.combatTick()) {
+            this.применитьБонусХп();
+            this.setHealth(this.getHealth() + 2.0f);
+            this.повышение("здоровье");
         }
-        if (this.getVelocity().horizontalLength() > 0.12) {
-            this.выносливостьОпыт += 1.0f;
-        }
-        if (дело instanceof Wood) {
-            this.выносливостьОпыт += 2.0f;
-        }
-        if (this.выносливостьОпыт >= 1200.0f) {
-            this.выносливостьОпыт = 0.0f;
-            if (this.уровеньВыносливости < 10) {
-                ++this.уровеньВыносливости;
-                this.повышение("выносливость");
-            }
+        if (progress.enduranceTick(this.getVelocity().horizontalLength() > 0.12, дело instanceof Wood)) {
+            this.повышение("выносливость");
         }
     }
 
@@ -3634,19 +3545,10 @@ Speaks {
         this.погиб = nbt.getBoolean("Погиб");
         this.скука = EntityNbtValues.boundedFloat(nbt, "Скука", 100.0f, this.скука);
         this.задумалсяДо = nbt.getInt("ЗадумалсяДо");
-        this.бойОпыт = EntityNbtValues.boundedFloat(nbt, "БойОпыт", 600.0f, this.бойОпыт);
-        this.уровеньХп = EntityNbtValues.boundedLevel(nbt, "УровеньХп", this.уровеньХп);
-        this.выносливостьОпыт = EntityNbtValues.boundedFloat(nbt, "ВынОпыт", 1200.0f, this.выносливостьОпыт);
-        this.уровеньВыносливости = EntityNbtValues.boundedLevel(nbt, "УровеньВын", this.уровеньВыносливости);
-        this.едаОпыт = EntityNbtValues.boundedFloat(nbt, "ЕдаОпыт", 300.0f, this.едаОпыт);
-        this.уровеньЕды = EntityNbtValues.boundedLevel(nbt, "УровеньЕды", this.уровеньЕды);
-        this.обида = EntityNbtValues.boundedFloat(nbt, "Обида", 10.0f, this.обида);
-        this.уважение = EntityNbtValues.boundedFloat(nbt, "Уважение", 10.0f, this.уважение);
-        this.доверие = EntityNbtValues.boundedFloat(nbt, "Доверие", 10.0f, this.доверие);
-        this.дальнийОпыт = EntityNbtValues.boundedFloat(nbt, "ДальнийОпыт", 20.0f, this.дальнийОпыт);
-        this.дальнийУровень = EntityNbtValues.boundedLevel(nbt, "ДальнийУровень", this.дальнийУровень);
+        progress.read(nbt);
+        relationships.read(nbt);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
-        if (this.уровеньХп > 0) {
+        if (progress.healthLevel() > 0) {
             WorldSkills.под(this.хозяин);
             try {
                 this.применитьБонусХп();
@@ -3748,17 +3650,8 @@ Speaks {
         nbt.putBoolean("Погиб", this.погиб);
         nbt.putFloat("Скука", this.скука);
         nbt.putInt("ЗадумалсяДо", this.задумалсяДо);
-        nbt.putFloat("БойОпыт", this.бойОпыт);
-        nbt.putInt("УровеньХп", this.уровеньХп);
-        nbt.putFloat("ВынОпыт", this.выносливостьОпыт);
-        nbt.putInt("УровеньВын", this.уровеньВыносливости);
-        nbt.putFloat("ЕдаОпыт", this.едаОпыт);
-        nbt.putInt("УровеньЕды", this.уровеньЕды);
-        nbt.putFloat("Обида", this.обида);
-        nbt.putFloat("Уважение", this.уважение);
-        nbt.putFloat("Доверие", this.доверие);
-        nbt.putFloat("ДальнийОпыт", this.дальнийОпыт);
-        nbt.putInt("ДальнийУровень", this.дальнийУровень);
+        progress.write(nbt);
+        relationships.write(nbt);
         if (this.хозяин != null) {
             nbt.putUuid("Хозяин", this.хозяин);
         }

@@ -1,6 +1,3 @@
-/*
- * Decompiled with CFR 0.152.
- */
 package net.donila.friend.okno;
 
 import java.util.Iterator;
@@ -10,16 +7,8 @@ import java.util.Set;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.ModEntities;
 import net.donila.friend.entity.МешокБори;
-import net.donila.friend.okno.МирВокругБори;
-import net.donila.friend.okno.ОкноБори;
-import net.donila.friend.okno.ОкноБориМир;
-import net.donila.friend.okno.ОкноБориОткрыть;
-import net.donila.friend.okno.ОкноБориСостояние;
-import net.donila.friend.okno.ОкноБориСущества;
-import net.donila.friend.okno.ОкноБориФигура;
 import net.donila.friend.task.Task;
 import net.donila.friend.task.Вернуть;
-import net.donila.friend.task.ДругойМир;
 import net.donila.friend.task.Получил;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -28,13 +17,11 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Items;
 import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.screen.NamedScreenHandlerFactory;
-import net.minecraft.screen.ScreenHandler;
 import net.minecraft.screen.SimpleNamedScreenHandlerFactory;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
-import net.minecraft.world.World;
 
 public final class ОкноБориСервер {
     static final int ЧАСТО = 10;
@@ -86,11 +73,8 @@ public final class ОкноБориСервер {
 
     static void послатьМир(ServerPlayerEntity игрок, ОкноБори окно) {
         if (!окно.canUse(игрок)) return;
-        ОкноБориМир мир;
-        ОкноБориМир окноБориМир = мир = окно.чей() == null ? null : МирВокругБори.что(окно.мир, окно.чей());
-        if (мир != null) {
-            ServerPlayNetworking.send((ServerPlayerEntity)игрок, (CustomPayload)мир);
-        }
+        ОкноБориМир мир = МирВокругБори.что(окно.мир, окно.чей());
+        if (мир != null) ServerPlayNetworking.send(игрок, мир);
     }
 
     static Set<Integer> вРуках(BoryaEntity боря) {
