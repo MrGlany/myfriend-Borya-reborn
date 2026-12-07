@@ -89,7 +89,6 @@ public final class HomeMemory {
             if (!pendingScan.advance(world, player)) return false;
             List<HomeGuess.Оценка> result = pendingScan.result();
             clearScan();
-            if (result == null) return false;
             applyAssessment(who, player, result);
             return true;
         }

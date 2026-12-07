@@ -19,60 +19,63 @@ public final class Zones {
     private Zones() {
     }
 
-    public static List<Зона> зоны(LongOpenHashSet клетки) {
-        return boundedZones(клетки, Integer.MAX_VALUE);
+    public static List<Зона> зоны(LongOpenHashSet cells) {
+        Scan scan = new Scan(cells);
+        while (!scan.advance()) { /* explicit synchronous API */ }
+        return scan.result();
     }
 
-    static List<Зона> boundedZones(LongOpenHashSet клетки, int maxGroups) {
-        List<LongArrayList> groups = постройки(клетки, maxGroups);
-        if (groups == null) return null;
-        ArrayList<Зона> все = new ArrayList<>();
-        for (LongArrayList постройка : groups) {
-            все.add(Zones.зона(постройка));
-        }
-        boolean слили = true;
-        block1: while (слили) {
-            слили = false;
-            for (int i = 0; i < все.size(); ++i) {
-                for (int j = i + 1; j < все.size(); ++j) {
-                    if (!Zones.пересекаются((Зона)все.get(i), (Зона)все.get(j))) continue;
-                    все.set(i, Zones.слить((Зона)все.get(i), (Зона)все.get(j)));
-                    все.remove(j);
-                    слили = true;
-                    continue block1;
-                }
-            }
-        }
-        return все;
-    }
+    static final class Scan {
+        private final LongOpenHashSet remaining;
+        private final List<Зона> zones = new ArrayList<>();
+        private LongArrayList group;
+        private int groupCursor, first, second = 1;
+        private boolean done;
 
-    private static List<LongArrayList> постройки(LongOpenHashSet клетки, int maxGroups) {
-        LongOpenHashSet осталось = new LongOpenHashSet((LongCollection)клетки);
-        ArrayList<LongArrayList> все = new ArrayList<LongArrayList>();
-        while (!осталось.isEmpty()) {
-            if (все.size() >= maxGroups) return null;
-            long начало = осталось.iterator().nextLong();
-            осталось.remove(начало);
-            LongArrayList группа = new LongArrayList();
-            группа.add(начало);
-            for (int i = 0; i < группа.size(); ++i) {
-                long к = группа.getLong(i);
-                int x = BlockPos.unpackLongX((long)к);
-                int y = BlockPos.unpackLongY((long)к);
-                int z = BlockPos.unpackLongZ((long)к);
-                for (int dx = -1; dx <= 1; ++dx) {
-                    for (int dy = -1; dy <= 1; ++dy) {
-                        for (int dz = -1; dz <= 1; ++dz) {
-                            long сосед = BlockPos.asLong((int)(x + dx), (int)(y + dy), (int)(z + dz));
-                            if (!осталось.remove(сосед)) continue;
-                            группа.add(сосед);
-                        }
+        Scan(LongOpenHashSet cells) { remaining = new LongOpenHashSet(cells); }
+
+        boolean advance() {
+            if (done) return true;
+            if (group != null || !remaining.isEmpty()) {
+                for (int budget = 0; budget < 512; budget++) {
+                    if (group == null) {
+                        if (remaining.isEmpty()) break;
+                        long start = remaining.iterator().nextLong();
+                        remaining.remove(start);
+                        group = new LongArrayList();
+                        group.add(start);
+                        groupCursor = 0;
+                    }
+                    long cell = group.getLong(groupCursor++);
+                    int x = BlockPos.unpackLongX(cell), y = BlockPos.unpackLongY(cell), z = BlockPos.unpackLongZ(cell);
+                    for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                        long neighbor = BlockPos.asLong(x + dx, y + dy, z + dz);
+                        if (remaining.remove(neighbor)) group.add(neighbor);
+                    }
+                    if (groupCursor == group.size()) {
+                        zones.add(зона(group));
+                        group = null;
                     }
                 }
+                return false;
             }
-            все.add(группа);
+            for (int budget = 0; budget < 512; budget++) {
+                if (first >= zones.size() - 1) { done = true; return true; }
+                if (second >= zones.size()) { second = ++first + 1; continue; }
+                Зона a = zones.get(first), b = zones.get(second);
+                if (пересекаются(a, b)) {
+                    zones.set(first, слить(a,b));
+                    zones.remove(second);
+                    first = 0; second = 1;
+                } else second++;
+            }
+            return false;
         }
-        return все;
+
+        List<Зона> result() {
+            if (!done) throw new IllegalStateException("Zone scan incomplete");
+            return List.copyOf(zones);
+        }
     }
 
     private static Зона зона(LongArrayList группа) {
@@ -127,6 +130,10 @@ public final class Zones {
         if (а.низ() > б.верх() || б.низ() > а.верх()) {
             return false;
         }
+        if (HomeGuess.макс(а.x()) < HomeGuess.мин(б.x()) - ЩЕЛЬ
+                || HomeGuess.макс(б.x()) < HomeGuess.мин(а.x()) - ЩЕЛЬ
+                || HomeGuess.макс(а.z()) < HomeGuess.мин(б.z()) - ЩЕЛЬ
+                || HomeGuess.макс(б.z()) < HomeGuess.мин(а.z()) - ЩЕЛЬ) return false;
         return !Zones.разделены(а, б) && !Zones.разделены(б, а);
     }
 
