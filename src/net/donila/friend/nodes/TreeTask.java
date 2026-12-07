@@ -17,6 +17,7 @@ import net.donila.friend.task.Task;
 public final class TreeTask
 implements Task {
     static final int STEP_LIMIT = 256;
+    private static final int CALL_DEPTH_LIMIT = 256;
     private final Tree tree;
     private final Run run = new Run();
     private Tree.Node at;
@@ -104,20 +105,26 @@ implements Task {
     @Override
     public void end(BoryaEntity who) {
         this.run.bind(who);
-        if (this.at != null && this.at.kind == Tree.Kind.ACT && this.started) {
-            try {
-                this.at.action.stop(this.run);
+        try {
+            if (this.at != null && this.at.kind == Tree.Kind.ACT && this.started) {
+                try {
+                    this.at.action.stop(this.run);
+                } catch (RuntimeException fault) {
+                    throw new IllegalStateException(this.at.where() + ": не убралось за действием", fault);
+                }
             }
-            catch (RuntimeException fault) {
-                throw new IllegalStateException(this.at.where() + ": не убралось за действием", fault);
+        } finally {
+            try {
+                Gaze.отпустить(who, this.run.lookAt);
+            } finally {
+                this.at = null;
+                this.started = false;
+                this.finished = null;
+                this.calls.clear();
+                this.entryCalls.clear();
+                this.run.forget();
             }
         }
-        Gaze.отпустить(who, this.run.lookAt);
-        this.at = null;
-        this.started = false;
-        this.finished = null;
-        this.calls.clear();
-        this.run.forget();
     }
 
     private Tree.Node entry() {
@@ -125,7 +132,7 @@ implements Task {
         Tree.Node node = this.tree.main.start;
         int steps = 0;
         while (true) {
-            if (steps > 256) {
+            if (steps >= STEP_LIMIT) {
                 throw new IllegalStateException(node.where() + ": до первого действия больше 256 нод подряд — кольцо одними вопросами");
             }
             switch (node.kind) {
@@ -139,7 +146,7 @@ implements Task {
                     break;
                 }
                 case CALL: {
-                    this.entryCalls.push(node);
+                    pushCall(this.entryCalls, node);
                     node = node.target.start;
                     break;
                 }
@@ -165,7 +172,7 @@ implements Task {
         HashSet<Tree.Node> startedNow = null;
         int steps = 0;
         while (true) {
-            if (steps > 256) {
+            if (steps >= STEP_LIMIT) {
                 throw new IllegalStateException(this.at.where() + ": за один тик больше 256 нод — кольцо, в котором нечего ждать");
             }
             Tree.Node node = this.at;
@@ -201,7 +208,7 @@ implements Task {
                     break;
                 }
                 case CALL: {
-                    this.calls.push(node);
+                    pushCall(this.calls, node);
                     this.at = node.target.start;
                     break;
                 }
@@ -219,6 +226,13 @@ implements Task {
             }
             ++steps;
         }
+    }
+
+    private static void pushCall(Deque<Tree.Node> stack, Tree.Node node) {
+        if (stack.size() >= CALL_DEPTH_LIMIT) {
+            throw new IllegalStateException(node.where() + ": превышена глубина вложенных вызовов");
+        }
+        stack.push(node);
     }
 
     private String ask(Tree.Node node) {

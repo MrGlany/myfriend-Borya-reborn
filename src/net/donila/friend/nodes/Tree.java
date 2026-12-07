@@ -54,6 +54,9 @@ public final class Tree {
                 throw new IllegalStateException("дело «" + this.name + "»: ни одного листа");
             }
             for (Sheet sheet : this.sheets.values()) {
+                if (sheet.start == null) {
+                    throw new IllegalStateException("лист «" + sheet.name + "»: нет начальной ноды");
+                }
                 for (Arrow arrow : sheet.arrows) {
                     Node from = sheet.nodes.get(arrow.from());
                     Node to = sheet.nodes.get(arrow.to());

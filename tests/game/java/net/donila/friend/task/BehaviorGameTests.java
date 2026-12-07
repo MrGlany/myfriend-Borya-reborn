@@ -1009,4 +1009,81 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(ДеревянныеВещи.камняУНего(who) == before, "ingredients consumed despite refusal");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditChestPair")
+    public void sharedBoxRejectsBrokenDoubleChest(TestContext context) {
+        var world = context.getWorld();
+        BlockPos first = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        var state = Blocks.CHEST.getDefaultState()
+                .with(net.minecraft.state.property.Properties.HORIZONTAL_FACING, net.minecraft.util.math.Direction.NORTH);
+        var left = state.with(net.minecraft.state.property.Properties.CHEST_TYPE, net.minecraft.block.enums.ChestType.LEFT);
+        BlockPos second = first.offset(net.minecraft.block.ChestBlock.getFacing(left));
+        world.setBlockState(first, left, 2);
+        context.assertTrue(net.donila.friend.box.Box.at(world, first) == null, "orphan chest half accepted");
+        world.setBlockState(second, state.with(net.minecraft.state.property.Properties.CHEST_TYPE, net.minecraft.block.enums.ChestType.RIGHT), 2);
+        var inventory = net.donila.friend.box.Box.at(world, first);
+        context.assertTrue(inventory != null && inventory.size() == 54, "valid double chest rejected");
+        world.setBlockState(second, Blocks.BARREL.getDefaultState(), 2);
+        context.assertTrue(net.donila.friend.box.Box.at(world, first) == null, "unrelated replacement accepted as chest half");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditSparseMobCount")
+    public void hostileCountHandlesEmptyAndDistantChunkSets(TestContext context) {
+        var world = context.getWorld();
+        var zombie = net.minecraft.entity.EntityType.ZOMBIE.create(world);
+        context.assertTrue(zombie != null, "zombie creation failed");
+        BlockPos pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        zombie.refreshPositionAndAngles(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
+        context.assertTrue(world.spawnEntity(zombie), "zombie spawn failed");
+        try {
+            long here = net.minecraft.util.math.ChunkPos.toLong(pos);
+            long distant = net.minecraft.util.math.ChunkPos.toLong(100000, 100000);
+            context.assertTrue(net.donila.friend.entity.ЗлыеВокругБори.злых(world, java.util.Set.of()) == 0, "empty selection counted mobs");
+            int local = net.donila.friend.entity.ЗлыеВокругБори.злых(world, java.util.Set.of(here));
+            context.assertTrue(local >= 1, "loaded hostile mob not counted");
+            context.assertTrue(net.donila.friend.entity.ЗлыеВокругБори.злых(world, java.util.Set.of(here, distant)) == local, "distant empty chunk changed count");
+        } finally {
+            zombie.discard();
+        }
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditGraphDepth")
+    public void legacyGraphBoundsRecursiveCallsAcrossTicks(TestContext context) {
+        var graph = net.donila.friend.nodes.Tree.builder("recursive test", 1, "test");
+        var main = graph.sheet("main");
+        main.task(1, "start");
+        main.call(2, "call", "recursive");
+        main.end(3, "end");
+        main.arrow(1, 2);
+        main.arrow(2, 3);
+        var recursive = graph.sheet("recursive");
+        recursive.act(1, "yield", new net.donila.friend.nodes.Action() {
+            public net.donila.friend.nodes.Step start(net.donila.friend.nodes.Run run) {
+                return net.donila.friend.nodes.Step.RUNNING;
+            }
+            public net.donila.friend.nodes.Step tick(net.donila.friend.nodes.Run run) {
+                return net.donila.friend.nodes.Step.DONE;
+            }
+        });
+        recursive.call(2, "recurse", "recursive");
+        recursive.answer(3, "return", "");
+        recursive.arrow(1, 2);
+        recursive.arrow(2, 3);
+        Task task = graph.build();
+        BoryaEntity who = companion(context, 2, 2);
+        task.begin(who);
+        boolean rejected = false;
+        try {
+            for (int i = 0; i < 300; i++) task.tick(who);
+        } catch (IllegalStateException expected) {
+            rejected = expected.getMessage().contains("глубина");
+        } finally {
+            task.end(who);
+        }
+        context.assertTrue(rejected, "recursive calls accumulated without a bound");
+        context.assertTrue(task.done(who), "graph state survived cleanup");
+        context.complete();
+    }
 }

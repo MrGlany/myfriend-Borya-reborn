@@ -5,7 +5,6 @@ package net.donila.friend.box;
 
 import java.util.function.Predicate;
 import net.minecraft.block.BarrelBlock;
-import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ChestBlock;
 import net.minecraft.block.ShapeContext;
@@ -18,11 +17,9 @@ import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.state.property.Properties;
-import net.minecraft.state.property.Property;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
 import net.minecraft.world.RaycastContext;
@@ -33,22 +30,38 @@ public final class Box {
     }
 
     public static Inventory at(World level, BlockPos where) {
-        Inventory box;
-        if (where == null || !level.isChunkLoaded(where) || Box.trapped(level, where)) {
-            return null;
-        }
+        if (!available(level, where)) return null;
         BlockState state = level.getBlockState(where);
-        Block block = state.getBlock();
-        if (block instanceof ChestBlock) {
-            ChestBlock chest = (ChestBlock)block;
-            return ChestBlock.getInventory((ChestBlock)chest, (BlockState)state, (World)level, (BlockPos)where, (boolean)true);
-        }
+        if (state.getBlock() instanceof TrappedChestBlock) return null;
         BlockEntity entity = level.getBlockEntity(where);
-        return entity instanceof Inventory ? (box = (Inventory)entity) : null;
+        if (!(entity instanceof Inventory inventory) || entity.isRemoved()) return null;
+        if (state.getBlock() instanceof ChestBlock chest) {
+            if (state.get(Properties.CHEST_TYPE) != ChestType.SINGLE && partner(level, where, state) == null) return null;
+            return ChestBlock.getInventory(chest, state, level, where, true);
+        }
+        return inventory;
+    }
+
+    private static boolean available(World level, BlockPos where) {
+        return where != null && !level.isOutOfHeightLimit(where) && level.isChunkLoaded(where);
+    }
+
+    /** Reject a broken or unloaded double chest instead of treating half as a new container. */
+    private static BlockPos partner(World level, BlockPos where, BlockState state) {
+        BlockPos other = where.offset(ChestBlock.getFacing(state));
+        if (!available(level, other)) return null;
+        BlockState candidate = level.getBlockState(other);
+        if (candidate.getBlock() != state.getBlock()
+                || candidate.get(Properties.CHEST_TYPE) == ChestType.SINGLE
+                || candidate.get(Properties.CHEST_TYPE) == state.get(Properties.CHEST_TYPE)
+                || candidate.get(Properties.HORIZONTAL_FACING) != state.get(Properties.HORIZONTAL_FACING)
+                || !other.offset(ChestBlock.getFacing(candidate)).equals(where)) return null;
+        BlockEntity entity = level.getBlockEntity(other);
+        return entity instanceof Inventory && !entity.isRemoved() ? other : null;
     }
 
     public static boolean trapped(World level, BlockPos where) {
-        return level.getBlockState(where).getBlock() instanceof TrappedChestBlock;
+        return available(level, where) && level.getBlockState(where).getBlock() instanceof TrappedChestBlock;
     }
 
     public static boolean visible(World level, Vec3d eyes, BlockPos where) {
@@ -84,14 +97,18 @@ public final class Box {
     }
 
     private static void lid(World level, BlockPos where, boolean open) {
-        if (where == null || !level.isChunkLoaded(where)) return;
+        if (!available(level, where)) return;
         BlockState state = level.getBlockState(where);
+        if (state.getBlock() instanceof TrappedChestBlock) return;
         if (state.getBlock() instanceof ChestBlock) {
+            BlockPos half = null;
+            if (state.get(Properties.CHEST_TYPE) != ChestType.SINGLE) {
+                half = partner(level, where, state);
+                if (half == null) return;
+            }
             level.addSyncedBlockEvent(where, state.getBlock(), 1, open ? 1 : 0);
-            Direction other = ChestBlock.getFacing((BlockState)state);
-            if (state.get((Property)Properties.CHEST_TYPE) != ChestType.SINGLE) {
-                BlockPos half = where.offset(other);
-                level.addSyncedBlockEvent(half, level.getBlockState(half).getBlock(), 1, open ? 1 : 0);
+            if (half != null) {
+                level.addSyncedBlockEvent(half, state.getBlock(), 1, open ? 1 : 0);
             }
             Box.sound(level, where, open ? SoundEvents.BLOCK_CHEST_OPEN : SoundEvents.BLOCK_CHEST_CLOSE);
             return;

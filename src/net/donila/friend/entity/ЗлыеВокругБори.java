@@ -20,7 +20,7 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.util.TypeFilter;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Difficulty;
@@ -137,18 +137,12 @@ public final class ЗлыеВокругБори {
     }
 
     public static int злых(ServerWorld мир, Set<Long> куски) {
-        int x0 = Integer.MAX_VALUE;
-        int z0 = Integer.MAX_VALUE;
-        int x1 = Integer.MIN_VALUE;
-        int z1 = Integer.MIN_VALUE;
-        for (long к : куски) {
-            x0 = Math.min(x0, ChunkPos.getPackedX((long)к));
-            z0 = Math.min(z0, ChunkPos.getPackedZ((long)к));
-            x1 = Math.max(x1, ChunkPos.getPackedX((long)к));
-            z1 = Math.max(z1, ChunkPos.getPackedZ((long)к));
-        }
-        Box рамка = new Box((double)x0 * 16.0, (double)мир.getBottomY(), (double)z0 * 16.0, (double)(x1 + 1) * 16.0, (double)мир.getTopY(), (double)(z1 + 1) * 16.0);
-        return мир.getEntitiesByClass(MobEntity.class, рамка, м -> м.getType().getSpawnGroup() == SpawnGroup.MONSTER && !м.isPersistent() && !м.cannotDespawn() && куски.contains(ChunkPos.toLong((BlockPos)м.getBlockPos()))).size();
+        if (куски.isEmpty()) return 0;
+        // A rectangle between distant companions can span millions of empty chunks.
+        // Query loaded entities once and count only those in the selected chunk set.
+        return мир.getEntitiesByType(TypeFilter.instanceOf(MobEntity.class), м ->
+                м.getType().getSpawnGroup() == SpawnGroup.MONSTER
+                        && !м.isPersistent() && !м.cannotDespawn()
+                        && куски.contains(ChunkPos.toLong(м.getBlockPos()))).size();
     }
 }
-
