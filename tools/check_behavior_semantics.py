@@ -186,6 +186,21 @@ def main():
     ]), encoding="utf-8")
     print("\n".join(summary))
     print("\n".join(grouped))
+    # Log compact, actionable review keys even for temporary runs (no artifacts).
+    # Never print historical constants or method bodies, which may contain secrets.
+    for category, rows in (("FIELD", field_rows), ("SHAPE", shape_rows)):
+        for key, status in rows:
+            if status == "CHANGED" or (category == "SHAPE" and status == "REMOVED"):
+                print(f"AUDIT {category} {status} {' '.join(key)}")
+    for key, status in methods:
+        if status == "REMOVED":
+            flags = a[key][1][0]
+            print(f"AUDIT METHOD REMOVED {'synthetic' if flags & 0x1000 else 'declared'} {key[0]} {key[1]} {key[2]}")
+    for key, status in field_rows:
+        if status == "REMOVED":
+            flags = old_fields[key][0]
+            print(f"AUDIT FIELD REMOVED {'synthetic' if flags & 0x1000 else 'declared'} {' '.join(key)}")
+
     print("AI-05 method/field/linkage inventory written; manual semantic review still required.")
 
 
