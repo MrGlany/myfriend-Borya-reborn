@@ -3,12 +3,9 @@
  */
 package net.donila.friend.entity;
 
-import java.lang.invoke.LambdaMetafactory;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -353,7 +350,7 @@ Speaks {
     private final Голод голод = new Голод();
     private final Рыба рыба = new Рыба();
     private final СвояШахта свояШахта = new СвояШахта();
-    private final ArrayDeque<Vec3d> тыБыл = new ArrayDeque();
+    private final ArrayDeque<Vec3d> тыБыл = new ArrayDeque<>();
     private UUID тыБылКто;
     private boolean заМнойДалеко;
     public static final double ДАЛЕКО_ОТ_ДОМА = 100.0;

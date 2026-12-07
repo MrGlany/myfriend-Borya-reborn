@@ -38,6 +38,8 @@ PATTERNS = [
     ("raw Iterator", re.compile(r"\bIterator\s+[а-яА-ЯA-Za-z_]\w*\s*=|for\s*\(\s*Iterator\s+[а-яА-ЯA-Za-z_]\w*\s*:")),
     ("raw ArrayList", re.compile(r"\bArrayList\s+[а-яА-ЯA-Za-z_]\w*\s*=")),
     ("raw Optional", re.compile(r"\bOptional\s+[а-яА-ЯA-Za-z_]\w*\s*=")),
+    ("raw collection constructor", re.compile(r"\bnew\s+(?:ArrayList|HashMap|HashSet|ArrayDeque|LinkedHashMap|LinkedHashSet|TreeMap|TreeSet|PriorityQueue|WeakHashMap)\s*\(")),
+    ("raw Map/Set/Deque", re.compile(r"\b(?:Map|Set|Deque|HashMap|HashSet|ArrayDeque|Collection)\s+[а-яА-ЯA-Za-z_]\w*\s*(?:=|:)")),
 ]
 
 
@@ -88,10 +90,11 @@ def main():
         out.append(f"[{mark}] {name}: {len(items)}")
         if name in CRITICAL:
             critical_patterns += len(items)
-        for f, no, line in items[:12]:
+        limit = 100 if name.startswith('raw ') else 12
+        for f, no, line in items[:limit]:
             out.append(f"  {f}:{no}: {line}")
-        if len(items) > 12:
-            out.append(f"  ... и ещё {len(items) - 12}")
+        if len(items) > limit:
+            out.append(f"  ... и ещё {len(items) - limit}")
     if not findings:
         out.append("не найдено")
 

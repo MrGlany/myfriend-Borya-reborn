@@ -3,7 +3,6 @@
  */
 package net.donila.friend.home;
 
-import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -16,11 +15,9 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtIntArray;
-import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
 
 public final class HomeMemory {
     public static final int КАЖДЫЕ = 200;
@@ -171,7 +168,7 @@ public final class HomeMemory {
             }
         }
         boolean видно = this.дом != null && this.видно(this.дом, игрок);
-        BlockPos blockPos = кровать = игрок.getSpawnPointDimension() == игрок.getServerWorld().getRegistryKey() ? игрок.getSpawnPointPosition() : null;
+        кровать = игрок.getSpawnPointDimension().equals(игрок.getServerWorld().getRegistryKey()) ? игрок.getSpawnPointPosition() : null;
         if (this.дом != null && !видно && кровать != null && Math.hypot((double)кровать.getX() + 0.5 - this.дом.x(), (double)кровать.getZ() + 0.5 - this.дом.z()) <= 9.0) {
             return this.дом;
         }
@@ -185,7 +182,7 @@ public final class HomeMemory {
             }
             нынешний = найден != null ? this.какДом(найден, игрок, сейчас) : new Дом(this.дом.x(), this.дом.z(), this.дом.низ(), this.дом.верх(), this.дом.углыX(), this.дом.углыZ(), HomeGuess.Ступень.ПОСТРОЙКА, 0.0, false, this.дом.с(), this.дом.чей());
         }
-        HomeGuess.Оценка оценка = лучший = рядом.isEmpty() ? null : рядом.get(0);
+        лучший = рядом.isEmpty() ? null : рядом.get(0);
         if (лучший != null && лучший.ступень().ordinal() >= HomeGuess.Ступень.ПОЧТИ_ДОМ.ordinal() && (нынешний == null || !this.тот(нынешний, лучший) && лучший.вероятность() * 0.5 > нынешний.вероятность() + 0.05)) {
             return this.какДом(лучший, игрок, сейчас);
         }

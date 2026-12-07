@@ -9,7 +9,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.donila.friend.move.Terrain;
 import net.minecraft.block.AbstractFurnaceBlock;
 import net.minecraft.block.AbstractSkullBlock;
 import net.minecraft.block.BarrelBlock;
@@ -20,8 +19,6 @@ import net.minecraft.block.Blocks;
 import net.minecraft.block.ChestBlock;
 import net.minecraft.block.DoorBlock;
 import net.minecraft.block.FenceGateBlock;
-import net.minecraft.block.PaneBlock;
-import net.minecraft.block.TransparentBlock;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -102,7 +99,8 @@ public final class HomeGuess {
             сумма += material.вес * п.доля(material);
         }
         сумма += ПРИРОДНЫЕ * п.природные();
-        return 1.0 / (1.0 + Math.exp(-(сумма += ОБЖИТО_ВЕС * п.обжито())));
+        сумма += ОБЖИТО_ВЕС * п.обжито();
+        return 1.0 / (1.0 + Math.exp(-сумма));
     }
 
     public static List<Оценка> оценить(ServerWorld level, BlockPos центр, int радиус) {
