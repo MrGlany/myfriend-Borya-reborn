@@ -47,6 +47,18 @@ final class PendingReturns {
         return entry;
     }
 
+    /** Keep any produced remainder as an actual persisted stack until delivery succeeds.
+     * Producers check capacity before consuming ingredients on the server thread.
+     */
+    boolean storeProduced(BoryaEntity who, ItemStack output) {
+        Entry entry = accept(output, null, who.age);
+        if (entry == null) return false;
+        ItemStack remainder = who.stow(output.copy());
+        if (remainder.isEmpty()) entries.remove(entry);
+        else entry.stack.setCount(remainder.getCount());
+        return true;
+    }
+
     Entry reserve(BoryaEntity who, ItemStack wanted, UUID recipient, boolean mainHand, int delay) {
         if (!hasRoom() || wanted.isEmpty()) return null;
         ItemStack exact = wanted.copy();

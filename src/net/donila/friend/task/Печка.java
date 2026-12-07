@@ -202,13 +202,10 @@ public final class Печка {
     }
 
     static boolean сделать(BoryaEntity who, ServerWorld мир) {
-        if (!ДеревянныеВещи.вынутьКамень(who, 8)) {
+        if (!who.снаряжение().returns().hasRoom() || !ДеревянныеВещи.вынутьКамень(who, 8)) {
             return false;
         }
-        ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.FURNACE));
-        if (!остаток.isEmpty()) {
-            who.dropStack(остаток);
-        }
+        if (!who.снаряжение().returns().storeProduced(who, new ItemStack(Items.FURNACE))) return false;
         McFriend.LOGGER.info("Боря: железо — сделал печку из {} булыжника", 8);
         return true;
     }
@@ -226,13 +223,10 @@ public final class Печка {
 
     static boolean забрать(BoryaEntity who, ServerWorld мир, BlockPos где) {
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, где);
-        if (печь == null || !печь.isEmpty() || net.donila.friend.home.Placed.of(мир).есть(где)
+        if (!who.снаряжение().returns().hasRoom() || печь == null || !печь.isEmpty() || net.donila.friend.home.Placed.of(мир).есть(где)
                 || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
         who.swingHand(Hand.MAIN_HAND);
-        ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.FURNACE));
-        if (!остаток.isEmpty()) {
-            who.dropStack(остаток);
-        }
+        if (!who.снаряжение().returns().storeProduced(who, new ItemStack(Items.FURNACE))) return false;
         return true;
     }
 

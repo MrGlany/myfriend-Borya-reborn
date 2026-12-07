@@ -580,15 +580,11 @@ public final class ДеревянныеВещи {
     }
 
     public static boolean забратьВерстак(BoryaEntity who, ServerWorld мир, BlockPos где) {
-        if (!BehaviorMining.canChange(мир, где) || !мир.getBlockState(где).isOf(Blocks.CRAFTING_TABLE)
+        if (!who.снаряжение().returns().hasRoom() || !BehaviorMining.canChange(мир, где) || !мир.getBlockState(где).isOf(Blocks.CRAFTING_TABLE)
                 || net.donila.friend.home.Placed.of(мир).есть(где)
                 || !BehaviorMining.breakExpected(who, мир, где, мир.getBlockState(где), false)) return false;
         who.swingHand(Hand.MAIN_HAND);
-        ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.CRAFTING_TABLE));
-        if (!остаток.isEmpty()) {
-            who.dropStack(остаток);
-        }
-        return true;
+        return who.снаряжение().returns().storeProduced(who, new ItemStack(Items.CRAFTING_TABLE));
     }
 
     static ItemStack доскиИз(ServerWorld мир, ItemStack бревно) {
@@ -602,16 +598,13 @@ public final class ДеревянныеВещи {
         for (int i = 0; i < мешок.size() && net.donila.friend.box.Box.count(мешок, ДеревянныеВещи::доска) < надо; ++i) {
             ItemStack доски;
             ItemStack s = мешок.getStack(i);
-            while (ДеревянныеВещи.бревно(s) && net.donila.friend.box.Box.count(мешок, ДеревянныеВещи::доска) < надо && !(доски = ДеревянныеВещи.доскиИз(мир, s)).isEmpty()) {
+            while (who.снаряжение().returns().hasRoom() && ДеревянныеВещи.бревно(s) && net.donila.friend.box.Box.count(мешок, ДеревянныеВещи::доска) < надо && !(доски = ДеревянныеВещи.доскиИз(мир, s)).isEmpty()) {
                 s.decrement(1);
                 if (s.isEmpty()) {
                     мешок.setStack(i, ItemStack.EMPTY);
                 }
                 мешок.markDirty();
-                ItemStack остаток = who.stow(доски);
-                if (!остаток.isEmpty()) {
-                    who.dropStack(остаток);
-                }
+                who.снаряжение().returns().storeProduced(who, доски);
                 ++ушло;
             }
         }
@@ -641,12 +634,12 @@ public final class ДеревянныеВещи {
         while (net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::палка) < надо) {
             int before = net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::палка);
             ДеревянныеВещи.вДоски(who, мир, досокОставить + 2);
-            if (net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::доска) < досокОставить + 2
+            if (!who.снаряжение().returns().hasRoom()
+                    || net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::доска) < досокОставить + 2
                     || !ДеревянныеВещи.вынуть(who, ДеревянныеВещи::доска, 2)) {
                 return false;
             }
-            ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.STICK, 4));
-            if (!остаток.isEmpty()) who.dropStack(остаток);
+            who.снаряжение().returns().storeProduced(who, new ItemStack(Items.STICK, 4));
             if (net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::палка) <= before) return false;
         }
         return true;
@@ -661,6 +654,7 @@ public final class ДеревянныеВещи {
         if (!ДеревянныеВещи.вПалки(who, мир, з.палок(), з.досок())) {
             return ItemStack.EMPTY;
         }
+        if (!who.снаряжение().returns().hasRoom()) return ItemStack.EMPTY;
         if (з.ступень() == Ступень.ЖЕЛЕЗО) {
             if (ЖелезныеВещи.слитковУНего(who) < з.железа() || !ДеревянныеВещи.вынуть(who, ДеревянныеВещи::палка, з.палок())) {
                 return ItemStack.EMPTY;
@@ -682,7 +676,8 @@ public final class ДеревянныеВещи {
             return new ItemStack((ItemConvertible)в.каменная);
         }
         ДеревянныеВещи.вДоски(who, мир, в.досок);
-        if (net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::доска) < в.досок) return ItemStack.EMPTY;
+        if (!who.снаряжение().returns().hasRoom()
+                || net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::доска) < в.досок) return ItemStack.EMPTY;
         if (!ДеревянныеВещи.вынуть(who, ДеревянныеВещи::палка, в.палок)) {
             return ItemStack.EMPTY;
         }
@@ -695,14 +690,10 @@ public final class ДеревянныеВещи {
 
     public static boolean сделатьВерстак(BoryaEntity who, ServerWorld мир) {
         ДеревянныеВещи.вДоски(who, мир, 4);
-        if (!ДеревянныеВещи.вынуть(who, ДеревянныеВещи::доска, 4)) {
+        if (!who.снаряжение().returns().hasRoom() || !ДеревянныеВещи.вынуть(who, ДеревянныеВещи::доска, 4)) {
             return false;
         }
-        ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.CRAFTING_TABLE));
-        if (!остаток.isEmpty()) {
-            who.dropStack(остаток);
-        }
-        return true;
+        return who.снаряжение().returns().storeProduced(who, new ItemStack(Items.CRAFTING_TABLE));
     }
 
     public static int брёвенВМешке(BoryaEntity who) {

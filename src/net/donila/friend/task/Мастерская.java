@@ -145,10 +145,8 @@ final class Мастерская {
                 who.запасЖелеза().пересчитать();
                 this.показать(who, вещь, чья);
                 this.сделанная = вещь.copy();
-                ItemStack остаток = who.stow(вещь);
-                if (!остаток.isEmpty()) {
-                    who.dropStack(остаток);
-                }
+                if (!who.снаряжение().returns().storeProduced(who, вещь))
+                    return this.неВышло(who, "нет места для результата");
                 мир.playSound(null, who.getBlockPos(), SoundEvents.ENTITY_ITEM_PICKUP, SoundCategory.NEUTRAL, 0.3f, 1.5f);
                 McFriend.LOGGER.info("Боря: добыча — сделал {} у верстака {}", в.имя(), this.верстак.toShortString());
                 this.фраза = null;

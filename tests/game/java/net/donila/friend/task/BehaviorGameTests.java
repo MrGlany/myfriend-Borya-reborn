@@ -992,4 +992,21 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertFalse(Кирка.рудаЛи(world, at, kind), "changed ore accepted");
         context.complete();
     }
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditCraftOverflow")
+    public void producedOverflowIsRetainedAndFullQueuePreventsCraft(TestContext context) {
+        BoryaEntity who = companion(context, 2, 2);
+        var queue = who.снаряжение().returns();
+        for (int i = 0; i < who.bag().size(); i++) who.bag().setStack(i, new ItemStack(Items.COBBLESTONE, 64));
+        context.assertTrue(queue.storeProduced(who, new ItemStack(Items.FURNACE)), "overflow not reserved");
+        context.assertTrue(queue.snapshot().size() == 1 && queue.snapshot().get(0).stack().isOf(Items.FURNACE), "produced item lost");
+        var entry = queue.snapshot().get(0);
+        context.assertFalse(queue.deliver(entry, ignored -> false), "failed delivery removed output");
+        context.assertTrue(queue.contains(entry), "output disappeared on failed delivery");
+        while (queue.hasRoom()) queue.accept(new ItemStack(Items.STICK), null, who.age);
+        int before = ДеревянныеВещи.камняУНего(who);
+        context.assertTrue(before >= 8, "stone setup invalid");
+        context.assertFalse(Печка.сделать(who, context.getWorld()), "crafted despite full output queue");
+        context.assertTrue(ДеревянныеВещи.камняУНего(who) == before, "ingredients consumed despite refusal");
+        context.complete();
+    }
 }

@@ -241,12 +241,13 @@ public final class ЖелезныеВещи {
     }
 
     public static ItemStack сделать(BoryaEntity who, ServerWorld мир, Доспех д) {
-        if (ЖелезныеВещи.слитковУНего(who) < д.железа) {
+        if (!who.снаряжение().returns().hasRoom() || ЖелезныеВещи.слитковУНего(who) < д.железа) {
             return ItemStack.EMPTY;
         }
         if (д.досок > 0) {
             ДеревянныеВещи.вДоски(who, мир, д.досок);
-            if (!ДеревянныеВещи.вынуть(who, ДеревянныеВещи::доска, д.досок)) {
+            if (!who.снаряжение().returns().hasRoom()
+                    || !ДеревянныеВещи.вынуть(who, ДеревянныеВещи::доска, д.досок)) {
                 return ItemStack.EMPTY;
             }
         }
