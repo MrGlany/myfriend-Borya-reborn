@@ -96,7 +96,7 @@ implements Task,
     private int неВышло;
     private long шагС;
     private boolean уСундука;
-    private BlockPos открыт;
+    private ContainerVisit открыт;
     private long паузаДо;
     private boolean переложил;
     private Vec3d тыСтоял;
@@ -414,9 +414,8 @@ implements Task,
             this.плавильня = null;
         }
         who.запасЖелеза().ставитПечку = false;
-        if (this.открыт != null && (world2 = who.getWorld()) instanceof ServerWorld) {
-            ServerWorld мир2 = (ServerWorld)world2;
-            Box.close((World)мир2, this.открыт);
+        if (this.открыт != null) {
+            this.открыт.close();
             this.открыт = null;
         }
         if (this.trip >= 0 && who.trip() == this.trip) {
@@ -537,7 +536,7 @@ implements Task,
     }
 
     private void уСундука(BoryaEntity who, ServerWorld мир, long сейчас) {
-        if (this.сундук == null || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock)) {
+        if (!BehaviorMining.canChange(мир, this.сундук) || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock)) {
             this.кончил = true;
             return;
         }
@@ -551,8 +550,8 @@ implements Task,
             }
             who.stop();
             this.trip = -1;
-            Box.open((World)мир, this.сундук);
-            this.открыт = this.сундук;
+            this.открыт = ContainerVisit.open(мир, this.сундук);
+            if (this.открыт == null) { this.кончил = true; return; }
             Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
             this.уСундука = true;
             this.паузаДо = сейчас + 10L;
@@ -563,8 +562,9 @@ implements Task,
             return;
         }
         if (!this.переложил) {
-            Inventory ящик = Box.at((World)мир, this.сундук);
-            if (ящик != null) {
+            Inventory ящик = this.открыт == null ? null : this.открыт.inventory(who);
+            if (ящик == null) { this.кончил = true; return; }
+            {
                 switch (this.шаг.ordinal()) {
                     case 0: {
                         this.взятьГотовое(who, ящик);
@@ -598,7 +598,7 @@ implements Task,
             this.паузаДо = сейчас + 10L;
             return;
         }
-        Box.close((World)мир, this.сундук);
+        if (this.открыт != null) this.открыт.close();
         this.открыт = null;
         this.кончил = true;
     }

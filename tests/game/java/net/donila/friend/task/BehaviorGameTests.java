@@ -959,4 +959,37 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditContainerVisit")
+    public void delayedContainerVisitRejectsReplacementAndDistance(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 2, 2);
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 3));
+        world.setBlockState(at, Blocks.CHEST.getDefaultState());
+        ContainerVisit visit = ContainerVisit.open(world, at);
+        context.assertTrue(visit != null && visit.inventory(who) != null, "original chest rejected");
+        var before = who.getPos();
+        who.refreshPositionAndAngles(before.x + 10, before.y, before.z, 0, 0);
+        context.assertTrue(visit.inventory(who) == null, "remote chest interaction accepted");
+        who.refreshPositionAndAngles(before.x, before.y, before.z, 0, 0);
+        world.setBlockState(at, Blocks.AIR.getDefaultState());
+        world.setBlockState(at, Blocks.CHEST.getDefaultState());
+        context.assertTrue(visit.inventory(who) == null, "replacement chest accepted");
+        visit.close();
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditOreValidation")
+    public void oreValidationRejectsNonOreAndWrongKind(TestContext context) {
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(at, Blocks.DIRT.getDefaultState());
+        context.assertFalse(Кирка.рудаЛи(world, at, null), "null ore classified dirt as ore");
+        world.setBlockState(at, Blocks.IRON_ORE.getDefaultState());
+        var kind = ПодЗемлёй.руда(world.getBlockState(at));
+        context.assertTrue(kind != null && Кирка.рудаЛи(world, at, kind), "real ore rejected");
+        world.setBlockState(at, Blocks.COAL_ORE.getDefaultState());
+        context.assertFalse(Кирка.рудаЛи(world, at, kind), "changed ore accepted");
+        context.complete();
+    }
 }

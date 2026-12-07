@@ -133,8 +133,6 @@ public final class Голод {
     private void дали(BoryaEntity who, List<BoryaEntity.Подобрал> новое, long сейчас) {
         // A batch can include unrelated gifts from several people. Prefer the
         // outstanding snack request, then the owner, then an ordinary donor.
-        PlayerEntity от = null;
-        ArrayList<BoryaEntity.Подобрал> еда = new ArrayList<>();
         java.util.Map<UUID, ArrayList<BoryaEntity.Подобрал>> groups = new java.util.LinkedHashMap<>();
         for (BoryaEntity.Подобрал подобрал : новое) {
             if (!Threat.present(who, подобрал.от()) || подобрал.от().isSpectator()
@@ -159,14 +157,14 @@ public final class Голод {
                 }
             }
         }
-        еда = groups.getOrDefault(who.хозяин(), groups.values().iterator().next());
-        от = еда.get(0).от();
+        var еда = groups.getOrDefault(who.хозяин(), groups.values().iterator().next());
+        PlayerEntity от = еда.get(0).от();
         double addedAll = groups.values().stream().flatMap(List::stream)
                 .filter(p -> Поесть.можноСамому(p.что())).mapToDouble(p -> Food.restores(p.что()) * p.что().getCount()).sum();
         StringBuilder stringBuilder = new StringBuilder();
         for (BoryaEntity.Подобрал подобрал : еда) {
             stringBuilder.append(stringBuilder.isEmpty() ? "" : ", ").append(подобрал.что().getCount()).append(' ').append(подобрал.что().getName().getString());
- 
+
         }
         if (who.злится() || who.isSleeping() || who.вОбмороке() || Foe.рядомОпасно(who)) {
             McFriend.LOGGER.info("Боря: ты дал {} без просьбы — не до того, молча", stringBuilder);

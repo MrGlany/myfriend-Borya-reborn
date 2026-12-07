@@ -138,7 +138,7 @@ implements Task {
     private boolean кончил;
     private long шагС;
     private BlockPos сундук;
-    private BlockPos открыт;
+    private ContainerVisit открыт;
     private boolean взял;
     private long паузаДо;
     private AnimalEntity зверь;
@@ -601,10 +601,7 @@ implements Task {
         this.обходШире = false;
         who.голод().неЖдать();
         this.спросил = false;
-        if (this.открыт != null && (world = who.getWorld()) instanceof ServerWorld) {
-            ServerWorld мир = (ServerWorld)world;
-            net.donila.friend.box.Box.close((World)мир, this.открыт);
-        }
+        if (this.открыт != null) this.открыт.close();
         this.открыт = null;
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();
@@ -1031,8 +1028,8 @@ implements Task {
             }
             who.stop();
             this.trip = -1;
-            net.donila.friend.box.Box.open((World)мир, this.сундук);
-            this.открыт = this.сундук;
+            this.открыт = ContainerVisit.open(мир, this.сундук);
+            if (this.открыт == null) { this.кончил = true; return; }
             this.смотреть(who, Vec3d.ofCenter((Vec3i)this.сундук));
             this.шаг = Шаг.СУНДУК;
             this.паузаДо = сейчас + 10L;
@@ -1043,23 +1040,21 @@ implements Task {
             return;
         }
         if (!this.взял) {
-            this.взятьЕду(who, мир);
+            Inventory ящик = this.открыт == null ? null : this.открыт.inventory(who);
+            if (ящик == null) { this.кончил = true; return; }
+            this.взятьЕду(who, ящик);
             who.swingHand(Hand.MAIN_HAND);
             this.взял = true;
             this.паузаДо = сейчас + 10L;
             return;
         }
-        net.donila.friend.box.Box.close((World)мир, this.сундук);
+        if (this.открыт != null) this.открыт.close();
         this.открыт = null;
         this.смотреть(who, null);
         this.поел(who);
     }
 
-    private void взятьЕду(BoryaEntity who, ServerWorld мир) {
-        Inventory ящик = net.donila.friend.box.Box.at((World)мир, this.сундук);
-        if (ящик == null) {
-            return;
-        }
+    private void взятьЕду(BoryaEntity who, Inventory ящик) {
         double есть = Поесть.запас(who);
         ArrayList<Integer> места = new ArrayList<Integer>();
         for (int i2 = 0; i2 < ящик.size(); ++i2) {

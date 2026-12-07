@@ -641,7 +641,8 @@ public final class ДеревянныеВещи {
         while (net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::палка) < надо) {
             int before = net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::палка);
             ДеревянныеВещи.вДоски(who, мир, досокОставить + 2);
-            if (!ДеревянныеВещи.вынуть(who, ДеревянныеВещи::доска, 2)) {
+            if (net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::доска) < досокОставить + 2
+                    || !ДеревянныеВещи.вынуть(who, ДеревянныеВещи::доска, 2)) {
                 return false;
             }
             ItemStack остаток = who.stow(new ItemStack((ItemConvertible)Items.STICK, 4));
@@ -656,6 +657,7 @@ public final class ДеревянныеВещи {
         if (!ДеревянныеВещи.хватит(ДеревянныеВещи.вМешке(who), List.of(з), false) || ДеревянныеВещи.камняУНего(who) < з.камня()) {
             return ItemStack.EMPTY;
         }
+        if (з.ступень() == Ступень.ЖЕЛЕЗО && ЖелезныеВещи.слитковУНего(who) < з.железа()) return ItemStack.EMPTY;
         if (!ДеревянныеВещи.вПалки(who, мир, з.палок(), з.досок())) {
             return ItemStack.EMPTY;
         }
@@ -680,6 +682,7 @@ public final class ДеревянныеВещи {
             return new ItemStack((ItemConvertible)в.каменная);
         }
         ДеревянныеВещи.вДоски(who, мир, в.досок);
+        if (net.donila.friend.box.Box.count(who.bag(), ДеревянныеВещи::доска) < в.досок) return ItemStack.EMPTY;
         if (!ДеревянныеВещи.вынуть(who, ДеревянныеВещи::палка, в.палок)) {
             return ItemStack.EMPTY;
         }

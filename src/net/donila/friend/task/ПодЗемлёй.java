@@ -185,7 +185,7 @@ public final class ПодЗемлёй {
             return false;
         }
         boolean много = п.нужно().contains("много");
-        if (!много && ПодЗемлёй.руда(who.getWorld().getBlockState(п.где())) == null) {
+        if (!много && (!who.getWorld().isChunkLoaded(п.где()) || ПодЗемлёй.руда(who.getWorld().getBlockState(п.где())) == null)) {
             McFriend.LOGGER.info("Боря: под землёй — руды {} уже нет, молчу про неё", п.где().toShortString());
             this.ждёт = null;
             return false;
@@ -227,7 +227,7 @@ public final class ПодЗемлёй {
                 for (int dz = -r; dz <= r; ++dz) {
                     double д;
                     к.set(где.getX() + dx, где.getY() + dy, где.getZ() + dz);
-                    if (к.getSquaredDistance((Vec3i)где) > 9.0 || ПодЗемлёй.руда(мир.getBlockState((BlockPos)к)) != какая || !((д = Vec3d.ofCenter((Vec3i)к).squaredDistanceTo(глаза)) < ближе) || !ПодЗемлёй.видит(мир, who, (BlockPos)к)) continue;
+                    if (к.getSquaredDistance((Vec3i)где) > 9.0 || !мир.isChunkLoaded(к) || ПодЗемлёй.руда(мир.getBlockState((BlockPos)к)) != какая || !((д = Vec3d.ofCenter((Vec3i)к).squaredDistanceTo(глаза)) < ближе) || !ПодЗемлёй.видит(мир, who, (BlockPos)к)) continue;
                     ближе = д;
                     лучшая = к.toImmutable();
                 }
@@ -386,7 +386,7 @@ public final class ПодЗемлёй {
         if (this.ждёт != null || this.встреча != null || who.постройки().естьВстреча() || !ПодЗемлёй.свободен(who) || !Теснота.подЗемлёй((World)мир, who.getBlockPos())) {
             return;
         }
-        PlayerEntity ты = мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), 16.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        PlayerEntity ты = Threat.companionPlayer(who, 16.0);
         if (ты == null) {
             return;
         }
@@ -406,7 +406,7 @@ public final class ПодЗемлёй {
                 for (int dz = -r; dz <= r; ++dz) {
                     if (dx * dx + dy * dy + dz * dz > r * r) continue;
                     к.set(центр.getX() + dx, центр.getY() + dy, центр.getZ() + dz);
-                    if (ПодЗемлёй.руда(мир.getBlockState((BlockPos)к)) == null || !ПодЗемлёй.видит((World)мир, who, (BlockPos)к)) continue;
+                    if (!BehaviorMining.canChange(мир, к) || ПодЗемлёй.руда(мир.getBlockState((BlockPos)к)) == null || !ПодЗемлёй.видит((World)мир, who, (BlockPos)к)) continue;
                     видно.add(к.toImmutable());
                 }
             }
@@ -712,7 +712,7 @@ public final class ПодЗемлёй {
     }
 
     static PlayerEntity ты(BoryaEntity who) {
-        return who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 16.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        return Threat.companionPlayer(who, 16.0);
     }
 
     public static boolean слушаетСам(BoryaEntity who) {

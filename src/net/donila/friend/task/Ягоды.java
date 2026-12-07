@@ -261,7 +261,9 @@ implements Task {
         }
         if (this.шаг == Шаг.РАЗБИРАЕТ) {
             if (this.столб == null || this.столб.разобрать(who, мир)) {
+                boolean abandoned = this.столб != null && this.столб.abandoned();
                 this.столб = null;
+                if (abandoned) { this.кончил = true; return; }
                 if (this.ягодаВнизу) {
                     this.ягодаВнизу = false;
                     this.шаг = Шаг.ПОДБИРАЕТ;

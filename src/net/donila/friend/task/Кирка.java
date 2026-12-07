@@ -127,11 +127,13 @@ public final class Кирка {
     private boolean сказалНетВторой;
 
     static PlayerEntity ты(ServerWorld мир, BoryaEntity who, double ближе) {
-        return мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), ближе, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        return who.getWorld() == мир ? Threat.companionPlayer(who, ближе) : null;
     }
 
     static boolean вместе(ServerWorld мир, BoryaEntity who, PlayerEntity ты) {
-        return ты != null && (double)who.distanceTo((Entity)ты) <= 20.0 && Where.вШахте(мир, who.getBlockPos()) && Where.вШахте(мир, ты.getBlockPos());
+        return who.getWorld() == мир && Threat.present(who, ты) && !ты.isSpectator()
+                && (who.хозяин() == null || who.хозяин().equals(ты.getUuid()))
+                && (double)who.distanceTo((Entity)ты) <= 20.0 && Where.вШахте(мир, who.getBlockPos()) && Where.вШахте(мир, ты.getBlockPos());
     }
 
     public static boolean умеет() {
@@ -482,13 +484,13 @@ public final class Кирка {
     }
 
     static boolean рудаЛи(ServerWorld мир, BlockPos б, ПодЗемлёй.Руда какая) {
-        return ПодЗемлёй.руда(мир.getBlockState(б)) == какая;
+        return какая != null && BehaviorMining.canChange(мир, б) && ПодЗемлёй.руда(мир.getBlockState(б)) == какая;
     }
 
     static boolean открыт(ServerWorld мир, BlockPos б) {
         for (Direction d : Direction.values()) {
             BlockPos перед = б.offset(d);
-            if (!мир.getBlockState(перед).getCollisionShape((BlockView)мир, перед).isEmpty() || !мир.getFluidState(перед).isEmpty()) continue;
+            if (!BehaviorMining.canChange(мир, перед) || !мир.getBlockState(перед).getCollisionShape((BlockView)мир, перед).isEmpty() || !мир.getFluidState(перед).isEmpty()) continue;
             return true;
         }
         return false;
@@ -496,7 +498,11 @@ public final class Кирка {
 
     static boolean можноПодСобой(ServerWorld мир, BlockPos руда) {
         BlockPos под = руда.down();
-        return Block.isShapeFullCube((VoxelShape)мир.getBlockState(под).getCollisionShape((BlockView)мир, под)) && мир.getFluidState(под).isEmpty() && !Кирка.лаваПод(мир, руда);
+        return BehaviorMining.canChange(мир, под) && Block.isShapeFullCube((VoxelShape)мир.getBlockState(под).getCollisionShape((BlockView)мир, под)) && мир.getFluidState(под).isEmpty() && !Кирка.лаваПод(мир, руда);
+    }
+
+    static boolean подИгроком(ServerWorld мир, BlockPos б) {
+        return мир.getPlayers().stream().anyMatch(p -> p.isAlive() && !p.isSpectator() && подТобой(p, б));
     }
 
     static boolean подТобой(PlayerEntity ты, BlockPos б) {
@@ -725,7 +731,7 @@ public final class Кирка {
                 ++неВижу;
                 continue;
             }
-            if (who.подЗемлёй().тыЛомалЖилу(б2) || Кирка.подТобой(ты, б2) || Placed.of(мир).есть(б2) || this.тыВскрылНедавно(б2)) continue;
+            if (who.подЗемлёй().тыЛомалЖилу(б2) || Кирка.подИгроком(мир, б2) || Placed.of(мир).есть(б2) || this.тыВскрылНедавно(б2)) continue;
             Решение р = Кирка.решитьЖилу(мир, who, б2);
             if (р != Решение.ДОБУДЕТ) {
                 мимо.addAll(ПодЗемлёй.жила((World)мир, б2, ПодЗемлёй.руда(s)));
@@ -784,7 +790,7 @@ public final class Кирка {
         double ближе = Double.MAX_VALUE;
         for (BlockPos б : this.жила.блоки) {
             double д = Vec3d.ofCenter((Vec3i)б).squaredDistanceTo(глаза);
-            if (д >= ближе || !Кирка.рудаЛи(мир, б, this.жила.какая) || !Кирка.открыт(мир, б) || this.неТрогать.containsKey(б) || Кирка.подТобой(ты, б) || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
+            if (д >= ближе || !Кирка.рудаЛи(мир, б, this.жила.какая) || !Кирка.открыт(мир, б) || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б) || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
             лучшая = б;
             ближе = д;
         }
@@ -910,7 +916,7 @@ public final class Кирка {
             BlockPos к;
             BlockState s;
             Vec3d нормаль = new Vec3d((double)d.getOffsetX(), (double)d.getOffsetY(), (double)d.getOffsetZ());
-            if (глаза.subtract(Vec3d.ofCenter((Vec3i)б).add(нормаль.multiply(0.5))).dotProduct(нормаль) <= 0.0 || (s = мир.getBlockState(к = б.offset(d))).getCollisionShape((BlockView)мир, к).isEmpty() || ПодЗемлёй.руда(s) != null || Кирка.подТобой(ты, к) || !Кирка.годнаПомеха(мир, who, к, глаза) || (луч = мир.raycast(new RaycastContext(глаза, Vec3d.ofCenter((Vec3i)к), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, (Entity)who))).getType() == HitResult.Type.MISS || !луч.getBlockPos().equals(к) || !((даль = Vec3d.ofCenter((Vec3i)к).squaredDistanceTo(глаза)) < ближе)) continue;
+            if (глаза.subtract(Vec3d.ofCenter((Vec3i)б).add(нормаль.multiply(0.5))).dotProduct(нормаль) <= 0.0 || (s = мир.getBlockState(к = б.offset(d))).getCollisionShape((BlockView)мир, к).isEmpty() || ПодЗемлёй.руда(s) != null || Кирка.подИгроком(мир, к) || !Кирка.годнаПомеха(мир, who, к, глаза) || (луч = мир.raycast(new RaycastContext(глаза, Vec3d.ofCenter((Vec3i)к), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, (Entity)who))).getType() == HitResult.Type.MISS || !луч.getBlockPos().equals(к) || !((даль = Vec3d.ofCenter((Vec3i)к).squaredDistanceTo(глаза)) < ближе)) continue;
             ближе = даль;
             лучший = к.toImmutable();
         }

@@ -933,7 +933,15 @@ implements Task {
         boolean желаю = !спасибо && !своё && !this.пожелал && this.пожелать(who);
         this.пожелал |= желаю;
         this.неГлядеть(who);
+        if (!(who.getWorld() instanceof ServerWorld worldNow) || !Sleep.свободна(worldNow, this.кровать)) {
+            this.кончил = true;
+            return;
+        }
         who.sleep(this.кровать);
+        if (!who.isSleeping() || !who.getSleepingPosition().filter(this.кровать::equals).isPresent()) {
+            this.кончил = true;
+            return;
+        }
         who.разбудилиЗабыть();
         who.bubble().спит(true, желаю || своё || спасибо);
         this.лёг = true;

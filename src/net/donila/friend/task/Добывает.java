@@ -554,8 +554,7 @@ implements Task {
             this.цель = null;
             return;
         }
-        PlayerEntity ты = Кирка.ты(мир, who, 64.0);
-        if (Кирка.подТобой(ты, б)) {
+        if (Кирка.подИгроком(мир, б)) {
             к.недостать(мир, б);
             this.цель = null;
             return;
