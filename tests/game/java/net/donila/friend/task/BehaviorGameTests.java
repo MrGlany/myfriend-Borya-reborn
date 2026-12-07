@@ -1230,4 +1230,25 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertFalse(danger.есть(), "caller changed published threat snapshot");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditRegistryRuntime")
+    public void originalTasksRegisteredIndependentlyForEveryCompanion(TestContext context) {
+        var original = java.util.Set.of("Fallen", "Faint", "Тушится", "Fight", "Foe", "Замурован", "Разгрузиться", "ДомойПешком", "УчитсяКопать", "ГрустьОКирке", "НоваяКирка", "РудуТебе", "ПослеСна", "Уступает", "Цветок", "ПоказываетРуду", "ПодбираетРуду", "Добывает", "Прислушивается", "ОтдаётРуду", "Разглядывает", "ИграетСКристаллами", "Ягоды", "ДержитРыбу", "ЗаПодарком", "Получил", "Вернуть", "Инструмент", "ДержитЦенное", "Поесть", "ПроситКусочек", "ПроситсяВШахту", "ПроситсяДнём", "ПроситсяНочью", "Follow", "Boom", "Ashore", "Fear", "Sleep", "Pickup", "BedCarry", "Grumble", "Tell", "Hide", "Wood", "СамВШахту", "Afar", "Разобрать", "Разгрузка", "РудаВСундук", "ЗаСаженцами", "СажаетРощу", "СаженцыВСундук", "КопаетКамень", "Блоки", "ДелаетВещи", "HomeIdle", "УВхода", "NothingToDo");
+        var first = companion(context, 1, 1);
+        var second = companion(context, 3, 3);
+        var registered = new java.util.HashSet<String>();
+        for (Task task : TaskRegistry.all()) {
+            Class<? extends Task> type = task.getClass();
+            context.assertTrue(registered.add(type.getSimpleName()), "duplicate task: " + type.getSimpleName());
+            Task a = first.tasks().find(type);
+            Task b = second.tasks().find(type);
+            context.assertTrue(a != null && b != null && a != b && a != task && b != task,
+                    "missing/shared task instance: " + type.getSimpleName());
+        }
+        context.assertTrue(original.size() == 59 && registered.containsAll(original), "original task missing at runtime");
+        context.assertTrue(registered.size() == 71, "unexpected registry count");
+        first.discard();
+        second.discard();
+        context.complete();
+    }
 }

@@ -32,6 +32,9 @@ extends Item {
     public static final int CHANNEL = 2;
     private static final Map<UUID, List<BlockPos>> POINTS = new HashMap<UUID, List<BlockPos>>();
 
+    static boolean forget(UUID id) { return POINTS.remove(id) != null; }
+    static void clearAll() { POINTS.clear(); }
+
     public Marker(Item.Settings properties) {
         super(properties);
     }
@@ -108,7 +111,7 @@ extends Item {
         }
     }
 
-    private static void draw(PlayerEntity player, List<BlockPos> points) {
+    static void draw(PlayerEntity player, List<BlockPos> points) {
         if (!(player instanceof ServerPlayerEntity)) {
             return;
         }

@@ -70,6 +70,7 @@ public class ModItems {
     public static final Item BORYA_EGG = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("borya_egg"), (new BoryaEggItem(new Item.Settings().maxCount(1))));
 
     public static void register() {
+        ToolSessions.register();
         ItemGroupEvents.modifyEntriesEvent(TOOLS).register(entries -> {
             entries.add((ItemConvertible)WAND);
             entries.add((ItemConvertible)MARKER);
@@ -93,6 +94,15 @@ public class ModItems {
         private static float millis;
         private static int cells;
 
+        static boolean forget(UUID id) {
+            return (STARTS.remove(id) != null) | (PLANS.remove(id) != null);
+        }
+
+        static void clearAll() {
+            STARTS.clear();
+            PLANS.clear();
+        }
+
         public static BlockPos[] lastPair(PlayerEntity player) {
             BlockPos[] blockPosArray;
             Plan plan = PLANS.get(player.getUuid());
@@ -111,9 +121,14 @@ public class ModItems {
             for (ServerPlayerEntity player : server.getPlayerManager().getPlayerList()) {
                 Plan plan = PLANS.get(player.getUuid());
                 if (plan == null) continue;
+                if (!player.isAlive() || player.isSpectator() || !player.hasPermissionLevel(2)) {
+                    forget(player.getUuid());
+                    if (ServerPlayNetworking.canSend(player, RouteReport.TYPE)) clear(player);
+                    continue;
+                }
                 ItemStack now = player.getOffHandStack();
                 double mining = player.getAttributeValue(EntityAttributes.PLAYER_MINING_EFFICIENCY);
-                if (now.getItem() == plan.tool() && Math.abs(mining - plan.mining()) < 1.0E-6) continue;
+                if (ItemStack.areItemsAndComponentsEqual(now, plan.tool()) && Math.abs(mining - plan.mining()) < 1.0E-6) continue;
                 Wand.replan(player, plan.from(), plan.to());
             }
         }
@@ -131,7 +146,7 @@ public class ModItems {
         }
 
         private static void remember(PlayerEntity player, BlockPos from, BlockPos to) {
-            PLANS.put(player.getUuid(), new Plan(from, to, player.getOffHandStack().getItem(), player.getAttributeValue(EntityAttributes.PLAYER_MINING_EFFICIENCY)));
+            PLANS.put(player.getUuid(), new Plan(from.toImmutable(), to.toImmutable(), player.getOffHandStack().copy(), player.getAttributeValue(EntityAttributes.PLAYER_MINING_EFFICIENCY)));
         }
 
         public Wand(Item.Settings properties) {
@@ -246,7 +261,7 @@ public class ModItems {
             ServerPlayNetworking.send((ServerPlayerEntity)server, (CustomPayload)new RouteReport(player.getId(), steps, kinds, -1, goal, 1, millis, cells));
         }
 
-        private static void clear(PlayerEntity player) {
+        static void clear(PlayerEntity player) {
             if (player instanceof ServerPlayerEntity) {
                 ServerPlayerEntity server = (ServerPlayerEntity)player;
                 ServerPlayNetworking.send((ServerPlayerEntity)server, (CustomPayload)new RouteReport(player.getId(), List.of(), List.of(), -1, null, 1));
@@ -290,7 +305,10 @@ public class ModItems {
             }
             walkers.sort(Comparator.comparingDouble(walker -> walker.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(destination))));
             WalkerEntity walker2 = (WalkerEntity)(walkers.get(0));
-            walker2.WalkTo(destination, context.getPlayer());
+            if (!walker2.WalkTo(destination, context.getPlayer())) {
+                Wand.say(context, "Не могу принять маршрут");
+                return ActionResult.FAIL;
+            }
             Wand.say(context, "Думаю, как дойти до " + destination.toShortString());
             return ActionResult.CONSUME;
         }
@@ -301,7 +319,7 @@ public class ModItems {
             }
         }
 
-        private record Plan(BlockPos from, BlockPos to, Item tool, double mining) {
+        private record Plan(BlockPos from, BlockPos to, ItemStack tool, double mining) {
         }
 
         private record Found(Route route, Moves.Body body, boolean run) {

@@ -3,6 +3,9 @@
  */
 package net.donila.friend.item;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import net.donila.friend.McFriend;
 import net.donila.friend.debug.TraceMode;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -20,7 +23,10 @@ import net.minecraft.world.World;
 
 public class Recorder
 extends Item {
-    private static boolean writing;
+    private static final Set<UUID> RECORDING = new HashSet<>();
+
+    static boolean forget(UUID id) { return RECORDING.remove(id); }
+    static void clearAll() { RECORDING.clear(); }
 
     public Recorder(Item.Settings properties) {
         super(properties);
@@ -46,7 +52,8 @@ extends Item {
     }
 
     private static void toggle(PlayerEntity player) {
-        writing = !writing;
+        boolean writing = RECORDING.add(player.getUuid());
+        if (!writing) RECORDING.remove(player.getUuid());
         String line = writing ? "самописец: пишу каждый тик — иди и прыгай" : "самописец: остановлен, итог в логе";
         McFriend.LOGGER.info(line);
         player.sendMessage((Text)Text.literal((String)line), true);

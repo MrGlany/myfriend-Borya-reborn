@@ -44,6 +44,9 @@ extends Item {
     private static final Map<UUID, Integer> PICKED = new HashMap<UUID, Integer>();
     private static final int MAX_BLOCKS = 20000;
 
+    static boolean forget(UUID id) { return PICKED.remove(id) != null; }
+    static void clearAll() { PICKED.clear(); }
+
     public Stamp(Item.Settings properties) {
         super(properties);
     }

@@ -29,6 +29,9 @@ extends Item {
     private static final Map<UUID, BlockPos> STARTS = new HashMap<UUID, BlockPos>();
     private static final Map<UUID, BlockPos> FINISHES = new HashMap<UUID, BlockPos>();
 
+    static void forget(UUID id) { STARTS.remove(id); FINISHES.remove(id); }
+    static void clearAll() { STARTS.clear(); FINISHES.clear(); }
+
     public Gauge(Item.Settings properties) {
         super(properties);
     }

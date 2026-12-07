@@ -33,6 +33,9 @@ public class Frame
 extends Item {
     private static final Map<UUID, BlockPos[]> BOXES = new HashMap<UUID, BlockPos[]>();
 
+    static boolean forget(UUID id) { return BOXES.remove(id) != null; }
+    static void clearAll() { BOXES.clear(); }
+
     public Frame(Item.Settings properties) {
         super(properties);
     }
@@ -118,7 +121,7 @@ extends Item {
         return String.format("%d×%d×%d = %d клеток", Math.abs(a.getX() - b.getX()) + 1, Math.abs(a.getY() - b.getY()) + 1, Math.abs(a.getZ() - b.getZ()) + 1, Cut.cells(a, b));
     }
 
-    private static void show(ServerPlayerEntity player) {
+    static void show(ServerPlayerEntity player) {
         BlockPos[] box = BOXES.get(player.getUuid());
         BoxReport report = box == null ? BoxReport.none() : new BoxReport(box[0] != null, box[0] == null ? BlockPos.ORIGIN : box[0], box[1] != null, box[1] == null ? BlockPos.ORIGIN : box[1]);
         ServerPlayNetworking.send((ServerPlayerEntity)player, (CustomPayload)report);
