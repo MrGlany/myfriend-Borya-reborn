@@ -22,14 +22,18 @@ final class PitSurvey {
         if (!ground(world,seed) || !WorldAccess.available(world,seed.up())
                 || !world.getBlockState(seed.up()).isAir()) return List.of();
         boolean home=HomeDamage.nearHome(who,world,seed);
+        int ceiling=home?HomeDamage.manualFloor(who,world,seed):Integer.MAX_VALUE;
         List<CraterSite.Cell> best=List.of();
-        for(int rise=1;rise<=DEPTH+1;rise++) {
+        for(int rise=1;rise<=DEPTH+1 && seed.getY()+rise<=ceiling;rise++) {
             var candidate=atLevel(who,world,seed,seed.getY()+rise,home);
-            if(candidate.isEmpty()) return best;
+            // Lower layers can be entirely covered; check the higher rim too.
+            // A lateral/deep escape still rejects each higher flood because it
+            // traverses the same lower cells.
+            if(candidate.isEmpty()) continue;
             if(rise>DEPTH) return List.of();
             best=candidate;
         }
-        return List.of();
+        return best;
     }
 
     private static boolean ground(ServerWorld world,BlockPos pos) {

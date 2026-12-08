@@ -847,6 +847,56 @@ public final class AcceptanceGameTests implements FabricGameTest {
             var restored=CraterSite.read(tag.getCompound("CraterRepairV1"));
             c.assertTrue(restored!=null && restored.homeRepair && restored.cells.stream().anyMatch(cell->cell.structure()&&cell.original().isOf(Blocks.OAK_PLANKS)),"original state lost in save");
             c.assertFalse(repair.routeFillMaterial(who,world,plank)!=null,"navigation can replace original floor with dirt");
+            var exact=restored.cells.stream().filter(CraterSite.Cell::structure).findFirst().orElseThrow();
+            c.assertFalse(CraterRepair.placeStructure(who,world,exact),"repaired without a real item");
+            who.bag().setStack(0,new ItemStack(Items.OAK_PLANKS,2));
+            c.assertTrue(CraterRepair.placeStructure(who,world,exact),"physical placement of original floor failed");
+            c.assertTrue(world.getBlockState(plank).equals(exact.original()) && who.howMany(Items.OAK_PLANKS)==1,"incorrect floor or material consumption");
+            c.assertFalse(CraterRepair.placeStructure(who,world,exact),"overwrote repaired floor");
+            c.assertTrue(who.howMany(Items.OAK_PLANKS)==1,"consumed item without placement");
+            c.complete();
+        } finally { who.discard();removePlayer(c,player); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "pitUnderHouse")
+    public void manualPitBelowRoofAndBedNeverFillsRoom(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(10);
+        floor(c,pos,-5,5,-5,5);
+        var player=player(c,pos.north(3));
+        var who=companion(c,pos.north(2));
+        var top=pos.down();
+        var adjacent=top.east();
+        var bottom=top.down(2);
+        try {
+            who.хозяин(player.getUuid());
+            who.дом().поставить(new net.donila.friend.home.HomeMemory.Дом(pos.getX(),pos.getZ(),pos.getY(),pos.getY()+4,
+                    new float[]{pos.getX()-5,pos.getX()+5,pos.getX()+5,pos.getX()-5},
+                    new float[]{pos.getZ()-5,pos.getZ()-5,pos.getZ()+5,pos.getZ()+5},
+                    net.donila.friend.home.HomeGuess.Ступень.ДОМ,1.0,true,world.getTime(),player.getUuid()));
+            for(int x=-4;x<=4;x++) for(int z=-4;z<=4;z++) {
+                world.setBlockState(pos.add(x,3,z),Blocks.OAK_PLANKS.getDefaultState(),3);
+                if(Math.abs(x)==4 || Math.abs(z)==4) for(int y=0;y<3;y++)
+                    world.setBlockState(pos.add(x,y,z),Blocks.OAK_PLANKS.getDefaultState(),3);
+            }
+            for(var column:List.of(top,adjacent)) {
+                world.setBlockState(column.down(2),Blocks.DIRT.getDefaultState(),3);
+                net.donila.friend.home.Placed.of(world).отметить(column.down(2));
+                world.setBlockState(column.down(),Blocks.AIR.getDefaultState(),3);
+                world.setBlockState(column,Blocks.AIR.getDefaultState(),3);
+                for(var dir:net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                    var side=column.offset(dir);
+                    if(!side.equals(top)&&!side.equals(adjacent))
+                        world.setBlockState(side.down(),Blocks.STONE.getDefaultState(),3);
+                }
+            }
+            // An overhang on the second column, while the first is the selected opening.
+            world.setBlockState(adjacent.up(),Blocks.OAK_PLANKS.getDefaultState(),3);
+            var cells=PitSurvey.plan(who,world,bottom);
+            c.assertTrue(cells.size()==4 && cells.stream().anyMatch(cell->cell.pos().equals(adjacent)),
+                    "covered cavity beside marked dirt refused: "+cells);
+            c.assertFalse(cells.stream().anyMatch(cell->cell.pos().getY()>=pos.getY()),"manual plan filled living space");
+            c.assertTrue(PitSurvey.plan(who,world,pos.west().down()).isEmpty(),"ordinary house floor accepted as a pit");
             c.complete();
         } finally { who.discard();removePlayer(c,player); }
     }

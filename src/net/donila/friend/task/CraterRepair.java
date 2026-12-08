@@ -633,7 +633,8 @@ public final class CraterRepair implements Task {
 
     static boolean placeStructure(BoryaEntity who,ServerWorld world,CraterSite.Cell cell) {
         if(!cell.structure() || !HomeDamage.restorable(cell.original()) || !WorldAccess.available(world,cell.pos())
-                || !world.getBlockState(cell.pos()).isAir() || !FarmApproach.reachablePlacement(who,world,cell.pos())
+                || !world.getBlockState(cell.pos()).isAir() || !cell.original().isSolidBlock(world,cell.pos())
+                || !FarmApproach.reachablePlacement(who,world,cell.pos())
                 || !world.getOtherEntities(null,new Box(cell.pos()),e->e.isAlive() && (e instanceof LivingEntity || e instanceof ItemEntity)).isEmpty()) return false;
         Item item=cell.original().getBlock().asItem();
         for(int i=0;i<who.bag().size();i++) {

@@ -33,6 +33,16 @@ final class HomeDamage {
                 && pos.getY()>=bed.getY()-8 && pos.getY()<=bed.getY()+5;
     }
 
+    /** A manual fill may reach the floor, never the room above it. */
+    static int manualFloor(BoryaEntity who,ServerWorld world,BlockPos seed) {
+        BlockPos bed=who.кровать().где();
+        if(bed!=null && Sleep.hasKnownBed(who) && seed.getSquaredDistance(bed)<=12*12)
+            return bed.getY()-1;
+        var home=who.дом().дом();
+        if(home!=null && nearHome(who,world,seed)) return home.низ()-1;
+        return Integer.MAX_VALUE;
+    }
+
     static boolean restorable(BlockState state) {
         return !state.isAir() && state.getFluidState().isEmpty() && WorldAccess.ordinaryBlock(state)
                 && state.getBlock().asItem() instanceof BlockItem
@@ -50,11 +60,14 @@ final class HomeDamage {
                     || !nearHome(who,world,pos)) continue;
             BlockState state=world.getBlockState(pos);
             if(!WorldAccess.autonomous(who,world,pos,WorldAccess.Action.PLACE)) continue;
-            if(CraterSite.terrain(state)) {
+            boolean marked=Placed.of(world).есть(pos);
+            boolean soil=state.isOf(net.minecraft.block.Blocks.DIRT) || state.isOf(net.minecraft.block.Blocks.GRASS_BLOCK)
+                    || state.isOf(net.minecraft.block.Blocks.COARSE_DIRT) || state.isOf(net.minecraft.block.Blocks.PODZOL);
+            if(CraterSite.terrain(state) && (!marked || soil)) {
                 ground.put(pos.toImmutable(),state);
                 tops.merge(BlockPos.asLong(pos.getX(),0,pos.getZ()),pos.getY(),Math::max);
             } else if(restorable(state) && state.isSolidBlock(world,pos)
-                    && (Placed.of(world).есть(pos) || state.isIn(BlockTags.PLANKS))) {
+                    && (marked || state.isIn(BlockTags.PLANKS))) {
                 cells.add(new CraterSite.Cell(pos.toImmutable(),false,state));
             }
             if(ground.size()+cells.size()>CraterSite.LIMIT) return List.of();

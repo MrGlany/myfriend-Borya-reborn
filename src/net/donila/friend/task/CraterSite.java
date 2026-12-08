@@ -207,14 +207,14 @@ public final class CraterSite {
         if (!unique.containsAll(tops)) return null;
         var exact=nbt.getList("exact",NbtElement.COMPOUND_TYPE);
         boolean homeRepair=nbt.getBoolean("homeRepair");
-        if(exact.size()>positions.length || !homeRepair && !exact.isEmpty()) return null;
+        if(exact.size()>positions.length || !exact.isEmpty() && (!homeRepair || !nbt.getBoolean("accepted"))) return null;
         Map<BlockPos,BlockState> originals=new HashMap<>();
         for(int i=0;i<exact.size();i++) {
             var entry=exact.getCompound(i);
             if(!entry.contains("pos",NbtElement.LONG_TYPE) || !entry.contains("state")) return null;
             long pos=entry.getLong("pos");
             var state=BlockState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,entry.get("state")).result().orElse(null);
-            if(!unique.contains(pos) || state==null || !HomeDamage.restorable(state)
+            if(!unique.contains(pos) || tops.contains(pos) || state==null || !HomeDamage.restorable(state)
                     || originals.put(BlockPos.fromLong(pos),state)!=null) return null;
         }
         if(tops.isEmpty() && originals.isEmpty()) return null;
