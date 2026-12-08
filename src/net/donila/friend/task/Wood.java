@@ -106,6 +106,7 @@ implements Task {
     static final double ПЕРЕПОСЛАТЬ_ДАЛЬШЕ = 3.0;
     private Trees.Поиск поиск;
     private boolean localSearch;
+    private final TreeWorkBatch knownTrees = new TreeWorkBatch();
     private int trip = -1;
     private int наверхТрип = -1;
     private long наверхНеДо;
@@ -348,6 +349,7 @@ implements Task {
         this.просьба = who.дрова();
         this.поиск = null;
         this.localSearch = false;
+        this.knownTrees.clear();
         this.trip = -1;
         this.наверхТрип = -1;
         this.стоять = null;
@@ -445,6 +447,9 @@ implements Task {
         this.отпуститьВзгляд(who);
         this.взглядШаг = null;
         Wood.убратьТопор(who);
+        this.knownTrees.clear();
+        this.поиск = null;
+        this.localSearch = false;
     }
 
     @Override
@@ -494,6 +499,11 @@ implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        if (this.просьба != р) {
+            this.knownTrees.clear();
+            this.поиск = null;
+            this.localSearch = false;
+        }
         this.просьба = р;
         if (who.age < 200 && (р.себе ? мир.getPlayers().isEmpty() : Wood.игрок(мир, р) == null)) {
             return;
@@ -953,6 +963,7 @@ implements Task {
             р.сменилась = false;
             this.поиск = null;
             this.localSearch = false;
+            this.knownTrees.clear();
             this.переменДля = null;
             return false;
         }
@@ -1210,7 +1221,22 @@ implements Task {
             ServerPlayerEntity тыЖдал = serverPlayerEntity;
             this.смотретьНа(who, (Entity)тыЖдал);
         }
+        if (this.поиск == null && knownTrees.matches(мир, р, радиусПоиска(who, р))) {
+            var next = knownTrees.take(found -> knownTrees.local()
+                    ? chooseNearby(who, мир, р, found) : this.выбрать(who, мир, р, found));
+            if (next != null) {
+                var fresh = TreeWorkBatch.revalidate(мир, next);
+                if (fresh != null) {
+                    McFriend.LOGGER.info("Боря: дрова — дерево из списка у {}, осталось {}",
+                            fresh.низ().toShortString(), knownTrees.size());
+                    selectTree(who, мир, р, fresh);
+                }
+                // Validate at most one expensive tree per tick, even when many are stale.
+                return;
+            }
+        }
         if (this.поиск == null) {
+            knownTrees.clear();
             startTreeSearch(who, р);
         }
         if (!this.поиск.шаг(мир)) {
@@ -1230,6 +1256,8 @@ implements Task {
         } else {
             д = this.выбрать(who, мир, р, this.поиск.найдено());
         }
+        if (!р.помощь && д != null)
+            knownTrees.remember(мир, р, радиусПоиска(who, р), localSearch, this.поиск.найдено(), д);
         localSearch = false;
         McFriend.LOGGER.info("Боря: дрова — найдено деревьев {}, негодных {} — выбрал {}", new Object[]{this.поиск.найдено().size(), this.поиск.негодные(), д == null ? "никакое" : String.valueOf(д.порода()) + " у " + д.низ().toShortString() + (д.гигант() ? " (гигант)" : "") + (д.твоё() ? " (твоё)" : "")});
         this.поиск = null;
@@ -1253,6 +1281,17 @@ implements Task {
             this.нетДеревьев(who, мир, р);
             return;
         }
+        if (!р.помощь) {
+            д = TreeWorkBatch.revalidate(мир, д);
+            if (д == null) return;
+        }
+        selectTree(who, мир, р, д);
+    }
+
+    private void selectTree(BoryaEntity who, ServerWorld мир, Request р, Trees.Дерево д) {
+        this.стоять = null;
+        this.плохиеМеста.clear();
+        this.неДошёл = 0;
         р.дерево = д.низ();
         this.дерево = д;
         this.запомнить(р, д);
@@ -2424,7 +2463,8 @@ implements Task {
     }
 
     private void искатьЗаранее(BoryaEntity who, ServerWorld мир, Request р) {
-        if (р.помощь || this.дерево == null || who.роща().гигант(this.дерево)) {
+        if (р.помощь || this.дерево == null || who.роща().гигант(this.дерево)
+                || knownTrees.matches(мир, р, радиусПоиска(who, р))) {
             return;
         }
         if (this.поиск == null) {
@@ -2976,6 +3016,8 @@ implements Task {
             who.flip("ходить за мной", true);
         }
         who.дрова(null);
+        this.knownTrees.clear();
+        this.поиск = null;
         this.кончил = true;
         McFriend.LOGGER.info("Боря: дрова — просьба кончилась{}", (чисто ? "" : " (не всё ты поднял)"));
     }

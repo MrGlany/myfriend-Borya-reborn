@@ -1,6 +1,7 @@
 package net.donila.friend.task;
 
 import java.util.UUID;
+import java.util.List;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.ModEntities;
 import net.donila.friend.meter.Meters;
@@ -2511,6 +2512,55 @@ public final class BehaviorGameTests implements FabricGameTest {
         }finally{marks.снять(protectedCell);}
         world.setBlockState(protectedCell,Blocks.BEE_NEST.getDefaultState());
         context.assertTrue(net.donila.friend.wood.Trees.разглядеть(world,base,reason)==null,"tree near hive accepted");
+        context.complete();
+    }
+
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "treeWorkBatch")
+    public void treeWorkBatchReusesScanAndRevalidatesCandidates(TestContext context) {
+        var world = context.getWorld();
+        BlockPos first = context.getAbsolutePos(new BlockPos(2, 1, 2)).up(8);
+        var roots = List.of(first, first.east(8), first.south(8));
+        for (BlockPos root : roots) {
+            world.setBlockState(root.down(), Blocks.DIRT.getDefaultState());
+            for (int y = 0; y < 3; y++) world.setBlockState(root.up(y), Blocks.OAK_LOG.getDefaultState());
+            for (var direction : net.minecraft.util.math.Direction.Type.HORIZONTAL)
+                world.setBlockState(root.up(2).offset(direction), Blocks.OAK_LEAVES.getDefaultState());
+        }
+        var scan = new net.donila.friend.wood.Trees.Поиск(first, 12);
+        int slices = 0;
+        while (!scan.шаг(world) && ++slices < 500) {}
+        context.assertTrue(scan.готов(), "initial tree scan never finished");
+        var found = scan.найдено().stream().filter(tree -> roots.contains(tree.низ())).toList();
+        context.assertTrue(found.size() == 3, "initial scan did not discover all three fixture trees");
+        var selected = found.stream().filter(tree -> tree.низ().equals(first)).findFirst().orElseThrow();
+        var request = new net.donila.friend.wood.Request(UUID.randomUUID(), first);
+        var batch = new TreeWorkBatch();
+        batch.remember(world, request, 128, true, found, selected);
+        context.assertTrue(batch.matches(world, request, 128) && batch.size() == 2, "scan candidates discarded");
+        context.assertFalse(batch.matches(world, new net.donila.friend.wood.Request(request.чей, first), 128),
+                "candidate list leaked to another request");
+        long cells = scan.visitedCells();
+        for (BlockPos log : selected.брёвна()) world.setBlockState(log, Blocks.AIR.getDefaultState());
+        var second = batch.take(list -> list.stream().filter(tree -> tree.низ().equals(roots.get(1))).findFirst().orElse(null));
+        context.assertTrue(second != null && TreeWorkBatch.revalidate(world, second) != null,
+                "second tree cannot be used from first scan");
+        context.assertTrue(batch.size() == 1 && scan.visitedCells() == cells, "second tree required another scan");
+        BlockPos protectedCell = roots.get(2).up(2).east().east();
+        world.setBlockState(protectedCell, Blocks.STONE.getDefaultState());
+        var marks = net.donila.friend.home.Placed.of(world);
+        marks.отметить(protectedCell);
+        try {
+            var third = batch.take(list -> list.get(0));
+            context.assertTrue(third != null && TreeWorkBatch.revalidate(world, third) == null,
+                    "cached tree ignored a new protected construction");
+            context.assertFalse(batch.matches(world, request, 128), "empty batch did not request rescan");
+        } finally { marks.снять(protectedCell); }
+        batch.remember(world, request, 128, true, found, selected);
+        request.откуда = first.west(20);
+        context.assertFalse(batch.matches(world, request, 128), "cache survived change of search origin");
+        batch.clear();
+        context.assertTrue(batch.size() == 0, "batch leaked on cleanup");
         context.complete();
     }
 
