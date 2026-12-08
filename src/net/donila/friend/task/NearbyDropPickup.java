@@ -38,6 +38,19 @@ class NearbyDropPickup {
     boolean active() { return target != null; }
     void scanNow() { nextScan = 0; }
 
+    /** Retain cooldowns when another task briefly interrupts this one. */
+    void suspend(BoryaEntity who) {
+        finishTarget(who);
+        scanNow();
+    }
+
+    boolean hasNearby(BoryaEntity who, ServerWorld world) {
+        return world.getNonSpectatingEntities(ItemEntity.class, who.getBoundingBox().expand(RADIUS, 4, RADIUS))
+                .stream().anyMatch(item -> eligible(who, item) && !item.cannotPickup()
+                        && item.squaredDistanceTo(who) <= RADIUS * RADIUS
+                        && (Pickup.достаёт(who, item) || who.canSee(item)));
+    }
+
     /** True only while pursuing a real item. Empty space never stalls the wood task. */
     boolean tick(BoryaEntity who, ServerWorld world, Runnable beforeTravel) {
         if (this.world != world) {
@@ -105,12 +118,14 @@ class NearbyDropPickup {
         BlockPos at = target.getBlockPos();
         BlockPos best = null;
         double score = Double.MAX_VALUE;
-        int height = (int)Math.ceil(who.getHeight());
-        // Dropped items may lie on grass, ledges or against a wall: aim for legal feet,
-        // preferring the item cell and then an adjacent standing position.
+        // Use the same partial-height footing as the router (farmland, slabs, etc.).
         for (BlockPos cell : BlockPos.iterate(at.add(-1, -1, -1), at.add(1, 1, 1))) {
-            if (!world.isChunkLoaded(cell) || !Wood.можноСтоять(world, cell, height)) continue;
-            double candidate = cell.getSquaredDistance(at) * 100 + cell.getSquaredDistance(who.getBlockPos());
+            if (!net.donila.friend.net.WorldAccess.available(world, cell)
+                    || !net.donila.friend.net.WorldAccess.available(world, cell.down())
+                    || !net.donila.friend.move.Terrain.standable(world, cell, who.getHeight())) continue;
+            var stand = FarmApproach.standingPosition(world, cell);
+            if (who.getPos().squaredDistanceTo(stand) < 0.25) continue;
+            double candidate = stand.squaredDistanceTo(target.getPos()) * 100 + stand.squaredDistanceTo(who.getPos());
             if (candidate < score) {
                 best = cell.toImmutable();
                 score = candidate;
@@ -124,7 +139,7 @@ class NearbyDropPickup {
 
     private boolean eligible(BoryaEntity who, ItemEntity item) {
         return Drops.availableTo(who, item) && item.getOwner() == null
-                && !retryAfter.containsKey(item.getUuid())
+                && retryAfter.getOrDefault(item.getUuid(), who.age) <= who.age
                 && wanted.test(item) && fits(who.bag(), item.getStack());
     }
 

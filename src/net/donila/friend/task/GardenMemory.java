@@ -1,15 +1,12 @@
 package net.donila.friend.task;
 
 import java.util.LinkedHashMap;
-import java.util.HashSet;
 import java.util.Set;
-import net.donila.friend.drop.Drops;
 import net.donila.friend.entity.BoryaEntity;
 import net.minecraft.block.Block;
 import net.minecraft.block.FarmlandBlock;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -55,7 +52,7 @@ final class GardenMemory {
         for (var entry : beds.entrySet()) {
             BlockPos bed = entry.getKey();
             if (Math.abs(bed.getX()-center.getX()) > radius || Math.abs(bed.getZ()-center.getZ()) > radius
-                    || !world.isChunkLoaded(bed) || !world.getBlockState(bed).isOf(net.minecraft.block.Blocks.FARMLAND)
+                    || !world.isChunkLoaded(bed) || !(world.getBlockState(bed).getBlock() instanceof FarmlandBlock)
                     || !world.getBlockState(bed.up()).isAir() || !available.test(bed)) continue;
             double d = who.squaredDistanceTo(Vec3d.ofCenter(bed));
             if (d < distance) { distance = d; best = bed; }
@@ -72,11 +69,5 @@ final class GardenMemory {
         return false;
     }
 
-    boolean nearby(BoryaEntity who, ServerWorld current) {
-        update(current);
-        if (beds.isEmpty()) return false;
-        return !current.getNonSpectatingEntities(ItemEntity.class, who.getBoundingBox().expand(NearbyDropPickup.RADIUS, 4, NearbyDropPickup.RADIUS))
-                .stream().filter(item -> Drops.availableTo(who, item) && item.getOwner() == null && matches(item)
-                        && NearbyDropPickup.fits(who.bag(), item.getStack())).toList().isEmpty();
-    }
+    boolean hasBeds() { return !beds.isEmpty(); }
 }

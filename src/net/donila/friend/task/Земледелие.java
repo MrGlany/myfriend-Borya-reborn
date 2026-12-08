@@ -52,11 +52,10 @@ public final class Земледелие implements Task {
         if (!(world instanceof ServerWorld) || who.isSleeping() || who.вОбмороке()) {
             return false;
         }
-        if (world.getTime() < this.следующая) {
-            return false;
-        }
-        PlayerEntity ты = who.свойРядом(дальность());
         ServerWorld мир = (ServerWorld)world;
+        prepareWorld(who, мир);
+        if (world.getTime() < this.следующая) return false;
+        PlayerEntity ты = who.свойРядом(дальность());
         BlockPos центр;
         if (ты != null && !ты.isSpectator()) {
             центр = ты.getBlockPos();
@@ -66,8 +65,7 @@ public final class Земледелие implements Task {
         } else {
             return false;
         }
-        prepareWorld(who, мир);
-        if (garden.nearby(who, мир)) return true;
+        if (garden.hasBeds() && drops.hasNearby(who, мир)) return true;
         // Раньше задача бралась только если уже была спелая культура —
         // посадить семена на пустую грядку Боря никогда не начинал.
         if (this.найти(мир, who, центр, true) != null) {
@@ -234,6 +232,7 @@ public final class Земледелие implements Task {
             target = null;
             failed.clear();
             workWorld = world;
+            следующая = world.getTime();
         }
         failed.values().removeIf(until -> until <= world.getTime());
         garden.update(world);
@@ -292,7 +291,7 @@ public final class Земледелие implements Task {
     @Override
     public void end(BoryaEntity who) {
         approach.stop(who);
-        drops.clear(who);
+        drops.suspend(who);
         target = null;
     }
 

@@ -14,13 +14,14 @@ import net.minecraft.world.RaycastContext;
 final class FarmApproach {
     private static final double REACH_SQ = 9.0;
     private static final int TIMEOUT = 240;
+    private static final int MAX_APPROACHES = 6;
     private final Посылка route = new Посылка();
     private int started;
     private int nextPlan;
     private int aimTicks;
     private Vec3d gaze;
-    private BlockPos lastDestination;
-    private int attempts;
+    private final java.util.Set<BlockPos> attempted = new java.util.HashSet<>();
+    private boolean impossible;
 
     static boolean reachable(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit) {
         return who.isAlive() && who.getWorld() == world
@@ -39,12 +40,12 @@ final class FarmApproach {
         stop(who);
         started = who.age;
         nextPlan = who.age;
-        attempts = 0;
-        lastDestination = null;
+        attempted.clear();
+        impossible = false;
     }
 
     boolean expired(BoryaEntity who) {
-        return who.age - started >= TIMEOUT;
+        return impossible || who.age - started >= TIMEOUT;
     }
 
     boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
@@ -59,6 +60,10 @@ final class FarmApproach {
         }
         aimTicks = 0;
         if (who.age - nextPlan < 0 || route.идёт(who) || expired(who)) return false;
+        if (attempted.size() >= MAX_APPROACHES) {
+            impossible = true;
+            return false;
+        }
         nextPlan = who.age + 20;
         Vec3d center = second == null ? target : target.add(second).multiply(0.5);
         BlockPos origin = BlockPos.ofFloored(center);
@@ -70,21 +75,29 @@ final class FarmApproach {
                 BlockPos feet = origin.add(dx, dy, dz);
                 if (!WorldAccess.available(world, feet) || !WorldAccess.available(world, feet.down())
                         || !Terrain.standable(world, feet, who.getHeight())) continue;
-                Vec3d eye = Vec3d.ofBottomCenter(feet).add(0, eyeHeight, 0);
+                if (attempted.contains(feet)) continue;
+                Vec3d standing = standingPosition(world, feet);
+                double cost = who.getPos().squaredDistanceTo(standing);
+                if (cost < 0.25) continue; // Already here and actual eye cannot reach: do not request a zero-step route.
+                Vec3d eye = standing.add(0, eyeHeight, 0);
                 if (!visible(who, world, eye, target, allowedHit)
                         || second != null && !visible(who, world, eye, second, secondHit)) continue;
-                double cost = who.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(feet));
-                if (world.getBlockState(feet.down()).getBlock() instanceof FarmlandBlock) cost += 6.0;
-                if (feet.equals(lastDestination)) cost += 10.0 * attempts;
+                if (world.getBlockState(feet).getBlock() instanceof FarmlandBlock
+                        || world.getBlockState(feet.down()).getBlock() instanceof FarmlandBlock) cost += 6.0;
                 if (cost < score) { best = feet; score = cost; }
             }
         }
-        if (best != null) {
-            attempts = best.equals(lastDestination) ? attempts + 1 : 1;
-            lastDestination = best;
-            route.к(who, best, Vec3d.ofBottomCenter(best), 1.0);
+        if (best == null) {
+            impossible = true;
+            return false;
         }
+        attempted.add(best.toImmutable());
+        route.к(who, best, standingPosition(world, best), 1.0);
         return false;
+    }
+
+    static Vec3d standingPosition(ServerWorld world, BlockPos feet) {
+        return new Vec3d(feet.getX()+0.5, Terrain.footHeight(world, feet), feet.getZ()+0.5);
     }
 
     void stop(BoryaEntity who) {

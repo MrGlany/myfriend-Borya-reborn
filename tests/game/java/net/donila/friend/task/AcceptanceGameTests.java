@@ -296,6 +296,35 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } catch(RuntimeException | AssertionError failure){who.discard();removePlayer(c,p);throw failure;}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenFarmlandFooting")
+    public void gardenPickupCanRouteOnDensePartialHeightFarmland(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-3,8,-3,3);
+        var world=c.getWorld();
+        for(int x=-3;x<=8;x++)for(int z=-3;z<=3;z++)
+            world.setBlockState(pos.add(x,-1,z),Blocks.FARMLAND.getDefaultState(),18);
+        var who=companion(c,pos);
+        var field=pos.down();
+        var near=FarmApproach.standingPosition(world,field);
+        c.assertTrue(Math.abs(near.y-(field.getY()+15.0/16.0))<0.00001,"approach ignored farmland height");
+        who.refreshPositionAndAngles(near.x,near.y,near.z,0,0);
+        var far=FarmApproach.standingPosition(world,field.east(4));
+        var drop=new net.minecraft.entity.ItemEntity(world,far.x,far.y+0.03,far.z,new ItemStack(Items.WHEAT,2));
+        var pickup=new NearbyDropPickup(item->item==drop);
+        try {
+            drop.setVelocity(0,0,0);
+            drop.setPickupDelay(0);
+            c.assertTrue(world.spawnEntity(drop),"drop spawn");
+            c.assertTrue(pickup.tick(who,world,()->{}) && who.цельХода()!=null && drop.isAlive(),
+                    "partial-height field blocked physical pickup");
+            who.refreshPositionAndAngles(far.x,far.y,far.z,0,0);
+            who.age++;
+            pickup.tick(who,world,()->{});
+            c.assertTrue(!drop.isAlive() && who.howMany(Items.WHEAT)==2,"farmland pickup did not finish");
+            c.complete();
+        } finally {pickup.clear(who);if(drop.isAlive())drop.discard();who.discard();}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "bagAccessKey")
     public void dedicatedBagKeyRejectsOtherPlayerAndOpensForOwner(TestContext c) {
         var pos=base(c).up(8);
