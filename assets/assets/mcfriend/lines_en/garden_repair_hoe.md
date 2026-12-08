@@ -1,5 +1,5 @@
 # Trampled farmland, needs a hoe
 взгляд обычный
 голос спокойно
-1. Oops, I trampled the garden. Can I have a hoe? [тебе]
-2. I need a hoe to fix the garden. [тебе]
+1. oops, i trampled the garden. can i have a hoe? [тебе]
+2. i need a hoe to fix the garden. [тебе]

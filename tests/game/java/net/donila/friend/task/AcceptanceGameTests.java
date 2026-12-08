@@ -449,10 +449,13 @@ public final class AcceptanceGameTests implements FabricGameTest {
                     "repair invented missing terrain");
             c.assertFalse(net.donila.friend.build.BuildSkills.unlocked(who),"explosion alone unlocked building");
             c.assertFalse(repair.waiting(who,player),"answer became available before offer");
+            c.assertFalse(net.donila.friend.wheel.Wheel.ждётОтвета(who),"HUD reminder before question");
             repair.begin(who);for(int i=0;i<20 && !repair.done(who);i++){who.age++;repair.tick(who);}repair.end(who);
             c.assertTrue(repair.waiting(who,player),"crater offer not presented to owner");
+            c.assertTrue(net.donila.friend.wheel.Wheel.ждётОтвета(who),"native HUD reminder missing after crater offer");
             c.assertTrue(net.donila.friend.wheel.Wheel.selectForScenario(player,repair.noId()),"refusal rejected");
             c.assertFalse(repair.waiting(who,player),"declined offer remained pending");
+            c.assertFalse(net.donila.friend.wheel.Wheel.ждётОтвета(who),"HUD reminder remained after refusal");
             c.assertTrue(world.getBlockState(top).isAir(),"refusal changed terrain");
             c.complete();
         } finally {
@@ -536,7 +539,9 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(repair.remember(who,world,top,List.of(new CraterSite.Cell(top,true),new CraterSite.Cell(deep,false))),"site registration");
             repair.begin(who);for(int i=0;i<20 && !repair.done(who);i++){who.age++;repair.tick(who);}repair.end(who);
             c.assertTrue(repair.waiting(who,player),"offer missing");
+            c.assertTrue(net.donila.friend.wheel.Wheel.ждётОтвета(who),"HUD reminder missing before consent");
             c.assertFalse(repair.answer(who,stranger,repair.yesId()),"stranger accepted repair");
+            c.assertTrue(net.donila.friend.wheel.Wheel.ждётОтвета(who),"unauthorized answer cleared reminder");
             c.assertFalse(repair.answer(who,player,"crater_yes_stale"),"stale site accepted");
             c.assertFalse(net.donila.friend.build.BuildSkills.unlocked(who),"building initially unlocked");
             net.donila.friend.skills.WorldSkills.под(player.getUuid());
@@ -544,6 +549,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
                 c.assertFalse(net.donila.friend.skills.SkillPurchaseRules.canPurchase("build","oak_log"),"intro skill purchasable");
             } finally { net.donila.friend.skills.WorldSkills.назад(); }
             c.assertTrue(net.donila.friend.wheel.Wheel.selectForScenario(player,repair.yesId()),"owner wheel consent failed");
+            c.assertFalse(net.donila.friend.wheel.Wheel.ждётОтвета(who),"HUD reminder remained after consent");
             var saved = new net.minecraft.nbt.NbtCompound();
             repair.save(saved);repair.load(saved);
             c.assertTrue(repair.activeFor(who,player),"accepted plan lost on NBT roundtrip");

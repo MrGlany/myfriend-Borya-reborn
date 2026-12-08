@@ -218,7 +218,8 @@ public final class Wheel {
 
     public static boolean ждётОтвета(BoryaEntity боря) {
         Request р = боря.дрова();
-        return боря.проводить() == BoryaEntity.Проводить.ПРОСИТ || р != null && !р.вопрос.isEmpty() && р.ответ.isEmpty() || боря.снаряжение().ждёт() || боря.голод().ждётОтвета() || боря.шахта().ждётОтвета() || боря.запасДерева().ждётТвоегоОтвета();
+        return боря.проводить() == BoryaEntity.Проводить.ПРОСИТ || р != null && !р.вопрос.isEmpty() && р.ответ.isEmpty() || боря.снаряжение().ждёт() || боря.голод().ждётОтвета() || боря.шахта().ждётОтвета() || боря.запасДерева().ждётТвоегоОтвета()
+                || боря.tasks().find(net.donila.friend.task.CraterRepair.class).waiting(боря);
     }
 
     private static void дрова(BoryaEntity боря, List<WheelShow.Ответ> ответы, String ждёшь) {

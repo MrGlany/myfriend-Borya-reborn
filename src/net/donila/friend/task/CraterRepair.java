@@ -74,9 +74,15 @@ public final class CraterRepair implements Task {
         return true;
     }
 
+    /** Shared pending-question state for the native wheel and its HUD reminder. */
+    public boolean waiting(BoryaEntity who) {
+        return site != null && site.offered && !site.accepted && who.isAlive()
+                && who.getWorld() instanceof ServerWorld world && site.matches(who,world)
+                && world.getTime() >= site.seen && world.getTime()-site.seen <= OFFER_LIFETIME;
+    }
+
     public boolean waiting(BoryaEntity who, ServerPlayerEntity player) {
-        return site != null && site.offered && !site.accepted && authorized(who, player)
-                && who.getWorld().getTime() - site.seen <= OFFER_LIFETIME;
+        return waiting(who) && authorized(who,player);
     }
 
     public boolean activeFor(BoryaEntity who, ServerPlayerEntity player) {
@@ -95,8 +101,8 @@ public final class CraterRepair implements Task {
 
     public boolean answer(BoryaEntity who, ServerPlayerEntity player, String id) {
         if (waiting(who, player)) {
-            if (yesId().equals(id)) { site.accepted = true; nextTry = 0; return true; }
-            if (noId().equals(id)) { site = null; finished = true; return true; }
+            if (yesId().equals(id)) { site.accepted = true; nextTry = 0; who.bubble().оборвать(this); return true; }
+            if (noId().equals(id)) { site = null; finished = true; who.bubble().оборвать(this); return true; }
         }
         if (activeFor(who, player) && cancelId().equals(id)) {
             site = null;
@@ -131,7 +137,7 @@ public final class CraterRepair implements Task {
         if (player == null) return false;
         if (!site.accepted) return !site.offered && who.squaredDistanceTo(player) <= 12*12
                 && site.center.getSquaredDistance(who.getBlockPos()) <= CraterSite.NOTICE_RADIUS*CraterSite.NOTICE_RADIUS
-                && !who.bubble().говорит();
+                && !who.bubble().говорит() && !net.donila.friend.wheel.Wheel.ждётОтвета(who);
         return site.center.getSquaredDistance(who.getBlockPos()) <= 128*128;
     }
 
@@ -194,7 +200,7 @@ public final class CraterRepair implements Task {
         }
         approach.stop(who);
         Gaze.глазами(who,player);
-        if (who.bubble().говорит()) { pause(); return; }
+        if (who.bubble().говорит() || net.donila.friend.wheel.Wheel.ждётОтвета(who)) { pause(); return; }
         if (Remark.сказать(who,McFriend.id("crater_offer"),this)) {
             site.offered = true;
             McFriend.LOGGER.info("Боря: предложил восстановить воронку {}",site.center);
