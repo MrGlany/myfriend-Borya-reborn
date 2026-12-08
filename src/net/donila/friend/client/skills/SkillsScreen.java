@@ -666,7 +666,7 @@ extends Screen {
                 // Раньше они падали на одну и ту же золотую мотыгу.
                 иконка = McFriend.id("skills/" + ид);
             } else {
-                Identifier вещь = Identifier.tryParse(ид);
+                Identifier вещь = Identifier.tryParse("build".equals(в.id()) ? с.текстура() : ид);
                 if (вещь != null) {
                     значок = new ItemStack((net.minecraft.item.ItemConvertible)Registries.ITEM.get(вещь));
                 }
@@ -769,6 +769,7 @@ extends Screen {
 
     private SkillArt.Картинка картинкаЗначка(SkillBranches.Ступень с, int ступень) {
         if (!с.спрайт()) {
+            if (ConstructionArt.isCube(с.текстура())) return this.арт.constructionCube(с.текстура());
             return this.арт.картинка(Identifier.ofVanilla((String)("textures/item/" + с.текстура() + ".png")));
         }
         if (с.значок().startsWith("face_")) {

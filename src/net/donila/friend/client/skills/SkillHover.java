@@ -30,6 +30,9 @@ final class SkillHover {
     final boolean урожай;
     final boolean бой;
     final boolean дружба;
+    final boolean строительство;
+    private long buildHover = НЕТ;
+    private boolean buildPlaced;
     static final double ВХОД = 160.0;
     static final double ВЫХОД = 120.0;
     double нав;
@@ -119,6 +122,7 @@ final class SkillHover {
             case "mine" -> new Настр(true, 200.0, 0.6, 0.5, 35.0, 0.75, 0.0, 0.25, 0.35);
             case "herd" -> new Настр(false, 200.0, 0.6, 0.5, 0.0, 1.0, 0.29, 0.55, 0.4);
             case "fight" -> new Настр(false, 200.0, 0.6, 0.5, 40.0, 0.9, 0.0, 0.3, 0.35);
+            case "build" -> new Настр(false, 260.0, 0.55, 0.55, 0.0, 1.0, 0.22, 0.35, 0.4);
             case "friend" -> new Настр(false, 200.0, 0.4, 0.5, 0.0, 1.0, 0.0, 0.0, 0.2);
             default -> new Настр(false, 200.0, 0.4, 0.5, 0.0, 1.0, 0.0, 0.4, 0.5);
         };
@@ -134,6 +138,7 @@ final class SkillHover {
         this.урожай = id.equals("garden");
         this.бой = id.equals("fight");
         this.дружба = id.equals("friend");
+        this.строительство = id.equals("build");
     }
 
     int видимая() {
@@ -192,6 +197,14 @@ final class SkillHover {
             this.навёл(над, now, клип);
         }
         this.былНад = над;
+        if (строительство && над && buildHover != НЕТ && !buildPlaced && now - buildHover >= 180L) {
+            buildPlaced = true;
+            if (!SkillsScreen.заперта("build")) {
+                this.всплеск(now);
+                SkillSounds.звук(SoundEvents.BLOCK_WOOD_PLACE, 0.8 * this.н.громкостьЗначка(), 0.95);
+                this.тряскаДо = now + 90L;
+            }
+        }
         if (this.удар && над && this.ударНачало != Long.MIN_VALUE && !this.ударБыл && (double)now >= (double)this.ударНачало + this.моментУдара()) {
             this.ударБыл = true;
             this.всплеск(now);
@@ -298,6 +311,9 @@ final class SkillHover {
                 if (this.бой && клип != null && !this.сам) {
                     this.клипНавёл(now, клип);
                 }
+            } else if (this.строительство) {
+                this.buildHover = now;
+                this.buildPlaced = false;
             } else if (this.корм) {
                 this.кормНачало = now + 120L;
                 this.кормБыл = false;
@@ -325,6 +341,7 @@ final class SkillHover {
             this.ударНачало = Long.MIN_VALUE;
             this.кормНачало = Long.MIN_VALUE;
             this.биениеНачало = Long.MIN_VALUE;
+            this.buildHover = НЕТ;
             if (this.бой && клип != null && (!this.сам || this.ударБыл)) {
                 this.клипУшла(now, клип);
             }
@@ -568,6 +585,12 @@ final class SkillHover {
     }
 
     double протяжка(boolean над, long now) {
+        if (строительство && над && buildHover != НЕТ && !SkillsScreen.заперта("build")) {
+            long t = now - buildHover;
+            if (t < 180L) return -SkillHover.плавно(Math.max(0.0, t / 180.0));
+            if (t < 380L) return SkillHover.сПерелётом((t - 180L) / 200.0) - 1.0;
+            return 0.0;
+        }
         if (!this.корм || !над || this.кормНачало == Long.MIN_VALUE) {
             return 0.0;
         }

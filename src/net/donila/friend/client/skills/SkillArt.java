@@ -70,6 +70,15 @@ implements AutoCloseable {
         return к;
     }
 
+    Картинка constructionCube(String name) {
+        String key = "construction-cube:" + name;
+        if (!this.картинки.containsKey(key)) {
+            Картинка cube = ConstructionArt.cube(this, name);
+            this.картинки.put(key, cube);
+        }
+        return this.картинки.get(key);
+    }
+
     Текстура текстура(String ключ, Картинка к, int крупно, int поле, boolean гладко) {
         Текстура т = this.текстуры.get(ключ);
         if (т == null && к != null) {
