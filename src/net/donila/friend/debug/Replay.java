@@ -24,6 +24,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
+import net.donila.friend.McFriend;
 import net.donila.friend.debug.RouteReport;
 import net.donila.friend.entity.ModEntities;
 import net.donila.friend.entity.WalkerEntity;
