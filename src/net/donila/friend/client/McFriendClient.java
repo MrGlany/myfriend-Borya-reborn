@@ -232,7 +232,8 @@ implements ClientModInitializer {
             boolean колесоМожно = WheelScreen.можноОткрыть(client);
             while (openWheel.wasPressed()) {
                 BlockHitResult блок;
-                if (!колесоМожно || client.currentScreen != null || client.player == null) continue;
+                if (!колесоМожно || client.currentScreen != null || client.player == null
+                        || !ClientPlayNetworking.canSend(WheelAsk.TYPE)) continue;
                 HitResult patt0$temp = client.crosshairTarget;
                 long смотрю = patt0$temp instanceof BlockHitResult && (блок = (BlockHitResult)patt0$temp).getType() == HitResult.Type.BLOCK ? блок.getBlockPos().asLong() : Long.MIN_VALUE;
                 ClientPlayNetworking.send((CustomPayload)new WheelAsk(смотрю));

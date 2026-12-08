@@ -48,7 +48,15 @@ public record ОкноБориСостояние(int боря, int x, int y, int
     }
 
     private static ОкноБориСостояние прочитать(RegistryByteBuf buf) {
-        return new ОкноБориСостояние(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readString(), (ItemStack)ItemStack.OPTIONAL_PACKET_CODEC.decode(buf), buf.readByte(), (ItemStack)ItemStack.OPTIONAL_PACKET_CODEC.decode(buf), (ItemStack)ItemStack.OPTIONAL_PACKET_CODEC.decode(buf), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readVarInt());
+        var state = new ОкноБориСостояние(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                buf.readString(1024), ItemStack.OPTIONAL_PACKET_CODEC.decode(buf), buf.readByte(),
+                ItemStack.OPTIONAL_PACKET_CODEC.decode(buf), ItemStack.OPTIONAL_PACKET_CODEC.decode(buf),
+                buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readVarInt());
+        WindowPacketValidation.position(state.x(), state.y(), state.z());
+        WindowPacketValidation.angles(state.здоровье(), state.здоровьеИз(), state.сытость(), state.сытостьИз(),
+                state.силы(), state.силыИз(), state.солнце(), state.дождь(), state.гроза(), state.блоки());
+        return state;
     }
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

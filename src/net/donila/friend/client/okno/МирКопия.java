@@ -7,12 +7,11 @@ import io.netty.buffer.Unpooled;
 import java.util.Iterator;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
-import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongCollection;
-import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.donila.friend.client.okno.ОкноБориScreen;
 import net.donila.friend.okno.ОкноБориМир;
+import net.donila.friend.okno.WindowPacketValidation;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.block.BlockState;
@@ -40,7 +39,7 @@ implements BlockRenderView {
     public static final МирКопия ОН = new МирКопия();
     private final Long2ObjectOpenHashMap<Кусок> куски = new Long2ObjectOpenHashMap<>();
     final LongOpenHashSet грязные = new LongOpenHashSet();
-    final LongArrayList убранные = new LongArrayList();
+    final LongOpenHashSet убранные = new LongOpenHashSet();
     private final Long2IntOpenHashMap верхи = new Long2IntOpenHashMap();
     private int боря = -1;
     private long последнийГде = Long.MIN_VALUE;
@@ -71,11 +70,17 @@ implements BlockRenderView {
         Iterator<ОкноБориМир.Кусок> iterator = м.куски().iterator();
         while (iterator.hasNext()) {
             ОкноБориМир.Кусок к = iterator.next();
+            if (!WindowPacketValidation.canCacheSection(this.куски.size(), this.куски.containsKey(к.где()))) continue;
             ChunkSection секция = new ChunkSection(места);
             PacketByteBuf buffer = new PacketByteBuf(Unpooled.wrappedBuffer(к.блоки()));
             try {
                 секция.readDataPacket(buffer);
             } catch (RuntimeException error) {
+                if (this.куски.remove(к.где()) != null) {
+                    this.убранные.add(к.где());
+                    this.грязные.remove(к.где());
+                    this.соседи(к.где());
+                }
                 continue;
             } finally {
                 buffer.release();
@@ -145,25 +150,22 @@ implements BlockRenderView {
         int sx = x >> 4;
         int sz = z >> 4;
         int низ = Integer.MAX_VALUE;
-        int верх = Integer.MIN_VALUE;
-        LongIterator longIterator = this.куски.keySet().iterator();
-        while (longIterator.hasNext()) {
-            long где = longIterator.nextLong();
-            if (ChunkSectionPos.unpackX((long)где) != sx || ChunkSectionPos.unpackZ((long)где) != sz) continue;
-            низ = Math.min(низ, ChunkSectionPos.unpackY((long)где));
-            верх = Math.max(верх, ChunkSectionPos.unpackY((long)где));
-        }
-        int ответ = низ == Integer.MAX_VALUE ? Integer.MIN_VALUE : низ << 4;
-        block1: for (int sy = верх; sy >= низ && низ != Integer.MAX_VALUE; --sy) {
-            Кусок к = (Кусок)this.куски.get(ChunkSectionPos.asLong((int)sx, (int)sy, (int)sz));
-            if (к == null) continue;
+        int highest = Integer.MIN_VALUE;
+        for (var entry : this.куски.long2ObjectEntrySet()) {
+            long section = entry.getLongKey();
+            if (ChunkSectionPos.unpackX(section) != sx || ChunkSectionPos.unpackZ(section) != sz) continue;
+            int sy = ChunkSectionPos.unpackY(section);
+            низ = Math.min(низ, sy);
+            if (highest != Integer.MIN_VALUE && (sy << 4) + 16 <= highest) continue;
             for (int ly = 15; ly >= 0; --ly) {
-                BlockState блок = к.блоки.getBlockState(x & 0xF, ly, z & 0xF);
+                BlockState блок = entry.getValue().блоки.getBlockState(x & 0xF, ly, z & 0xF);
                 if (!блок.blocksMovement() && блок.getFluidState().isEmpty()) continue;
-                ответ = (sy << 4) + ly + 1;
-                break block1;
+                highest = Math.max(highest, (sy << 4) + ly + 1);
+                break;
             }
         }
+        int ответ = highest != Integer.MIN_VALUE ? highest
+                : низ == Integer.MAX_VALUE ? Integer.MIN_VALUE : низ << 4;
         this.верхи.put(ключ, ответ);
         return ответ;
     }

@@ -56,7 +56,8 @@ public final class ОкноБориКлиент {
             while (клавиша.wasPressed()) {
                 щёлкнули = true;
             }
-            if (щёлкнули && !было && client.currentScreen == null && client.player != null) {
+            if (щёлкнули && !было && client.currentScreen == null && client.player != null
+                    && ClientPlayNetworking.canSend(ОкноБориОткрыть.TYPE)) {
                 ClientPlayNetworking.send((CustomPayload)new ОкноБориОткрыть());
             }
         });
@@ -66,6 +67,10 @@ public final class ОкноБориКлиент {
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориФигура.TYPE, (фигура, context) -> context.client().execute(() -> ОкноБориScreen.фигура(фигура)));
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориМир.TYPE, (мир, context) -> context.client().execute(() -> МирКопия.принять(мир)));
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориСущества.TYPE, (кто, context) -> context.client().execute(() -> СуществаВОкне.принять(кто)));
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            зажатаБыла = false;
+            ОкноБориScreen.resetPreview();
+        });
         CoreShaderRegistrationCallback.EVENT.register(контекст -> контекст.register(McFriend.id("okno_mir"), VertexFormats.POSITION_COLOR_TEXTURE_LIGHT_NORMAL, шейдер -> {
             КамераБори.шейдер = шейдер;
         }));

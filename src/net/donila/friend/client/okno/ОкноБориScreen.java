@@ -148,6 +148,7 @@ implements ScreenHandlerProvider<ОкноБори> {
             return;
         }
         if (кукла == null || кукла.getWorld() != игра.world || куклаЧья != ф.боря()) {
+            ждутКукле.clear();
             кукла = new КуклаБори((World)игра.world);
             куклаЧья = ф.боря();
         }
@@ -164,8 +165,7 @@ implements ScreenHandlerProvider<ОкноБори> {
     public ОкноБориScreen(ОкноБори menu, PlayerInventory твой, Text title) {
         super(title);
         this.menu = menu;
-        МирКопия.ОН.очистить();
-        СуществаВОкне.очистить();
+        resetPreview();
     }
 
     @Override
@@ -773,6 +773,11 @@ implements ScreenHandlerProvider<ОкноБори> {
         if (this.закр >= 0L) {
             return;
         }
+        if (this.client == null) return;
+        if (this.client.player == null) {
+            this.client.setScreen(null);
+            return;
+        }
         if (this.откр == Long.MIN_VALUE) {
             this.client.player.closeHandledScreen();
             return;
@@ -784,16 +789,20 @@ implements ScreenHandlerProvider<ОкноБори> {
         ОкноБориScreen.звук(SoundEvents.BLOCK_VAULT_CLOSE_SHUTTER, 0.25, 1.0);
     }
 
-    public void removed() {
-        if (this.client.player != null) {
-            this.menu.onClosed((PlayerEntity)this.client.player);
-        }
+    static void resetPreview() {
         кукла = null;
         состояние = null;
         ждутКукле.clear();
         МирКопия.ОН.очистить();
         СуществаВОкне.очистить();
         КамераБори.закрыть();
+    }
+
+    public void removed() {
+        if (this.client.player != null) {
+            this.menu.onClosed((PlayerEntity)this.client.player);
+        }
+        resetPreview();
         if (this.резкий != null) {
             this.резкий.delete();
             this.резкий = null;

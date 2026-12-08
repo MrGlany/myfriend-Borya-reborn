@@ -8,8 +8,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import net.donila.friend.McFriend;
@@ -36,24 +34,28 @@ final class SkillClip {
         int k;
         this.fps = д.get("fps").getAsInt();
         this.кадров = д.get("кадров").getAsInt();
+        if (fps < 1 || fps > 240 || кадров < 1 || кадров > 4096)
+            throw new IllegalArgumentException("Invalid skill animation dimensions");
         JsonElement у = д.get("удар");
         this.удар = у == null || у.isJsonNull() ? Integer.MAX_VALUE : у.getAsInt();
         JsonArray м = д.getAsJsonArray("меч");
+        if (м == null || м.size() != кадров) throw new IllegalArgumentException("Invalid skill frame count");
         this.меч = new float[this.кадров][7];
         for (int i = 0; i < this.кадров; ++i) {
             JsonArray к = м.get(i).getAsJsonArray();
+            if (к.size() != 7) throw new IllegalArgumentException("Invalid skill frame geometry");
             for (int j = 0; j < 7; ++j) {
-                this.меч[i][j] = к.get(j).getAsFloat();
+                this.меч[i][j] = finite(к.get(j));
             }
         }
         this.эффект = new boolean[this.кадров];
         JsonElement э = д.get("эффекты");
         if (э != null && э.isJsonObject()) {
             JsonObject о = э.getAsJsonObject();
-            this.эx = о.get("x").getAsFloat();
-            this.эy = о.get("y").getAsFloat();
-            this.эw = о.get("w").getAsFloat();
-            this.эh = о.get("h").getAsFloat();
+            this.эx = finite(о.get("x"));
+            this.эy = finite(о.get("y"));
+            this.эw = finite(о.get("w"));
+            this.эh = finite(о.get("h"));
             for (JsonElement k2 : о.getAsJsonArray("кадры")) {
                 int i = k2.getAsInt();
                 if (i < 0 || i >= this.кадров) continue;
@@ -102,8 +104,17 @@ final class SkillClip {
         }
     }
 
-    static SkillClip прочитать(InputStream in) {
-        return new SkillClip(JsonParser.parseReader((Reader)new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject());
+    static SkillClip прочитать(InputStream in) throws java.io.IOException {
+        final int max = 1024 * 1024;
+        byte[] bytes = in.readNBytes(max + 1);
+        if (bytes.length > max) throw new java.io.IOException("Skill animation exceeds size limit");
+        return new SkillClip(JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8)).getAsJsonObject());
+    }
+
+    private static float finite(JsonElement element) {
+        float value = element.getAsFloat();
+        if (!Float.isFinite(value)) throw new IllegalArgumentException("Invalid skill animation value");
+        return value;
     }
 
     static Разбор разобрать(double[] т) {

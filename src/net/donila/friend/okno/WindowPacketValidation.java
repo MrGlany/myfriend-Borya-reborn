@@ -2,7 +2,11 @@ package net.donila.friend.okno;
 
 /** Common limits for window payloads; reject malformed data before allocation or rendering. */
 public final class WindowPacketValidation {
+    public static final int MAX_SECTIONS = 75;
     private WindowPacketValidation() {}
+    public static boolean canCacheSection(int size, boolean replacing) {
+        return replacing || size < MAX_SECTIONS;
+    }
     public static int count(int count, int max, String field) {
         if (count < 0 || count > max) throw new IllegalArgumentException("Invalid window " + field);
         return count;

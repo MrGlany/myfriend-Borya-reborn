@@ -10,6 +10,11 @@ final class WindowPacketValidationTest {
         assertThrows(IllegalArgumentException.class, () -> WindowPacketValidation.count(-1,48,"entities"));
         assertThrows(IllegalArgumentException.class, () -> WindowPacketValidation.count(Integer.MAX_VALUE,48,"entities"));
     }
+    @Test void cumulativeSectionCacheIsBounded() {
+        assertTrue(WindowPacketValidation.canCacheSection(74,false));
+        assertFalse(WindowPacketValidation.canCacheSection(75,false));
+        assertTrue(WindowPacketValidation.canCacheSection(75,true));
+    }
     @Test void duplicateTrackerIdsRejected() {
         boolean[] seen = new boolean[255];
         WindowPacketValidation.tracked(seen,254);
