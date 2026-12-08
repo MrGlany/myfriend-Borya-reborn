@@ -47,6 +47,7 @@ public final class CraterRepair implements Task {
     private ServerWorld workWorld;
     private int started, collectQuiet, inspectedTicks;
     private long nextTry;
+    private long nextMissingRemark;
     private boolean finished, checkedHome;
     private final Set<Item> exhaustedMaterials = new HashSet<>();
 
@@ -72,6 +73,7 @@ public final class CraterRepair implements Task {
         if (who.хозяин() == null || site != null || cells.isEmpty() || cells.size() > CraterSite.LIMIT) return false;
         site = new CraterSite(UUID.randomUUID(), who.хозяин(), world.getRegistryKey().getValue().toString(), center, cells, world.getTime());
         nextTry = world.getTime();
+        nextMissingRemark = 0;
         return true;
     }
 
@@ -474,7 +476,25 @@ public final class CraterRepair implements Task {
     }
 
     private void missing(BoryaEntity who) {
-        Remark.сказать(who,McFriend.id("crater_missing"),this);
+        if (workWorld.getTime()>=nextMissingRemark) {
+            nextMissingRemark=workWorld.getTime()+600L;
+            Remark.сказать(who,McFriend.id("crater_missing"),this);
+            var player=owner(who,workWorld);
+            Needs n=needs();
+            if (player!=null && !n.blocked) {
+                int dirt=who.howMany(Items.DIRT), stone=who.howMany(Items.COBBLESTONE);
+                int surface=Math.max(0,n.surface-dirt);
+                int deep=Math.max(0,n.total-dirt-stone-surface);
+                var message=net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т("Боре не хватает для засыпки: "));
+                if (surface>0) message.append(new ItemStack(Items.DIRT).getName()).append(" × "+surface);
+                if (deep>0) {
+                    if (surface>0) message.append(", ");
+                    message.append(new ItemStack(Items.DIRT).getName()).append(" / ")
+                            .append(new ItemStack(Items.COBBLESTONE).getName()).append(" × "+deep);
+                }
+                if (surface>0 || deep>0) player.sendMessage(message,false);
+            }
+        }
         pause();
     }
 

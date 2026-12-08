@@ -301,8 +301,7 @@ implements Task {
     /** A known intact bed can exist even while sleep is temporarily blocked. */
     public static boolean hasKnownBed(BoryaEntity who) {
         BlockPos bed = who.кровать().где();
-        return bed != null && who.getWorld() instanceof ServerWorld world
-                && BehaviorMining.canChange(world, bed) && BoryaBed.изголовье(world, bed);
+        return bed != null && who.getWorld() instanceof ServerWorld world && validBed(world,bed);
     }
 
     public static boolean домОченьДалеко(BoryaEntity who) {
@@ -1334,16 +1333,27 @@ implements Task {
         return Sleep.занявший(мир, где) instanceof ServerPlayerEntity;
     }
 
+    private static boolean validBed(ServerWorld world, BlockPos head) {
+        if (!BehaviorMining.canChange(world,head)) return false;
+        BlockState state=world.getBlockState(head);
+        if (!(state.getBlock() instanceof BedBlock) || state.get(BedBlock.PART)!=BedPart.HEAD) return false;
+        BlockPos foot=head.offset(state.get(BedBlock.FACING).getOpposite());
+        if (!BehaviorMining.canChange(world,foot)) return false;
+        BlockState other=world.getBlockState(foot);
+        return other.isOf(state.getBlock()) && other.get(BedBlock.PART)==BedPart.FOOT
+                && other.get(BedBlock.FACING)==state.get(BedBlock.FACING);
+    }
+
     static boolean свободна(ServerWorld мир, BlockPos где) {
-        if (!BehaviorMining.canChange(мир, где)) return false;
-        BlockState s = мир.getBlockState(где);
-        if (!(s.getBlock() instanceof BedBlock) || s.get(BedBlock.PART) != BedPart.HEAD || s.get(BedBlock.OCCUPIED)) return false;
-        BlockPos foot = где.offset(s.get(BedBlock.FACING).getOpposite());
-        if (!BehaviorMining.canChange(мир, foot)) return false;
-        BlockState other = мир.getBlockState(foot);
-        return other.isOf(s.getBlock()) && other.get(BedBlock.PART) == BedPart.FOOT
-                && other.get(BedBlock.FACING) == s.get(BedBlock.FACING)
-                && !other.get(BedBlock.OCCUPIED) && занявший(мир, где) == null;
+        if (!validBed(мир,где)) return false;
+        BlockState s=мир.getBlockState(где);
+        return !s.get(BedBlock.OCCUPIED)
+                && !мир.getBlockState(где.offset(s.get(BedBlock.FACING).getOpposite())).get(BedBlock.OCCUPIED)
+                && занявший(мир,где)==null;
+    }
+
+    public void forgetFailure(BlockPos bed) {
+        this.плохие.remove(bed);
     }
 
     static boolean рядом(BoryaEntity who, BlockPos кровать) {

@@ -111,6 +111,13 @@ public final class Строит implements Task {
         if (trip >= 0 && who.trip() == trip && !who.ordered() && !who.fleeing() && !who.выбирается()) who.stop();
     }
 
+    private void releaseRoute(BoryaEntity who) {
+        stopOwned(who);
+        trip=-1;
+        routeTarget=null;
+        идтиДо=-1;
+    }
+
     @Override
     public boolean done(BoryaEntity who) {
         // Совсем голодный Боря бросает стройку и идёт есть; при сытости 3
@@ -248,14 +255,18 @@ public final class Строит implements Task {
         if (takeStock(who,world,project,item,false)) return materialSlot(who.bag(),item)>=0;
         Item missing=item;
         if (BuildSkills.procurement(who)) {
-            ConstructionRecipes.Need need=ConstructionRecipes.next(who,world,item);
-            missing=need.item();
-            if (missing!=item && takeStock(who,world,project,missing,true)) return false;
-            if (world.getTime()>=nextCraftAt) {
-                nextCraftAt=world.getTime()+8;
-                if (ConstructionRecipes.craft(who,world,missing)) { supply.stop(who); return materialSlot(who.bag(),item)>=0; }
+            List<ConstructionRecipes.Need> needs=ConstructionRecipes.needs(who,world,item);
+            for (int i=1;i<needs.size();i++) {
+                if (takeStock(who,world,project,needs.get(i).item(),true)) return false;
             }
-            stopOwned(who);
+            missing=needs.get(needs.size()-1).item();
+            if (world.getTime()<nextCraftAt) return false;
+            releaseRoute(who);
+            if (ConstructionRecipes.craft(who,world,missing)) {
+                nextCraftAt=world.getTime()+8;
+                supply.stop(who);
+                return materialSlot(who.bag(),item)>=0;
+            }
             if (supply.tick(who,world,project,missing)==ConstructionMaterialSearch.Result.WORKING) return false;
         } else supply.stop(who);
         if (world.getTime() - спросилВ > 600L) {
@@ -277,7 +288,7 @@ public final class Строит implements Task {
         BlockPos pos=project.сундук();
         Inventory source=project.storage(world);
         if (source==null) { supply.stop(who); unavailable(who,world,project); return true; }
-        if (net.donila.friend.box.Box.has(source,wanted)) {
+        if (plain ? net.donila.friend.box.Box.has(source,wanted) : materialSlot(source,item)>=0) {
             supply.stop(who);
             if (!approach(who,world,project,pos,16.0)) return true;
             source=project.storage(world);
@@ -292,7 +303,7 @@ public final class Строит implements Task {
         for (BlockPos home:homeStores) {
             if (home.equals(pos)) continue;
             Inventory stock=net.donila.friend.box.Box.autonomousAt(who,world,home);
-            if (stock==null || !net.donila.friend.box.Box.has(stock,wanted)) continue;
+            if (stock==null || !(plain ? net.donila.friend.box.Box.has(stock,wanted) : materialSlot(stock,item)>=0)) continue;
             supply.stop(who);
             if (!approach(who,world,project,home,16.0)) return true;
             stock=net.donila.friend.box.Box.autonomousAt(who,world,home);

@@ -155,6 +155,8 @@ public final class BoryaBed {
         this.назначена = true;
         this.недоступна = null;
         this.недоступнаДо = -1L;
+        Sleep sleep=who.tasks().find(Sleep.class);
+        if (sleep!=null) sleep.forgetFailure(this.где);
         this.новуюСказать = false;
         McFriend.LOGGER.info("Боря: моя кровать — {} (назначили)", this.где.toShortString());
         BoryaBed.записать(who, МОЯ, "назначили");

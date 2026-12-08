@@ -45,7 +45,7 @@ final class ConstructionMaterialSearch {
                 || item==Items.WHEAT_SEEDS || item==Items.COAL;
     }
 
-    private static boolean safe(BoryaEntity who, ServerWorld world, Проект project, BlockPos pos, Item item) {
+    private static boolean safe(BoryaEntity who, ServerWorld world, Проект project, BlockPos pos, Item item, boolean inspectTree) {
         if (item==Items.DIRT || item==Items.COBBLESTONE)
             return CraterMaterialSearch.safe(who,world,project.место(),pos,item);
         if (!WorldAccess.available(world,pos) || pos.getSquaredDistance(project.место())<10*10
@@ -56,12 +56,14 @@ final class ConstructionMaterialSearch {
         if (item==Items.WHEAT_SEEDS) return state.isOf(Blocks.SHORT_GRASS);
         if (item==Items.COAL) return state.isOf(Blocks.COAL_ORE)||state.isOf(Blocks.DEEPSLATE_COAL_ORE);
         if (item!=Items.OAK_LOG || !state.isOf(Blocks.OAK_LOG)) return false;
+        if (!inspectTree) return true;
         var tree=net.donila.friend.wood.Trees.разглядеть(world,pos,new StringBuilder());
         return tree!=null && !tree.твоё();
     }
 
     Result tick(BoryaEntity who, ServerWorld world, Проект project, Item item) {
         if (!BuildSkills.procurement(who) || !supported(item)
+                || (item==Items.COBBLESTONE || item==Items.COAL) && !who.естьКирка()
                 || !world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS)
                 || !NearbyDropPickup.fits(who.bag(),new ItemStack(item))) {
             stop(who);return Result.MISSING;
@@ -75,7 +77,7 @@ final class ConstructionMaterialSearch {
             } else {
                 for (int i=0;i<128 && survey.hasNext();i++) {
                     BlockPos candidate=survey.next();
-                    if (!rejected.contains(candidate) && safe(who,world,project,candidate,item)) {
+                    if (!rejected.contains(candidate) && safe(who,world,project,candidate,item,true)) {
                         target=candidate.toImmutable();break;
                     }
                 }
@@ -84,11 +86,14 @@ final class ConstructionMaterialSearch {
             if (target!=null) approach.begin(who);
             return Result.WORKING;
         }
-        if (!safe(who,world,project,target,item) || approach.expired(who)) {
+        if (!safe(who,world,project,target,item,false) || approach.expired(who)) {
             rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
         }
         if (!approach.readyOutside(who,world,Vec3d.ofCenter(target),target,new Box(target).stretch(0,1,0)))
             return Result.WORKING;
+        if (!safe(who,world,project,target,item,true)) {
+            rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
+        }
         var state=world.getBlockState(target);
         who.инструментДля(state);
         if (OrderHarvest.harvest(who,world,project.хозяин(),target,state,null)) who.swingHand(Hand.MAIN_HAND);

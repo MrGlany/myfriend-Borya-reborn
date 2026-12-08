@@ -65,24 +65,38 @@ final class ConstructionRecipes {
 
     private static boolean table(BoryaEntity who, ServerWorld world) {
         if (count(who.bag(),Items.CRAFTING_TABLE)>0) return true;
-        var pos=ДеревянныеВещи.верстакРядом(world,who.getBlockPos());
-        return pos!=null && FarmApproach.reachable(who,world,net.minecraft.util.math.Vec3d.ofCenter(pos),pos);
-    }
-
-    static Need next(BoryaEntity who, ServerWorld world, Item item) {
-        return next(who,world,item,1,0);
-    }
-
-    private static Need next(BoryaEntity who, ServerWorld world, Item item, int count, int depth) {
-        if (depth>=8 || count(who.bag(),item)>=count) return new Need(item,count);
-        Pattern plan=recipe(item,who.bag());
-        if (plan==null) return new Need(item,count);
-        if (plan.needsTable() && !table(who,world)) return next(who,world,Items.CRAFTING_TABLE,1,depth+1);
-        for (var ingredient:plan.counts().entrySet()) {
-            if (count(who.bag(),ingredient.getKey())<ingredient.getValue())
-                return next(who,world,ingredient.getKey(),ingredient.getValue(),depth+1);
+        for (var pos:net.minecraft.util.math.BlockPos.iterateOutwards(who.getBlockPos(),3,2,3)) {
+            if (net.donila.friend.net.WorldAccess.available(world,pos)
+                    && world.getBlockState(pos).isOf(net.minecraft.block.Blocks.CRAFTING_TABLE)
+                    && FarmApproach.reachable(who,world,net.minecraft.util.math.Vec3d.ofCenter(pos),pos)) return true;
         }
-        return new Need(item,count);
+        return false;
+    }
+
+    /** Ordered needs from the final component down to the first missing raw ingredient.
+     * Each intermediate is offered to authorized storage before creating or mining it. */
+    static List<Need> needs(BoryaEntity who, ServerWorld world, Item item) {
+        List<Need> chain=new ArrayList<>();
+        needs(who,world,item,1,chain,0);
+        return chain;
+    }
+
+    private static void needs(BoryaEntity who, ServerWorld world, Item item, int amount,
+                              List<Need> chain, int depth) {
+        chain.add(new Need(item,amount));
+        if (depth>=8 || count(who.bag(),item)>=amount) return;
+        Pattern plan=recipe(item,who.bag());
+        if (plan==null) return;
+        if (plan.needsTable() && !table(who,world)) {
+            needs(who,world,Items.CRAFTING_TABLE,1,chain,depth+1);
+            return;
+        }
+        for (var ingredient:plan.counts().entrySet()) {
+            if (count(who.bag(),ingredient.getKey())<ingredient.getValue()) {
+                needs(who,world,ingredient.getKey(),ingredient.getValue(),chain,depth+1);
+                return;
+            }
+        }
     }
 
     static boolean craft(BoryaEntity who, ServerWorld world, Item item) {

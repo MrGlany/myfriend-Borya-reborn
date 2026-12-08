@@ -113,6 +113,40 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceOwnerSleep")
+    public void markedBedRemainsAvailableWhenOwnerSleepsAtFullEnergy(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(6);
+        floor(c,pos,-5,7,-4,4);
+        var head=pos.east(4);
+        var ownerHead=pos.east(4).south(2);
+        var state=Blocks.RED_BED.getDefaultState().with(net.minecraft.block.BedBlock.FACING,net.minecraft.util.math.Direction.EAST);
+        for (var bed:List.of(head,ownerHead)) {
+            world.setBlockState(bed.west(),state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.FOOT));
+            world.setBlockState(bed,state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.HEAD));
+        }
+        var p=player(c,ownerHead);
+        var who=companion(c,pos);
+        long oldTime=world.getTimeOfDay();
+        try {
+            world.setTimeOfDay(18000);
+            who.хозяин(p.getUuid());
+            who.кровать().назначить(who,head);
+            who.flip("ходить за мной",true);
+            p.sleep(ownerHead);
+            c.assertTrue(p.isSleeping(),"fixture owner did not sleep");
+            who.age=20;
+            var sleep=who.tasks().find(Sleep.class);
+            c.assertTrue(sleep.rank(who)>=15,"owner sleep did not raise ordinary work priority");
+            c.assertTrue(Sleep.hasKnownBed(who) && head.equals(Sleep.кудаЛечь(world,who)),"marked bed not selected");
+            c.assertTrue(sleep.claims(who),"full energy follower refused owner sleep");
+            c.complete();
+        } finally {
+            if (p.isSleeping()) p.wakeUp();
+            who.discard();removePlayer(c,p);world.setTimeOfDay(oldTime);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 450, batchId = "acceptanceAutonomousSleep")
     public void exhaustedCompanionFindsBedAndEntersSleepTask(TestContext c) {
         var pos=base(c).up(6);
@@ -127,6 +161,9 @@ public final class AcceptanceGameTests implements FabricGameTest {
         world.setTimeOfDay(1000);
         who.кровать().назначить(who,head);
         who.кровать().недоступна(head,world);
+        var retryBed=new net.donila.friend.home.BoryaBed();
+        retryBed.недоступна(head,world);
+        c.runAtTick(205,()->c.assertTrue(retryBed.доступна(head,world),"temporary bed failure lasted the entire night"));
         c.assertTrue(Sleep.hasKnownBed(who),"temporarily unavailable bed reported missing");
         c.assertFalse(who.кровать().доступна(head,world),"missing bed retry cooldown");
         who.кровать().назначить(who,head);
@@ -677,6 +714,11 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(ConstructionRecipes.craft(who,world,Items.CRAFTING_TABLE),"table recipe failed");
             c.assertTrue(who.howMany(Items.OAK_PLANKS)==0 && who.howMany(Items.CRAFTING_TABLE)==1,"table recipe did not conserve ingredients");
             c.assertFalse(ConstructionRecipes.craft(who,world,Items.OAK_FENCE),"crafted fence without ingredients");
+            c.assertTrue(who.stow(new ItemStack(Items.OAK_PLANKS,4)).isEmpty(),"fixture planks");
+            c.assertTrue(who.stow(new ItemStack(Items.STICK,2)).isEmpty(),"fixture sticks");
+            c.assertTrue(ConstructionRecipes.craft(who,world,Items.OAK_FENCE),"actual fence recipe failed");
+            c.assertTrue(who.howMany(Items.OAK_PLANKS)==0 && who.howMany(Items.STICK)==0
+                    && who.howMany(Items.OAK_FENCE)==3,"fence recipe did not conserve ingredients");
             repair.end(who);
             c.complete();
         } finally { who.discard();removePlayer(c,player); }
