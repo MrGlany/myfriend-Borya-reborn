@@ -103,7 +103,9 @@ public final class CraterSite {
     }
 
     boolean inDropArea(BlockPos pos) {
-        return cells.stream().anyMatch(c -> c.pos().getSquaredDistance(pos) <= 9);
+        // Only damaged columns, including drops resting on the bottom or rim of the hole.
+        return cells.stream().anyMatch(c -> c.pos().getX() == pos.getX()
+                && c.pos().getZ() == pos.getZ() && Math.abs(c.pos().getY()-pos.getY()) <= 1);
     }
 
     NbtCompound write() {

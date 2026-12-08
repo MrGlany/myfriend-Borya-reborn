@@ -7,6 +7,7 @@ import net.minecraft.block.FarmlandBlock;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
@@ -58,7 +59,18 @@ final class FarmApproach {
 
     boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
                   Vec3d second, BlockPos secondHit) {
-        if (reachable(who, world, target, allowedHit)
+        return ready(who, world, target, allowedHit, second, secondHit, null);
+    }
+
+    /** Stand outside a volume that will be filled or lose its supporting block. */
+    boolean readyOutside(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit, Box avoid) {
+        return ready(who, world, target, allowedHit, null, null, avoid);
+    }
+
+    private boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
+                          Vec3d second, BlockPos secondHit, Box avoid) {
+        if ((avoid == null || !who.getBoundingBox().intersects(avoid))
+                && reachable(who, world, target, allowedHit)
                 && (second == null || reachable(who, world, second, secondHit))) {
             if (route.идёт(who)) who.stop();
             route.сброс();
@@ -89,6 +101,8 @@ final class FarmApproach {
                         || !Terrain.standable(world, feet, who.getHeight())) continue;
                 if (attempted.contains(feet)) continue;
                 Vec3d standing = standingPosition(world, feet);
+                if (avoid != null && who.getBoundingBox().offset(standing.x-who.getX(),
+                        standing.y-who.getY(), standing.z-who.getZ()).intersects(avoid)) continue;
                 double cost = who.getPos().squaredDistanceTo(standing);
                 if (cost < 0.25) continue; // Already here and actual eye cannot reach: do not request a zero-step route.
                 Vec3d eye = standing.add(0, eyeHeight, 0);

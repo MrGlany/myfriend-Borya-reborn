@@ -1,6 +1,5 @@
 package net.donila.friend.task;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -190,6 +189,10 @@ public final class CraterRepair implements Task {
         }
         collectQuiet = 0;
         if (drops.tick(who, workWorld, () -> approach.begin(who))) { target = null; return; }
+        // Pickup may remove the final item synchronously while returning false (no route needed).
+        // Refresh the snapshot before deciding that a remaining item cannot be collected.
+        items = groundDrops();
+        if (items.isEmpty()) { collectQuiet = 1; return; }
         // Approach the nearest actual item even when hidden below the rim; never bury it.
         ItemEntity next = items.stream().filter(e -> e.getOwner() == null && Drops.availableTo(who, e)
                 && NearbyDropPickup.fits(who.bag(), e.getStack()))
@@ -297,7 +300,7 @@ public final class CraterRepair implements Task {
         if (!CraterMaterialSearch.safe(who, workWorld, site.center, target, material) || approach.expired(who)) {
             failSource(who); return;
         }
-        if (!approach.ready(who, workWorld, Vec3d.ofCenter(target), target, null, null)) return;
+        if (!approach.readyOutside(who, workWorld, Vec3d.ofCenter(target), target, new Box(target).stretch(0,1,0))) return;
         if (occupied(target, true)) { failSource(who); return; }
         var state = workWorld.getBlockState(target);
         who.инструментДля(state);
@@ -342,7 +345,7 @@ public final class CraterRepair implements Task {
             setTarget(who,next);
         }
         if (approach.expired(who)) { failedCells.add(target); setTarget(who,null); return; }
-        if (!approach.ready(who, workWorld, Vec3d.ofCenter(target), target, null, null)) return;
+        if (!approach.readyOutside(who, workWorld, Vec3d.ofCenter(target), target, new Box(target))) return;
         if (occupied(target,false)) { failedCells.add(target); setTarget(who,null); return; }
         boolean surface = site.cells.stream().anyMatch(c -> c.pos().equals(target) && c.surface());
         Item item = fillMaterial(surface,n.total,n.surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE));
