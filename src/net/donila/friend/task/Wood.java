@@ -107,6 +107,7 @@ implements Task {
     private Trees.Поиск поиск;
     private boolean localSearch;
     private final TreeWorkBatch knownTrees = new TreeWorkBatch();
+    private final TreeDropSweep treeDrops = new TreeDropSweep();
     private int trip = -1;
     private int наверхТрип = -1;
     private long наверхНеДо;
@@ -350,6 +351,7 @@ implements Task {
         this.поиск = null;
         this.localSearch = false;
         this.knownTrees.clear();
+        this.treeDrops.clear(who);
         this.trip = -1;
         this.наверхТрип = -1;
         this.стоять = null;
@@ -447,6 +449,8 @@ implements Task {
         this.отпуститьВзгляд(who);
         this.взглядШаг = null;
         Wood.убратьТопор(who);
+        this.treeDrops.clear(who);
+        who.неХочу("дерево");
         this.knownTrees.clear();
         this.поиск = null;
         this.localSearch = false;
@@ -500,6 +504,8 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         if (this.просьба != р) {
+            this.treeDrops.clear(who);
+            who.неХочу("дерево");
             this.knownTrees.clear();
             this.поиск = null;
             this.localSearch = false;
@@ -536,6 +542,9 @@ implements Task {
             if (this.уступил) {
                 return;
             }
+        }
+        if (!Wood.наВысоте(р) && р.шаг != Request.Шаг.СПУСК && this.treeDrops.tick(who, мир)) {
+            return;
         }
         if ((р.себе || р.тебе >= 0 || р.сменилась) && this.себе(who, мир, р)) {
             return;
@@ -1887,6 +1896,7 @@ implements Task {
 
     private void деревоКончилось(BoryaEntity who, ServerWorld мир, Request р) {
         McFriend.LOGGER.info("Боря: дрова — дерево у {} всё ({}/{}), осталось брёвен {}{}", new Object[]{this.дерево.низ().toShortString(), р.нарублено, р.сколько, this.дерево.осталось(мир), this.дерево.осталось(мир) == 0 ? "" : " " + String.valueOf(this.дерево.брёвна().stream().filter(б -> мир.getBlockState(б).isOf(this.дерево.порода())).limit(4L).map(Vec3i::toShortString).toList()) + ", стою " + who.getBlockPos().toShortString()});
+        this.treeDrops.start(who, мир, this.дерево.рамка());
         who.роща().срубил(мир, this.дерево);
         р.нельзя.add(this.дерево.низ().asLong());
         LongListIterator longListIterator = р.брёвнаДерева.iterator();

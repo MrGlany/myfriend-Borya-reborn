@@ -220,7 +220,7 @@ bash gradlew build
 
 **Важно:** начиная с 1.5.18, обновляй клиент и сервер одновременно: изменён протокол колеса и заказов добычи.
 
-Сборки будут в `build/libs/`. Для запуска выбирай обычный JAR, не `-sources.jar`.
+Готовый мод: `build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar`. Исходники (`-sources.jar`) в папку mods не устанавливаются.
 
 ```bash
 python3 tools/check_code.py

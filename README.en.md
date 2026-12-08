@@ -177,7 +177,7 @@ cd myfriend-Borya-reborn
 bash gradlew build
 ```
 
-Find the build in `build/libs/`, excluding the source-only JAR.
+Install `build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar`, not the source-only JAR.
 
 ```bash
 python3 tools/check_code.py

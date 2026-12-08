@@ -133,7 +133,7 @@ def main():
         old = Path(tmp) / "original.jar"
         old.write_bytes(subprocess.check_output(
             ["git", "show", f"{BASE}:original-mcfriend-1.0.0.jar"], cwd=ROOT))
-        new = ROOT / "build/libs/mcfriend-1.5.18.jar"
+        new = ROOT / "build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar"
         old_classes, new_classes = classes(old), classes(new)
         old_meta, new_meta = metadata(old, old_classes), metadata(new, new_classes)
         a = disassemble(old, sorted(old_classes), old_meta)

@@ -40,7 +40,7 @@ def main():
     original = registrations(old_source[start:old_source.index("return new Tasks", start)])
     if not original:
         raise SystemExit("Cannot locate original task registration")
-    built = ROOT / "build/libs/mcfriend-1.5.18.jar"
+    built = ROOT / "build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar"
     with zipfile.ZipFile(BytesIO(historical("original-mcfriend-1.0.0.jar"))) as old, zipfile.ZipFile(built) as new:
         old_names, new_names = set(old.namelist()), set(new.namelist())
         absent_in_reference = sorted(name for name in original if PACKAGE + name + ".class" not in old_names)

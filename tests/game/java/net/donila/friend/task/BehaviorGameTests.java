@@ -2516,6 +2516,66 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "treeDropSweep")
+    public void treeDropSweepCollectsNaturalDropsAndLeavesReservedItems(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        who.bag().clear();
+        var sweep = new TreeDropSweep();
+        var area = who.getBoundingBox().expand(4);
+        var items = new java.util.ArrayList<net.minecraft.entity.ItemEntity>();
+        try {
+            for (var type : java.util.List.of(Items.STICK, Items.OAK_SAPLING, Items.APPLE, Items.OAK_SAPLING, Items.DIAMOND)) {
+                var item = new net.minecraft.entity.ItemEntity(world, who.getX(), who.getY(), who.getZ(), new ItemStack(type, 2));
+                item.setVelocity(0, 0, 0);
+                item.setPickupDelay(0);
+                items.add(item);
+                if (items.size() == 4) item.setOwner(UUID.randomUUID());
+                context.assertTrue(world.spawnEntity(item), "tree drop fixture spawn failed");
+            }
+            sweep.start(who, world, area);
+            sweep.tick(who, world);
+            for (int i = 0; i < 3; i++) context.assertFalse(items.get(i).isAlive(), "natural drop not collected");
+            for (int i = 3; i < 5; i++) context.assertTrue(items.get(i).isAlive(), "unrelated or reserved item collected");
+            for (var type : java.util.List.of(Items.STICK, Items.OAK_SAPLING, Items.APPLE)) {
+                int count = 0;
+                for (int i = 0; i < who.bag().size(); i++) if (who.bag().getStack(i).isOf(type)) count += who.bag().getStack(i).getCount();
+                context.assertTrue(count == 2, "wrong collected amount");
+            }
+            who.age += 101;
+            context.assertFalse(sweep.tick(who, world), "sweep failed to finish within budget");
+            context.complete();
+        } finally {
+            sweep.clear(who);
+            items.forEach(item -> { if (item.isAlive()) item.discard(); });
+            who.discard();
+        }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "treeDropFull")
+    public void treeDropSweepLeavesOverflowInWorld(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        var sweep = new TreeDropSweep();
+        var item = new net.minecraft.entity.ItemEntity(world, who.getX(), who.getY(), who.getZ(), new ItemStack(Items.STICK, 2));
+        item.setVelocity(0, 0, 0);
+        item.setPickupDelay(0);
+        try {
+            for (int i = 0; i < who.bag().size(); i++) who.bag().setStack(i, new ItemStack(Items.COBBLESTONE, 64));
+            context.assertTrue(world.spawnEntity(item), "overflow fixture spawn failed");
+            sweep.start(who, world, who.getBoundingBox().expand(4));
+            sweep.tick(who, world);
+            context.assertTrue(item.isAlive() && item.getStack().getCount() == 2, "full bag lost drop");
+            who.age += 10;
+            context.assertFalse(sweep.tick(who, world), "full bag prevented bounded exit");
+            context.complete();
+        } finally {
+            sweep.clear(who);
+            if (item.isAlive()) item.discard();
+            who.discard();
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "treeWorkBatch")
     public void treeWorkBatchReusesScanAndRevalidatesCandidates(TestContext context) {
         var world = context.getWorld();

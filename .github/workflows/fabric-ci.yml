@@ -72,17 +72,17 @@ jobs:
       - name: Prepare private test build manifest
         if: success() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
         run: |
-          test -f build/libs/mcfriend-1.5.18.jar
+          test -f build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar
           mkdir -p build/test-package
-          cp build/libs/mcfriend-1.5.18.jar build/test-package/
-          (cd build/test-package && sha256sum mcfriend-1.5.18.jar > SHA256SUMS)
+          cp build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar build/test-package/
+          (cd build/test-package && sha256sum myfriend-Borya-reborn-fabric-1.21.1.jar > SHA256SUMS)
           python3 tools/prepare_test_guide.py
           printf 'commit=%s\nversion=1.5.18\nminecraft=1.21.1\njava=21\nstatus=TEST_ONLY_NOT_RELEASED\n' "$GITHUB_SHA" > build/test-package/BUILD.txt
       - name: Upload Fabric JAR
         if: success() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
         uses: actions/upload-artifact@v6
         with:
-          name: mcfriend-fabric-1.21.1-${{ github.sha }}
+          name: myfriend-Borya-reborn-fabric-1.21.1-${{ github.sha }}
           path: |
             build/test-package/
           retention-days: 30
