@@ -1,0 +1,124 @@
+package net.donila.friend.task;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import net.donila.friend.build.BuildSkills;
+import net.donila.friend.entity.BoryaEntity;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.recipe.RecipeType;
+import net.minecraft.recipe.input.CraftingRecipeInput;
+import net.minecraft.server.world.ServerWorld;
+
+/** Bounded recipe dependency planner for the vanilla blueprint palette.
+ * Never manufactures a result absent from the world's actual recipe manager. */
+final class ConstructionRecipes {
+    private ConstructionRecipes() {}
+
+    record Need(Item item, int count) {}
+    private record Pattern(int width, int height, List<Item> grid) {
+        Map<Item,Integer> counts() {
+            Map<Item,Integer> result = new LinkedHashMap<>();
+            for (Item item : grid) if (item != Items.AIR) result.merge(item,1,Integer::sum);
+            return result;
+        }
+        boolean needsTable() { return width > 2 || height > 2; }
+    }
+
+    private static Pattern pattern(int width, int height, Item... items) {
+        return new Pattern(width,height,List.of(items));
+    }
+
+    private static Pattern recipe(Item item, Inventory bag) {
+        Item p=Items.OAK_PLANKS, s=Items.STICK, a=Items.AIR, slab=Items.OAK_SLAB;
+        if (item==p) return pattern(1,1,Items.OAK_LOG);
+        if (item==s) return pattern(1,2,p,p);
+        if (item==Items.CRAFTING_TABLE) return pattern(2,2,p,p,p,p);
+        if (item==Items.OAK_SLAB) return pattern(3,1,p,p,p);
+        if (item==Items.OAK_FENCE) return pattern(3,2,p,s,p,p,s,p);
+        if (item==Items.OAK_FENCE_GATE) return pattern(3,2,s,p,s,s,p,s);
+        if (item==Items.OAK_DOOR) return pattern(2,3,p,p,p,p,p,p);
+        if (item==Items.CHEST) return pattern(3,3,p,p,p,p,a,p,p,p,p);
+        if (item==Items.BARREL) return pattern(3,3,p,slab,p,p,a,p,p,slab,p);
+        if (item==Items.TORCH) return pattern(1,2,count(bag,Items.CHARCOAL)>0?Items.CHARCOAL:Items.COAL,s);
+        if (item==Items.IRON_NUGGET) return pattern(1,1,Items.IRON_INGOT);
+        if (item==Items.LANTERN) {
+            Item n=Items.IRON_NUGGET;
+            return pattern(3,3,n,n,n,n,Items.TORCH,n,n,n,n);
+        }
+        if (item==Items.RED_CARPET) return pattern(2,1,Items.RED_WOOL,Items.RED_WOOL);
+        if (item==Items.BLUE_CARPET) return pattern(2,1,Items.BLUE_WOOL,Items.BLUE_WOOL);
+        return null;
+    }
+
+    static boolean plain(ItemStack stack, Item item) {
+        return stack.isOf(item) && ItemStack.areItemsAndComponentsEqual(stack,new ItemStack(item));
+    }
+
+    static int count(Inventory bag, Item item) {
+        return net.donila.friend.box.Box.count(bag,stack->plain(stack,item));
+    }
+
+    private static boolean table(BoryaEntity who, ServerWorld world) {
+        if (count(who.bag(),Items.CRAFTING_TABLE)>0) return true;
+        var pos=ДеревянныеВещи.верстакРядом(world,who.getBlockPos());
+        return pos!=null && FarmApproach.reachable(who,world,net.minecraft.util.math.Vec3d.ofCenter(pos),pos);
+    }
+
+    static Need next(BoryaEntity who, ServerWorld world, Item item) {
+        return next(who,world,item,1,0);
+    }
+
+    private static Need next(BoryaEntity who, ServerWorld world, Item item, int count, int depth) {
+        if (depth>=8 || count(who.bag(),item)>=count) return new Need(item,count);
+        Pattern plan=recipe(item,who.bag());
+        if (plan==null) return new Need(item,count);
+        if (plan.needsTable() && !table(who,world)) return next(who,world,Items.CRAFTING_TABLE,1,depth+1);
+        for (var ingredient:plan.counts().entrySet()) {
+            if (count(who.bag(),ingredient.getKey())<ingredient.getValue())
+                return next(who,world,ingredient.getKey(),ingredient.getValue(),depth+1);
+        }
+        return new Need(item,count);
+    }
+
+    static boolean craft(BoryaEntity who, ServerWorld world, Item item) {
+        if (!BuildSkills.procurement(who) || who.getWorld()!=world) return false;
+        Pattern plan=recipe(item,who.bag());
+        if (plan==null || plan.needsTable() && !table(who,world)) return false;
+        var pending=who.снаряжение().returns();
+        if (!pending.hasRoom()) return false;
+        Inventory bag=who.bag();
+        Map<Integer,Integer> used=new LinkedHashMap<>();
+        List<ItemStack> grid=new ArrayList<>();
+        for (Item ingredient:plan.grid()) {
+            if (ingredient==Items.AIR) { grid.add(ItemStack.EMPTY); continue; }
+            int selected=-1;
+            for (int i=0;i<bag.size();i++) {
+                ItemStack stack=bag.getStack(i);
+                if (plain(stack,ingredient) && stack.getCount()>used.getOrDefault(i,0)) {
+                    selected=i; break;
+                }
+            }
+            if (selected<0) return false;
+            used.merge(selected,1,Integer::sum);
+            grid.add(bag.getStack(selected).copyWithCount(1));
+        }
+        var input=CraftingRecipeInput.create(plan.width(),plan.height(),grid);
+        var match=world.getRecipeManager().getFirstMatch(RecipeType.CRAFTING,input,world);
+        if (match.isEmpty()) return false;
+        var actual=match.get().value();
+        ItemStack output=actual.craft(input,world.getRegistryManager());
+        if (!output.isOf(item) || actual.getRemainder(input).stream().anyMatch(stack->!stack.isEmpty())) return false;
+        // Reserve the actual recipe output before consuming ingredients on the server thread.
+        var reserved=pending.accept(output,null,who.age);
+        if (reserved==null) return false;
+        used.forEach((slot,amount)->bag.removeStack(slot,amount));
+        bag.markDirty();
+        pending.stowReserved(who,reserved);
+        return true;
+    }
+}

@@ -671,6 +671,12 @@ public final class AcceptanceGameTests implements FabricGameTest {
             finally { net.donila.friend.skills.WorldSkills.назад(); }
             c.assertTrue(net.donila.friend.build.BuildSkills.procurement(who),"fourth tier did not enable procurement");
             c.assertTrue(net.donila.friend.build.BuildSkills.repairProcurement(who,true),"fourth tier did not enable repair procurement");
+            who.bag().setStack(0,new ItemStack(Items.OAK_LOG,2));
+            c.assertTrue(ConstructionRecipes.craft(who,world,Items.OAK_PLANKS),"actual plank recipe failed");
+            c.assertTrue(who.howMany(Items.OAK_LOG)==1 && who.howMany(Items.OAK_PLANKS)==4,"plank recipe did not conserve ingredients");
+            c.assertTrue(ConstructionRecipes.craft(who,world,Items.CRAFTING_TABLE),"table recipe failed");
+            c.assertTrue(who.howMany(Items.OAK_PLANKS)==0 && who.howMany(Items.CRAFTING_TABLE)==1,"table recipe did not conserve ingredients");
+            c.assertFalse(ConstructionRecipes.craft(who,world,Items.OAK_FENCE),"crafted fence without ingredients");
             repair.end(who);
             c.complete();
         } finally { who.discard();removePlayer(c,player); }

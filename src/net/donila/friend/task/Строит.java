@@ -10,7 +10,6 @@ import net.donila.friend.home.Placed;
 import net.donila.friend.skills.BranchPoints;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
-import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.block.BlockState;
@@ -33,7 +32,10 @@ import net.minecraft.world.World;
 public final class Строит implements Task {
     private long идтиДо = -1L;
     private long спросилВ = -4611686018427387904L;
-    private long искалВ = -4611686018427387904L;
+    private final ConstructionMaterialSearch supply = new ConstructionMaterialSearch();
+    private List<BlockPos> homeStores = List.of();
+    private long refreshHomeAt = -1L;
+    private long nextCraftAt;
     private int trip = -1;
     private long следующая = -1L;
     private long проверкаВ = -1L;
@@ -79,6 +81,8 @@ public final class Строит implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.active = who.стройки().первый();
+        this.refreshHomeAt = -1L;
+        this.homeStores = List.of();
         this.следующая = -1L;
         who.строить(true);
         // Пока строим — не прокапываем поставленные блоки. Иначе Боря
@@ -93,6 +97,8 @@ public final class Строит implements Task {
     @Override
     public void end(BoryaEntity who) {
         this.active = null;
+        supply.stop(who);
+        this.homeStores = List.of();
         who.строить(false);
         who.копатьЗаБлоками(false);
         stopOwned(who);
@@ -238,45 +244,61 @@ public final class Строит implements Task {
     }
 
     private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item) {
-        if (materialSlot(who.bag(), item) >= 0) return true;
-        BlockPos pos = project.сундук();
-        Inventory source = project.storage(world);
-        if (source == null) { unavailable(who, world, project); return false; }
-        if (materialSlot(source, item) >= 0) {
-            if (!approach(who, world, project, pos, 16.0)) return false;
-            // Revalidate both halves and permissions at the moment of transfer.
-            source = project.storage(world);
-            if (source == null) { unavailable(who, world, project); return false; }
-            net.donila.friend.box.Box.move(source, who.bag(), stack -> stack.isOf(item), 16);
-            if (materialSlot(who.bag(), item) >= 0) return true;
-            pause(who);
-            return false;
-        }
-        // Home stores are permitted even at tier three. Never read arbitrary chests.
-        for (BlockPos home : ДеревянныеВещи.сундукиДома(who, world)) {
-            if (home.equals(pos)) continue;
-            Inventory stock = net.donila.friend.box.Box.autonomousAt(who, world, home);
-            if (materialSlot(stock, item) < 0) continue;
-            if (!approach(who, world, project, home, 16.0)) return false;
-            stock = net.donila.friend.box.Box.autonomousAt(who, world, home);
-            if (stock != null) net.donila.friend.box.Box.move(stock, who.bag(), stack -> stack.isOf(item), 16);
-            if (materialSlot(who.bag(), item) >= 0) return true;
-            pause(who);
-            return false;
-        }
-        if (BuildSkills.procurement(who) && world.getTime() - искалВ >= 20L) {
-            искалВ = world.getTime();
-            if (добыть(who, world, project, item)) return true;
-        }
+        if (materialSlot(who.bag(), item) >= 0) { supply.stop(who); return true; }
+        if (takeStock(who,world,project,item,false)) return materialSlot(who.bag(),item)>=0;
+        Item missing=item;
+        if (BuildSkills.procurement(who)) {
+            ConstructionRecipes.Need need=ConstructionRecipes.next(who,world,item);
+            missing=need.item();
+            if (missing!=item && takeStock(who,world,project,missing,true)) return false;
+            if (world.getTime()>=nextCraftAt) {
+                nextCraftAt=world.getTime()+8;
+                if (ConstructionRecipes.craft(who,world,missing)) { supply.stop(who); return materialSlot(who.bag(),item)>=0; }
+            }
+            stopOwned(who);
+            if (supply.tick(who,world,project,missing)==ConstructionMaterialSearch.Result.WORKING) return false;
+        } else supply.stop(who);
         if (world.getTime() - спросилВ > 600L) {
             спросилВ = world.getTime();
             Remark.сказать(who, Lines.СТРОЙ_ДАЙ, null);
             var owner = world.getServer().getPlayerManager().getPlayer(project.хозяин());
             if (owner != null) owner.sendMessage(net.minecraft.text.Text.literal(
                     net.donila.friend.talk.Язык.т("Боре не хватает материала: "))
-                    .append(new ItemStack(item).getName()), false);
+                    .append(new ItemStack(missing).getName()), false);
         }
         pause(who);
+        return false;
+    }
+
+    /** True means a stock operation owns this tick (including a retry or a route). */
+    private boolean takeStock(BoryaEntity who, ServerWorld world, Проект project, Item item, boolean plain) {
+        java.util.function.Predicate<ItemStack> wanted = stack -> plain
+                ? ConstructionRecipes.plain(stack,item) : stack.isOf(item);
+        BlockPos pos=project.сундук();
+        Inventory source=project.storage(world);
+        if (source==null) { supply.stop(who); unavailable(who,world,project); return true; }
+        if (net.donila.friend.box.Box.has(source,wanted)) {
+            supply.stop(who);
+            if (!approach(who,world,project,pos,16.0)) return true;
+            source=project.storage(world);
+            if (source==null) { unavailable(who,world,project); return true; }
+            if (net.donila.friend.box.Box.move(source,who.bag(),wanted,16)<=0) pause(who);
+            return true;
+        }
+        if (world.getTime()>=refreshHomeAt) {
+            homeStores=ДеревянныеВещи.сундукиДома(who,world);
+            refreshHomeAt=world.getTime()+40;
+        }
+        for (BlockPos home:homeStores) {
+            if (home.equals(pos)) continue;
+            Inventory stock=net.donila.friend.box.Box.autonomousAt(who,world,home);
+            if (stock==null || !net.donila.friend.box.Box.has(stock,wanted)) continue;
+            supply.stop(who);
+            if (!approach(who,world,project,home,16.0)) return true;
+            stock=net.donila.friend.box.Box.autonomousAt(who,world,home);
+            if (stock==null || net.donila.friend.box.Box.move(stock,who.bag(),wanted,16)<=0) pause(who);
+            return true;
+        }
         return false;
     }
 
@@ -416,53 +438,4 @@ public final class Строит implements Task {
         this.routeTarget = null;
     }
 
-    private boolean добыть(BoryaEntity who, ServerWorld мир, Проект проект, Item item) {
-        var returns = who.снаряжение().returns();
-        if (!returns.hasRoom()) return false;
-        if (item == Items.OAK_PLANKS && Строит.счёт(who.bag(), Items.OAK_LOG) > 0) {
-            ItemStack output = ДеревянныеВещи.доскиИз(мир, new ItemStack(Items.OAK_LOG));
-            if (!output.isOf(Items.OAK_PLANKS) || !Строит.потратить(who.bag(), Items.OAK_LOG, 1)) return false;
-            returns.storeProduced(who, output);
-            return Строит.счёт(who.bag(), item) > 0;
-        }
-        Block блок = Строит.блокДля(item);
-        if (блок != null) {
-            BlockPos центр = who.getBlockPos();
-            Placed отметки = Placed.of(мир);
-            for (BlockPos candidate : BlockPos.iterateOutwards(центр, 4, 4, 4)) {
-                if (who.squaredDistanceTo(Vec3d.ofCenter(candidate)) > 20.25
-                        || !BehaviorMining.canChange(мир, candidate)
-                        || мир.getBlockState(candidate).getBlock() != блок || отметки.есть(candidate)
-                        || !net.donila.friend.net.BoryaAccess.canModify(мир, проект.хозяин(), candidate)) continue;
-                BlockPos где = candidate.toImmutable();
-                BlockState state = мир.getBlockState(где);
-                who.инструментДля(state);
-                if (!OrderHarvest.harvest(who, мир, проект.хозяин(), где, state, null)) continue;
-                who.swingHand(Hand.MAIN_HAND);
-                return Строит.счёт(who.bag(), item) > 0;
-            }
-        }
-        return false;
-    }
-
-    private static Block блокДля(Item item) {
-        if (item == Items.DIRT) return Blocks.DIRT;
-        if (item == Items.COBBLESTONE) return Blocks.COBBLESTONE;
-        if (item == Items.OAK_LOG) return Blocks.OAK_LOG;
-        if (item == Items.WHEAT_SEEDS) return Blocks.SHORT_GRASS;
-        return null;
-    }
-
-    private static int счёт(Inventory инв, Item item) {
-        return net.donila.friend.box.Box.count(инв, с -> с.getItem() == item);
-    }
-
-    private static boolean потратить(Inventory inventory, Item item, int count) {
-        if (count != 1) return false;
-        int slot = materialSlot(inventory, item);
-        if (slot < 0 || item == Items.WATER_BUCKET) return false;
-        inventory.removeStack(slot, 1);
-        inventory.markDirty();
-        return true;
-    }
 }
