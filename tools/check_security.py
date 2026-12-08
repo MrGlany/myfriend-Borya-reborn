@@ -37,6 +37,35 @@ for path in src.rglob("*.java"):
     if re.search(r'\b(?:apiKey|KEY)\s*=\s*"[^"\n]+"', data):
         errors.append(f"{relative}: possible embedded credential")
 
+# A successful server test cannot detect missing client-only shader resources.
+asset_root = root / "assets"
+namespace = asset_root / "assets/mcfriend"
+shader_root = namespace / "shaders/core"
+required_shader_files = [
+    shader_root / ("okno_mir." + suffix) for suffix in ("json", "vsh", "fsh")
+]
+for path in required_shader_files:
+    if not path.is_file() or not path.stat().st_size:
+        errors.append(f"Missing or empty client shader resource: {path.relative_to(root)}")
+
+descriptor = required_shader_files[0]
+if descriptor.is_file():
+    try:
+        shader = json.loads(descriptor.read_text(encoding="utf-8"))
+        for stage in ("vertex", "fragment"):
+            if shader.get(stage) != "mcfriend:okno_mir":
+                errors.append(f"Unexpected okno_mir {stage} shader reference")
+        samplers = {entry["name"] for entry in shader["samplers"]}
+        if not {"Sampler0", "MaskSampler"} <= samplers:
+            errors.append("Missing okno_mir sampler")
+        uniforms = {entry["name"] for entry in shader["uniforms"]}
+        camera = (src / "net/donila/friend/client/okno/КамераБори.java").read_text(encoding="utf-8")
+        expected_uniforms = set(re.findall(r'getUniformOrDefault\("([^"]+)"\)', camera))
+        if expected_uniforms - uniforms:
+            errors.append("Missing okno_mir uniforms: " + ", ".join(sorted(expected_uniforms - uniforms)))
+    except (ValueError, KeyError, TypeError) as failure:
+        errors.append(f"Invalid okno_mir descriptor: {failure}")
+
 if "--jar" in sys.argv:
     jars = [p for p in (root / "build/libs").glob("*.jar")
             if not p.name.endswith("-sources.jar")]
@@ -45,6 +74,19 @@ if "--jar" in sys.argv:
     for jar in jars:
         with zipfile.ZipFile(jar) as archive:
             names = archive.namelist()
+            # Every source asset in this namespace must reach the production JAR.
+            expected_assets = {p.relative_to(asset_root).as_posix()
+                               for p in namespace.rglob("*") if p.is_file()}
+            missing_assets = sorted(expected_assets - set(names))
+            if missing_assets:
+                errors.append(f"{jar.name}: missing assets: " + ", ".join(missing_assets))
+            for path in required_shader_files:
+                entry = path.relative_to(asset_root).as_posix()
+                if entry not in names:
+                    errors.append(f"{jar.name}: missing shader {entry}")
+                elif path.is_file() and archive.read(entry) != path.read_bytes():
+                    errors.append(f"{jar.name}: shader bytes changed: {entry}")
+            print(f"{jar.name}: checked {len(expected_assets)} source asset paths and client shader bytes")
             metadata = json.loads(archive.read("fabric.mod.json"))
             if metadata.get("id") != "mcfriend" or metadata.get("version") != "1.5.18":
                 errors.append(f"{jar.name}: wrong mod id or release candidate version")
