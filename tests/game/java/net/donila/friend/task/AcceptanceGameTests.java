@@ -901,6 +901,26 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,player); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "repairSpeechAudio")
+    public void repairDialoguesResolveToOriginalAudibleVoiceBanks(TestContext c) {
+        var ids=List.of("garden_repair_hoe","garden_repair_seed","crater_offer","crater_missing","crater_done","pit_accept","pit_refuse","pit_done","pit_busy","pit_changed","pit_need_dirt","pit_need_deep","pit_need_both","home_repair_start","home_repair_done","home_repair_missing");
+        for(String id:ids) {
+            var phrases=net.donila.friend.talk.Lines.все(net.donila.friend.McFriend.id(id));
+            c.assertFalse(phrases.isEmpty(),"missing repair speech: "+id);
+            for(var phrase:phrases) for(var piece:phrase.куски()) {
+                c.assertTrue(net.donila.friend.talk.Sounds.знаю(piece.голос()),"unknown voice: "+id);
+                c.assertTrue(net.donila.friend.talk.Sounds.audible(piece.голос()),"empty voice bank: "+id);
+            }
+        }
+        var done=net.donila.friend.talk.Lines.все(net.donila.friend.McFriend.id("home_repair_done"));
+        c.assertTrue(done.stream().allMatch(f->f.куски().stream().allMatch(k->"радость".equals(k.голос())&&k.взгляд()==9)),"completion lost happy tone");
+        var need=net.donila.friend.talk.Lines.все(net.donila.friend.McFriend.id("pit_need_dirt"));
+        c.assertTrue(need.stream().anyMatch(f->f.куски().stream().anyMatch(k->"вопрос".equals(k.голос())&&k.взгляд()==8)),"request lost question tone");
+        c.assertTrue(net.donila.friend.talk.Sounds.pitch("спокойно")==1.0f && net.donila.friend.talk.Sounds.pitch("ворчит")==1.0f,"recorded voice pitch changed");
+        c.assertTrue(net.donila.friend.talk.Sounds.pitch("радость")>1.0f && net.donila.friend.talk.Sounds.pitch("злой")<1.0f,"fallback intonation missing");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRest")
     public void emptyGardenWaitsFifteenMinutesBeforeNextSurvey(TestContext c) {
         var world=c.getWorld();

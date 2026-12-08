@@ -47,6 +47,24 @@ public final class Sounds {
         return замена != null && Sounds.есть(замена) ? замена : "спокойно";
     }
 
+    /** Preserve original recordings. Until dedicated recordings exist, use
+     * gentle pitch changes on the original samples for the missing moods. */
+    public static float pitch(String mood) {
+        if (есть(mood)) return 1.0f;
+        return switch (mood == null ? "" : mood) {
+            case "радость" -> 1.12f;
+            case "вопрос" -> 1.07f;
+            case "испуг" -> 1.17f;
+            case "злой" -> 0.90f;
+            default -> 1.0f;
+        };
+    }
+
+    /** The same resolved bank is used by local speech and world audio. */
+    public static boolean audible(String mood) {
+        return УРОН.equals(mood) || есть(какое(mood));
+    }
+
     private static boolean есть(String настроение) {
         return ГОЛОСА.containsKey(настроение) && !ГОЛОСА.get(настроение).isEmpty();
     }
@@ -64,7 +82,7 @@ public final class Sounds {
         if (голоса == null || голоса.isEmpty()) {
             return;
         }
-        who.getWorld().playSoundFromEntity(null, who, голоса.get(who.getRandom().nextInt(голоса.size())), SoundCategory.NEUTRAL, Постройки.тише(who), 1.0f);
+        who.getWorld().playSoundFromEntity(null, who, голоса.get(who.getRandom().nextInt(голоса.size())), SoundCategory.NEUTRAL, Постройки.тише(who), pitch(настроение));
     }
 
     public static boolean знаю(String настроение) {
@@ -95,7 +113,7 @@ public final class Sounds {
         if (голоса == null || голоса.isEmpty()) {
             return;
         }
-        who.getWorld().playSoundFromEntity(who, Sounds.выбрать(какое, голоса), SoundCategory.NEUTRAL, громкость, 1.0f);
+        who.getWorld().playSoundFromEntity(who, Sounds.выбрать(какое, голоса), SoundCategory.NEUTRAL, громкость, pitch(настроение));
     }
 
     private static SoundEvent выбрать(String настроение, List<SoundEvent> голоса) {
