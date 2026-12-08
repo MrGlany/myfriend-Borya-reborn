@@ -813,6 +813,44 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,player); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "homeCraterRepair")
+    public void homeBlastRemembersFloorAndGroundWithOriginalState(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(10);
+        floor(c,pos,-5,5,-5,5);
+        var player=player(c,pos.north(3));
+        var who=companion(c,pos.north(2));
+        var top=pos.down();
+        var deep=top.down();
+        var plank=top.east();
+        var roof=pos.up(2);
+        try {
+            who.хозяин(player.getUuid());
+            who.дом().поставить(new net.donila.friend.home.HomeMemory.Дом(pos.getX(),pos.getZ(),pos.getY(),pos.getY()+3,
+                    new float[]{pos.getX()-5,pos.getX()+5,pos.getX()+5,pos.getX()-5},
+                    new float[]{pos.getZ()-5,pos.getZ()-5,pos.getZ()+5,pos.getZ()+5},
+                    net.donila.friend.home.HomeGuess.Ступень.ДОМ,1.0,true,world.getTime(),player.getUuid()));
+            c.assertTrue(net.donila.friend.build.BuildSkills.completedRepair(who),"fixture unlock");
+            world.setBlockState(top,Blocks.DIRT.getDefaultState(),3);
+            world.setBlockState(deep,Blocks.DIRT.getDefaultState(),3);
+            world.setBlockState(plank,Blocks.OAK_PLANKS.getDefaultState(),3);
+            world.setBlockState(roof,Blocks.OAK_PLANKS.getDefaultState(),3);
+            var before=HomeDamage.capture(who,world,top,List.of(top,deep,plank));
+            c.assertTrue(before.size()==3 && before.stream().anyMatch(cell->cell.structure()&&cell.pos().equals(plank)),"home floor not remembered");
+            world.setBlockState(top,Blocks.AIR.getDefaultState(),3);
+            world.setBlockState(deep,Blocks.AIR.getDefaultState(),3);
+            world.setBlockState(plank,Blocks.AIR.getDefaultState(),3);
+            var repair=who.tasks().find(CraterRepair.class);
+            c.assertTrue(repair.rememberHome(who,world,top,before) && repair.activeFor(who,player),"home repair did not auto accept");
+            var tag=new net.minecraft.nbt.NbtCompound();
+            repair.save(tag);repair.load(tag);
+            var restored=CraterSite.read(tag.getCompound("CraterRepairV1"));
+            c.assertTrue(restored!=null && restored.homeRepair && restored.cells.stream().anyMatch(cell->cell.structure()&&cell.original().isOf(Blocks.OAK_PLANKS)),"original state lost in save");
+            c.assertFalse(repair.routeFillMaterial(who,world,plank)!=null,"navigation can replace original floor with dirt");
+            c.complete();
+        } finally { who.discard();removePlayer(c,player); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRest")
     public void emptyGardenWaitsFifteenMinutesBeforeNextSurvey(TestContext c) {
         var world=c.getWorld();

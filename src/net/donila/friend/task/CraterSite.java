@@ -28,8 +28,13 @@ public final class CraterSite {
     static final int RADIUS = 10;
     static final int NOTICE_RADIUS = 25;
     private static final int CANOPY_SCAN = 32;
-    record Cell(BlockPos pos, boolean surface) {}
-    public record Snapshot(BlockPos center, List<Cell> cells) {}
+    record Cell(BlockPos pos, boolean surface, BlockState original) {
+        Cell(BlockPos pos, boolean surface) { this(pos,surface,null); }
+        boolean structure() { return original!=null; }
+    }
+    public record Snapshot(BlockPos center, List<Cell> cells, Map<UUID,List<Cell>> homes) {
+        public Snapshot(BlockPos center,List<Cell> cells) { this(center,cells,Map.of()); }
+    }
     final UUID id;
     final UUID owner;
     final String dimension;
@@ -39,6 +44,7 @@ public final class CraterSite {
     boolean offered;
     boolean accepted;
     boolean manual;
+    boolean homeRepair;
     int placed;
 
     CraterSite(UUID id, UUID owner, String dimension, BlockPos center, List<Cell> cells, long seen) {
@@ -74,7 +80,14 @@ public final class CraterSite {
             cells.put(pos.toImmutable(), new Cell(pos.toImmutable(), pos.getY() == top));
             if (cells.size() > LIMIT) return null;
         }
-        return new Snapshot(center.toImmutable(), List.copyOf(cells.values()));
+        Map<UUID,List<Cell>> homes=new LinkedHashMap<>();
+        for(var who:world.getNonSpectatingEntities(BoryaEntity.class,new net.minecraft.util.math.Box(center).expand(NOTICE_RADIUS))) {
+            if(!who.isAlive() || who.хозяин()==null || who.squaredDistanceTo(Vec3d.ofCenter(center))>NOTICE_RADIUS*NOTICE_RADIUS
+                    || !net.donila.friend.build.BuildSkills.unlocked(who)) continue;
+            var damage=HomeDamage.capture(who,world,center,affected);
+            if(!damage.isEmpty()) homes.put(who.getUuid(),damage);
+        }
+        return new Snapshot(center.toImmutable(), List.copyOf(cells.values()),Map.copyOf(homes));
     }
 
     /** Ignore natural tree canopies and vegetation, but never classify a roof as soil. */
@@ -97,13 +110,21 @@ public final class CraterSite {
         if (before == null) return;
         List<Cell> lost = before.cells().stream().filter(c -> WorldAccess.available(world, c.pos())
                 && world.getBlockState(c.pos()).isAir()).toList();
-        if (lost.isEmpty() || lost.stream().noneMatch(Cell::surface)) return;
         Vec3d center = Vec3d.ofCenter(before.center());
         var nearby = world.getNonSpectatingEntities(BoryaEntity.class,
                 new net.minecraft.util.math.Box(before.center()).expand(NOTICE_RADIUS))
                 .stream().filter(b -> b.isAlive() && b.хозяин() != null
                         && b.squaredDistanceTo(center) <= NOTICE_RADIUS * NOTICE_RADIUS)
                 .sorted(Comparator.comparingDouble(b -> b.squaredDistanceTo(center))).toList();
+        for(BoryaEntity who:nearby) {
+            List<Cell> home=before.homes().getOrDefault(who.getUuid(),List.of()).stream()
+                    .filter(c->WorldAccess.available(world,c.pos()) && world.getBlockState(c.pos()).isAir()).toList();
+            if(!home.isEmpty() && who.tasks().find(CraterRepair.class).rememberHome(who,world,before.center(),home)) {
+                net.donila.friend.McFriend.LOGGER.info("Боря: запомнил повреждение дома {}, {} блоков",before.center(),home.size());
+                return;
+            }
+        }
+        if (lost.isEmpty() || lost.stream().noneMatch(Cell::surface)) return;
         // Hearing the blast is sufficient to remember the exact footprint. The
         // witness inspects it later, once combat or flight have released control.
         // Prefer a witness that already sees the opening; assign at most once.
@@ -152,6 +173,16 @@ public final class CraterSite {
         nbt.putBoolean("offered", offered);
         nbt.putBoolean("accepted", accepted);
         nbt.putBoolean("manual", manual);
+        nbt.putBoolean("homeRepair",homeRepair);
+        var exact=new net.minecraft.nbt.NbtList();
+        for(Cell cell:cells) if(cell.structure()) {
+            var entry=new NbtCompound();
+            entry.putLong("pos",cell.pos().asLong());
+            BlockState.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE,cell.original()).result().ifPresent(state->{
+                entry.put("state",state);exact.add(entry);
+            });
+        }
+        nbt.put("exact",exact);
         nbt.putInt("placed", placed);
         nbt.putLongArray("cells", cells.stream().mapToLong(c -> c.pos().asLong()).toArray());
         nbt.putLongArray("surface", cells.stream().filter(Cell::surface).mapToLong(c -> c.pos().asLong()).toArray());
@@ -173,12 +204,27 @@ public final class CraterSite {
             if (!unique.add(p) || pos.getSquaredDistance(center) > RADIUS * RADIUS) return null;
             cells.add(new Cell(pos, tops.contains(p)));
         }
-        if (!unique.containsAll(tops) || tops.isEmpty()) return null;
+        if (!unique.containsAll(tops)) return null;
+        var exact=nbt.getList("exact",NbtElement.COMPOUND_TYPE);
+        boolean homeRepair=nbt.getBoolean("homeRepair");
+        if(exact.size()>positions.length || !homeRepair && !exact.isEmpty()) return null;
+        Map<BlockPos,BlockState> originals=new HashMap<>();
+        for(int i=0;i<exact.size();i++) {
+            var entry=exact.getCompound(i);
+            if(!entry.contains("pos",NbtElement.LONG_TYPE) || !entry.contains("state")) return null;
+            long pos=entry.getLong("pos");
+            var state=BlockState.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE,entry.get("state")).result().orElse(null);
+            if(!unique.contains(pos) || state==null || !HomeDamage.restorable(state)
+                    || originals.put(BlockPos.fromLong(pos),state)!=null) return null;
+        }
+        if(tops.isEmpty() && originals.isEmpty()) return null;
+        cells=cells.stream().map(c->new Cell(c.pos(),c.surface(),originals.get(c.pos()))).toList();
         CraterSite site = new CraterSite(nbt.getUuid("id"), nbt.getUuid("owner"),
                 nbt.getString("dimension"), center, cells, nbt.getLong("seen"));
         site.offered = nbt.getBoolean("offered");
         site.accepted = nbt.getBoolean("accepted") && site.offered;
         site.manual = nbt.getBoolean("manual") && site.accepted;
+        site.homeRepair=homeRepair && site.accepted;
         site.placed = Math.max(0, Math.min(cells.size(), nbt.getInt("placed")));
         return site;
     }

@@ -78,14 +78,24 @@ final class FarmApproach {
 
     // Place through the open top of a cell, rather than looking through its side wall.
     // Vanilla-like block interaction range; other farm actions retain their short reach.
-    private static Vec3d placementPoint(BlockPos pos) { return Vec3d.ofCenter(pos).add(0,0.49,0); }
+    private static Vec3d placementPoint(BoryaEntity who,ServerWorld world,BlockPos pos) {
+        Vec3d center=Vec3d.ofCenter(pos);
+        Vec3d top=center.add(0,0.49,0);
+        if(reachable(who,world,top,pos,PLACE_REACH_SQ)) return top;
+        if(reachable(who,world,center,pos,PLACE_REACH_SQ)) return center;
+        for(var dir:net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            Vec3d side=center.add(dir.getOffsetX()*0.49,0,dir.getOffsetZ()*0.49);
+            if(reachable(who,world,side,pos,PLACE_REACH_SQ)) return side;
+        }
+        return world.getBlockState(pos.up()).isAir()?top:center;
+    }
 
     static boolean reachablePlacement(BoryaEntity who,ServerWorld world,BlockPos pos) {
-        return reachable(who,world,placementPoint(pos),pos,PLACE_REACH_SQ);
+        return reachable(who,world,placementPoint(who,world,pos),pos,PLACE_REACH_SQ);
     }
 
     boolean readyPlacement(BoryaEntity who,ServerWorld world,BlockPos pos,int settleTicks) {
-        return ready(who,world,placementPoint(pos),pos,null,null,new Box(pos),settleTicks,PLACE_REACH_SQ);
+        return ready(who,world,placementPoint(who,world,pos),pos,null,null,new Box(pos),settleTicks,PLACE_REACH_SQ);
     }
 
     private boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,

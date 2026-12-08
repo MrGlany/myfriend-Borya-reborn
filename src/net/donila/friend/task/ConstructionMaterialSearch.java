@@ -33,10 +33,10 @@ final class ConstructionMaterialSearch {
         material=null;target=null;survey=null;banks=null;rejected.clear();
     }
 
-    private void begin(BoryaEntity who, Проект project, Item item) {
+    private void begin(BoryaEntity who, BlockPos center, Item item) {
         stop(who);
         material=item;
-        if (item==Items.DIRT || item==Items.COBBLESTONE) banks=new CraterMaterialSearch(project.место(),item);
+        if (item==Items.DIRT || item==Items.COBBLESTONE) banks=new CraterMaterialSearch(center,item);
         else survey=BlockPos.iterateOutwards(who.getBlockPos(),24,5,24).iterator();
     }
 
@@ -45,10 +45,10 @@ final class ConstructionMaterialSearch {
                 || item==Items.WHEAT_SEEDS || item==Items.COAL;
     }
 
-    private static boolean safe(BoryaEntity who, ServerWorld world, Проект project, BlockPos pos, Item item, boolean inspectTree) {
+    private static boolean safe(BoryaEntity who, ServerWorld world, BlockPos center, BlockPos pos, Item item, boolean inspectTree) {
         if (item==Items.DIRT || item==Items.COBBLESTONE)
-            return CraterMaterialSearch.safe(who,world,project.место(),pos,item);
-        if (!WorldAccess.available(world,pos) || pos.getSquaredDistance(project.место())<10*10
+            return CraterMaterialSearch.safe(who,world,center,pos,item);
+        if (!WorldAccess.available(world,pos) || pos.getSquaredDistance(center)<10*10
                 || Placed.of(world).есть(pos) || !WorldAccess.autonomous(who,world,pos,WorldAccess.Action.BREAK)) return false;
         var home=who.дом().дом();
         if (home!=null && Math.hypot(pos.getX()-home.x(),pos.getZ()-home.z())<24) return false;
@@ -62,13 +62,17 @@ final class ConstructionMaterialSearch {
     }
 
     Result tick(BoryaEntity who, ServerWorld world, Проект project, Item item) {
+        return tick(who,world,project.место(),project.хозяин(),item);
+    }
+
+    Result tick(BoryaEntity who, ServerWorld world, BlockPos center, java.util.UUID owner, Item item) {
         if (!BuildSkills.procurement(who) || !supported(item)
                 || (item==Items.COBBLESTONE || item==Items.COAL) && !who.естьКирка()
                 || !world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS)
                 || !NearbyDropPickup.fits(who.bag(),new ItemStack(item))) {
             stop(who);return Result.MISSING;
         }
-        if (material!=item) begin(who,project,item);
+        if (material!=item) begin(who,center,item);
         if (rejected.size()>=64) { stop(who);return Result.MISSING; }
         if (target==null) {
             if (banks!=null) {
@@ -77,7 +81,7 @@ final class ConstructionMaterialSearch {
             } else {
                 for (int i=0;i<128 && survey.hasNext();i++) {
                     BlockPos candidate=survey.next();
-                    if (!rejected.contains(candidate) && safe(who,world,project,candidate,item,true)) {
+                    if (!rejected.contains(candidate) && safe(who,world,center,candidate,item,true)) {
                         target=candidate.toImmutable();break;
                     }
                 }
@@ -86,17 +90,17 @@ final class ConstructionMaterialSearch {
             if (target!=null) approach.begin(who);
             return Result.WORKING;
         }
-        if (!safe(who,world,project,target,item,false) || approach.expired(who)) {
+        if (!safe(who,world,center,target,item,false) || approach.expired(who)) {
             rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
         }
         if (!approach.readyOutside(who,world,Vec3d.ofCenter(target),target,new Box(target).stretch(0,1,0)))
             return Result.WORKING;
-        if (!safe(who,world,project,target,item,true)) {
+        if (!safe(who,world,center,target,item,true)) {
             rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
         }
         var state=world.getBlockState(target);
         who.инструментДля(state);
-        if (OrderHarvest.harvest(who,world,project.хозяин(),target,state,null)) who.swingHand(Hand.MAIN_HAND);
+        if (OrderHarvest.harvest(who,world,owner,target,state,null)) who.swingHand(Hand.MAIN_HAND);
         rejected.add(target);target=null;approach.stop(who);
         return Result.WORKING;
     }

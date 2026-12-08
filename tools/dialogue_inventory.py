@@ -8,6 +8,7 @@ APPROVED_DIALOGUE_ADDITIONS = {
         "crater_offer", "crater_missing", "crater_done",
         "pit_accept", "pit_refuse", "pit_done",
         "pit_busy", "pit_changed", "pit_need_dirt", "pit_need_deep", "pit_need_both",
+        "home_repair_start", "home_repair_done", "home_repair_missing",
     )
 }
 EXPECTED_DIALOGUE_COUNT = ORIGINAL_DIALOGUE_COUNT + len(APPROVED_DIALOGUE_ADDITIONS)
