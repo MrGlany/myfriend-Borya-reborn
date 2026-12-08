@@ -13,6 +13,11 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "e973c728c6c68c127592a8e7f00216921b02bc0f"
 PACKAGE = "net/donila/friend/task/"
 REPORT = ROOT / "reports/behavior-history.md"
+# Explicitly approved additions; historical files must still be byte-identical.
+APPROVED_DIALOGUE_ADDITIONS = {
+    f"assets/mcfriend/{directory}/garden_repair_{kind}.md"
+    for directory in ("lines", "lines_en") for kind in ("hoe", "seed")
+}
 
 def historical(path):
     return subprocess.check_output(["git", "show", f"{BASE}:{path}"], cwd=ROOT)
@@ -80,9 +85,11 @@ def main():
             raise SystemExit("Original registered tasks disappeared")
         if old_lines - new_lines:
             raise SystemExit("Original dialogue assets disappeared: " + ", ".join(sorted(old_lines - new_lines)))
-        if baseline_changed or baseline_missing or baseline_extra:
-            raise SystemExit("Dialogue inventory changed since pre-fork source: "
-                             + ", ".join(baseline_changed + baseline_missing + baseline_extra))
+        unexpected = sorted(set(baseline_extra) - APPROVED_DIALOGUE_ADDITIONS)
+        absent_approved = sorted(APPROVED_DIALOGUE_ADDITIONS - set(baseline_extra))
+        if baseline_changed or baseline_missing or unexpected or absent_approved:
+            raise SystemExit("Dialogue inventory changed outside approved additions: "
+                             + ", ".join(baseline_changed + baseline_missing + unexpected + absent_approved))
 
 if __name__ == "__main__":
     main()

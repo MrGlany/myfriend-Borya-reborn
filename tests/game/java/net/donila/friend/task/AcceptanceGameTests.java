@@ -164,7 +164,17 @@ public final class AcceptanceGameTests implements FabricGameTest {
             world.setBlockState(field.up(),Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7));
             var garden=who.tasks().find(Земледелие.class);
             c.assertTrue(garden.claims(who),"mature crop not discovered");
-            garden.begin(who);for(int i=0;i<6;i++) garden.tick(who);
+            // The crop is east; begin facing west, with the head and torso turned away.
+            who.setYaw(90);who.setBodyYaw(90);who.setHeadYaw(90);
+            garden.begin(who);
+            for(int i=0;i<6;i++) {who.age++;garden.tick(who);}
+            c.assertTrue(world.getBlockState(field.up()).isOf(Blocks.WHEAT),
+                    "garden harvested before turning toward the crop");
+            for(int i=0;i<24 && !world.getBlockState(field.up()).isAir();i++) {who.age++;garden.tick(who);}
+            c.assertTrue(Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(who.bodyYaw+90))<=12,
+                    "garden harvested facing away from the crop");
+            c.assertTrue(Math.abs(net.minecraft.util.math.MathHelper.wrapDegrees(who.getHeadYaw()+90))<=12,
+                    "garden harvested without looking at the crop");
             c.assertTrue(world.getBlockState(field.up()).isAir(),"garden task failed to harvest crop");
             c.assertTrue(who.howMany(Items.WHEAT) == 0, "harvest teleported into companion bag");
             var drops = world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,
@@ -181,7 +191,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             // Fresh task instance tests the planting entry independently of the harvest cooldown.
             var planting=new Земледелие();
             c.assertTrue(planting.claims(who),"empty farmland not discovered");
-            planting.begin(who);for(int i=0;i<6;i++) planting.tick(who);planting.end(who);
+            planting.begin(who);for(int i=0;i<30 && world.getBlockState(field.up()).isAir();i++){who.age++;planting.tick(who);}planting.end(who);
             c.assertTrue(world.getBlockState(field.up()).isOf(Blocks.BEETROOTS) && who.bag().getStack(0).getCount()==1,"garden task did not plant exact seed");
             c.complete();
         } finally { who.discard();removePlayer(c,p); }
@@ -279,7 +289,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.bag().setStack(0,new ItemStack(Items.WHEAT,2));
             var herd=who.tasks().find(Животноводство.class);
             c.assertTrue(herd.claims(who),"pair not found by herd task");
-            herd.begin(who);for(int i=0;i<6;i++) herd.tick(who);
+            herd.begin(who);for(int i=0;i<30 && !herd.done(who);i++){who.age++;herd.tick(who);}
             c.assertTrue(a.isInLove() && b.isInLove() && who.bag().getStack(0).isEmpty(),"herd task did not feed pair exactly");
             c.assertTrue(herd.done(who),"completed pair did not finish herd task");
             herd.end(who);
@@ -419,7 +429,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.bag().setStack(1,new ItemStack(Items.WHEAT_SEEDS,2));
             var garden=who.tasks().find(Земледелие.class);
             garden.begin(who);
-            for(int i=0;i<6;i++) {who.age++;garden.tick(who);}
+            for(int i=0;i<30 && !world.getBlockState(crop).isAir();i++) {who.age++;garden.tick(who);}
             c.assertTrue(world.getBlockState(crop).isAir() && who.howMany(Items.WHEAT)==0,"crop not physically harvested");
             var loot=world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,
                     new net.minecraft.util.math.Box(crop).expand(1),e -> true);
@@ -439,7 +449,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.waitAndRun(90,()->{
                 try {
                     garden.begin(who);
-                    for(int i=0;i<6;i++){who.age++;garden.tick(who);}
+                    for(int i=0;i<30 && world.getBlockState(crop).isAir();i++){who.age++;garden.tick(who);}
                     c.assertTrue(world.getBlockState(crop).isOf(Blocks.WHEAT),"harvested bed was not replanted with original crop");
                     c.assertTrue(who.howMany(Items.BEETROOT_SEEDS)==2,"wrong seeds consumed");
                     garden.end(who);

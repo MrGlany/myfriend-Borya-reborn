@@ -7,6 +7,7 @@ import net.minecraft.block.FarmlandBlock;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.HitResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.RaycastContext;
 
@@ -14,6 +15,9 @@ import net.minecraft.world.RaycastContext;
 final class FarmApproach {
     private static final double REACH_SQ = 9.0;
     private static final int TIMEOUT = 240;
+    private static final float BODY_TURN_STEP = 12.0f;
+    private static final float HEAD_TURN_STEP = 18.0f;
+    private static final float ACTION_ANGLE = 12.0f;
     private static final int MAX_APPROACHES = 6;
     private final Посылка route = new Посылка();
     private int started;
@@ -56,6 +60,10 @@ final class FarmApproach {
             route.сброс();
             gaze = target;
             Gaze.глазами(who, target);
+            if (!faceAction(who, target)) {
+                aimTicks = 0;
+                return false;
+            }
             return ++aimTicks >= 6;
         }
         aimTicks = 0;
@@ -94,6 +102,26 @@ final class FarmApproach {
         attempted.add(best.toImmutable());
         route.к(who, best, standingPosition(world, best), 1.0);
         return false;
+    }
+
+    /** Turn the whole companion toward the physical action, not merely its pupils.
+     * Each call advances at most one bounded step; the action waits for alignment. */
+    private static boolean faceAction(BoryaEntity who, Vec3d target) {
+        double dx = target.x - who.getX();
+        double dz = target.z - who.getZ();
+        who.getLookControl().lookAt(target.x, target.y, target.z);
+        if (dx * dx + dz * dz < 1.0E-4) return true;
+        float desired = (float)Math.toDegrees(Math.atan2(dz, dx)) - 90.0f;
+        float body = turnToward(who.bodyYaw, desired, BODY_TURN_STEP);
+        who.setBodyYaw(body);
+        who.setYaw(body);
+        who.setHeadYaw(turnToward(who.getHeadYaw(), desired, HEAD_TURN_STEP));
+        return Math.abs(MathHelper.wrapDegrees(desired - who.bodyYaw)) <= ACTION_ANGLE
+                && Math.abs(MathHelper.wrapDegrees(desired - who.getHeadYaw())) <= ACTION_ANGLE;
+    }
+
+    private static float turnToward(float current, float desired, float step) {
+        return current + MathHelper.clamp(MathHelper.wrapDegrees(desired - current), -step, step);
     }
 
     static Vec3d standingPosition(ServerWorld world, BlockPos feet) {
