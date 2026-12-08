@@ -28,7 +28,7 @@ import net.minecraft.util.math.Vec3d;
 
 /** Consent-driven first construction experience; the remembered footprint survives interruptions and saves. */
 public final class CraterRepair implements Task {
-    private static final long OFFER_LIFETIME = 6000;
+    private static final long OFFER_LIFETIME = 24000;
     private static final int RETRY_TICKS = 200;
     private static final int SESSION_TICKS = 4800;
     private static final String YES = "crater_yes_", NO = "crater_no_", CANCEL = "crater_cancel_";
@@ -45,7 +45,7 @@ public final class CraterRepair implements Task {
     private Item material;
     private BlockPos target;
     private ServerWorld workWorld;
-    private int started, collectQuiet;
+    private int started, collectQuiet, inspectedTicks;
     private long nextTry;
     private boolean finished, checkedHome;
     private final Set<Item> exhaustedMaterials = new HashSet<>();
@@ -129,7 +129,9 @@ public final class CraterRepair implements Task {
                 || Поесть.сытость(who) < 2 || world.getTime() < nextTry) return false;
         var player = owner(who, world);
         if (player == null) return false;
-        if (!site.accepted) return !site.offered && who.squaredDistanceTo(player) <= 12*12 && !who.bubble().говорит();
+        if (!site.accepted) return !site.offered && who.squaredDistanceTo(player) <= 12*12
+                && site.center.getSquaredDistance(who.getBlockPos()) <= CraterSite.NOTICE_RADIUS*CraterSite.NOTICE_RADIUS
+                && !who.bubble().говорит();
         return site.center.getSquaredDistance(who.getBlockPos()) <= 128*128;
     }
 
@@ -145,6 +147,7 @@ public final class CraterRepair implements Task {
         exhaustedMaterials.clear();
         target = null;
         collectQuiet = 0;
+        inspectedTicks = 0;
         drops.scanNow();
         approach.begin(who);
         phase = site != null && site.accepted ? Phase.COLLECT : Phase.OFFER;
@@ -167,13 +170,34 @@ public final class CraterRepair implements Task {
 
     private void offer(BoryaEntity who) {
         var player = owner(who, workWorld);
-        if (player != null && who.squaredDistanceTo(player) <= 12*12) {
-            if (who.age-started < 16) {
-                Gaze.глазами(who,Vec3d.ofCenter(site.center));
-                return;
+        if (player == null || who.squaredDistanceTo(player)>12*12) { pause(); return; }
+        BlockPos seen = CraterSite.inspectionTarget(who,workWorld,site.cells);
+        if (seen == null) {
+            inspectedTicks = 0;
+            // Do not discard an unheard/hidden crater. A short physical approach
+            // to its opening is attempted only when the owner remains nearby.
+            if (target == null) {
+                BlockPos opening = site.cells.stream().filter(CraterSite.Cell::surface)
+                        .map(CraterSite.Cell::pos).filter(pos -> WorldAccess.available(workWorld,pos)
+                                && workWorld.getBlockState(pos).isAir())
+                        .min(java.util.Comparator.comparingDouble(pos -> who.squaredDistanceTo(Vec3d.ofCenter(pos)))).orElse(null);
+                if (opening == null) { pause(); return; }
+                setTarget(who,opening);
             }
-            Gaze.глазами(who, player);
-            if (Remark.сказать(who, McFriend.id("crater_offer"), this)) site.offered = true;
+            if (approach.expired(who)) { pause(); return; }
+            approach.ready(who,workWorld,Vec3d.ofCenter(target).add(0,0.65,0),target.up(),null,null);
+            return;
+        }
+        if (inspectedTicks++ < 16) {
+            Gaze.глазами(who,Vec3d.ofCenter(seen));
+            return;
+        }
+        approach.stop(who);
+        Gaze.глазами(who,player);
+        if (who.bubble().говорит()) { pause(); return; }
+        if (Remark.сказать(who,McFriend.id("crater_offer"),this)) {
+            site.offered = true;
+            McFriend.LOGGER.info("Боря: предложил восстановить воронку {}",site.center);
         }
         pause();
     }
@@ -407,7 +431,7 @@ public final class CraterRepair implements Task {
         approach.stop(who);
         drops.suspend(who);
         who.clearOffhand(this);
-        if (phase == Phase.OFFER && site != null) Gaze.отпустить(who,Vec3d.ofCenter(site.center));
+        if (phase == Phase.OFFER) who.eyes().отпустить();
         if (phase == Phase.CHEST) { chest.стоп(who); chest.закрыть(workWorld); }
         if (workWorld != null) Burrow.clearDig(who,workWorld,this);
         target = null;

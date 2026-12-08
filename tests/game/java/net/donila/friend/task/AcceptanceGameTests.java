@@ -462,6 +462,58 @@ public final class AcceptanceGameTests implements FabricGameTest {
         }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterForest")
+    public void craterUnderCanopyRememberedEvenWithObstructedWitness(TestContext c) {
+        var pos=base(c).up(10);
+        var world=c.getWorld();
+        floor(c,pos,-5,7,-4,4);
+        var player=player(c,pos.north(2));
+        var who=companion(c,pos.west(2));
+        var top=pos.east(3).down();
+        var deep=top.down();
+        var creeper=EntityType.CREEPER.create(world);
+        try {
+            who.хозяин(player.getUuid());
+            c.assertTrue(world.spawnEntity(who),"witness spawn failed");
+            world.setBlockState(top,Blocks.GRASS_BLOCK.getDefaultState(),3);
+            world.setBlockState(deep,Blocks.STONE.getDefaultState(),3);
+            for (int y=1;y<=10;y++) world.setBlockState(top.up(y),Blocks.OAK_LOG.getDefaultState(),3);
+            for (int z=-3;z<=3;z++) for (int y=0;y<4;y++)
+                world.setBlockState(pos.add(0,y,z),Blocks.OBSIDIAN.getDefaultState(),3);
+            c.assertTrue(CraterSite.terrainSurface(world,top.getX(),top.getZ())==top.getY(),"tree incorrectly counted as terrain surface");
+            c.assertTrue(creeper!=null,"creeper fixture");
+            creeper.setPosition(top.getX()+0.5,top.getY()+1,top.getZ()+0.5);
+            // Real explosion hook; preserve the obstructing wall and canopy for this regression.
+            var explosion=new net.minecraft.world.explosion.Explosion(world,creeper,
+                    top.getX()+0.5,top.getY()+1,top.getZ()+0.5,3f,false,
+                    net.minecraft.world.explosion.Explosion.DestructionType.DESTROY,List.of(top,deep,top.up()));
+            explosion.affectWorld(false);
+            var repair=who.tasks().find(CraterRepair.class);
+            var saved=new net.minecraft.nbt.NbtCompound();
+            repair.save(saved);
+            var site=CraterSite.read(saved.getCompound("CraterRepairV1"));
+            c.assertTrue(site!=null && site.cells.size()==2 && site.cells.stream().anyMatch(cell->cell.surface()&&cell.pos().equals(top)),
+                    "forest explosion lost its ground footprint");
+            c.assertTrue(CraterSite.inspectionTarget(who,world,site.cells)==null,"fixture did not obstruct view");
+            c.assertFalse(repair.waiting(who,player),"offered before inspecting");
+            // Move to the rim after the explosion, then use the real claims gate.
+            who.refreshPositionAndAngles(top.getX()-0.5,top.getY()+1,top.getZ()+0.5,0,0);
+            player.refreshPositionAndAngles(top.getX()-1.5,top.getY()+1,top.getZ()+0.5,0,0);
+            c.assertTrue(repair.claims(who),"remembered crater never became eligible after approaching");
+            repair.begin(who);
+            for(int i=0;i<25&&!repair.done(who);i++){who.age++;repair.tick(who);}
+            repair.end(who);
+            c.assertTrue(repair.waiting(who,player),"deferred inspection did not produce offer");
+            c.assertTrue(net.donila.friend.wheel.Wheel.selectForScenario(player,repair.noId()),"refusal failed");
+            c.assertTrue(world.getBlockState(top).isAir(),"unapproved repair changed terrain");
+            c.complete();
+        } finally {
+            if(creeper!=null)creeper.discard();
+            who.discard();removePlayer(c,player);
+            for(var item:world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,new net.minecraft.util.math.Box(top).expand(4)))item.discard();
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterCompletion")
     public void craterConsentPickupFillAndUnlockSurviveSave(TestContext c) {
         var pos = base(c).up(10);
