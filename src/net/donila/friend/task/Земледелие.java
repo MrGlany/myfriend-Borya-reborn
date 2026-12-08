@@ -24,9 +24,12 @@ import net.minecraft.world.World;
 /** Боря помогает на грядках: убирает спелые культуры и подсаживает семена. */
 public final class Земледелие implements Task {
     static final int RANK = 2;
+    private static final int SESSION_TICKS = 1200;
+    private static final int SESSION_REST_TICKS = 100;
     private long следующая;
     private int начал;
     private boolean исчерпал;
+    private boolean sessionExpired;
     private final FarmApproach approach = new FarmApproach();
     private BlockPos target;
     private boolean harvesting;
@@ -87,6 +90,7 @@ public final class Земледелие implements Task {
     public void begin(BoryaEntity who) {
         this.начал = who.age;
         this.исчерпал = false;
+        this.sessionExpired = false;
         target = null;
         approach.begin(who);
     }
@@ -137,11 +141,17 @@ public final class Земледелие implements Task {
         if (!approach.ready(who, мир, Vec3d.ofCenter(actionPos), actionPos, null, null)) return;
         boolean убрал = false;
         if (state.getBlock() instanceof CropBlock && ((CropBlock)state.getBlock()).isMature(state)) {
-            var loot = new java.util.HashSet<net.minecraft.item.Item>();
-            убрал = BehaviorMining.harvestCrop(who, мир, цель, state, stack -> loot.add(stack.getItem()));
+            var loot = new java.util.LinkedHashMap<net.minecraft.item.Item, Integer>();
+            убрал = BehaviorMining.harvestCrop(who, мир, цель, state,
+                    stack -> loot.merge(stack.getItem(), stack.getCount(), Integer::sum));
             if (убрал) {
-                garden.harvested(мир, цель, state.getBlock(), loot);
+                garden.harvested(мир, цель, state.getBlock(), loot.keySet());
                 drops.scanNow();
+                String amounts = loot.entrySet().stream()
+                        .map(entry -> Registries.ITEM.getId(entry.getKey()) + " x" + entry.getValue())
+                        .collect(java.util.stream.Collectors.joining(", "));
+                McFriend.LOGGER.info("Боря: урожай {} в {} — {}", Registries.BLOCK.getId(state.getBlock()),
+                        цель.toShortString(), amounts);
             }
         } else if (слот >= 0) {
             // The perk can waive the cost, never the successful placement check.
@@ -187,9 +197,10 @@ public final class Земледелие implements Task {
         return target == null ? "ищет грядки" : (harvesting ? "идёт собирать урожай" : "идёт сажать семена");
     }
 
-    private BlockPos найти(ServerWorld мир, BoryaEntity who, BlockPos ноги, boolean спелые) {
+    BlockPos найти(ServerWorld мир, BoryaEntity who, BlockPos ноги, boolean спелые) {
         BlockPos best = null;
         double nearest = Double.MAX_VALUE;
+        long oldest = Long.MAX_VALUE;
         BlockPos.Mutable к = new BlockPos.Mutable();
         int р = 5 + уровень();
         for (int dx = -р; dx <= р; ++dx) {
@@ -211,8 +222,15 @@ public final class Земледелие implements Task {
                         if (failed.containsKey(candidate)) continue;
                         if (!спелые && garden.waitingForSeed(candidate)
                                 && семена(who, garden.preferred(candidate)) < 0) continue;
+                        // Prefer unworked/older beds when crops grow rapidly, then the
+                        // nearest one. Never repeatedly favor one freshly harvested bed.
+                        long last = спелые ? garden.lastHarvest(к) : Long.MIN_VALUE;
                         double distance = who.getPos().squaredDistanceTo(Vec3d.ofCenter(candidate));
-                        if (distance < nearest) { best = candidate.toImmutable(); nearest = distance; }
+                        if (last < oldest || last == oldest && distance < nearest) {
+                            best = candidate.toImmutable();
+                            oldest = last;
+                            nearest = distance;
+                        }
                     }
                 }
             }
@@ -288,13 +306,17 @@ public final class Земледелие implements Task {
         approach.stop(who);
         drops.suspend(who);
         target = null;
+        if (sessionExpired && who.getWorld() == workWorld)
+            следующая = Math.max(следующая, workWorld.getTime() + SESSION_REST_TICKS);
+        sessionExpired = false;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        // Finish a productive garden session rather than bouncing between work
-        // and idle after a handful of actions. Higher-priority tasks still interrupt.
-        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || this.исчерпал
-                || who.age - this.начал > 1200;
+        // Leave time for other autonomous tasks even on fast-growing modded farms.
+        // Complete an in-flight pickup before yielding, unless a higher priority
+        // task interrupts us. This never imposes a timer on crop growth itself.
+        sessionExpired = who.age - начал >= SESSION_TICKS && !drops.active();
+        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || исчерпал || sessionExpired;
     }
 }

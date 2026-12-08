@@ -34,6 +34,11 @@ final class GardenMemory {
         while (beds.size() > MAX_BEDS) beds.remove(beds.keySet().iterator().next());
     }
 
+    long lastHarvest(BlockPos farmland) {
+        Bed bed = beds.get(farmland);
+        return bed == null ? Long.MIN_VALUE : bed.when;
+    }
+
     Block preferred(BlockPos farmland) {
         Bed bed = beds.get(farmland);
         return bed == null ? null : bed.crop;

@@ -311,7 +311,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.assertTrue(who.howMany(Items.CARROT)==0 && world.getBlockState(crop).isAir(),"crop teleported to bag");
         var drops=world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> e.getStack().isOf(Items.CARROT));
         int carrots=drops.stream().mapToInt(e -> e.getStack().getCount()).sum();
-        c.assertTrue(carrots>0 && world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> true).size()>before,
+        c.assertTrue(carrots>=2 && carrots<=5 && world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> true).size()>before,
                 "harvest did not produce physical drops");
         c.assertFalse(BehaviorMining.harvestCrop(who,world,crop,mature),"same crop harvested twice");
         c.assertTrue(world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> e.getStack().isOf(Items.CARROT))
@@ -320,6 +320,85 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.assertTrue(who.снаряжение().returns().snapshot().isEmpty(),"harvest left unneeded pending loot");
         who.discard();
         c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenVanillaYield")
+    public void matureCropYieldAndReplantingPreserveEveryItem(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-3,3,-3,3);
+        var world=c.getWorld();
+        var who=companion(c,pos);
+        var crop=pos.east();
+        var area=new net.minecraft.util.math.Box(crop).expand(1);
+        record Case(net.minecraft.block.CropBlock block, net.minecraft.item.Item produce,
+                    net.minecraft.item.Item seed, int min, int max) {}
+        var cases=List.of(new Case((net.minecraft.block.CropBlock)Blocks.CARROTS,Items.CARROT,Items.CARROT,2,5),
+                new Case((net.minecraft.block.CropBlock)Blocks.POTATOES,Items.POTATO,Items.POTATO,2,5),
+                new Case((net.minecraft.block.CropBlock)Blocks.WHEAT,Items.WHEAT,Items.WHEAT_SEEDS,1,1),
+                new Case((net.minecraft.block.CropBlock)Blocks.BEETROOTS,Items.BEETROOT,Items.BEETROOT_SEEDS,1,1));
+        try {
+            who.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND,ItemStack.EMPTY);
+            for (var test:cases) for(int round=0;round<8;round++) {
+                who.bag().clear();
+                world.setBlockState(crop.down(),Blocks.FARMLAND.getDefaultState(),18);
+                var mature=test.block.withAge(test.block.getMaxAge());
+                world.setBlockState(crop,mature,18);
+                var reported=new java.util.HashMap<net.minecraft.item.Item,Integer>();
+                c.assertTrue(BehaviorMining.harvestCrop(who,world,crop,mature,
+                        stack->reported.merge(stack.getItem(),stack.getCount(),Integer::sum)),"harvest refused: "+test.block);
+                var loot=world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e->true);
+                var actual=new java.util.HashMap<net.minecraft.item.Item,Integer>();
+                for(var item:loot) actual.merge(item.getStack().getItem(),item.getStack().getCount(),Integer::sum);
+                c.assertTrue(actual.equals(reported),"physical stacks differ from full loot table result: "+actual+" vs "+reported);
+                int produce=actual.getOrDefault(test.produce,0);
+                int seeds=actual.getOrDefault(test.seed,0);
+                c.assertTrue(produce>=test.min && produce<=test.max,"incorrect mature yield: "+test.block+" "+actual);
+                if(test.seed!=test.produce)c.assertTrue(seeds>=1 && seeds<=4,"incorrect seed yield: "+actual);
+                c.assertTrue(who.howMany(test.produce)==0,"crop teleported into inventory");
+                for(var item:loot){item.setPickupDelay(0);c.assertTrue(who.притянуть(item),"physical pickup failed");}
+                c.assertTrue(who.howMany(test.produce)==produce && who.howMany(test.seed)==seeds,"pickup lost items");
+                int slot=-1;
+                for(int i=0;i<who.bag().size();i++)if(who.bag().getStack(i).isOf(test.seed)){slot=i;break;}
+                c.assertTrue(Земледелие.посадить(world,who,crop.down(),slot,true),"replant failed");
+                c.assertTrue(world.getBlockState(crop).isOf(test.block)
+                        && !test.block.isMature(world.getBlockState(crop)),"replant created mature crop");
+                c.assertTrue(who.howMany(test.seed)==seeds-1,"replant used more than one seed");
+                c.assertFalse(BehaviorMining.harvestCrop(who,world,crop,world.getBlockState(crop)),"immature crop harvested");
+                c.assertTrue(who.howMany(test.produce)==produce-(test.seed==test.produce?1:0),"wrong net yield");
+                world.setBlockState(crop,Blocks.AIR.getDefaultState(),18);
+            }
+            c.complete();
+        } finally {world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e->true).forEach(net.minecraft.entity.Entity::discard);who.discard();}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenSessionRest")
+    public void gardenYieldsAfterLongSessionEvenWhenCropsRemain(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-3,3,-3,3);
+        var world=c.getWorld();
+        var p=player(c,pos);
+        var who=companion(c,pos);
+        try {
+            who.хозяин(p.getUuid());
+            var crop=pos.east();
+            world.setBlockState(crop.down(),Blocks.FARMLAND.getDefaultState(),18);
+            world.setBlockState(crop,Blocks.CARROTS.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7),18);
+            var task=who.tasks().find(Земледелие.class);
+            c.assertTrue(task.claims(who),"mature crop not found");
+            task.begin(who);
+            who.age+=1200;
+            c.assertTrue(task.done(who),"garden session did not end");
+            task.end(who);
+            c.assertFalse(task.claims(who),"garden immediately monopolized next session");
+            c.waitAndRun(101,()->{
+                try {
+                    world.setBlockState(crop.down(),Blocks.FARMLAND.getDefaultState(),18);
+                    world.setBlockState(crop,Blocks.CARROTS.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7),18);
+                    c.assertTrue(task.claims(who),"garden failed to resume after rest");
+                    c.complete();
+                } finally {who.discard();removePlayer(c,p);}
+            });
+        } catch(RuntimeException | AssertionError failure){who.discard();removePlayer(c,p);throw failure;}
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenPhysicalDetour")
