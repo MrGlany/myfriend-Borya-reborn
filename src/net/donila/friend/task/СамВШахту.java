@@ -1858,7 +1858,7 @@ implements Task {
                 int разобрано = 0;
                 for (BlockPos б : жила.блоки) {
                     if (разобрано >= 12) break;
-                    if (!Кирка.рудаЛи(мир, б, жила.какая) || !Кирка.открыт(мир, б)) continue;
+                    if (!Кирка.matchesVein(мир, б, жила) || !Кирка.открыт(мир, б)) continue;
                     ++разобрано;
                     McFriend.LOGGER.info("Боря: своя шахта — остался открытый блок: {} в {}; я в {}: {}", new Object[]{жила.какая.метка, б.toShortString(), who.getBlockPos().toShortString(), Кирка.почемуОстался(мир, who, б)});
                 }

@@ -293,7 +293,7 @@ implements Task {
             this.кончил = true;
             return;
         }
-        if (this.цель == null || !Кирка.рудаЛи(мир, this.цель, жила)) {
+        if (this.цель == null || !Кирка.matchesVein(мир, this.цель, жила)) {
             this.цель = к.следующий(мир, who, this.цель);
             this.место = null;
             this.строя = false;
@@ -548,7 +548,7 @@ implements Task {
     private void бить(BoryaEntity who, ServerWorld мир, Кирка к, BlockPos б) {
         ItemStack кирка;
         Кирка.Жила жила = к.жила;
-        if (жила == null || !BehaviorMining.canChange(мир, б) || !Кирка.рудаЛи(мир, б, жила)) {
+        if (жила == null || !BehaviorMining.canChange(мир, б) || !Кирка.matchesVein(мир, б, жила)) {
             if (this.бью != null) мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
             this.бью = null;
             this.цель = null;

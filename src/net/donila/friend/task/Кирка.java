@@ -498,7 +498,7 @@ public final class Кирка {
         return какая != null && BehaviorMining.canChange(мир, б) && ПодЗемлёй.руда(мир.getBlockState(б)) == какая;
     }
 
-    static boolean рудаЛи(ServerWorld мир, BlockPos б, Жила жила) {
+    static boolean matchesVein(ServerWorld мир, BlockPos б, Жила жила) {
         return жила != null && рудаЛи(мир, б, жила.какая)
                 && ПодЗемлёй.sameOre(жила.образец, мир.getBlockState(б));
     }
@@ -806,7 +806,7 @@ public final class Кирка {
         double ближе = Double.MAX_VALUE;
         for (BlockPos б : this.жила.блоки) {
             double д = Vec3d.ofCenter((Vec3i)б).squaredDistanceTo(глаза);
-            if (д >= ближе || !Кирка.рудаЛи(мир, б, this.жила) || !Кирка.открыт(мир, б) || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б) || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
+            if (д >= ближе || !Кирка.matchesVein(мир, б, this.жила) || !Кирка.открыт(мир, б) || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б) || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
             лучшая = б;
             ближе = д;
         }
@@ -819,7 +819,7 @@ public final class Кирка {
         }
         int n = 0;
         for (BlockPos б : this.жила.блоки) {
-            if (!Кирка.рудаЛи(мир, б, this.жила)) continue;
+            if (!Кирка.matchesVein(мир, б, this.жила)) continue;
             ++n;
         }
         return n;
@@ -845,7 +845,7 @@ public final class Кирка {
     void докопал(ServerWorld мир) {
         if (this.жила != null) {
             for (BlockPos б : this.отложены.keySet()) {
-                if (!Кирка.рудаЛи(мир, б, this.жила)) continue;
+                if (!Кирка.matchesVein(мир, б, this.жила)) continue;
                 this.недостать(мир, б);
             }
         }
@@ -1002,7 +1002,7 @@ public final class Кирка {
     static int[] осталосьОткрыто(ServerWorld мир, BoryaEntity who, Жила жила) {
         int[] счёт = new int[3];
         for (BlockPos б : жила.блоки) {
-            if (!Кирка.рудаЛи(мир, б, жила)) continue;
+            if (!Кирка.matchesVein(мир, б, жила)) continue;
             счёт[0] = счёт[0] + 1;
             if (!Кирка.открыт(мир, б)) continue;
             счёт[1] = счёт[1] + 1;

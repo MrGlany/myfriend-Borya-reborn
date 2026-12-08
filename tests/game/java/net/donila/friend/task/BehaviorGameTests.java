@@ -2268,6 +2268,66 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "windowBlockChange")
+    public void windowBreaksBecomeAirWithoutExposingSealedCavities(TestContext context) {
+        var world = context.getWorld();
+        BoryaEntity who = companion(context, 2, 2);
+        BlockPos at = who.getBlockPos().up(6);
+        who.refreshPositionAndAngles(at.getX()+0.5, at.getY(), at.getZ()+0.5, 0, 0);
+        // Enclosed room with a two-block thick, breakable section in a three-block wall.
+        for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++)
+            for (int z = -3; z <= 3; z++)
+                world.setBlockState(at.add(x,y,z), Math.abs(x) <= 1 && Math.abs(y) <= 1 && Math.abs(z) <= 1
+                        ? Blocks.AIR.getDefaultState() : Blocks.STONE.getDefaultState());
+        BlockPos first = at.east(), second = at.east(2), hidden = at.east(4);
+        world.setBlockState(first, Blocks.OAK_LOG.getDefaultState());
+        world.setBlockState(second, Blocks.BIRCH_LOG.getDefaultState());
+        world.setBlockState(hidden, Blocks.AIR.getDefaultState());
+        var window = new net.donila.friend.okno.МирВокругБори.Послано();
+        var snapshots = new java.util.HashMap<Long, net.minecraft.world.chunk.ChunkSection>();
+        for (int i = 0; i < 24; i++) readWindowSections(world, snapshots,
+                net.donila.friend.okno.МирВокругБори.что(window, who));
+        context.assertTrue(windowState(snapshots, first).isOf(Blocks.OAK_LOG), "visible log was masked");
+        context.assertTrue(windowState(snapshots, hidden).isOf(Blocks.STONE), "sealed air was revealed");
+        // Both changes occur at the same world tick, before the next large visibility scan.
+        world.setBlockState(first, Blocks.AIR.getDefaultState());
+        world.setBlockState(second, Blocks.AIR.getDefaultState());
+        readWindowSections(world, snapshots, net.donila.friend.okno.МирВокругБори.что(window, who));
+        context.assertTrue(windowState(snapshots, first).isAir(), "broken visible block became synthetic stone");
+        context.assertTrue(windowState(snapshots, second).isAir(), "second opening was delayed by stale mask");
+        context.assertTrue(windowState(snapshots, hidden).isOf(Blocks.STONE), "opening exposed a sealed cavity");
+        net.donila.friend.okno.МирВокругБори.forget(who);
+        who.discard();
+        context.complete();
+    }
+
+    private static void readWindowSections(net.minecraft.server.world.ServerWorld world,
+            java.util.Map<Long, net.minecraft.world.chunk.ChunkSection> snapshots,
+            net.donila.friend.okno.ОкноБориМир update) {
+        if (update == null) return;
+        for (long key : update.убрать()) snapshots.remove(key);
+        for (var entry : update.куски()) {
+            var section = new net.minecraft.world.chunk.ChunkSection(
+                    world.getRegistryManager().get(net.minecraft.registry.RegistryKeys.BIOME));
+            var buffer = new net.minecraft.network.PacketByteBuf(io.netty.buffer.Unpooled.wrappedBuffer(entry.блоки()));
+            try {
+                section.readDataPacket(buffer);
+            } finally {
+                buffer.release();
+            }
+            snapshots.put(entry.где(), section);
+        }
+    }
+
+    private static net.minecraft.block.BlockState windowState(
+            java.util.Map<Long, net.minecraft.world.chunk.ChunkSection> snapshots, BlockPos pos) {
+        var section = snapshots.get(net.minecraft.util.math.ChunkSectionPos.asLong(
+                pos.getX() >> 4, pos.getY() >> 4, pos.getZ() >> 4));
+        if (section == null) throw new AssertionError("Missing window section: " + pos);
+        return section.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "p2Placed")
     public void placementIndexMatchesCubeAcrossNegativeChunkBoundary(TestContext context) {
         var index = new net.donila.friend.home.Placed();
