@@ -42,8 +42,10 @@ public final class КамераПовтора {
         ClientTickEvents.END_CLIENT_TICK.register(КамераПовтора::тик);
     }
 
+    public static void reset() { вкл = false; }
+
     private static void тик(MinecraftClient mc) {
-        if (!вкл || mc.player == null || mc.world == null) {
+        if (!вкл || mc.player == null || mc.world == null || !mc.player.isSpectator()) {
             return;
         }
         Entity актёр = null;

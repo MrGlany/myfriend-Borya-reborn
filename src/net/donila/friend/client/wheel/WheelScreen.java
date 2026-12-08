@@ -550,6 +550,10 @@ extends Screen {
     }
 
     private void выбрать(Кнопка к) {
+        if (this.client == null || this.client.player == null || !ClientPlayNetworking.canSend(WheelPick.TYPE)) {
+            this.close();
+            return;
+        }
         this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master((RegistryEntry)SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
         к.нажата = true;
         this.выбранВ = Util.getMeasuringTimeMs();

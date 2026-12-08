@@ -37,6 +37,7 @@ public final class Tracer {
     }
 
     public static void set(MinecraftClient client, boolean want) {
+        if (want && (client.player == null || client.world == null)) return;
         if (want == on) {
             return;
         }
@@ -55,6 +56,7 @@ public final class Tracer {
         flights.clear();
         legs.clear();
         held = 0;
+        pending = false;
         McFriend.LOGGER.info("=== СЛЕЖКА ВКЛЮЧЕНА ===");
         McFriend.LOGGER.info(" тик        x       y       z   вперёд    вверх  клавиши   состояние            погр  воздух");
     }
@@ -95,6 +97,7 @@ public final class Tracer {
         }
         ClientPlayerEntity player = client.player;
         if (player == null) {
+            Tracer.set(client, false);
             return;
         }
         if (tick >= 1200) {

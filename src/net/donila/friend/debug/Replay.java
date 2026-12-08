@@ -9,15 +9,10 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.OpenOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,7 +24,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.zip.GZIPInputStream;
 import net.donila.friend.debug.RouteReport;
 import net.donila.friend.entity.ModEntities;
 import net.donila.friend.entity.WalkerEntity;
@@ -89,7 +83,9 @@ public final class Replay {
     private static Запись прочитать(Path файл) throws IOException {
         Запись з = new Запись();
         RegistryWrapper.Impl реестр = Registries.BLOCK.getReadOnlyWrapper();
-        for (String строка : Files.readAllLines(файл, StandardCharsets.UTF_8)) {
+        try (ReplayInput input = ReplayInput.open(файл, false)) {
+        String строка;
+        while ((строка = input.readLine()) != null) {
             if (строка.isEmpty() || строка.startsWith("#")) continue;
             String[] ч = строка.split(" ");
             try {
@@ -108,13 +104,11 @@ public final class Replay {
                     }
                     case "т": {
                         int тик = Integer.parseInt(ч[1]);
-                        if (з.первый < 0) {
-                            з.первый = тик;
-                        }
-                        while (!з.кадры.isEmpty() && з.первый + з.кадры.size() < тик) {
-                            з.кадры.add(з.кадры.get(з.кадры.size() - 1));
-                        }
-                        з.кадры.add(new Кадр(Double.parseDouble(ч[2]), Double.parseDouble(ч[3]), Double.parseDouble(ч[4]), Float.parseFloat(ч[5]), Float.parseFloat(ч[6]), Float.parseFloat(ч[7]), Float.parseFloat(ч[8]), Float.parseFloat(ч[9]), Integer.parseInt(ч[10]), ч[11], Integer.parseInt(ч[12])));
+                        int index = ReplayInput.frameIndex(з.первый, з.кадры.size(), тик);
+                        Кадр frame = new Кадр(ReplayInput.coordinate(ч[2]), ReplayInput.coordinate(ч[3]), ReplayInput.coordinate(ч[4]), ReplayInput.finiteFloat(ч[5]), ReplayInput.finiteFloat(ч[6]), ReplayInput.finiteFloat(ч[7]), ReplayInput.finiteFloat(ч[8]), ReplayInput.finiteFloat(ч[9]), Integer.parseInt(ч[10]), ч[11], Integer.parseInt(ч[12]));
+                        if (з.первый < 0) з.первый = тик;
+                        while (з.кадры.size() < index) з.кадры.add(з.кадры.getLast());
+                        з.кадры.add(frame);
                         break;
                     }
                     case "б": {
@@ -147,11 +141,11 @@ public final class Replay {
                         break;
                     }
                     case "мб": {
-                        з.злые.computeIfAbsent(Integer.parseInt(ч[1]), т -> new ArrayList<>()).add(new Злой(Integer.parseInt(ч[2]), ч[3], Double.parseDouble(ч[4]), Double.parseDouble(ч[5]), Double.parseDouble(ч[6]), Float.parseFloat(ч[7]), Float.parseFloat(ч[8]), Float.parseFloat(ч[9]), "1".equals(ч[10]), ч[11]));
+                        з.злые.computeIfAbsent(Integer.parseInt(ч[1]), т -> new ArrayList<>()).add(new Злой(Integer.parseInt(ч[2]), ч[3], ReplayInput.coordinate(ч[4]), ReplayInput.coordinate(ч[5]), ReplayInput.coordinate(ч[6]), ReplayInput.finiteFloat(ч[7]), ReplayInput.finiteFloat(ч[8]), ReplayInput.finiteFloat(ч[9]), "1".equals(ч[10]), ч[11]));
                         break;
                     }
                     case "ты": {
-                        з.ты.put(Integer.parseInt(ч[1]), new Игрок(Double.parseDouble(ч[2]), Double.parseDouble(ч[3]), Double.parseDouble(ч[4]), Float.parseFloat(ч[5]), "1".equals(ч[6])));
+                        з.ты.put(Integer.parseInt(ч[1]), new Игрок(ReplayInput.coordinate(ч[2]), ReplayInput.coordinate(ч[3]), ReplayInput.coordinate(ч[4]), ReplayInput.finiteFloat(ч[5]), "1".equals(ч[6])));
                         break;
                     }
                     case "д": {
@@ -173,6 +167,8 @@ public final class Replay {
                 ++з.плохих;
             }
         }
+        }
+        з.блоки.sort(java.util.Comparator.comparingInt(Блок::тик));
         return з;
     }
 
@@ -251,7 +247,7 @@ public final class Replay {
         RegistryWrapper.Impl реестр = Registries.BLOCK.getReadOnlyWrapper();
         ArrayList<BlockState> палитра = new ArrayList<BlockState>();
         ArrayList<Клетка> клетки = new ArrayList<Клетка>();
-        try (BufferedReader чтение = new BufferedReader(new InputStreamReader((InputStream)new GZIPInputStream(Files.newInputStream(файл, new OpenOption[0])), StandardCharsets.UTF_8));){
+        try (ReplayInput чтение = ReplayInput.open(файл, true)) {
             String строка;
             while ((строка = чтение.readLine()) != null) {
                 String[] ч = строка.split(" ");
@@ -289,7 +285,9 @@ public final class Replay {
             if (!п.мир.shouldTickEntity(BlockPos.ofFloored((double)к.x(), (double)к.y(), (double)к.z()))) {
                 return;
             }
+            if (п.тики % 20L != 1L) return;
             Replay.завестиАктёра(п);
+            if (п.актёр == null) return;
             Replay.применитьДо(п, п.тик(), false);
             п.показан = п.тик();
         }
@@ -343,7 +341,10 @@ public final class Replay {
         п.умер = false;
         п.надпись = "";
         Replay.рука(п, true);
-        п.мир.spawnEntity((Entity)актёр);
+        if (!п.мир.spawnEntity(актёр)) {
+            п.актёр = null;
+            актёр.discard();
+        }
     }
 
     private static void поставить(Показ п) {
@@ -385,6 +386,10 @@ public final class Replay {
         });
         Игрок ты = п.запись.ты.get(п.тик());
         if (ты == null) {
+            if (п.ты != null) {
+                п.ты.discard();
+                п.ты = null;
+            }
             return;
         }
         if (п.ты == null || п.ты.isRemoved()) {
@@ -397,7 +402,11 @@ public final class Replay {
             стойка.setInvulnerable(true);
             стойка.refreshPositionAndAngles(ты.x(), ты.y(), ты.z(), ты.поворот(), 0.0f);
             п.ты = стойка;
-            п.мир.spawnEntity((Entity)стойка);
+            if (!п.мир.spawnEntity(стойка)) {
+                п.ты = null;
+                стойка.discard();
+                return;
+            }
         }
         п.ты.setPosition(ты.x(), ты.y(), ты.z());
         п.ты.setYaw(ты.поворот());
@@ -420,7 +429,11 @@ public final class Replay {
         кукла.equipStack(EquipmentSlot.MAINHAND, new ItemStack((ItemConvertible)Registries.ITEM.get(Identifier.of((String)з.рука()))));
         кукла.refreshPositionAndAngles(з.x(), з.y(), з.z(), з.поворот(), 0.0f);
         п.куклы.put(з.id(), кукла);
-        п.мир.spawnEntity((Entity)кукла);
+        if (!п.мир.spawnEntity(кукла)) {
+            п.куклы.remove(з.id());
+            кукла.discard();
+            return null;
+        }
         return кукла;
     }
 
@@ -457,7 +470,8 @@ public final class Replay {
         String надо = было == null ? "minecraft:air" : было.getValue();
         String сейчас = Registries.ITEM.getId(п.актёр.getMainHandStack().getItem()).toString();
         if (всегда || !сейчас.equals(надо)) {
-            п.актёр.setStackInHand(Hand.MAIN_HAND, new ItemStack((ItemConvertible)Registries.ITEM.get(Identifier.of((String)надо))));
+            Identifier id = Identifier.tryParse(надо);
+            п.актёр.setStackInHand(Hand.MAIN_HAND, id == null ? ItemStack.EMPTY : new ItemStack(Registries.ITEM.get(id)));
         }
     }
 
@@ -538,7 +552,9 @@ public final class Replay {
             }
             шаг = Math.max(0, к.шаг());
         }
-        ServerPlayNetworking.send((ServerPlayerEntity)кто, (CustomPayload)new RouteReport(п.актёр.getId(), шаги, виды, шаг, п.надписи ? п.запись.цель : null, 3));
+        if (ServerPlayNetworking.canSend(кто, RouteReport.TYPE)) {
+            ServerPlayNetworking.send(кто, new RouteReport(п.актёр.getId(), шаги, виды, шаг, п.надписи ? п.запись.цель : null, 3));
+        }
         if (п.надписи) {
             for (int h = 0; h < 4; ++h) {
                 п.мир.spawnParticles(кто, (ParticleEffect)new DustParticleEffect(new Vector3f(0.6f, 0.3f, 1.0f), 2.0f), true, (double)п.запись.цель.getX() + 0.5, (double)п.запись.цель.getY() + 0.5 + (double)h, (double)п.запись.цель.getZ() + 0.5, 2, 0.1, 0.1, 0.1, 0.0);
@@ -548,7 +564,7 @@ public final class Replay {
 
     private static String ход(Показ п, Кадр к) {
         Map.Entry<Integer, Путь> путь = п.запись.пути.floorEntry(п.тик());
-        String ход = путь == null || к.шаг() >= путь.getValue().виды().size() ? "стоит" : Replay.словом(путь.getValue().виды().get(к.шаг()));
+        String ход = путь == null || к.шаг() < 0 || к.шаг() >= путь.getValue().виды().size() ? "стоит" : Replay.словом(путь.getValue().виды().get(к.шаг()));
         return к.флаги().contains("d") ? ход + " · думает" : ход;
     }
 
@@ -645,10 +661,13 @@ public final class Replay {
                 String имя = path.getFileName().toString();
                 int номер = Integer.parseInt(имя.substring("поход-".length(), имя.length() - ".txt".length()));
                 Object итог = "не дописан";
-                for (String строка : Files.readAllLines(path, StandardCharsets.UTF_8)) {
+                try (ReplayInput input = ReplayInput.open(path, false)) {
+                String строка;
+                while ((строка = input.readLine()) != null) {
                     if (!строка.startsWith("итог ")) continue;
                     String[] ч = строка.split(" ");
                     итог = ч[1].replace('_', ' ') + (String)("-".equals(ч[2]) ? "" : " (" + ч[2].replace('_', ' ') + ")") + String.format(Locale.ROOT, ", %.0f с", (double)Integer.parseInt(ч[3]) / 20.0);
+                }
                 }
                 всё.put(номер, (String)итог);
             }

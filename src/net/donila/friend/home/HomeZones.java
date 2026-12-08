@@ -82,7 +82,10 @@ public record HomeZones(List<Зона> зоны) implements CustomPayload
             }
             float природные = PacketBounds.finite(buf, "home zone geometry or evidence");
             float обжито = PacketBounds.finite(buf, "home zone geometry or evidence");
-            зоны.add(new Зона(x, z, низ, верх, вероятность, улики, доли, природные, обжито, buf.readVarInt() - 1));
+            int ступень = buf.readVarInt();
+            if (ступень < 0 || ступень > HomeGuess.Ступень.values().length)
+                throw new IllegalArgumentException("Invalid home confidence index");
+            зоны.add(new Зона(x, z, низ, верх, вероятность, улики, доли, природные, обжито, ступень - 1));
         }
         return new HomeZones(зоны);
     }

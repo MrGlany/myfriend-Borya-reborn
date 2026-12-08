@@ -1,82 +1,87 @@
-/*
- * Decompiled with CFR 0.152.
- */
 package net.donila.friend.client;
 
+import java.util.UUID;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.WalkerEntity;
+import net.donila.friend.mind.Settings;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Vec3d;
 
-@Environment(value=EnvType.CLIENT)
+@Environment(EnvType.CLIENT)
 public final class WalkerWatch {
-    private static final double STALL = 0.45;
-    private static final double LEAP = 1.8;
-    private static final double MOVING = 0.02;
+    private static final double STALL = 0.45, LEAP = 1.8, MOVING = 0.02;
     private static final int MEMORY = 10;
-    private static final double[] recent = new double[10];
+    private static final double[] recent = new double[MEMORY];
+    private static ClientWorld world;
+    private static UUID walkerId;
     private static Vec3d previous;
-    private static int filled;
-    private static int at;
-    private static int hiccups;
+    private static int filled, at, stalls, leaps;
     private static long windowBegan;
 
-    private WalkerWatch() {
+    private WalkerWatch() {}
+
+    public static void reset() {
+        world = null;
+        walkerId = null;
+        previous = null;
+        filled = at = stalls = leaps = 0;
+        windowBegan = 0;
     }
 
     public static void tick(MinecraftClient client) {
-        double average;
-        if (client.world == null) {
-            previous = null;
+        if (client.world == null || !(Settings.get().panelOpen || Tracer.isOn()
+                || FabricLoader.getInstance().isDevelopmentEnvironment())) {
+            if (world != null) reset();
             return;
+        }
+        if (world != client.world) {
+            reset();
+            world = client.world;
         }
         WalkerEntity walker = null;
-        for (Entity entity : client.world.getEntities()) {
-            WalkerEntity found;
-            if (!(entity instanceof WalkerEntity)) continue;
-            walker = found = (WalkerEntity)entity;
-            break;
+        for (Entity entity : world.getEntities()) {
+            if (entity instanceof WalkerEntity found) {
+                if (found.getUuid().equals(walkerId)) { walker = found; break; }
+                if (walker == null) walker = found;
+            }
         }
         if (walker == null) {
-            previous = null;
+            reset();
             return;
+        }
+        if (!walker.getUuid().equals(walkerId)) {
+            reset();
+            world = client.world;
+            walkerId = walker.getUuid();
         }
         Vec3d now = walker.getPos();
+        long time = System.nanoTime();
         if (previous == null) {
             previous = now;
-            windowBegan = System.nanoTime();
+            windowBegan = time;
             return;
         }
-        double step = Math.sqrt((now.x - WalkerWatch.previous.x) * (now.x - WalkerWatch.previous.x) + (now.z - WalkerWatch.previous.z) * (now.z - WalkerWatch.previous.z));
+        double step = Math.hypot(now.x - previous.x, now.z - previous.z);
         previous = now;
-        double sum = 0.0;
-        for (int i = 0; i < filled; ++i) {
-            sum += recent[i];
+        double sum = 0;
+        for (int i = 0; i < filled; i++) sum += recent[i];
+        double average = filled == 0 ? 0 : sum / filled;
+        if (average > MOVING && step > 0) {
+            if (step < average * STALL) stalls++;
+            else if (step > average * LEAP) leaps++;
         }
-        double d = average = filled == 0 ? 0.0 : sum / (double)filled;
-        if (average > 0.02 && step > 0.0) {
-            if (step < average * 0.45) {
-                ++hiccups;
-                McFriend.LOGGER.warn("У КЛИЕНТА ЗАМИНКА: шаг {} при обычных {}", String.format("%.4f", step), String.format("%.4f", average));
-            } else if (step > average * 1.8) {
-                ++hiccups;
-                McFriend.LOGGER.warn("У КЛИЕНТА РЫВОК ВДОГОНКУ: шаг {} при обычных {}", String.format("%.4f", step), String.format("%.4f", average));
-            }
-        }
-        WalkerWatch.recent[WalkerWatch.at] = step;
-        at = (at + 1) % 10;
-        filled = Math.min(filled + 1, 10);
-        long now_ns = System.nanoTime();
-        if (now_ns - windowBegan >= 60000000000L) {
-            if (hiccups > 0) {
-                McFriend.LOGGER.warn("ЗА МИНУТУ у клиента: рывков {}", hiccups);
-            }
-            windowBegan = now_ns;
-            hiccups = 0;
+        recent[at] = step;
+        at = (at + 1) % MEMORY;
+        filled = Math.min(filled + 1, MEMORY);
+        if (time - windowBegan >= 60_000_000_000L) {
+            if (stalls + leaps > 0) McFriend.LOGGER.info("Клиентская диагностика за минуту: заминок {}, рывков {}", stalls, leaps);
+            windowBegan = time;
+            stalls = leaps = 0;
         }
     }
 }
-

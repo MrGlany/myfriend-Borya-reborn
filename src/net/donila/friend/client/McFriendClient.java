@@ -163,8 +163,12 @@ implements ClientModInitializer {
             PathDebugRenderer.forget();
             RouteDebugRenderer.forget();
             BoxRenderer.forget();
-            PlacedRenderer.forget();
+            PlacedRenderer.reset();
             BedPawRenderer.forget();
+            WalkerWatch.reset();
+            ChiselRenderer.showing(false);
+            Tracer.set(client, false);
+            КамераПовтора.reset();
             ВерстакПризрак.forget();
             client.options.forwardKey.setPressed(false);
             client.options.sprintKey.setPressed(false);

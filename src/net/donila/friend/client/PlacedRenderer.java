@@ -61,8 +61,15 @@ public final class PlacedRenderer {
         зоны = List.of();
     }
 
+    public static void reset() {
+        режим = 0;
+        ждать = 0;
+        forget();
+    }
+
     public static void tick(MinecraftClient client) {
-        if (режим == 0 || client.player == null || client.getNetworkHandler() == null) {
+        if (режим == 0 || client.player == null || client.getNetworkHandler() == null
+                || !ClientPlayNetworking.canSend(PlacedAsk.TYPE)) {
             return;
         }
         if (--ждать > 0) {

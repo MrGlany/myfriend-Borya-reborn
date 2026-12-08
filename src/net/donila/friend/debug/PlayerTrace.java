@@ -6,11 +6,7 @@ package net.donila.friend.debug;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.OpenOption;
 import java.nio.file.Path;
-import java.nio.file.attribute.FileAttribute;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -68,12 +64,14 @@ public final class PlayerTrace {
         PlayerBlockBreakEvents.AFTER.register((мир, игрок, где, что, блок) -> {
             if (игрок instanceof ServerPlayerEntity) {
                 ServerPlayerEntity кто = (ServerPlayerEntity)игрок;
+                if (!ПИШЕМ.containsKey(кто.getUuid())) return;
                 PlayerTrace.строка(кто, String.format(Locale.ROOT, "ломает %d %d %d %d %s", кто.getServerWorld().getTime(), где.getX(), где.getY(), где.getZ(), PlayerTrace.имя(что.getBlock())));
             }
         });
         UseBlockCallback.EVENT.register((игрок, мир, рука, удар) -> {
             if (!мир.isClient && игрок instanceof ServerPlayerEntity) {
                 ServerPlayerEntity кто = (ServerPlayerEntity)игрок;
+                if (!ПИШЕМ.containsKey(кто.getUuid())) return ActionResult.PASS;
                 BlockPos где = удар.getBlockPos();
                 PlayerTrace.строка(кто, String.format(Locale.ROOT, "ставит %d %s | нажал %d %d %d %s | там %s", кто.getServerWorld().getTime(), PlayerTrace.предмет(игрок.getStackInHand(рука)), где.getX(), где.getY(), где.getZ(), удар.getSide().getName(), PlayerTrace.имя(мир.getBlockState(где).getBlock())));
             }
@@ -82,6 +80,7 @@ public final class PlayerTrace {
         UseItemCallback.EVENT.register((игрок, мир, рука) -> {
             if (!мир.isClient && игрок instanceof ServerPlayerEntity) {
                 ServerPlayerEntity кто = (ServerPlayerEntity)игрок;
+                if (!ПИШЕМ.containsKey(кто.getUuid())) return TypedActionResult.pass(игрок.getStackInHand(рука));
                 PlayerTrace.строка(кто, String.format(Locale.ROOT, "жмёт %d %s", кто.getServerWorld().getTime(), PlayerTrace.предмет(игрок.getStackInHand(рука))));
             }
             return TypedActionResult.pass(игрок.getStackInHand(рука));
@@ -101,11 +100,11 @@ public final class PlayerTrace {
     private static String начать(ServerPlayerEntity кто) {
         try {
             Path папка = FabricLoader.getInstance().getGameDir().resolve("mcfriend").resolve("игрок");
-            Files.createDirectories(папка, new FileAttribute[0]);
-            Path файл = папка.resolve(LocalDateTime.now().format(ИМЯ) + ".txt");
-            BufferedWriter в = Files.newBufferedWriter(файл, StandardCharsets.UTF_8, new OpenOption[0]);
-            в.write("# запись игрока " + кто.getName().getString() + ", мир " + String.valueOf(кто.getServerWorld().getRegistryKey().getValue()) + ", начало " + String.valueOf(LocalDateTime.now()) + "\n");
-            ПИШЕМ.put(кто.getUuid(), в);
+            var opened = TraceFiles.open(папка, LocalDateTime.now().format(ИМЯ) + "-" + кто.getUuid(),
+                    "# запись игрока " + кто.getName().getString() + ", мир " + кто.getServerWorld().getRegistryKey().getValue()
+                            + ", начало " + LocalDateTime.now() + "\n");
+            Path файл = opened.path();
+            ПИШЕМ.put(кто.getUuid(), opened.writer());
             McFriend.LOGGER.info("Запись игрока: {}", файл);
             return файл.getFileName().toString();
         }
@@ -117,6 +116,18 @@ public final class PlayerTrace {
     private static void тик(MinecraftServer сервер) {
         if (ПИШЕМ.isEmpty() || сервер.getTicks() % 2 != 0) {
             return;
+        }
+        if (сервер.getTicks() % 20 == 0) {
+            var entries = ПИШЕМ.entrySet().iterator();
+            while (entries.hasNext()) {
+                var entry = entries.next();
+                try { entry.getValue().flush(); }
+                catch (IOException ошибка) {
+                    McFriend.LOGGER.warn("Player trace flush failed for {}", entry.getKey(), ошибка);
+                    PlayerTrace.закрыть(entry.getValue());
+                    entries.remove();
+                }
+            }
         }
         for (ServerPlayerEntity кто : сервер.getPlayerManager().getPlayerList()) {
             if (!ПИШЕМ.containsKey(кто.getUuid())) continue;
@@ -134,10 +145,10 @@ public final class PlayerTrace {
             в.write(32);
             в.write(текст);
             в.write(10);
-            в.flush();
         }
         catch (IOException ошибка) {
             ПИШЕМ.remove(кто.getUuid());
+            McFriend.LOGGER.warn("Player trace write failed for {}", кто.getUuid(), ошибка);
             PlayerTrace.закрыть(в);
         }
     }
@@ -153,8 +164,8 @@ public final class PlayerTrace {
         try {
             в.close();
         }
-        catch (IOException iOException) {
-            // empty catch block
+        catch (IOException error) {
+            McFriend.LOGGER.warn("Player trace close failed", error);
         }
     }
 
