@@ -67,6 +67,7 @@ public final class Wheel {
     public static final String В_ШАХТУ = "в_шахту";
     public static final String РЫБАЛКА = "рыбалка";
     public static final String ПОПРОСИТЬ = "Попросить…";
+    public static final String ЗАСЫПЬ_ЯМУ = "fill_pit";
     public static final double РАЗБУДИТЬ_РЯДОМ = 4.0;
     public static final double БОРЯ_ДАЛЬШЕ = 128.0;
     public static final double РУКА = 6.0;
@@ -207,6 +208,11 @@ public final class Wheel {
             ответы.add(new WheelShow.Ответ(repair.noId(), "Не надо чинить", true, ""));
         } else if (repair.activeFor(боря, игрок)) {
             ответы.add(new WheelShow.Ответ(repair.cancelId(), "Прекрати ремонт", true, ""));
+        }
+        if (net.donila.friend.build.BuildSkills.unlocked(боря)) {
+            String reason = !ждёшь.isEmpty() ? ждёшь : repair.canRequest(боря,игрок,цель) ? "" :
+                    repair.activeFor(боря,игрок) ? "Боря уже засыпает яму" : "Посмотри на дно ямы";
+            ответы.add(new WheelShow.Ответ(ЗАСЫПЬ_ЯМУ,"Засыпь эту яму",reason.isEmpty(),reason,ПОПРОСИТЬ));
         }
         Wheel.дрова(боря, ответы, ждёшь);
         return ответы;
@@ -492,7 +498,11 @@ public final class Wheel {
 
     /** Exercise the real session and selection path without sending a UI packet in a debug scenario. */
     public static boolean selectForScenario(ServerPlayerEntity player, String action) {
-        WheelShow show = prepare(player, new WheelAsk(WheelAsk.НИКУДА));
+        return selectForScenario(player,action,null);
+    }
+
+    public static boolean selectForScenario(ServerPlayerEntity player, String action, BlockPos target) {
+        WheelShow show = prepare(player, new WheelAsk(target==null ? WheelAsk.НИКУДА : target.asLong()));
         return show != null && выбрал(player, new WheelPick(action, show.кровать(), show.session()));
     }
 
@@ -532,6 +542,7 @@ public final class Wheel {
             return false;
         }
         var repair = боря.tasks().find(net.donila.friend.task.CraterRepair.class);
+        if (ЗАСЫПЬ_ЯМУ.equals(ответ.id())) return repair.request(боря,игрок,цель);
         if (ответ.id().startsWith("crater_")) return repair.answer(боря, игрок, ответ.id());
         switch (ответ.id()) {
             case ЛУТАЙ_ДАНЖ: {

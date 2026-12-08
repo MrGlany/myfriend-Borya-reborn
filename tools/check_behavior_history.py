@@ -17,7 +17,7 @@ REPORT = ROOT / "reports/behavior-history.md"
 APPROVED_DIALOGUE_ADDITIONS = {
     f"assets/mcfriend/{directory}/{kind}.md"
     for directory in ("lines", "lines_en")
-    for kind in ("garden_repair_hoe", "garden_repair_seed", "crater_offer", "crater_missing", "crater_done")
+    for kind in ("garden_repair_hoe", "garden_repair_seed", "crater_offer", "crater_missing", "crater_done", "pit_accept", "pit_refuse", "pit_done")
 }
 
 def historical(path):

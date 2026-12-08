@@ -603,6 +603,90 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard(); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "manualPit")
+    public void manualPitOrderUsesLandscapingTierAndRewardsCompletion(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(10);
+        floor(c,pos,-7,8,-7,7);
+        var player=player(c,pos.north(2));
+        var who=companion(c,pos);
+        var top=pos.east().down();
+        var bottom=top.down(2);
+        var repair=who.tasks().find(CraterRepair.class);
+        try {
+            who.хозяин(player.getUuid());
+            c.assertTrue(world.spawnEntity(who),"companion spawn");
+            world.setBlockState(bottom,Blocks.STONE.getDefaultState(),3);
+            // Natural walls surround a two-block-deep hole; no lower tunnel.
+            for(var side:net.minecraft.util.math.Direction.Type.HORIZONTAL)
+                world.setBlockState(bottom.up().offset(side),Blocks.STONE.getDefaultState(),3);
+            world.setBlockState(top,Blocks.AIR.getDefaultState(),3);
+            world.setBlockState(top.down(),Blocks.AIR.getDefaultState(),3);
+            var cells=PitSurvey.plan(who,world,bottom);
+            c.assertTrue(cells.size()==2 && cells.stream().anyMatch(cell->cell.surface()&&cell.pos().equals(top)),
+                    "wrong basin footprint");
+            c.assertTrue(PitSurvey.plan(who,world,pos.west().down()).isEmpty(),"flat ground accepted as a hole");
+            c.assertFalse(net.donila.friend.wheel.Wheel.selectForScenario(player,net.donila.friend.wheel.Wheel.ЗАСЫПЬ_ЯМУ,bottom),"locked landscaping accepted");
+            c.assertTrue(net.donila.friend.build.BuildSkills.completedRepair(who),"fixture first crater unlock");
+            c.assertFalse(net.donila.friend.build.BuildSkills.buildings(who),"first tier permits blueprints");
+            c.assertTrue(net.donila.friend.build.BuildSkills.placementTicks(who)==8,"wrong base cadence");
+            net.donila.friend.skills.WorldSkills.под(player.getUuid());
+            try { net.donila.friend.skills.OpenSkills.открыть("build","bricks"); }
+            finally { net.donila.friend.skills.WorldSkills.назад(); }
+            c.assertFalse(net.donila.friend.build.BuildSkills.buildings(who),"second tier permits blueprints");
+            c.assertTrue(net.donila.friend.build.BuildSkills.placementTicks(who)==4,"speed upgrade not applied");
+            int before;
+            net.donila.friend.skills.WorldSkills.под(player.getUuid());
+            try { before=net.donila.friend.skills.BranchPoints.очки("build"); }
+            finally { net.donila.friend.skills.WorldSkills.назад(); }
+            who.bag().setStack(0,new ItemStack(Items.DIRT));
+            who.bag().setStack(1,new ItemStack(Items.COBBLESTONE));
+            c.assertTrue(net.donila.friend.wheel.Wheel.selectForScenario(player,net.donila.friend.wheel.Wheel.ЗАСЫПЬ_ЯМУ,bottom),"manual order not accepted");
+            c.assertTrue(repair.activeFor(who,player),"order not recorded");
+            var nbt=new net.minecraft.nbt.NbtCompound();
+            repair.save(nbt);repair.load(nbt);
+            c.assertTrue(repair.activeFor(who,player),"manual order lost after reload");
+            repair.begin(who);
+            for(int i=0;i<160&&!repair.done(who);i++){who.age++;repair.tick(who);}
+            c.assertTrue(world.getBlockState(top).isOf(Blocks.DIRT)&&world.getBlockState(top.down()).isOf(Blocks.COBBLESTONE),"manual mixed fill failed: "+repair.doing());
+            c.assertFalse(repair.activeFor(who,player),"completed order not cleared");
+            c.assertTrue(who.howMany(Items.DIRT)==0&&who.howMany(Items.COBBLESTONE)==0,"manual repair did not consume blocks");
+            net.donila.friend.skills.WorldSkills.под(player.getUuid());
+            try {
+                c.assertTrue(net.donila.friend.skills.BranchPoints.очки("build")==before+1,"manual repair reward missing");
+                net.donila.friend.skills.OpenSkills.открыть("build","iron_pickaxe");
+            } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            c.assertTrue(net.donila.friend.build.BuildSkills.buildings(who),"third tier did not permit blueprints");
+            repair.end(who);
+            c.complete();
+        } finally { who.discard();removePlayer(c,player); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRest")
+    public void emptyGardenWaitsFifteenMinutesBeforeNextSurvey(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(10);
+        floor(c,pos,-12,12,-12,12);
+        var player=player(c,pos.north(2));
+        var who=companion(c,pos);
+        var garden=who.tasks().find(Земледелие.class);
+        float rain=world.getRainGradient(1);
+        try {
+            who.хозяин(player.getUuid());
+            world.setRainGradient(0);
+            var bed=pos.east().down();
+            world.setBlockState(bed,Blocks.FARMLAND.getDefaultState(),3);
+            world.setBlockState(bed.up(),Blocks.WHEAT.getDefaultState(),3);
+            long now=world.getTime();
+            c.assertFalse(garden.claims(who),"unripe garden claimed");
+            c.assertFalse(garden.surveyAllowed(now+17999),"garden rest ended early");
+            c.assertTrue(garden.surveyAllowed(now+18000),"garden rest never expired");
+            world.setBlockState(bed.up(),Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7),3);
+            c.assertFalse(garden.claims(who),"garden immediately revisited during rest");
+            c.complete();
+        } finally {world.setRainGradient(rain);who.discard();removePlayer(c,player);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRain")
     public void rainInterruptsGardenAndPreventsRestartUnderRoof(TestContext c) {
         var world = c.getWorld();

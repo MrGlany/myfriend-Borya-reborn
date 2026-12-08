@@ -76,6 +76,10 @@ public final class СтройкаКоманда {
             источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Строительство пока закрыто. Сначала Боря должен восстановить воронку от крипера.")));
             return 0;
         }
+        if (!BuildSkills.buildings(боря)) {
+            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Сначала открой третий навык строительства. Пока Боря умеет засыпать ямы.")));
+            return 0;
+        }
         if (боря.стройки().первый() != null) {
             источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря ещё достраивает прошлую постройку. '/строй стоп' — отменить.")));
             return 0;

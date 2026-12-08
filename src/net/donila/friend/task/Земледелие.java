@@ -26,7 +26,8 @@ import net.minecraft.world.World;
 public final class Земледелие implements Task {
     static final int RANK = 2;
     private static final int SESSION_TICKS = 1200;
-    private static final int SESSION_REST_TICKS = 100;
+    private static final int SESSION_REST_TICKS = 15 * 60 * 20;
+    private long nextSurvey;
     private long следующая;
     private int начал;
     private boolean исчерпал;
@@ -57,7 +58,7 @@ public final class Земледелие implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         prepareWorld(who, мир);
-        if (world.getTime() < this.следующая) return false;
+        if (world.getTime() < this.следующая || !surveyAllowed(world.getTime())) return false;
         PlayerEntity ты = who.свойРядом(дальность());
         BlockPos центр;
         if (ты != null && !ты.isSpectator()) {
@@ -75,9 +76,11 @@ public final class Земледелие implements Task {
             return true;
         }
         if (this.семена(who) >= 0 && this.найти(мир, who, центр, false) != null) return true;
-        this.следующая = мир.getTime() + 20L;
+        nextSurvey = мир.getTime() + SESSION_REST_TICKS;
         return false;
     }
+
+    boolean surveyAllowed(long now) { return now >= nextSurvey; }
 
     private static int уровень() {
         return Math.max(1, SkillTiers.ступень("garden"));
@@ -120,7 +123,7 @@ public final class Земледелие implements Task {
             if (target == null && семена(who) >= 0) target = найти(мир, who, центр, false);
             if (target == null) {
                 исчерпал = true;
-                следующая = мир.getTime() + 20L;
+                nextSurvey = мир.getTime() + SESSION_REST_TICKS;
                 return;
             }
             approach.begin(who);
@@ -248,6 +251,7 @@ public final class Земледелие implements Task {
             failed.clear();
             workWorld = world;
             следующая = world.getTime();
+            nextSurvey = world.getTime();
         }
         failed.values().removeIf(until -> until <= world.getTime());
         garden.update(world);
@@ -309,7 +313,7 @@ public final class Земледелие implements Task {
         drops.suspend(who);
         target = null;
         if (sessionExpired && who.getWorld() == workWorld)
-            следующая = Math.max(следующая, workWorld.getTime() + SESSION_REST_TICKS);
+            nextSurvey = Math.max(nextSurvey, workWorld.getTime() + SESSION_REST_TICKS);
         sessionExpired = false;
     }
 

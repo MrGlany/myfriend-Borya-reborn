@@ -2018,7 +2018,9 @@ public final class BehaviorGameTests implements FabricGameTest {
         var project = new net.donila.friend.build.Проект(kind, origin, null, owner, world.getRegistryKey().getValue().toString());
         var task = who.tasks().find(Строит.class);
         net.donila.friend.skills.WorldSkills.под(owner);
-        try { net.donila.friend.skills.OpenSkills.открыть("build", "oak_log"); }
+        try { net.donila.friend.skills.OpenSkills.открыть("build", "oak_log");
+            net.donila.friend.skills.OpenSkills.открыть("build", "bricks");
+            net.donila.friend.skills.OpenSkills.открыть("build", "iron_pickaxe"); }
         finally { net.donila.friend.skills.WorldSkills.назад(); }
         context.assertTrue(who.стройки().tryOrder(project), "project not queued");
         for (var e : elements) world.setBlockState(origin.add(e.смещение()), e.состояние(), 18);

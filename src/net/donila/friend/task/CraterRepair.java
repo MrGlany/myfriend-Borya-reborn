@@ -32,7 +32,7 @@ public final class CraterRepair implements Task {
     private static final int RETRY_TICKS = 200;
     private static final int SESSION_TICKS = 4800;
     private static final String YES = "crater_yes_", NO = "crater_no_", CANCEL = "crater_cancel_";
-    private enum Phase { OFFER, COLLECT, SUPPLY, CHEST, SEARCH, MINE, FILL }
+    private enum Phase { OFFER, INSPECT, COLLECT, SUPPLY, CHEST, SEARCH, MINE, FILL }
     private CraterSite site;
     private Phase phase;
     private final FarmApproach approach = new FarmApproach(1200);
@@ -56,12 +56,13 @@ public final class CraterRepair implements Task {
         if (phase == null) return "";
         return switch (phase) {
             case OFFER -> "предлагает засыпать воронку";
-            case COLLECT -> "собирает дроп после взрыва";
+            case INSPECT -> "осматривает заказанную яму";
+            case COLLECT -> "собирает дроп в яме";
             case SUPPLY -> "считает материалы";
             case CHEST -> "ищет землю и камень в сундуках";
             case SEARCH -> "ищет безопасный склон";
             case MINE -> "срезает выступы слоями";
-            case FILL -> "засыпает воронку снизу вверх";
+            case FILL -> "засыпает яму снизу вверх";
         };
     }
 
@@ -71,6 +72,34 @@ public final class CraterRepair implements Task {
         if (who.хозяин() == null || site != null || cells.isEmpty() || cells.size() > CraterSite.LIMIT) return false;
         site = new CraterSite(UUID.randomUUID(), who.хозяин(), world.getRegistryKey().getValue().toString(), center, cells, world.getTime());
         nextTry = world.getTime();
+        return true;
+    }
+
+    public boolean canRequest(BoryaEntity who, ServerPlayerEntity player, BlockPos floor) {
+        return floor != null && who.isAlive() && !who.isSleeping() && !who.вОбмороке()
+                && !who.плохоОтносится() && who.замуровал()==null
+                && who.getWorld()==player.getWorld() && player.isAlive() && !player.isSpectator()
+                && player.getUuid().equals(who.хозяин()) && who.squaredDistanceTo(player)<=128*128
+                && player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(floor))<=32*32
+                && (site==null || !valid(who,player.getServerWorld()))
+                && BuildSkills.unlocked(who) && WorldAccess.available(player.getServerWorld(),floor);
+    }
+
+    /** The wheel binds the actual looked-at floor to the one-use server session. */
+    public boolean request(BoryaEntity who, ServerPlayerEntity player, BlockPos floor) {
+        if (!canRequest(who,player,floor) || net.donila.friend.wheel.Wheel.ждётОтвета(who)) return false;
+        ServerWorld world=player.getServerWorld();
+        var plan=PitSurvey.plan(who,world,floor);
+        if (plan.isEmpty()) {
+            who.ответить(McFriend.id("pit_refuse"),player);
+            return false;
+        }
+        if (!remember(who,world,floor,plan)) return false;
+        site.manual=true;
+        site.offered=true;
+        site.accepted=true;
+        if (who.ordered()) who.stop();
+        who.ответить(McFriend.id("pit_accept"),player);
         return true;
     }
 
@@ -156,7 +185,7 @@ public final class CraterRepair implements Task {
         inspectedTicks = 0;
         drops.scanNow();
         approach.begin(who);
-        phase = site != null && site.accepted ? Phase.COLLECT : Phase.OFFER;
+        phase = site != null && site.accepted ? (site.manual ? Phase.INSPECT : Phase.COLLECT) : Phase.OFFER;
     }
 
     @Override public void tick(BoryaEntity who) {
@@ -165,6 +194,7 @@ public final class CraterRepair implements Task {
         if (owner(who, workWorld) == null) { pause(); return; }
         switch (phase) {
             case OFFER -> offer(who);
+            case INSPECT -> inspect(who);
             case COLLECT -> collect(who);
             case SUPPLY -> supply(who);
             case CHEST -> visit(who);
@@ -206,6 +236,25 @@ public final class CraterRepair implements Task {
             McFriend.LOGGER.info("Боря: предложил восстановить воронку {}",site.center);
         }
         pause();
+    }
+
+    private void inspect(BoryaEntity who) {
+        Needs n=needs();
+        if (n.blocked) { pause(); return; }
+        if (n.total==0) { complete(who); return; }
+        if (target==null) {
+            BlockPos opening=site.cells.stream().filter(CraterSite.Cell::surface).map(CraterSite.Cell::pos)
+                    .filter(pos -> workWorld.getBlockState(pos).isAir())
+                    .min(java.util.Comparator.comparingDouble(pos->who.squaredDistanceTo(Vec3d.ofCenter(pos))))
+                    .orElseGet(()->site.cells.stream().map(CraterSite.Cell::pos).filter(pos->workWorld.getBlockState(pos).isAir()).findFirst().orElse(null));
+            if (opening==null) { pause(); return; }
+            setTarget(who,opening);
+        }
+        if (approach.expired(who)) { pause(); return; }
+        if (!approach.readyOutside(who,workWorld,Vec3d.ofCenter(target).add(0,0.65,0),target.up(),new Box(target))) return;
+        // The authorized footprint was surveyed on the server at selection.
+        // Inspect from the rim before collecting supplies; never expand the order.
+        transition(who,Phase.COLLECT);
     }
 
     private List<ItemEntity> groundDrops() {
@@ -377,7 +426,7 @@ public final class CraterRepair implements Task {
             setTarget(who,next);
         }
         if (approach.expired(who)) { failedCells.add(target); setTarget(who,null); return; }
-        if (!approach.readyOutside(who, workWorld, Vec3d.ofCenter(target), target, new Box(target))) return;
+        if (!approach.readyOutside(who, workWorld, Vec3d.ofCenter(target), target, new Box(target), BuildSkills.placementTicks(who))) return;
         if (occupied(target,false)) { failedCells.add(target); setTarget(who,null); return; }
         boolean surface = site.cells.stream().anyMatch(c -> c.pos().equals(target) && c.surface());
         Item item = fillMaterial(surface,n.total,n.surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE));
@@ -406,8 +455,9 @@ public final class CraterRepair implements Task {
 
     private void complete(BoryaEntity who) {
         if (site.placed > 0) {
-            BuildSkills.completedRepair(who);
-            Remark.сказать(who,McFriend.id("crater_done"),this);
+            boolean first=BuildSkills.completedRepair(who);
+            if (!first && BuildSkills.unlocked(who)) net.donila.friend.skills.BranchPoints.заработать(who,BuildSkills.ВЕТКА,1);
+            Remark.сказать(who,McFriend.id(first ? "crater_done" : "pit_done"),this);
             McFriend.LOGGER.info("Боря: восстановил воронку, поставлено {} блоков", site.placed);
         }
         site = null;

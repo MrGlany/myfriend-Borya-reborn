@@ -38,6 +38,20 @@ public final class BuildSkills {
         } finally { net.donila.friend.skills.WorldSkills.назад(); }
     }
 
+    /** Blueprints become available at the third tier; the first two are landscaping. */
+    public static boolean buildings(net.donila.friend.entity.BoryaEntity who) {
+        net.donila.friend.skills.WorldSkills.под(who.хозяин());
+        try { return unlocked() && есть(СКОРОСТЬ) && есть(САМ); }
+        finally { net.donila.friend.skills.WorldSkills.назад(); }
+    }
+
+    /** Same placement cadence for blueprint building and terrain restoration. */
+    public static int placementTicks(net.donila.friend.entity.BoryaEntity who) {
+        net.donila.friend.skills.WorldSkills.под(who.хозяин());
+        try { return скорость() ? 4 : 8; }
+        finally { net.donila.friend.skills.WorldSkills.назад(); }
+    }
+
     public static boolean сам() {
         return есть(САМ);
     }

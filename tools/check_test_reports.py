@@ -24,4 +24,4 @@ def verify(paths, minimum, label):
 
 if __name__ == "__main__":
     verify((ROOT / "build/test-results/test").glob("TEST-*.xml"), 32, "JUnit")
-    verify([ROOT / "build/behavior-gametest.xml"], 171, "Fabric GameTest")
+    verify([ROOT / "build/behavior-gametest.xml"], 173, "Fabric GameTest")

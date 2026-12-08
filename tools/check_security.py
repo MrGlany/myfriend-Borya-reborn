@@ -99,8 +99,8 @@ if "--jar" in sys.argv:
             if any(n.endswith(("/Llm.class", "/ChatWithBorya.class")) for n in names):
                 errors.append(f"{jar.name}: external dialogue class found")
             dialogue = [n for n in names if re.match(r"assets/mcfriend/lines(?:_en)?/.*\.md$", n)]
-            if len(dialogue) != 978:
-                errors.append(f"{jar.name}: expected 968 original and 10 approved repair dialogue resources")
+            if len(dialogue) != 984:
+                errors.append(f"{jar.name}: expected 968 original and 16 approved repair dialogue resources")
             else:
                 print(f"{jar.name}: {len(dialogue)} dialogue resources")
             for entry in dialogue:

@@ -38,6 +38,7 @@ public final class CraterSite {
     final long seen;
     boolean offered;
     boolean accepted;
+    boolean manual;
     int placed;
 
     CraterSite(UUID id, UUID owner, String dimension, BlockPos center, List<Cell> cells, long seen) {
@@ -150,6 +151,7 @@ public final class CraterSite {
         nbt.putLong("seen", seen);
         nbt.putBoolean("offered", offered);
         nbt.putBoolean("accepted", accepted);
+        nbt.putBoolean("manual", manual);
         nbt.putInt("placed", placed);
         nbt.putLongArray("cells", cells.stream().mapToLong(c -> c.pos().asLong()).toArray());
         nbt.putLongArray("surface", cells.stream().filter(Cell::surface).mapToLong(c -> c.pos().asLong()).toArray());
@@ -176,6 +178,7 @@ public final class CraterSite {
                 nbt.getString("dimension"), center, cells, nbt.getLong("seen"));
         site.offered = nbt.getBoolean("offered");
         site.accepted = nbt.getBoolean("accepted") && site.offered;
+        site.manual = nbt.getBoolean("manual") && site.accepted;
         site.placed = Math.max(0, Math.min(cells.size(), nbt.getInt("placed")));
         return site;
     }

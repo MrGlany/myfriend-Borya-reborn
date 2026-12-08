@@ -65,7 +65,7 @@ public final class Строит implements Task {
     }
 
     private static boolean eligible(BoryaEntity who, ServerWorld world, Проект project) {
-        if (!BuildSkills.unlocked(who) || project == null || project.хозяин() == null || !project.хозяин().equals(who.хозяин())
+        if (!BuildSkills.buildings(who) || project == null || project.хозяин() == null || !project.хозяин().equals(who.хозяин())
                 || !project.inDimension(world.getRegistryKey().getValue().toString())) return false;
         var player = world.getServer().getPlayerManager().getPlayer(project.хозяин());
         return player != null && player.isAlive() && !player.isSpectator() && player.getWorld() == world;
@@ -152,7 +152,7 @@ public final class Строит implements Task {
         if (э.ресурс() != null && !materialReady(who, мир, проект, э.ресурс())) return;
         if (!approach(who, мир, проект, где, 20.25)) return;
         if (сейчас < this.следующая) return;
-        this.следующая = сейчас + (BuildSkills.скорость() ? 4L : 8L);
+        this.следующая = сейчас + BuildSkills.placementTicks(who);
         if (!placeElement(мир, где, э, who.bag())) {
             if (!проект.retryRoute()) failProject(who, мир, проект, "Боря не смог безопасно установить блок постройки.");
             else pause(who);
@@ -365,7 +365,7 @@ public final class Строит implements Task {
     /** Shared final acceptance path: only a complete, queued project can earn the reward.
      * Failure removes the order without marking it as complete. */
     void verifyCompletion(BoryaEntity who, ServerWorld world, Проект project) {
-        if (!BuildSkills.unlocked(who) || who.getWorld() != world || project == null || project.готов()
+        if (!BuildSkills.buildings(who) || who.getWorld() != world || project == null || project.готов()
                 || who.стройки().первый() != project || !java.util.Objects.equals(who.хозяин(), project.хозяин())
                 || !project.inDimension(world.getRegistryKey().getValue().toString())) return;
         List<Чертёж.Элемент> elements = Чертёж.of(project.вид()).элементы();

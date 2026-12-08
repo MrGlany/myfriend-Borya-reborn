@@ -59,16 +59,20 @@ final class FarmApproach {
 
     boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
                   Vec3d second, BlockPos secondHit) {
-        return ready(who, world, target, allowedHit, second, secondHit, null);
+        return ready(who, world, target, allowedHit, second, secondHit, null, 6);
     }
 
     /** Stand outside a volume that will be filled or lose its supporting block. */
     boolean readyOutside(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit, Box avoid) {
-        return ready(who, world, target, allowedHit, null, null, avoid);
+        return readyOutside(who,world,target,allowedHit,avoid,6);
+    }
+
+    boolean readyOutside(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit, Box avoid, int settleTicks) {
+        return ready(who, world, target, allowedHit, null, null, avoid, settleTicks);
     }
 
     private boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
-                          Vec3d second, BlockPos secondHit, Box avoid) {
+                          Vec3d second, BlockPos secondHit, Box avoid, int settleTicks) {
         if ((avoid == null || !who.getBoundingBox().intersects(avoid))
                 && reachable(who, world, target, allowedHit)
                 && (second == null || reachable(who, world, second, secondHit))) {
@@ -80,7 +84,7 @@ final class FarmApproach {
                 aimTicks = 0;
                 return false;
             }
-            return ++aimTicks >= 6;
+            return ++aimTicks >= settleTicks;
         }
         aimTicks = 0;
         if (who.age - nextPlan < 0 || route.идёт(who) || expired(who)) return false;
