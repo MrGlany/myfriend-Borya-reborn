@@ -3326,6 +3326,7 @@ Speaks {
         this.снаряжение.loadReturns(this, nbt);
         this.tasks.find(net.donila.friend.task.Замурован.class).loadDeparture(nbt);
         this.запасБлоков.прочитать(nbt);
+        this.tasks.find(net.donila.friend.task.CraterRepair.class).load(nbt);
         this.стройки.load(nbt);
         this.стройки.bindDimension(this.getWorld().getRegistryKey().getValue().toString());
         this.заказДобычи.load(nbt);
@@ -3421,6 +3422,7 @@ Speaks {
         this.снаряжение.saveReturns(this, nbt);
         this.tasks.find(net.donila.friend.task.Замурован.class).saveDeparture(this, nbt);
         this.запасБлоков.сохранить(nbt);
+        this.tasks.find(net.donila.friend.task.CraterRepair.class).save(nbt);
         this.стройки.save(nbt);
         this.заказДобычи.save(nbt);
         this.запасДерева.сохранить(nbt);

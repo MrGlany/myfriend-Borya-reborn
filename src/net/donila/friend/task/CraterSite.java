@@ -1,0 +1,147 @@
+package net.donila.friend.task;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.home.Placed;
+import net.donila.friend.net.WorldAccess;
+import net.minecraft.block.BlockState;
+import net.minecraft.block.Blocks;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.NbtElement;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Heightmap;
+
+/** Exact pre-blast terrain footprint, not an estimate of a crater from nearby air. */
+public final class CraterSite {
+    static final int LIMIT = 256;
+    static final int RADIUS = 10;
+    record Cell(BlockPos pos, boolean surface) {}
+    public record Snapshot(BlockPos center, List<Cell> cells) {}
+    final UUID id;
+    final UUID owner;
+    final String dimension;
+    final BlockPos center;
+    final List<Cell> cells;
+    final long seen;
+    boolean offered;
+    boolean accepted;
+    int placed;
+
+    CraterSite(UUID id, UUID owner, String dimension, BlockPos center, List<Cell> cells, long seen) {
+        this.id = id;
+        this.owner = owner;
+        this.dimension = dimension;
+        this.center = center.toImmutable();
+        this.cells = cells.stream().sorted(Comparator.comparingInt((Cell c) -> c.pos().getY())
+                .thenComparingLong(c -> c.pos().asLong())).toList();
+        this.seen = seen;
+    }
+
+    static boolean terrain(BlockState s) {
+        return s.isOf(Blocks.DIRT) || s.isOf(Blocks.GRASS_BLOCK) || s.isOf(Blocks.COARSE_DIRT)
+                || s.isOf(Blocks.PODZOL) || s.isOf(Blocks.STONE) || s.isOf(Blocks.COBBLESTONE)
+                || s.isOf(Blocks.DEEPSLATE) || s.isOf(Blocks.TUFF) || s.isOf(Blocks.ANDESITE)
+                || s.isOf(Blocks.DIORITE) || s.isOf(Blocks.GRANITE);
+    }
+
+    public static Snapshot capture(ServerWorld world, BlockPos center, List<BlockPos> affected) {
+        if (affected.size() > 4096) return null;
+        Map<BlockPos, Cell> cells = new LinkedHashMap<>();
+        Map<Long, Integer> heights = new HashMap<>();
+        for (BlockPos pos : affected) {
+            if (pos.getSquaredDistance(center) > RADIUS * RADIUS || !WorldAccess.available(world, pos)) continue;
+            BlockState old = world.getBlockState(pos);
+            if (!terrain(old) || Placed.of(world).есть(pos) || old.hasBlockEntity()) continue;
+            long column = BlockPos.asLong(pos.getX(), 0, pos.getZ());
+            int top = heights.computeIfAbsent(column, key -> world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ()) - 1);
+            // Do not turn underground cavities into a new construction. Only damaged terrain
+            // close to its original exposed surface is part of this introductory repair.
+            if (top - pos.getY() > 8) continue;
+            cells.put(pos.toImmutable(), new Cell(pos.toImmutable(), pos.getY() == top));
+            if (cells.size() > LIMIT) return null;
+        }
+        return new Snapshot(center.toImmutable(), List.copyOf(cells.values()));
+    }
+
+    public static void publish(ServerWorld world, Snapshot before) {
+        if (before == null) return;
+        List<Cell> lost = before.cells().stream().filter(c -> WorldAccess.available(world, c.pos())
+                && world.getBlockState(c.pos()).isAir()).toList();
+        if (lost.isEmpty() || lost.stream().noneMatch(Cell::surface)) return;
+        Vec3d center = Vec3d.ofCenter(before.center());
+        var nearby = world.getNonSpectatingEntities(BoryaEntity.class,
+                new net.minecraft.util.math.Box(before.center()).expand(24))
+                .stream().filter(b -> b.isAlive() && b.хозяин() != null
+                        && b.squaredDistanceTo(center) <= 24 * 24)
+                .sorted(Comparator.comparingDouble(b -> b.squaredDistanceTo(center))).toList();
+        for (BoryaEntity who : nearby) {
+            // One nearby witness per blast; don't offer identical projects to two companions.
+            boolean sees = lost.stream().sorted(Comparator.comparingDouble(c -> who.squaredDistanceTo(Vec3d.ofCenter(c.pos()))))
+                    .limit(12).anyMatch(c -> visible(who, world, c.pos()));
+            if (sees && who.tasks().find(CraterRepair.class).remember(who, world, before.center(), lost)) break;
+        }
+    }
+
+    private static boolean visible(BoryaEntity who, ServerWorld world, BlockPos pos) {
+        Vec3d point = Vec3d.ofCenter(pos);
+        var hit = world.raycast(new net.minecraft.world.RaycastContext(who.getEyePos(), point,
+                net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                net.minecraft.world.RaycastContext.FluidHandling.NONE, who));
+        return hit.getType() == net.minecraft.util.hit.HitResult.Type.MISS || hit.getBlockPos().equals(pos);
+    }
+
+    boolean matches(BoryaEntity who, ServerWorld world) {
+        return owner.equals(who.хозяин()) && dimension.equals(world.getRegistryKey().getValue().toString());
+    }
+
+    boolean inDropArea(BlockPos pos) {
+        return cells.stream().anyMatch(c -> c.pos().getSquaredDistance(pos) <= 9);
+    }
+
+    NbtCompound write() {
+        NbtCompound nbt = new NbtCompound();
+        nbt.putUuid("id", id);
+        nbt.putUuid("owner", owner);
+        nbt.putString("dimension", dimension);
+        nbt.putLong("center", center.asLong());
+        nbt.putLong("seen", seen);
+        nbt.putBoolean("offered", offered);
+        nbt.putBoolean("accepted", accepted);
+        nbt.putInt("placed", placed);
+        nbt.putLongArray("cells", cells.stream().mapToLong(c -> c.pos().asLong()).toArray());
+        nbt.putLongArray("surface", cells.stream().filter(Cell::surface).mapToLong(c -> c.pos().asLong()).toArray());
+        return nbt;
+    }
+
+    static CraterSite read(NbtCompound nbt) {
+        if (!nbt.containsUuid("id") || !nbt.containsUuid("owner") || !nbt.contains("center", NbtElement.LONG_TYPE)
+                || nbt.getString("dimension").isBlank()) return null;
+        long[] positions = nbt.getLongArray("cells"), surface = nbt.getLongArray("surface");
+        if (positions.length == 0 || positions.length > LIMIT || surface.length > positions.length) return null;
+        BlockPos center = BlockPos.fromLong(nbt.getLong("center"));
+        var tops = new java.util.HashSet<Long>();
+        for (long p : surface) tops.add(p);
+        var unique = new java.util.HashSet<Long>();
+        List<Cell> cells = new ArrayList<>();
+        for (long p : positions) {
+            BlockPos pos = BlockPos.fromLong(p);
+            if (!unique.add(p) || pos.getSquaredDistance(center) > RADIUS * RADIUS) return null;
+            cells.add(new Cell(pos, tops.contains(p)));
+        }
+        if (!unique.containsAll(tops) || tops.isEmpty()) return null;
+        CraterSite site = new CraterSite(nbt.getUuid("id"), nbt.getUuid("owner"),
+                nbt.getString("dimension"), center, cells, nbt.getLong("seen"));
+        site.offered = nbt.getBoolean("offered");
+        site.accepted = nbt.getBoolean("accepted") && site.offered;
+        site.placed = Math.max(0, Math.min(cells.size(), nbt.getInt("placed")));
+        return site;
+    }
+}

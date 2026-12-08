@@ -1273,10 +1273,10 @@ public final class BehaviorGameTests implements FabricGameTest {
                     "missing/shared task instance: " + type.getSimpleName());
         }
         context.assertTrue(original.size() == 59 && registered.containsAll(original), "original task missing at runtime");
-        var additional = java.util.Set.of("Готовит", "GardenRepair", "Земледелие", "Животноводство", "Рыбалка", "Дозор", "Маршрут", "Строит", "ДобычаПоЗаказу", "КБлоку", "ЛутаетДанж", "Скука", "Оффлайн");
+        var additional = java.util.Set.of("Готовит", "CraterRepair", "GardenRepair", "Земледелие", "Животноводство", "Рыбалка", "Дозор", "Маршрут", "Строит", "ДобычаПоЗаказу", "КБлоку", "ЛутаетДанж", "Скука", "Оффлайн");
         var expected = new java.util.HashSet<>(original);
         expected.addAll(additional);
-        context.assertTrue(expected.size() == 72 && registered.equals(expected),
+        context.assertTrue(expected.size() == 73 && registered.equals(expected),
                 "unexpected registry: expected " + expected + ", got " + registered);
         first.discard();
         second.discard();
@@ -2017,6 +2017,9 @@ public final class BehaviorGameTests implements FabricGameTest {
         var elements = net.donila.friend.build.Чертёж.of(kind).элементы();
         var project = new net.donila.friend.build.Проект(kind, origin, null, owner, world.getRegistryKey().getValue().toString());
         var task = who.tasks().find(Строит.class);
+        net.donila.friend.skills.WorldSkills.под(owner);
+        try { net.donila.friend.skills.OpenSkills.открыть("build", "oak_log"); }
+        finally { net.donila.friend.skills.WorldSkills.назад(); }
         context.assertTrue(who.стройки().tryOrder(project), "project not queued");
         for (var e : elements) world.setBlockState(origin.add(e.смещение()), e.состояние(), 18);
         context.assertTrue(Строит.первыйСломанный(world, project, elements) == -1, "fixture blueprint incomplete");

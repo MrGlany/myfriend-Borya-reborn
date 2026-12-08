@@ -587,7 +587,7 @@ public final class Burrow {
         return true;
     }
 
-    private static void clearDig(BoryaEntity who, ServerWorld world, Object task) {
+    static void clearDig(BoryaEntity who, ServerWorld world, Object task) {
         Ход progress = ХОДЫ.remove(task);
         if (progress != null && progress.где != null && progress.inWorld(world)
                 && who.getUuid().equals(progress.owner)) {

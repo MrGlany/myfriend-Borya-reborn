@@ -15,6 +15,7 @@ import net.minecraft.world.RaycastContext;
 final class FarmApproach {
     private static final double REACH_SQ = 9.0;
     private static final int TIMEOUT = 240;
+    private final int timeout;
     private static final float BODY_TURN_STEP = 12.0f;
     private static final float HEAD_TURN_STEP = 18.0f;
     private static final float ACTION_ANGLE = 12.0f;
@@ -26,6 +27,9 @@ final class FarmApproach {
     private Vec3d gaze;
     private final java.util.Set<BlockPos> attempted = new java.util.HashSet<>();
     private boolean impossible;
+
+    FarmApproach() { this(TIMEOUT); }
+    FarmApproach(int timeout) { this.timeout = timeout; }
 
     static boolean reachable(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit) {
         return who.isAlive() && who.getWorld() == world
@@ -49,7 +53,7 @@ final class FarmApproach {
     }
 
     boolean expired(BoryaEntity who) {
-        return impossible || who.age - started >= TIMEOUT;
+        return impossible || who.age - started >= timeout;
     }
 
     boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,

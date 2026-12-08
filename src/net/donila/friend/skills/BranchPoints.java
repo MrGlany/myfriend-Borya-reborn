@@ -177,7 +177,8 @@ public final class BranchPoints {
     }
 
     public static boolean доступен(String ветка, String id) {
-        return BranchPoints.своя(ветка) && !OpenSkills.открыт(ветка, id);
+        return BranchPoints.своя(ветка) && !OpenSkills.открыт(ветка, id)
+                && (!"build".equals(ветка) || net.donila.friend.build.BuildSkills.unlocked() && !"oak_log".equals(id));
     }
 
     /**

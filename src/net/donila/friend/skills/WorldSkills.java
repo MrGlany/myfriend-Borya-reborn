@@ -110,23 +110,7 @@ extends PersistentState {
         if (СТЕНД) {
             п.открытые = ИНСТРУМЕНТЫ_НА_СТЕНДЕ;
         }
-        п.стартовые();
         return п;
-    }
-
-    /**
-     * Первая ступень «Строительства» — не покупка, а стартовое умение:
-     * иначе ветка показывала «Можно взять — нужно очко», хотя первое очко
-     * даётся только за готовую постройку. Остальные ступени покупаются.
-     */
-    private void стартовые() {
-        if (this.открытые.contains("build.oak_log")) {
-            return;
-        }
-        ArrayList<String> новые = new ArrayList<String>(this.открытые);
-        новые.add("build.oak_log");
-        this.открытые = List.copyOf(новые);
-        this.изменено();
     }
 
     public static WorldSkills get() {
@@ -166,7 +150,6 @@ extends PersistentState {
         WorldSkills view = new WorldSkills();
         view.чей = owner;
         if (tag != null) view.прочитать(tag);
-        view.стартовые();
         if (previous != null && owner.equals(previous.чей)
                 && view.открытые.containsAll(previous.открытые)) {
             view.стенкиПоказаны = previous.стенкиПоказаны;
@@ -221,14 +204,12 @@ extends PersistentState {
             this.статьПустым();
         }
         this.профили.put(чей, п);
-        п.стартовые();
         this.markDirty();
         return п;
     }
 
     private void статьПустым() {
         WorldSkills свежий = new WorldSkills();
-        свежий.стартовые();
         свежий.скопироватьВ(this);
         this.наследие = false;
     }
@@ -293,7 +274,6 @@ extends PersistentState {
     private static void открыт(ServerWorld мир) {
         КОРЕНЬ = (WorldSkills)мир.getPersistentStateManager().getOrCreate(FACTORY, ИМЯ);
         CONTEXT.clear();
-        КОРЕНЬ.стартовые();
     }
 
     void изменено() {
@@ -363,6 +343,10 @@ extends PersistentState {
         this.ступеньДружбы = SkillTiers.boundedTier(тег.getInt("ступеньДружбы"));
         this.ступеньСтройки = SkillTiers.boundedTier(тег.getInt("ступеньСтройки"));
         this.очкиСтройки = Math.max(0, тег.getInt("очкиСтройки"));
+        // Pre-intro saves had a free oak_log even without completing any work.
+        if (!тег.getBoolean("buildIntroV1") && this.очкиСтройки == 0
+                && this.открытые.stream().noneMatch(id -> id.startsWith("build.") && !id.equals("build.oak_log")))
+            this.открытые = this.открытые.stream().filter(id -> !id.equals("build.oak_log")).toList();
         this.очкиСада = Math.max(0, тег.getInt("очкиСада"));
         this.очкиСтада = Math.max(0, тег.getInt("очкиСтада"));
         this.gardenActionRemainder = Math.max(0, Math.min(1, тег.getInt("gardenActionRemainder")));
@@ -387,6 +371,7 @@ extends PersistentState {
     }
 
     private void тело(NbtCompound nbt) {
+        nbt.putBoolean("buildIntroV1", true);
         NbtList открытые = new NbtList();
         this.открытые.forEach(s -> открытые.add(NbtString.of((String)s)));
         nbt.put("открытые", (NbtElement)открытые);

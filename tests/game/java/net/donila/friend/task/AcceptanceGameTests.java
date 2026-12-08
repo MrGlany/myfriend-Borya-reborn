@@ -411,6 +411,140 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } catch(RuntimeException | AssertionError failure){who.discard();removePlayer(c,p);throw failure;}
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterDetection")
+    public void creeperExplosionRemembersOnlyLostNaturalTerrain(TestContext c) {
+        var pos = base(c).up(10);
+        var world = c.getWorld();
+        floor(c,pos,-3,4,-3,3);
+        var player = player(c,pos.north(2));
+        var who = companion(c,pos);
+        var top = pos.east(2);
+        var deep = top.down();
+        var existingAir = top.east();
+        var unrelated = top.south();
+        var creeper = EntityType.CREEPER.create(world);
+        try {
+            who.хозяин(player.getUuid());
+            c.assertTrue(world.spawnEntity(who), "witness spawn failed");
+            world.setBlockState(top,Blocks.GRASS_BLOCK.getDefaultState(),3);
+            world.setBlockState(deep,Blocks.STONE.getDefaultState(),3);
+            world.setBlockState(existingAir,Blocks.AIR.getDefaultState(),3);
+            world.setBlockState(unrelated,Blocks.DIRT.getDefaultState(),3);
+            c.assertTrue(creeper != null,"creeper fixture");
+            creeper.setPosition(top.getX()+0.5,top.getY()+1,top.getZ()+0.5);
+            // Real Explosion.affectWorld, deterministic affected set; no entity damage phase.
+            var explosion = new net.minecraft.world.explosion.Explosion(world,creeper,
+                    top.getX()+0.5,top.getY()+1,top.getZ()+0.5,3f,false,
+                    net.minecraft.world.explosion.Explosion.DestructionType.DESTROY,List.of(top,deep,existingAir));
+            explosion.affectWorld(false);
+            c.assertTrue(world.getBlockState(top).isAir() && world.getBlockState(deep).isAir(),"explosion did not remove fixture terrain");
+            var repair = who.tasks().find(CraterRepair.class);
+            var nbt = new net.minecraft.nbt.NbtCompound();
+            repair.save(nbt);
+            var site = CraterSite.read(nbt.getCompound("CraterRepairV1"));
+            c.assertTrue(site != null && site.cells.size()==2 && site.cells.stream().anyMatch(cell -> cell.pos().equals(top) && cell.surface()),
+                    "actual creeper explosion not captured");
+            c.assertTrue(site.cells.stream().noneMatch(cell -> cell.pos().equals(existingAir) || cell.pos().equals(unrelated)),
+                    "repair invented missing terrain");
+            c.assertFalse(net.donila.friend.build.BuildSkills.unlocked(who),"explosion alone unlocked building");
+            c.assertFalse(repair.waiting(who,player),"answer became available before offer");
+            repair.begin(who);for(int i=0;i<20 && !repair.done(who);i++){who.age++;repair.tick(who);}repair.end(who);
+            c.assertTrue(repair.waiting(who,player),"crater offer not presented to owner");
+            c.assertTrue(net.donila.friend.wheel.Wheel.selectForScenario(player,repair.noId()),"refusal rejected");
+            c.assertFalse(repair.waiting(who,player),"declined offer remained pending");
+            c.assertTrue(world.getBlockState(top).isAir(),"refusal changed terrain");
+            c.complete();
+        } finally {
+            if (creeper != null) creeper.discard();
+            who.discard();removePlayer(c,player);
+            for (var item : world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,new net.minecraft.util.math.Box(top).expand(3))) item.discard();
+        }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterCompletion")
+    public void craterConsentPickupFillAndUnlockSurviveSave(TestContext c) {
+        var pos = base(c).up(10);
+        var world = c.getWorld();
+        floor(c,pos,-3,4,-3,3);
+        var player = player(c,pos.north(2));
+        var stranger = player(c,pos.south(2));
+        var who = companion(c,pos);
+        var top = pos.east();
+        var deep = top.down();
+        var untouched = top.east();
+        var loot = new net.minecraft.entity.ItemEntity(world,top.getX()+0.05,top.getY()+0.05,top.getZ()+0.5,new ItemStack(Items.DIRT));
+        try {
+            who.хозяин(player.getUuid());
+            c.assertTrue(world.spawnEntity(who),"companion spawn");
+            world.setBlockState(deep,Blocks.AIR.getDefaultState(),3);
+            world.setBlockState(top,Blocks.AIR.getDefaultState(),3);
+            who.bag().setStack(0,new ItemStack(Items.COBBLESTONE));
+            var repair = who.tasks().find(CraterRepair.class);
+            c.assertTrue(repair.remember(who,world,top,List.of(new CraterSite.Cell(top,true),new CraterSite.Cell(deep,false))),"site registration");
+            repair.begin(who);for(int i=0;i<20 && !repair.done(who);i++){who.age++;repair.tick(who);}repair.end(who);
+            c.assertTrue(repair.waiting(who,player),"offer missing");
+            c.assertFalse(repair.answer(who,stranger,repair.yesId()),"stranger accepted repair");
+            c.assertFalse(repair.answer(who,player,"crater_yes_stale"),"stale site accepted");
+            c.assertFalse(net.donila.friend.build.BuildSkills.unlocked(who),"building initially unlocked");
+            net.donila.friend.skills.WorldSkills.под(player.getUuid());
+            try {
+                c.assertFalse(net.donila.friend.skills.SkillPurchaseRules.canPurchase("build","oak_log"),"intro skill purchasable");
+            } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            c.assertTrue(net.donila.friend.wheel.Wheel.selectForScenario(player,repair.yesId()),"owner wheel consent failed");
+            var saved = new net.minecraft.nbt.NbtCompound();
+            repair.save(saved);repair.load(saved);
+            c.assertTrue(repair.activeFor(who,player),"accepted plan lost on NBT roundtrip");
+            c.assertFalse(repair.answer(who,player,repair.yesId()),"consent replay accepted");
+            loot.setPickupDelay(0);loot.setVelocity(0,0,0);
+            c.assertTrue(world.spawnEntity(loot),"drop spawn");
+            repair.begin(who);
+            for (int i=0;i<100 && !repair.done(who);i++) {
+                who.age++;repair.tick(who);
+                if (loot.isAlive()) c.assertTrue(world.getBlockState(deep).isAir(),"buried outstanding drop");
+                if (world.getBlockState(top).isAir()) c.assertFalse(net.donila.friend.build.BuildSkills.unlocked(who),"partial work unlocked building");
+            }
+            c.assertFalse(loot.isAlive(),"crater drop not picked up");
+            c.assertTrue(world.getBlockState(deep).isOf(Blocks.COBBLESTONE) && world.getBlockState(top).isOf(Blocks.DIRT),
+                    "mixed fill failed: "+repair.doing());
+            c.assertTrue(world.getBlockState(untouched).isAir(),"repair filled unrelated air");
+            c.assertTrue(who.howMany(Items.DIRT)==0 && who.howMany(Items.COBBLESTONE)==0,"repair duplicated or failed to consume materials");
+            c.assertTrue(net.donila.friend.build.BuildSkills.unlocked(who),"completed repair did not unlock construction");
+            c.assertFalse(net.donila.friend.build.BuildSkills.completedRepair(who),"duplicate first reward");
+            repair.end(who);
+            c.complete();
+        } finally { if(loot.isAlive())loot.discard();who.discard();removePlayer(c,stranger);removePlayer(c,player); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterMaterial")
+    public void craterMaterialBudgetAndRaisedBankProtection(TestContext c) {
+        c.assertTrue(CraterRepair.fillMaterial(true,3,1,1,2)==Items.DIRT,"surface not reserved for dirt");
+        c.assertTrue(CraterRepair.fillMaterial(false,3,1,1,2)==Items.COBBLESTONE,"depth did not use stone");
+        c.assertTrue(CraterRepair.fillMaterial(false,3,1,3,0)==Items.DIRT,"all-dirt option rejected");
+        c.assertTrue(CraterRepair.fillMaterial(false,3,1,1,0)==null,"reserved surface dirt consumed below ground");
+        var pos = base(c).up(10);
+        var world = c.getWorld();
+        var who = companion(c,pos);
+        // Keep the fixture local; use a logical crater center 30 blocks west.
+        var source = pos.east();
+        var center = source.west(30);
+        try {
+            for (int x=-1;x<=1;x++) for (int z=-1;z<=1;z++) {
+                var cell=source.add(x,0,z);
+                world.setBlockState(cell.down(),Blocks.STONE.getDefaultState(),3);
+                world.setBlockState(cell,Blocks.DIRT.getDefaultState(),3);
+                world.setBlockState(cell.up(),Blocks.AIR.getDefaultState(),3);
+            }
+            c.assertFalse(CraterMaterialSearch.safe(who,world,center,source,Items.DIRT),"flat field would become a pit");
+            world.setBlockState(source.east(),Blocks.AIR.getDefaultState(),3);
+            c.assertTrue(CraterMaterialSearch.safe(who,world,center,source,Items.DIRT),"raised exposed bank rejected");
+            c.assertFalse(CraterMaterialSearch.safe(who,world,source.west(4),source,Items.DIRT),"quarried near crater");
+            world.setBlockState(source.up(),Blocks.OAK_LOG.getDefaultState(),3);
+            c.assertFalse(CraterMaterialSearch.safe(who,world,center,source,Items.DIRT),"quarried under a structure or tree");
+            c.complete();
+        } finally { who.discard(); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenPhysicalDetour")
     public void gardenPursuesGroundDropsThenPrefersSameCrop(TestContext c) {
         var pos=base(c).up(8);

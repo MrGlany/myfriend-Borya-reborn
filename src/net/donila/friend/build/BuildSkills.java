@@ -18,6 +18,26 @@ public final class BuildSkills {
         return OpenSkills.открыт(ВЕТКА, id);
     }
 
+    public static boolean unlocked() { return есть(СТРОИТЕЛЬ); }
+
+    public static boolean unlocked(net.donila.friend.entity.BoryaEntity who) {
+        net.donila.friend.skills.WorldSkills.под(who.хозяин());
+        try { return unlocked(); }
+        finally { net.donila.friend.skills.WorldSkills.назад(); }
+    }
+
+    /** The first completed physical repair is a free unlock, not a purchase. */
+    public static boolean completedRepair(net.donila.friend.entity.BoryaEntity who) {
+        if (who.хозяин() == null || !who.isAlive() || !(who.getWorld() instanceof net.minecraft.server.world.ServerWorld)) return false;
+        net.donila.friend.skills.WorldSkills.под(who.хозяин());
+        try {
+            if (unlocked()) return false;
+            OpenSkills.открыть(ВЕТКА, СТРОИТЕЛЬ);
+            net.donila.friend.skills.BranchPoints.заработать(who, ВЕТКА, 1);
+            return true;
+        } finally { net.donila.friend.skills.WorldSkills.назад(); }
+    }
+
     public static boolean сам() {
         return есть(САМ);
     }

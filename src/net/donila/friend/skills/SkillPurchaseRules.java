@@ -63,6 +63,7 @@ public final class SkillPurchaseRules {
         if ("mine".equals(branch))
             return OpenSkills.шахта() && MineProgress.очки()>0 && !MineProgress.КИРКА.equals(id)
                     && !MineProgress.скоро(id) && canTree(branch,id,MINE);
+        if ("build".equals(branch) && (!net.donila.friend.build.BuildSkills.unlocked() || "oak_log".equals(id))) return false;
         List<String> row=BRANCHES.get(branch);
         if(row==null || BranchPoints.очки(branch)<=0) return false;
         int index=row.indexOf(id);

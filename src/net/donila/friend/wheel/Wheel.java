@@ -201,6 +201,13 @@ public final class Wheel {
         if (боря.броски().мусорРядом((PlayerEntity)игрок, боря)) {
             ответы.add(new WheelShow.Ответ(ЭТО_ТЕБЕ, "Это тебе", ждёшь.isEmpty(), ждёшь));
         }
+        var repair = боря.tasks().find(net.donila.friend.task.CraterRepair.class);
+        if (repair.waiting(боря, игрок)) {
+            ответы.add(new WheelShow.Ответ(repair.yesId(), "Давай, засыпь воронку", true, ""));
+            ответы.add(new WheelShow.Ответ(repair.noId(), "Не надо чинить", true, ""));
+        } else if (repair.activeFor(боря, игрок)) {
+            ответы.add(new WheelShow.Ответ(repair.cancelId(), "Прекрати ремонт", true, ""));
+        }
         Wheel.дрова(боря, ответы, ждёшь);
         return ответы;
     }
@@ -523,6 +530,8 @@ public final class Wheel {
             McFriend.LOGGER.info("Боря: колесо — «{}» уже нельзя", выбор.id());
             return false;
         }
+        var repair = боря.tasks().find(net.donila.friend.task.CraterRepair.class);
+        if (ответ.id().startsWith("crater_")) return repair.answer(боря, игрок, ответ.id());
         switch (ответ.id()) {
             case ЛУТАЙ_ДАНЖ: {
                 if (боря.плохоОтносится()) {

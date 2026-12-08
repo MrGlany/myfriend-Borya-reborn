@@ -602,7 +602,7 @@ extends Screen {
         }
         g.drawCenteredTextWithShadow(this.textRenderer, в.название(), м.x(), м.y() + 15 + 7, над ? 0xFFFF55 : (тёмный ? 0x8A8A8A : 0xFFFFFF));
         if (SkillsScreen.заперта(в.id()) && Boolean.TRUE.equals(this.надЗапертой.get(в.id()))) {
-            g.drawCenteredTextWithShadow(this.textRenderer, net.donila.friend.talk.Язык.т("Откроется позже"), м.x(), м.y() + 15 + 18, 0xAAAAAA);
+            g.drawCenteredTextWithShadow(this.textRenderer, net.donila.friend.talk.Язык.т("build".equals(в.id()) ? "После ремонта воронки" : "Откроется позже"), м.x(), м.y() + 15 + 18, 0xAAAAAA);
         }
     }
 
@@ -646,6 +646,7 @@ extends Screen {
             // по запертой вкладке проваливался в общий BranchScreen и показывал
             // пять ступеней с пустым незеритовым мечом.
             case "fight" -> !OpenSkills.бой();
+            case "build" -> !net.donila.friend.build.BuildSkills.unlocked();
             // Раньше эти ветки были захардкожены как «запертые» — из-за этого
             // садоводство/животноводство/дружба были просто недоступны.
             default -> false;

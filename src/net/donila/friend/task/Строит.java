@@ -64,7 +64,7 @@ public final class Строит implements Task {
     }
 
     private static boolean eligible(BoryaEntity who, ServerWorld world, Проект project) {
-        if (project == null || project.хозяин() == null || !project.хозяин().equals(who.хозяин())
+        if (!BuildSkills.unlocked(who) || project == null || project.хозяин() == null || !project.хозяин().equals(who.хозяин())
                 || !project.inDimension(world.getRegistryKey().getValue().toString())) return false;
         var player = world.getServer().getPlayerManager().getPlayer(project.хозяин());
         return player != null && player.isAlive() && !player.isSpectator() && player.getWorld() == world;
@@ -363,7 +363,7 @@ public final class Строит implements Task {
     /** Shared final acceptance path: only a complete, queued project can earn the reward.
      * Failure removes the order without marking it as complete. */
     void verifyCompletion(BoryaEntity who, ServerWorld world, Проект project) {
-        if (who.getWorld() != world || project == null || project.готов()
+        if (!BuildSkills.unlocked(who) || who.getWorld() != world || project == null || project.готов()
                 || who.стройки().первый() != project || !java.util.Objects.equals(who.хозяин(), project.хозяин())
                 || !project.inDimension(world.getRegistryKey().getValue().toString())) return;
         List<Чертёж.Элемент> elements = Чертёж.of(project.вид()).элементы();

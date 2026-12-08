@@ -1,0 +1,422 @@
+package net.donila.friend.task;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import net.donila.friend.McFriend;
+import net.donila.friend.build.BuildSkills;
+import net.donila.friend.drop.Drops;
+import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.net.WorldAccess;
+import net.donila.friend.talk.Remark;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.Hand;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Vec3d;
+
+/** Consent-driven first construction experience; the remembered footprint survives interruptions and saves. */
+public final class CraterRepair implements Task {
+    private static final long OFFER_LIFETIME = 6000;
+    private static final int RETRY_TICKS = 200;
+    private static final int SESSION_TICKS = 4800;
+    private static final String YES = "crater_yes_", NO = "crater_no_", CANCEL = "crater_cancel_";
+    private enum Phase { OFFER, COLLECT, SUPPLY, CHEST, SEARCH, MINE, FILL }
+    private CraterSite site;
+    private Phase phase;
+    private final FarmApproach approach = new FarmApproach(1200);
+    private final ДоСундука chest = new ДоСундука();
+    private final NearbyDropPickup drops = new NearbyDropPickup(item -> site != null && site.inDropArea(item.getBlockPos()));
+    private final Set<BlockPos> triedChests = new HashSet<>();
+    private final Set<BlockPos> failedCells = new HashSet<>();
+    private final Set<BlockPos> failedSources = new HashSet<>();
+    private CraterMaterialSearch search;
+    private Item material;
+    private BlockPos target;
+    private ServerWorld workWorld;
+    private int started, collectQuiet;
+    private long nextTry;
+    private boolean finished, checkedHome;
+    private final Set<Item> exhaustedMaterials = new HashSet<>();
+
+    @Override public String name() { return "восстанавливает ландшафт"; }
+    @Override public int rank() { return 13; }
+    @Override public String doing() {
+        if (phase == null) return "";
+        return switch (phase) {
+            case OFFER -> "предлагает засыпать воронку";
+            case COLLECT -> "собирает дроп после взрыва";
+            case SUPPLY -> "считает материалы";
+            case CHEST -> "ищет землю и камень в сундуках";
+            case SEARCH -> "ищет безопасный склон";
+            case MINE -> "срезает выступы слоями";
+            case FILL -> "засыпает воронку снизу вверх";
+        };
+    }
+
+    boolean remember(BoryaEntity who, ServerWorld world, BlockPos center, List<CraterSite.Cell> cells) {
+        if (site != null && (!site.owner.equals(who.хозяин()) || !site.accepted
+                && site.matches(who,world) && world.getTime()-site.seen>OFFER_LIFETIME)) site = null;
+        if (who.хозяин() == null || site != null || cells.isEmpty() || cells.size() > CraterSite.LIMIT) return false;
+        site = new CraterSite(UUID.randomUUID(), who.хозяин(), world.getRegistryKey().getValue().toString(), center, cells, world.getTime());
+        nextTry = world.getTime();
+        return true;
+    }
+
+    public boolean waiting(BoryaEntity who, ServerPlayerEntity player) {
+        return site != null && site.offered && !site.accepted && authorized(who, player)
+                && who.getWorld().getTime() - site.seen <= OFFER_LIFETIME;
+    }
+
+    public boolean activeFor(BoryaEntity who, ServerPlayerEntity player) {
+        return site != null && site.accepted && authorized(who, player);
+    }
+
+    private boolean authorized(BoryaEntity who, ServerPlayerEntity player) {
+        return who.isAlive() && player.isAlive() && !player.isSpectator() && player.getWorld() == who.getWorld()
+                && who.getWorld() instanceof ServerWorld world && site.matches(who, world)
+                && site.owner.equals(player.getUuid()) && who.squaredDistanceTo(player) <= 128*128;
+    }
+
+    public String yesId() { return site == null ? "" : YES + site.id; }
+    public String noId() { return site == null ? "" : NO + site.id; }
+    public String cancelId() { return site == null ? "" : CANCEL + site.id; }
+
+    public boolean answer(BoryaEntity who, ServerPlayerEntity player, String id) {
+        if (waiting(who, player)) {
+            if (yesId().equals(id)) { site.accepted = true; nextTry = 0; return true; }
+            if (noId().equals(id)) { site = null; finished = true; return true; }
+        }
+        if (activeFor(who, player) && cancelId().equals(id)) {
+            site = null;
+            finished = true;
+            return true;
+        }
+        return false;
+    }
+
+    private boolean valid(BoryaEntity who, ServerWorld world) {
+        if (site == null) return false;
+        if (!site.owner.equals(who.хозяин())) { site = null; return false; }
+        if (!site.matches(who, world)) return false;
+        if (!site.accepted && (world.getTime() < site.seen || world.getTime() - site.seen > OFFER_LIFETIME)) {
+            site = null;
+            return false;
+        }
+        return true;
+    }
+
+    private ServerPlayerEntity owner(BoryaEntity who, ServerWorld world) {
+        if (site == null) return null;
+        var player = world.getServer().getPlayerManager().getPlayer(site.owner);
+        return player != null && authorized(who, player) ? player : null;
+    }
+
+    @Override public boolean claims(BoryaEntity who) {
+        if (!(who.getWorld() instanceof ServerWorld world) || !valid(who, world)
+                || who.isSleeping() || who.вОбмороке() || who.ordered() || who.плохоОтносится()
+                || Поесть.сытость(who) < 2 || world.getTime() < nextTry) return false;
+        var player = owner(who, world);
+        if (player == null) return false;
+        if (!site.accepted) return !site.offered && who.squaredDistanceTo(player) <= 12*12 && !who.bubble().говорит();
+        return site.center.getSquaredDistance(who.getBlockPos()) <= 128*128;
+    }
+
+    @Override public void begin(BoryaEntity who) {
+        workWorld = (ServerWorld)who.getWorld();
+        started = who.age;
+        finished = false;
+        triedChests.clear();
+        checkedHome = false;
+        failedCells.clear();
+        failedSources.clear();
+        search = null;
+        exhaustedMaterials.clear();
+        target = null;
+        collectQuiet = 0;
+        drops.scanNow();
+        approach.begin(who);
+        phase = site != null && site.accepted ? Phase.COLLECT : Phase.OFFER;
+    }
+
+    @Override public void tick(BoryaEntity who) {
+        if (finished || who.getWorld() != workWorld || !valid(who, workWorld)) { finished = true; return; }
+        if (owner(who, workWorld) == null) { pause(); return; }
+        switch (phase) {
+            case OFFER -> offer(who);
+            case COLLECT -> collect(who);
+            case SUPPLY -> supply(who);
+            case CHEST -> visit(who);
+            case SEARCH -> search(who);
+            case MINE -> mine(who);
+            case FILL -> fill(who);
+        }
+    }
+
+    private void offer(BoryaEntity who) {
+        var player = owner(who, workWorld);
+        if (player != null && who.squaredDistanceTo(player) <= 12*12) {
+            if (who.age-started < 16) {
+                Gaze.глазами(who,Vec3d.ofCenter(site.center));
+                return;
+            }
+            Gaze.глазами(who, player);
+            if (Remark.сказать(who, McFriend.id("crater_offer"), this)) site.offered = true;
+        }
+        pause();
+    }
+
+    private List<ItemEntity> groundDrops() {
+        return workWorld.getNonSpectatingEntities(ItemEntity.class, new Box(site.center).expand(CraterSite.RADIUS+3))
+                .stream().filter(e -> e.isAlive() && site.inDropArea(e.getBlockPos())).toList();
+    }
+
+    private void collect(BoryaEntity who) {
+        List<ItemEntity> items = groundDrops();
+        if (items.isEmpty()) {
+            if (++collectQuiet >= 10) transition(who, Phase.SUPPLY);
+            return;
+        }
+        collectQuiet = 0;
+        if (drops.tick(who, workWorld, () -> approach.begin(who))) { target = null; return; }
+        // Approach the nearest actual item even when hidden below the rim; never bury it.
+        ItemEntity next = items.stream().filter(e -> e.getOwner() == null && Drops.availableTo(who, e)
+                && NearbyDropPickup.fits(who.bag(), e.getStack()))
+                .min(java.util.Comparator.comparingDouble(e -> e.squaredDistanceTo(who))).orElse(null);
+        if (next == null) { missing(who); return; }
+        BlockPos at = next.getBlockPos();
+        if (!at.equals(target)) setTarget(who, at);
+        if (approach.expired(who)) { missing(who); return; }
+        approach.ready(who, workWorld, next.getPos(), at, null, null);
+    }
+
+    private record Needs(int total, int surface, boolean blocked) {}
+    private Needs needs() {
+        int total = 0, surface = 0;
+        for (CraterSite.Cell cell : site.cells) {
+            BlockPos pos = cell.pos();
+            if (!WorldAccess.available(workWorld, pos)) return new Needs(0,0,true);
+            var state = workWorld.getBlockState(pos);
+            if (state.isAir()) { total++; if (cell.surface()) surface++; }
+            else if (!state.isSolidBlock(workWorld, pos)) return new Needs(0,0,true);
+        }
+        return new Needs(total,surface,false);
+    }
+
+    static boolean enough(int total, int surface, int dirt, int stone) {
+        return dirt >= surface && (long)dirt + stone >= total;
+    }
+
+    static Item fillMaterial(boolean surface, int total, int tops, int dirt, int stone) {
+        if (surface) return dirt > 0 ? Items.DIRT : null;
+        if (dirt >= total) return Items.DIRT;
+        if (stone > 0) return Items.COBBLESTONE;
+        return dirt > tops ? Items.DIRT : null;
+    }
+
+    private void supply(BoryaEntity who) {
+        Needs n = needs();
+        if (n.blocked) { pause(); return; }
+        if (n.total == 0) { complete(who); return; }
+        int dirt = who.howMany(Items.DIRT), stone = who.howMany(Items.COBBLESTONE);
+        if (enough(n.total, n.surface, dirt, stone)) { transition(who, Phase.FILL); return; }
+        if (!checkedHome) for (BlockPos pos : ДеревянныеВещи.сундукиДома(who, workWorld)) {
+            if (triedChests.size() >= 8 || triedChests.contains(pos)) continue;
+            var inv = net.donila.friend.box.Box.autonomousAt(who, workWorld, pos);
+            if (inv == null || !net.donila.friend.box.Box.has(inv, s -> s.isOf(Items.DIRT)
+                    || dirt >= n.surface && s.isOf(Items.COBBLESTONE))) continue;
+            triedChests.add(pos);
+            chest.начать(who, pos);
+            phase = Phase.CHEST;
+            return;
+        }
+        checkedHome = true;
+        Item next = dirt < n.surface ? Items.DIRT
+                : who.естьКирка() && !exhaustedMaterials.contains(Items.COBBLESTONE) ? Items.COBBLESTONE : Items.DIRT;
+        if (exhaustedMaterials.contains(next)) { missing(who); return; }
+        if (search == null || material != next || search.done()) {
+            material = next;
+            search = new CraterMaterialSearch(site.center, material);
+        }
+        phase = Phase.SEARCH;
+    }
+
+    private void visit(BoryaEntity who) {
+        var result = chest.тик(workWorld, who, inv -> {
+            Needs n = needs();
+            if (n.blocked) return;
+            for (Item item : List.of(Items.DIRT, Items.COBBLESTONE)) {
+                int dirt = who.howMany(Items.DIRT), stone = who.howMany(Items.COBBLESTONE);
+                int missing = item == Items.DIRT ? Math.max(n.surface-dirt,n.total-dirt-stone)
+                        : dirt >= n.surface ? n.total-dirt-stone : 0;
+                for (int i=0; i<inv.size() && missing>0; i++) {
+                    ItemStack stack = inv.getStack(i);
+                    if (!stack.isOf(item)) continue;
+                    int count = Math.min(missing, stack.getCount());
+                    int taken = count - who.stow(stack.copyWithCount(count)).getCount();
+                    if (taken > 0) { stack.decrement(taken); missing -= taken; }
+                }
+            }
+        });
+        if (result == ДоСундука.Итог.ИДЁТ) return;
+        chest.стоп(who);
+        chest.закрыть(workWorld);
+        transition(who, Phase.SUPPLY);
+    }
+
+    private void search(BoryaEntity who) {
+        Needs n = needs();
+        if (n.blocked) { pause(); return; }
+        if (enough(n.total,n.surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE))) {
+            transition(who,Phase.COLLECT); return;
+        }
+        if (!NearbyDropPickup.fits(who.bag(), new ItemStack(material))) { missing(who); return; }
+        BlockPos candidate = search.step(who, workWorld, failedSources);
+        if (candidate != null) {
+            setTarget(who, candidate);
+            phase = Phase.MINE;
+        } else if (search.done()) {
+            exhaustedMaterials.add(material);
+            search = null;
+            transition(who, Phase.SUPPLY);
+        }
+    }
+
+    private void mine(BoryaEntity who) {
+        if (!CraterMaterialSearch.safe(who, workWorld, site.center, target, material) || approach.expired(who)) {
+            failSource(who); return;
+        }
+        if (!approach.ready(who, workWorld, Vec3d.ofCenter(target), target, null, null)) return;
+        if (occupied(target, true)) { failSource(who); return; }
+        var state = workWorld.getBlockState(target);
+        who.инструментДля(state);
+        if (!net.donila.friend.move.Breaking.сДобычей(state, who.getMainHandStack())
+                || !workWorld.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS)
+                || !NearbyDropPickup.fits(who.bag(), new ItemStack(material))) { failSource(who); return; }
+        who.копаетДелом();
+        int before = who.howMany(material);
+        ItemStack tool = who.getMainHandStack();
+        if (!Burrow.выкопать(who, workWorld, target, this)) return;
+        if (tool == who.getMainHandStack() && tool.isDamageable()) tool.damage(1, who, EquipmentSlot.MAINHAND);
+        if (who.howMany(material) <= before) { exhaustedMaterials.add(material); search = null; }
+        transition(who, Phase.SUPPLY);
+    }
+
+    private void failSource(BoryaEntity who) {
+        Burrow.clearDig(who, workWorld, this);
+        if (target != null) failedSources.add(target);
+        if (failedSources.size() >= 64) { exhaustedMaterials.add(material); search = null; failedSources.clear(); transition(who, Phase.SUPPLY); return; }
+        transition(who, Phase.SEARCH);
+    }
+
+    private boolean occupied(BlockPos pos, boolean above) {
+        Box box = new Box(pos);
+        if (above) box = box.stretch(0,1,0);
+        return !workWorld.getOtherEntities(null, box, e -> e.isAlive() && (e instanceof LivingEntity || e instanceof ItemEntity)).isEmpty();
+    }
+
+    private void fill(BoryaEntity who) {
+        Needs n = needs();
+        if (n.blocked) { pause(); return; }
+        if (n.total == 0) { complete(who); return; }
+        if (!groundDrops().isEmpty()) { transition(who, Phase.COLLECT); return; }
+        if (target == null || !workWorld.getBlockState(target).isAir()) {
+            int lowest = site.cells.stream().filter(c -> workWorld.getBlockState(c.pos()).isAir())
+                    .mapToInt(c -> c.pos().getY()).min().orElse(Integer.MAX_VALUE);
+            BlockPos next = site.cells.stream().filter(c -> c.pos().getY() == lowest
+                            && workWorld.getBlockState(c.pos()).isAir() && !failedCells.contains(c.pos()))
+                    .min(java.util.Comparator.comparingDouble(c -> who.squaredDistanceTo(Vec3d.ofCenter(c.pos()))))
+                    .map(CraterSite.Cell::pos).orElse(null);
+            if (next == null) { pause(); return; }
+            setTarget(who,next);
+        }
+        if (approach.expired(who)) { failedCells.add(target); setTarget(who,null); return; }
+        if (!approach.ready(who, workWorld, Vec3d.ofCenter(target), target, null, null)) return;
+        if (occupied(target,false)) { failedCells.add(target); setTarget(who,null); return; }
+        boolean surface = site.cells.stream().anyMatch(c -> c.pos().equals(target) && c.surface());
+        Item item = fillMaterial(surface,n.total,n.surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE));
+        if (item == null) { transition(who,Phase.SUPPLY); return; }
+        if (!place(who,workWorld,target,item)) { failedCells.add(target); setTarget(who,null); return; }
+        site.placed++;
+        who.showOffhand(this, new ItemStack(item));
+        who.swingHand(Hand.OFF_HAND);
+        setTarget(who,null);
+    }
+
+    static boolean place(BoryaEntity who, ServerWorld world, BlockPos pos, Item material) {
+        if (material != Items.DIRT && material != Items.COBBLESTONE || !FarmApproach.reachable(who, world, Vec3d.ofCenter(pos),pos)
+                || !world.getBlockState(pos).isAir() || net.donila.friend.home.Placed.of(world).есть(pos)
+                || !world.getOtherEntities(null,new Box(pos),e -> e.isAlive() && (e instanceof LivingEntity || e instanceof ItemEntity)).isEmpty()) return false;
+        var block = material == Items.DIRT ? Blocks.DIRT : Blocks.COBBLESTONE;
+        for (int i=0;i<who.bag().size();i++) {
+            ItemStack stack = who.bag().getStack(i);
+            if (stack.isOf(material)) return BehaviorMining.placeFromBag(who,world,pos,block.getDefaultState(),stack);
+        }
+        ItemStack hand = who.getMainHandStack();
+        if (!hand.isOf(material) || !WorldAccess.placeExpected(who,world,pos,Blocks.AIR.getDefaultState(),block.getDefaultState(),3)) return false;
+        hand.decrement(1);
+        return true;
+    }
+
+    private void complete(BoryaEntity who) {
+        if (site.placed > 0) {
+            BuildSkills.completedRepair(who);
+            Remark.сказать(who,McFriend.id("crater_done"),this);
+            McFriend.LOGGER.info("Боря: восстановил воронку, поставлено {} блоков", site.placed);
+        }
+        site = null;
+        finished = true;
+    }
+
+    private void missing(BoryaEntity who) {
+        Remark.сказать(who,McFriend.id("crater_missing"),this);
+        pause();
+    }
+
+    private void pause() { nextTry = workWorld.getTime()+RETRY_TICKS; finished = true; }
+    private void setTarget(BoryaEntity who, BlockPos pos) { target = pos; approach.begin(who); }
+    private void transition(BoryaEntity who, Phase next) {
+        drops.suspend(who);
+        setTarget(who,null);
+        collectQuiet = 0;
+        phase = next;
+    }
+
+    @Override public boolean done(BoryaEntity who) {
+        return finished || site == null || !who.isAlive() || who.isSleeping() || who.вОбмороке()
+                || who.getWorld() != workWorld || Поесть.сытость(who)<2 || who.age-started>=SESSION_TICKS;
+    }
+
+    @Override public void end(BoryaEntity who) {
+        approach.stop(who);
+        drops.suspend(who);
+        who.clearOffhand(this);
+        if (phase == Phase.OFFER && site != null) Gaze.отпустить(who,Vec3d.ofCenter(site.center));
+        if (phase == Phase.CHEST) { chest.стоп(who); chest.закрыть(workWorld); }
+        if (workWorld != null) Burrow.clearDig(who,workWorld,this);
+        target = null;
+        phase = null;
+        search = null;
+        if (site != null && workWorld != null) nextTry = Math.max(nextTry,workWorld.getTime()+40);
+    }
+
+    public void save(NbtCompound nbt) {
+        if (site != null) nbt.put("CraterRepairV1",site.write());
+    }
+
+    public void load(NbtCompound nbt) {
+        site = CraterSite.read(nbt.getCompound("CraterRepairV1"));
+        nextTry = 0;
+    }
+}

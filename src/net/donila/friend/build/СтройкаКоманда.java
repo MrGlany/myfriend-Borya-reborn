@@ -72,6 +72,10 @@ public final class СтройкаКоманда {
             источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Рядом нет твоего Бори.")));
             return 0;
         }
+        if (!BuildSkills.unlocked(боря)) {
+            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Строительство пока закрыто. Сначала Боря должен восстановить воронку от крипера.")));
+            return 0;
+        }
         if (боря.стройки().первый() != null) {
             источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря ещё достраивает прошлую постройку. '/строй стоп' — отменить.")));
             return 0;

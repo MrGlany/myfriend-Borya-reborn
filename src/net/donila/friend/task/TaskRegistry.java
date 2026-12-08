@@ -19,7 +19,7 @@ public final class TaskRegistry {
                 new ПоказываетРуду(), new ПодбираетРуду(), new Добывает(), new Прислушивается(),
                 new ОтдаётРуду(), new Разглядывает(), new ИграетСКристаллами(), new Ягоды(),
                 new ДержитРыбу(), new ЗаПодарком(), new Получил(), new Вернуть(), new Инструмент(),
-                new ДержитЦенное(), new Поесть(), new Готовит(), new GardenRepair(), new Земледелие(), new Животноводство(),
+                new ДержитЦенное(), new Поесть(), new Готовит(), new CraterRepair(), new GardenRepair(), new Земледелие(), new Животноводство(),
                 new Рыбалка(), new Дозор(), new Маршрут(), new Строит(), new ДобычаПоЗаказу(),
                 new ПроситКусочек(), new ПроситсяВШахту(), new ПроситсяДнём(), new ПроситсяНочью(),
                 new Follow(), new КБлоку(), new ЛутаетДанж(), new Boom(), new Ashore(), new Fear(), new Sleep(), new Pickup(),
