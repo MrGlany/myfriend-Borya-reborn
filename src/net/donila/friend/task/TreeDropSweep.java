@@ -1,8 +1,8 @@
 package net.donila.friend.task;
 
 import java.util.Comparator;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import net.donila.friend.drop.Drops;
 import net.donila.friend.entity.BoryaEntity;
@@ -11,115 +11,124 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
 
-/** Bounded, physical collection of natural drops around the just-cut tree.
- * No global item scan, teleportation, or wait for complete leaf decay. */
+/** Opportunistic, local pickup throughout a wood request, not a timed post-tree wait.
+ * Only actual visible, available items can interrupt work. No forced chunks or remote pickup. */
 final class TreeDropSweep {
-    private static final int MAX_TICKS = 100;
+    static final int RADIUS = 8;
     private static final int SCAN_INTERVAL = 5;
-    private static final int QUIET_TICKS = 10;
-    private static final int TARGET_TICKS = 40;
-    private final Set<UUID> skipped = new HashSet<>();
+    private static final int ROUTE_INTERVAL = 10;
+    private static final int STALL_TICKS = 60;
+    private static final int TARGET_TICKS = 200;
+    private static final int RETRY_TICKS = 100;
+    private static final int MAX_RETRIES = 128;
+    private final Map<UUID, Integer> retryAfter = new HashMap<>();
     private ServerWorld world;
-    private Box area;
-    private int started = -1;
-    private int lastScan;
-    private int lastSeen;
+    private int nextScan;
+    private int nextRoute;
     private int targetSince;
+    private int lastProgress;
+    private double bestDistance;
     private int trip = -1;
     private ItemEntity target;
     private BlockPos destination;
 
-    void start(BoryaEntity who, ServerWorld world, Box area) {
-        clear(who);
-        this.world = world;
-        this.area = area;
-    }
+    boolean active() { return target != null; }
+    void scanNow() { nextScan = 0; }
 
-    boolean tick(BoryaEntity who, ServerWorld world) {
-        if (area == null) return false;
-        if (this.world != world || who.getWorld() != world) {
+    /** True only while pursuing a real item. Empty space never stalls the wood task. */
+    boolean tick(BoryaEntity who, ServerWorld world, Runnable beforeTravel) {
+        if (this.world != world) {
             clear(who);
-            return false;
+            this.world = world;
         }
         int now = who.age;
-        if (started < 0) {
-            started = now;
-            lastSeen = now;
-            lastScan = now - SCAN_INTERVAL;
-        }
-        if (now - started >= MAX_TICKS) {
-            clear(who);
-            return false;
-        }
         if (target != null) {
-            if (!eligible(who, target) || now - targetSince >= TARGET_TICKS) {
-                skipped.add(target.getUuid());
-                stopRoute(who);
-                target = null;
+            if (!eligible(who, target) || target.squaredDistanceTo(who) > 144) {
+                finishTarget(who);
             } else if (Pickup.достаёт(who, target) && !target.cannotPickup()) {
-                stopRoute(who);
-                if (!who.притянуть(target)) skipped.add(target.getUuid());
-                target = null;
-                lastSeen = now;
+                if (!who.притянуть(target)) defer(target, now);
+                finishTarget(who);
+                scanNow();
             } else {
-                // Use the ordinary walker, never pull a remote item into the bag.
-                BlockPos pos = target.getBlockPos();
-                if (now - lastScan >= SCAN_INTERVAL) {
-                    lastScan = now;
-                    if (trip < 0 || who.trip() != trip || destination == null
-                            || destination.getSquaredDistance(pos) > 2.25) {
-                        if (who.WalkTo(pos)) {
-                            trip = who.trip();
-                            destination = pos.toImmutable();
-                        } else {
-                            skipped.add(target.getUuid());
-                            stopRoute(who);
-                            target = null;
+                double distance = target.squaredDistanceTo(who);
+                if (Math.sqrt(distance) + 0.25 < Math.sqrt(bestDistance)) {
+                    bestDistance = distance;
+                    lastProgress = now;
+                }
+                if (now - targetSince >= TARGET_TICKS || now - lastProgress >= STALL_TICKS) {
+                    defer(target, now);
+                    finishTarget(who);
+                } else if (now >= nextRoute) {
+                    nextRoute = now + ROUTE_INTERVAL;
+                    if (Pickup.достаёт(who, target)) {
+                        stopRoute(who);
+                    } else if (trip < 0 || who.trip() != trip || who.цельХода() == null
+                            || destination == null || destination.getSquaredDistance(target.getBlockPos()) > 4) {
+                        if (!routeTo(who, world)) {
+                            defer(target, now);
+                            finishTarget(who);
                         }
                     }
                 }
-                return true;
+                if (target != null) return true;
             }
         }
-        if (now - lastScan < SCAN_INTERVAL) return true;
-        lastScan = now;
-        var items = world.getNonSpectatingEntities(ItemEntity.class, area).stream()
-                .filter(item -> eligible(who, item))
-                .sorted(Comparator.comparingDouble(item -> item.squaredDistanceTo(who)))
-                .toList();
-        if (!items.isEmpty()) lastSeen = now;
+        if (now < nextScan) return false;
+        nextScan = now + SCAN_INTERVAL;
+        retryAfter.values().removeIf(until -> until <= now);
+        var items = world.getNonSpectatingEntities(ItemEntity.class, who.getBoundingBox().expand(RADIUS, 4, RADIUS))
+                .stream().filter(item -> eligible(who, item) && item.squaredDistanceTo(who) <= RADIUS * RADIUS)
+                .filter(item -> Pickup.лежит(item) && !item.cannotPickup())
+                .sorted(Comparator.comparingDouble(item -> item.squaredDistanceTo(who))).toList();
         for (ItemEntity item : items) {
-            if (!Pickup.лежит(item) || item.cannotPickup()) continue;
             if (Pickup.достаёт(who, item)) {
-                if (!who.притянуть(item)) skipped.add(item.getUuid());
+                if (!who.притянуть(item)) defer(item, now);
                 continue;
             }
-            if (target == null) {
-                target = item;
-                targetSince = now;
-            }
+            if (target == null && who.canSee(item)) target = item;
         }
-        if (target != null) {
-            if (who.WalkTo(target.getBlockPos())) {
-                trip = who.trip();
-                destination = target.getBlockPos().toImmutable();
-            } else {
-                skipped.add(target.getUuid());
-                target = null;
-            }
-            return true;
-        }
-        if (now - lastSeen < QUIET_TICKS) return true;
-        clear(who);
+        if (target == null) return false;
+        targetSince = lastProgress = now;
+        bestDistance = target.squaredDistanceTo(who);
+        nextRoute = now + ROUTE_INTERVAL;
+        beforeTravel.run();
+        if (routeTo(who, world)) return true;
+        defer(target, now);
+        finishTarget(who);
         return false;
     }
 
+    private boolean routeTo(BoryaEntity who, ServerWorld world) {
+        BlockPos at = target.getBlockPos();
+        BlockPos best = null;
+        double score = Double.MAX_VALUE;
+        int height = (int)Math.ceil(who.getHeight());
+        // Dropped items may lie on grass, ledges or against a wall: aim for legal feet,
+        // preferring the item cell and then an adjacent standing position.
+        for (BlockPos cell : BlockPos.iterate(at.add(-1, -1, -1), at.add(1, 1, 1))) {
+            if (!world.isChunkLoaded(cell) || !Wood.можноСтоять(world, cell, height)) continue;
+            double candidate = cell.getSquaredDistance(at) * 100 + cell.getSquaredDistance(who.getBlockPos());
+            if (candidate < score) {
+                best = cell.toImmutable();
+                score = candidate;
+            }
+        }
+        if (best == null || !who.WalkTo(best)) return false;
+        trip = who.trip();
+        destination = best;
+        return true;
+    }
+
     private boolean eligible(BoryaEntity who, ItemEntity item) {
-        return Drops.availableTo(who, item) && area.contains(item.getPos())
-                && item.getOwner() == null && !skipped.contains(item.getUuid())
+        return Drops.availableTo(who, item) && item.getOwner() == null
+                && !retryAfter.containsKey(item.getUuid())
                 && Wood.упавшееСДерева(item.getStack()) && fits(who.bag(), item.getStack());
+    }
+
+    private void defer(ItemEntity item, int now) {
+        if (retryAfter.size() >= MAX_RETRIES) retryAfter.clear();
+        retryAfter.put(item.getUuid(), now + RETRY_TICKS);
     }
 
     static boolean fits(Inventory bag, ItemStack item) {
@@ -138,12 +147,15 @@ final class TreeDropSweep {
         destination = null;
     }
 
-    void clear(BoryaEntity who) {
+    private void finishTarget(BoryaEntity who) {
         stopRoute(who);
-        world = null;
-        area = null;
         target = null;
-        skipped.clear();
-        started = -1;
+    }
+
+    void clear(BoryaEntity who) {
+        finishTarget(who);
+        world = null;
+        retryAfter.clear();
+        scanNow();
     }
 }

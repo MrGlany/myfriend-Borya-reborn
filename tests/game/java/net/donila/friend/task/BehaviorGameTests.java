@@ -2522,7 +2522,6 @@ public final class BehaviorGameTests implements FabricGameTest {
         var world = context.getWorld();
         who.bag().clear();
         var sweep = new TreeDropSweep();
-        var area = who.getBoundingBox().expand(4);
         var items = new java.util.ArrayList<net.minecraft.entity.ItemEntity>();
         try {
             for (var type : java.util.List.of(Items.STICK, Items.OAK_SAPLING, Items.APPLE, Items.OAK_SAPLING, Items.DIAMOND)) {
@@ -2533,8 +2532,8 @@ public final class BehaviorGameTests implements FabricGameTest {
                 if (items.size() == 4) item.setOwner(UUID.randomUUID());
                 context.assertTrue(world.spawnEntity(item), "tree drop fixture spawn failed");
             }
-            sweep.start(who, world, area);
-            sweep.tick(who, world);
+            context.assertFalse(sweep.tick(who, world, () -> { throw new AssertionError("in-reach pickup requested travel"); }),
+                    "near pickup should not pause wood work");
             for (int i = 0; i < 3; i++) context.assertFalse(items.get(i).isAlive(), "natural drop not collected");
             for (int i = 3; i < 5; i++) context.assertTrue(items.get(i).isAlive(), "unrelated or reserved item collected");
             for (var type : java.util.List.of(Items.STICK, Items.OAK_SAPLING, Items.APPLE)) {
@@ -2542,8 +2541,16 @@ public final class BehaviorGameTests implements FabricGameTest {
                 for (int i = 0; i < who.bag().size(); i++) if (who.bag().getStack(i).isOf(type)) count += who.bag().getStack(i).getCount();
                 context.assertTrue(count == 2, "wrong collected amount");
             }
-            who.age += 101;
-            context.assertFalse(sweep.tick(who, world), "sweep failed to finish within budget");
+            who.age += 140;
+            context.assertFalse(sweep.tick(who, world, () -> {}), "empty ground stalled wood work");
+            var late = new net.minecraft.entity.ItemEntity(world, who.getX(), who.getY(), who.getZ(), new ItemStack(Items.APPLE, 1));
+            late.setVelocity(0, 0, 0);
+            late.setPickupDelay(0);
+            items.add(late);
+            context.assertTrue(world.spawnEntity(late), "late drop fixture spawn failed");
+            who.age += 5;
+            context.assertFalse(sweep.tick(who, world, () -> {}), "late in-reach pickup stalled wood work");
+            context.assertFalse(late.isAlive(), "drop after former five-second limit was ignored");
             context.complete();
         } finally {
             sweep.clear(who);
@@ -2563,11 +2570,10 @@ public final class BehaviorGameTests implements FabricGameTest {
         try {
             for (int i = 0; i < who.bag().size(); i++) who.bag().setStack(i, new ItemStack(Items.COBBLESTONE, 64));
             context.assertTrue(world.spawnEntity(item), "overflow fixture spawn failed");
-            sweep.start(who, world, who.getBoundingBox().expand(4));
-            sweep.tick(who, world);
+            context.assertFalse(sweep.tick(who, world, () -> {}), "full bag stalled wood work");
             context.assertTrue(item.isAlive() && item.getStack().getCount() == 2, "full bag lost drop");
             who.age += 10;
-            context.assertFalse(sweep.tick(who, world), "full bag prevented bounded exit");
+            context.assertFalse(sweep.tick(who, world, () -> {}), "full bag prevented bounded exit");
             context.complete();
         } finally {
             sweep.clear(who);

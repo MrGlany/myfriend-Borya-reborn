@@ -670,6 +670,106 @@ public final class AcceptanceGameTests implements FabricGameTest {
         }finally{who.discard();removePlayer(c,p);}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceWoodDetour")
+    public void woodDetoursToLateDropAndResumesSameTree(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-5,9,-4,4);
+        var world=c.getWorld();
+        var p=player(c,pos.west());
+        var who=companion(c,pos);
+        var log=pos.east();
+        var dropPos=pos.east(6);
+        var item=new net.minecraft.entity.ItemEntity(world,dropPos.getX()+0.5,dropPos.getY(),dropPos.getZ()+0.5,new ItemStack(Items.OAK_SAPLING,2));
+        try {
+            who.хозяин(p.getUuid());
+            who.age=200;
+            world.setBlockState(log,Blocks.OAK_LOG.getDefaultState(),18);
+            var request=new net.donila.friend.wood.Request(p.getUuid(),pos);
+            request.сколько=32;
+            request.руками=true;
+            request.дерево=log;
+            request.брёвнаДерева.add(log.asLong());
+            request.шаг=net.donila.friend.wood.Request.Шаг.РУБИТЬ;
+            who.дрова(request);
+            var task=who.tasks().find(Wood.class);
+            task.begin(who);
+            request.шаг=net.donila.friend.wood.Request.Шаг.РУБИТЬ;
+            // Delayed appearance after the old five-second pickup window.
+            who.age+=140;
+            item.setVelocity(0,0,0);
+            item.setPickupDelay(0);
+            c.assertTrue(world.spawnEntity(item),"late item spawn failed");
+            task.tick(who);
+            c.assertTrue(item.isAlive() && who.цельХода()!=null && request.дерево.equals(log)
+                    && request.шаг==net.donila.friend.wood.Request.Шаг.ИДТИ,
+                    "wood did not request physical detour while preserving tree");
+            c.assertTrue(task.doing().contains("подбирает"),"detour is not reported");
+            // Simulate arrival only; actual router/movement is covered by separate GameTests.
+            who.refreshPositionAndAngles(dropPos.getX()+0.5,dropPos.getY(),dropPos.getZ()+0.5,0,0);
+            who.age++;
+            task.tick(who);
+            c.assertFalse(item.isAlive(),"late saplings not picked up at arrival");
+            c.assertTrue(request.дерево.equals(log) && request.шаг==net.donila.friend.wood.Request.Шаг.ИДТИ,
+                    "wood did not resume original tree");
+            int count=0;
+            for(int i=0;i<who.bag().size();i++)if(who.bag().getStack(i).isOf(Items.OAK_SAPLING))count+=who.bag().getStack(i).getCount();
+            c.assertTrue(count==2,"wrong sapling count");
+            task.end(who);
+            c.complete();
+        } finally { if(item.isAlive())item.discard();who.discard();removePlayer(c,p); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceWoodCache")
+    public void woodKeepsScannedCandidatesAcrossInterruption(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-4,14,-4,14);
+        var world=c.getWorld();
+        var p=player(c,pos.west());
+        var who=companion(c,pos);
+        int oldRadius=Wood.радиус;
+        var roots=List.of(pos.east(2),pos.east(9),pos.south(9));
+        try {
+            Wood.радиус=12;
+            who.хозяин(p.getUuid());
+            who.age=200;
+            for(var root:roots){
+                world.setBlockState(root.down(),Blocks.DIRT.getDefaultState(),18);
+                for(int y=0;y<3;y++)world.setBlockState(root.up(y),Blocks.OAK_LOG.getDefaultState(),18);
+                for(var direction:net.minecraft.util.math.Direction.Type.HORIZONTAL)
+                    world.setBlockState(root.up(2).offset(direction),Blocks.OAK_LEAVES.getDefaultState(),18);
+            }
+            var request=new net.donila.friend.wood.Request(p.getUuid(),pos);
+            request.сколько=32;
+            request.руками=true;
+            request.шаг=net.donila.friend.wood.Request.Шаг.ИСКАТЬ;
+            who.дрова(request);
+            var task=who.tasks().find(Wood.class);
+            task.begin(who);
+            for(int i=0;i<500 && request.шаг==net.donila.friend.wood.Request.Шаг.ИСКАТЬ;i++){who.age++;task.tick(who);}
+            c.assertTrue(request.шаг==net.donila.friend.wood.Request.Шаг.ИДТИ && roots.getFirst().equals(request.дерево),
+                    "wood initial scan did not select closest fixture");
+            int cached=task.cachedTreeCount();
+            c.assertTrue(cached>=2,"wood did not retain both other trees");
+            task.end(who);
+            task.begin(who);
+            c.assertTrue(task.cachedTreeCount()==cached,"temporary interruption erased candidate cache");
+            // Simulate completion of the selected tree, not the movement/axe animation.
+            for(int y=0;y<3;y++)world.setBlockState(roots.getFirst().up(y),Blocks.AIR.getDefaultState(),18);
+            request.нарублено=3;
+            task.tick(who);
+            for(int i=0;i<8 && request.шаг==net.donila.friend.wood.Request.Шаг.ИСКАТЬ;i++){who.age++;task.tick(who);}
+            c.assertTrue(request.шаг==net.donila.friend.wood.Request.Шаг.ИДТИ
+                    && roots.subList(1,3).contains(request.дерево)
+                    && task.cachedTreeCount()<cached,"next known tree was not selected after interruption");
+            who.дрова(new net.donila.friend.wood.Request(p.getUuid(),pos));
+            task.end(who);
+            task.begin(who);
+            c.assertTrue(task.cachedTreeCount()==0,"new request inherited stale tree list");
+            task.end(who);
+            c.complete();
+        } finally {Wood.радиус=oldRadius;who.discard();removePlayer(c,p);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 300, batchId = "acceptanceCombat")
     public void combatReactsToRealMobAndStopsAfterVictory(TestContext c) {
         var pos=base(c).up(8);

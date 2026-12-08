@@ -108,6 +108,8 @@ implements Task {
     private boolean localSearch;
     private final TreeWorkBatch knownTrees = new TreeWorkBatch();
     private final TreeDropSweep treeDrops = new TreeDropSweep();
+    private ServerWorld workWorld;
+    private boolean collectAfterTree;
     private int trip = -1;
     private int наверхТрип = -1;
     private long наверхНеДо;
@@ -261,6 +263,7 @@ implements Task {
         if (р == null) {
             return "";
         }
+        if (treeDrops.active()) return "подбирает дроп с дерева";
         return switch (р.шаг) {
             default -> throw new MatchException(null, null);
             case Request.Шаг.ТОПОР -> {
@@ -346,16 +349,20 @@ implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
-        boolean таЖе = this.просьба != null && this.просьба == who.дрова();
+        boolean таЖе = sameWork(who);
         this.просьба = who.дрова();
-        this.поиск = null;
-        this.localSearch = false;
-        this.knownTrees.clear();
+        this.workWorld = who.getWorld() instanceof ServerWorld world ? world : null;
+        if (!таЖе) {
+            this.поиск = null;
+            this.localSearch = false;
+            this.knownTrees.clear();
+            this.collectAfterTree = false;
+            this.дерево = null;
+        }
         this.treeDrops.clear(who);
         this.trip = -1;
         this.наверхТрип = -1;
         this.стоять = null;
-        this.дерево = null;
         this.рублю = null;
         this.бьёт = null;
         this.strikingState = null;
@@ -451,10 +458,23 @@ implements Task {
         Wood.убратьТопор(who);
         this.treeDrops.clear(who);
         who.неХочу("дерево");
-        this.knownTrees.clear();
-        this.поиск = null;
-        this.localSearch = false;
+        if (!sameWork(who) || this.кончил) {
+            this.knownTrees.clear();
+            this.поиск = null;
+            this.localSearch = false;
+            this.collectAfterTree = false;
+            this.дерево = null;
+            this.workWorld = null;
+        }
     }
+
+    private boolean sameWork(BoryaEntity who) {
+        return this.просьба != null && this.просьба == who.дрова()
+                && this.workWorld != null && this.workWorld == who.getWorld()
+                && !this.просьба.сменилась;
+    }
+
+    int cachedTreeCount() { return knownTrees.size(); }
 
     @Override
     public boolean done(BoryaEntity who) {
@@ -503,14 +523,17 @@ implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
-        if (this.просьба != р) {
+        if (this.просьба != р || this.workWorld != мир) {
             this.treeDrops.clear(who);
             who.неХочу("дерево");
             this.knownTrees.clear();
             this.поиск = null;
             this.localSearch = false;
+            this.collectAfterTree = false;
+            this.дерево = null;
         }
         this.просьба = р;
+        this.workWorld = мир;
         if (who.age < 200 && (р.себе ? мир.getPlayers().isEmpty() : Wood.игрок(мир, р) == null)) {
             return;
         }
@@ -543,8 +566,13 @@ implements Task {
                 return;
             }
         }
-        if (!Wood.наВысоте(р) && р.шаг != Request.Шаг.СПУСК && this.treeDrops.tick(who, мир)) {
-            return;
+        if (!Wood.бросил(р) && !Wood.наВысоте(р) && this.прыгнулС == null && !who.вПрыжке()
+                && (collectAfterTree || р.шаг == Request.Шаг.ИСКАТЬ
+                || р.шаг == Request.Шаг.ИДТИ || р.шаг == Request.Шаг.РУБИТЬ)) {
+            if (this.treeDrops.tick(who, мир, () -> pauseForTreeDrop(who, мир, р))) return;
+            collectAfterTree = false;
+        } else if (this.treeDrops.active()) {
+            this.treeDrops.clear(who);
         }
         if ((р.себе || р.тебе >= 0 || р.сменилась) && this.себе(who, мир, р)) {
             return;
@@ -611,6 +639,24 @@ implements Task {
                 this.крафт(who, мир, р);
             }
         }
+    }
+
+    /** A pickup detour owns its route; the selected tree and request remain intact. */
+    private void pauseForTreeDrop(BoryaEntity who, ServerWorld мир, Request р) {
+        if (this.trip >= 0 && who.trip() == this.trip) who.stop();
+        this.trip = -1;
+        this.послан = null;
+        this.стоять = null;
+        if (this.наверхТрип >= 0 && who.trip() == this.наверхТрип) who.stop();
+        this.наверхТрип = -1;
+        who.строить(false);
+        this.отпуститьВзгляд(who);
+        this.отпуститьРубку(who, мир);
+        if (this.бьёт != null) мир.setBlockBreakingInfo(who.getId(), this.бьёт, -1);
+        this.бьёт = null;
+        this.strikingState = null;
+        this.сделано = 0;
+        if (р.шаг == Request.Шаг.РУБИТЬ) р.шаг = Request.Шаг.ИДТИ;
     }
 
     private void бросить(BoryaEntity who, ServerWorld мир, Request р) {
@@ -973,6 +1019,8 @@ implements Task {
             this.поиск = null;
             this.localSearch = false;
             this.knownTrees.clear();
+            this.treeDrops.clear(who);
+            this.collectAfterTree = false;
             this.переменДля = null;
             return false;
         }
@@ -1506,10 +1554,14 @@ implements Task {
         boolean дошёл;
         if (this.дерево == null) {
             this.дерево = this.изПамяти(мир, р);
-            if (this.дерево == null || this.дерево.осталось(мир) == 0) {
+            if (this.дерево == null) {
                 this.нельзяЭто(р);
                 return;
             }
+        }
+        if (this.дерево.осталось(мир) == 0) {
+            this.деревоКончилось(who, мир, р);
+            return;
         }
         if (this.стоять == null) {
             if (who.отвечает()) {
@@ -1627,7 +1679,8 @@ implements Task {
             return;
         }
         Box рамка = this.дерево.рамка();
-        who.хочу("дерево", лежит -> рамка.contains(лежит.getPos()) && Wood.упавшееСДерева(лежит.getStack()), мир.getTime() + 6000L);
+        who.хочу("дерево", лежит -> лежит.getOwner() == null && рамка.contains(лежит.getPos())
+                && Wood.упавшееСДерева(лежит.getStack()), мир.getTime() + 6000L);
     }
 
     static boolean упавшееСДерева(ItemStack s) {
@@ -1896,7 +1949,8 @@ implements Task {
 
     private void деревоКончилось(BoryaEntity who, ServerWorld мир, Request р) {
         McFriend.LOGGER.info("Боря: дрова — дерево у {} всё ({}/{}), осталось брёвен {}{}", new Object[]{this.дерево.низ().toShortString(), р.нарублено, р.сколько, this.дерево.осталось(мир), this.дерево.осталось(мир) == 0 ? "" : " " + String.valueOf(this.дерево.брёвна().stream().filter(б -> мир.getBlockState(б).isOf(this.дерево.порода())).limit(4L).map(Vec3i::toShortString).toList()) + ", стою " + who.getBlockPos().toShortString()});
-        this.treeDrops.start(who, мир, this.дерево.рамка());
+        this.collectAfterTree = true;
+        this.treeDrops.scanNow();
         who.роща().срубил(мир, this.дерево);
         р.нельзя.add(this.дерево.низ().asLong());
         LongListIterator longListIterator = р.брёвнаДерева.iterator();
