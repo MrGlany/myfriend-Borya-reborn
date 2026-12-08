@@ -29,6 +29,7 @@ final class PendingReturns {
         private int readyAt;
         private boolean directOrder;
         private boolean ownOre;
+        private boolean gardenLoot;
         private Entry(ItemStack stack, UUID recipient, int readyAt) {
             this.stack = stack.copy();
             this.recipient = recipient;
@@ -59,6 +60,12 @@ final class PendingReturns {
     Entry acceptOreLoot(ItemStack stack, int readyAt) {
         Entry entry = accept(stack, null, readyAt);
         if (entry != null) entry.ownOre = true;
+        return entry;
+    }
+
+    Entry acceptGardenLoot(ItemStack stack, int readyAt) {
+        Entry entry = accept(stack, null, readyAt);
+        if (entry != null) entry.gardenLoot = true;
         return entry;
     }
 
@@ -121,7 +128,7 @@ final class PendingReturns {
         boolean nearby = player != null && player.isAlive() && !player.isSpectator()
                 && player.squaredDistanceTo(who) <= 64;
         if (!force && entry.recipient != null && !nearby) return false;
-        if (entry.ownOre && !force) {
+        if ((entry.ownOre || entry.gardenLoot) && !force) {
             stowReserved(who, entry);
             return !contains(entry);
         }
@@ -174,6 +181,7 @@ final class PendingReturns {
             if (entry.recipient != null) tag.putUuid("recipient", entry.recipient);
             if (entry.directOrder) tag.putBoolean("directOrder", true);
             if (entry.ownOre) tag.putBoolean("ownOre", true);
+            if (entry.gardenLoot) tag.putBoolean("gardenLoot", true);
             list.add(tag);
         }
         root.put(NBT_FIELD, list);
@@ -188,6 +196,7 @@ final class PendingReturns {
             UUID recipient = tag.containsUuid("recipient") ? tag.getUuid("recipient") : null;
             ItemStack.fromNbt(registries, tag.getCompound("stack")).ifPresent(stack -> {
                 if (tag.getBoolean("ownOre") && recipient == null) acceptOreLoot(stack, age);
+                else if (tag.getBoolean("gardenLoot") && recipient == null) acceptGardenLoot(stack, age);
                 else if (tag.getBoolean("directOrder")) acceptOrderLoot(stack, recipient, age);
                 else accept(stack, recipient, age);
             });

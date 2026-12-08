@@ -166,6 +166,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(garden.claims(who),"mature crop not discovered");
             garden.begin(who);for(int i=0;i<6;i++) garden.tick(who);
             c.assertTrue(world.getBlockState(field.up()).isAir(),"garden task failed to harvest crop");
+            c.assertTrue(who.howMany(Items.WHEAT) == 1, "harvest did not enter companion bag");
             garden.end(who);
             who.bag().setStack(0,new ItemStack(Items.BEETROOT_SEEDS,2));
             // Fresh task instance tests the planting entry independently of the harvest cooldown.
@@ -203,6 +204,67 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally {a.discard();b.discard();who.discard();removePlayer(c,p);}
     }
 
+
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenLoot")
+    public void gardenCollectsActualLootAndLeavesCropWhenBagIsFull(TestContext c) {
+        var pos = base(c).up(5);
+        floor(c,pos,-2,2,-2,2);
+        var world = c.getWorld();
+        var who = companion(c,pos);
+        var crop = pos.east();
+        world.setBlockState(crop.down(), Blocks.FARMLAND.getDefaultState());
+        var mature = Blocks.CARROTS.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7);
+        world.setBlockState(crop,mature);
+        for (int i = 0; i < 27; i++) who.bag().setStack(i,new ItemStack(Items.COBBLESTONE,64));
+        var area = new net.minecraft.util.math.Box(crop).expand(3);
+        int before = world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> true).size();
+        c.assertFalse(BehaviorMining.harvestCrop(who,world,crop,mature),"full bag destroyed crop");
+        c.assertTrue(world.getBlockState(crop).equals(mature),"full bag changed crop");
+        c.assertTrue(who.howMany(Items.CARROT)==0,"full bag fabricated crop loot");
+        who.bag().setStack(0,ItemStack.EMPTY);
+        who.bag().setStack(1,ItemStack.EMPTY);
+        c.assertTrue(BehaviorMining.harvestCrop(who,world,crop,mature),"harvest refused after space freed");
+        int carrots = who.howMany(Items.CARROT);
+        c.assertTrue(carrots>0 && world.getBlockState(crop).isAir(),"actual carrots not stored");
+        c.assertTrue(world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> true).size()==before,
+                "harvest spawned ground items instead of collecting");
+        c.assertFalse(BehaviorMining.harvestCrop(who,world,crop,mature),"same crop harvested twice");
+        c.assertTrue(who.howMany(Items.CARROT)==carrots,"stale crop duplicated loot");
+        c.assertTrue(who.снаряжение().returns().snapshot().isEmpty(),"harvest left unneeded pending loot");
+        who.discard();
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenLootPersistence")
+    public void gardenOverflowRetriesBagAfterSaveWithoutDropping(TestContext c) {
+        var pos = base(c).up(5);
+        var who = companion(c,pos);
+        for (int i = 0; i < 27; i++) who.bag().setStack(i,new ItemStack(Items.COBBLESTONE,64));
+        var pending = who.снаряжение().returns();
+        var entry = pending.acceptGardenLoot(new ItemStack(Items.WHEAT,3),who.age);
+        c.assertTrue(entry!=null,"garden reservation failed");
+        pending.stowReserved(who,entry);
+        c.assertTrue(pending.contains(entry),"full bag discarded harvest remainder");
+        var saved = new net.minecraft.nbt.NbtCompound();
+        who.writeCustomDataToNbt(saved);
+        var loaded = companion(c,pos);
+        loaded.readCustomDataFromNbt(saved);
+        var queue = loaded.снаряжение().returns();
+        c.assertTrue(queue.snapshot().size()==1,"garden reservation lost on save");
+        loaded.age=0;
+        var area = new net.minecraft.util.math.Box(pos).expand(3);
+        int before=c.getWorld().getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> true).size();
+        queue.tick(loaded);
+        c.assertTrue(queue.snapshot().size()==1 && loaded.howMany(Items.WHEAT)==0,"full bag released reserved harvest");
+        loaded.bag().setStack(0,ItemStack.EMPTY);
+        queue.tick(loaded);
+        c.assertTrue(queue.snapshot().isEmpty() && loaded.howMany(Items.WHEAT)==3,"reserved harvest not restored to bag");
+        c.assertTrue(c.getWorld().getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> true).size()==before,
+                "reserved harvest dropped on ground");
+        loaded.discard(); who.discard();
+        c.complete();
+    }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenReach")
     public void gardenCannotWorkRemotelyOrThroughWall(TestContext c) {

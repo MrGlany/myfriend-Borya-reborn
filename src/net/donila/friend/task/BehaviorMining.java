@@ -34,7 +34,7 @@ final class BehaviorMining {
                 || !canChange(world, pos) || !(expected.getBlock() instanceof net.minecraft.block.CropBlock crop)
                 || !crop.isMature(expected)) return false;
         var owner = net.donila.friend.home.Placed.of(world).containerOwner(pos);
-        return (owner == null || owner.equals(who.хозяин())) && WorldAccess.breakExpected(who, world, pos, expected, true);
+        return (owner == null || owner.equals(who.хозяин())) && HarvestTransaction.collectCrop(who, world, pos, expected);
     }
 
     /** Original trapped-companion reaction: only the owner's observed barricade

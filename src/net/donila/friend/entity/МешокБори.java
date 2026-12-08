@@ -205,6 +205,16 @@ extends SimpleInventory {
         return остаток;
     }
 
+    /** Simulate the real insertion order on an isolated bag, including partial stacks. */
+    public boolean canFitAll(java.util.List<ItemStack> stacks) {
+        МешокБори copy = new МешокБори();
+        for (int i = 0; i < size(); i++) copy.getHeldStacks().set(i, getStack(i).copy());
+        for (ItemStack stack : stacks) {
+            if (!copy.addStack(stack).isEmpty()) return false;
+        }
+        return true;
+    }
+
     public boolean canInsert(ItemStack stack) {
         for (int i = 0; i < 44; ++i) {
             ItemStack там = this.getStack(i);

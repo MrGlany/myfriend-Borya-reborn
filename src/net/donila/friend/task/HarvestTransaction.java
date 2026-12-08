@@ -26,6 +26,16 @@ final class HarvestTransaction {
 
     static boolean collect(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected,
                            UUID recipient, boolean ownOre, int rolls, boolean chargeTool) {
+        return collect(who, world, pos, expected, recipient, ownOre, rolls, chargeTool, false);
+    }
+
+    /** Garden work must fit in the bag before changing the crop. */
+    static boolean collectCrop(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected) {
+        return collect(who, world, pos, expected, null, false, 1, false, true);
+    }
+
+    private static boolean collect(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected,
+                                   UUID recipient, boolean ownOre, int rolls, boolean chargeTool, boolean garden) {
         if (who.getWorld() != world || !WorldAccess.available(world, pos) || !singleBlock(expected)
                 || !world.getBlockState(pos).equals(expected) || expected.isAir()) return false;
         ItemStack tool = who.getMainHandStack();
@@ -37,11 +47,14 @@ final class HarvestTransaction {
                 if (!stack.isEmpty()) loot.add(stack);
             }
         }
+        if (garden && (!drops || loot.isEmpty()
+                || !(who.bag() instanceof net.donila.friend.entity.МешокБори bag) || !bag.canFitAll(loot))) return false;
         PendingReturns pending = who.снаряжение().returns();
         if (!pending.hasRoom(loot.size())) return false;
         List<PendingReturns.Entry> reserved = new ArrayList<>(loot.size());
         for (ItemStack stack : loot) {
-            var entry = ownOre ? pending.acceptOreLoot(stack, who.age) : pending.acceptOrderLoot(stack, recipient, who.age);
+            var entry = garden ? pending.acceptGardenLoot(stack, who.age)
+                    : ownOre ? pending.acceptOreLoot(stack, who.age) : pending.acceptOrderLoot(stack, recipient, who.age);
             if (entry == null) {
                 reserved.forEach(pending::discard);
                 return false;
