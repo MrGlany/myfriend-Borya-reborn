@@ -2275,8 +2275,8 @@ public final class BehaviorGameTests implements FabricGameTest {
         BoryaEntity who = companion(context, 2, 2);
         BlockPos at = who.getBlockPos().up(6);
         who.refreshPositionAndAngles(at.getX()+0.5, at.getY(), at.getZ()+0.5, 0, 0);
-        // Enclosed room with a two-block thick, breakable section in a three-block wall.
-        for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++)
+        // Enclosed room and a separate, fully sealed one-cell cavity beyond its wall.
+        for (int x = -3; x <= 5; x++) for (int y = -3; y <= 3; y++)
             for (int z = -3; z <= 3; z++)
                 world.setBlockState(at.add(x,y,z), Math.abs(x) <= 1 && Math.abs(y) <= 1 && Math.abs(z) <= 1
                         ? Blocks.AIR.getDefaultState() : Blocks.STONE.getDefaultState());
@@ -2284,19 +2284,27 @@ public final class BehaviorGameTests implements FabricGameTest {
         world.setBlockState(first, Blocks.OAK_LOG.getDefaultState());
         world.setBlockState(second, Blocks.BIRCH_LOG.getDefaultState());
         world.setBlockState(hidden, Blocks.AIR.getDefaultState());
+        // The production mask uses deepslate below Y=0, including superflat GameTest worlds.
+        var cover = hidden.getY() < 0 ? Blocks.DEEPSLATE : Blocks.STONE;
+        context.assertTrue(world.getBlockState(hidden).isAir(), "hidden fixture must contain real air");
+        for (var direction : net.minecraft.util.math.Direction.values())
+            context.assertTrue(world.getBlockState(hidden.offset(direction)).isOf(Blocks.STONE),
+                    "fixture cavity not sealed: " + direction);
         var window = new net.donila.friend.okno.МирВокругБори.Послано();
         var snapshots = new java.util.HashMap<Long, net.minecraft.world.chunk.ChunkSection>();
         for (int i = 0; i < 24; i++) readWindowSections(world, snapshots,
                 net.donila.friend.okno.МирВокругБори.что(window, who));
         context.assertTrue(windowState(snapshots, first).isOf(Blocks.OAK_LOG), "visible log was masked");
-        context.assertTrue(windowState(snapshots, hidden).isOf(Blocks.STONE), "sealed air was revealed");
+        context.assertTrue(windowState(snapshots, hidden).isOf(cover),
+                "sealed air mask at Y=" + hidden.getY() + ": expected " + cover + ", got " + windowState(snapshots, hidden));
         // Both changes occur at the same world tick, before the next large visibility scan.
         world.setBlockState(first, Blocks.AIR.getDefaultState());
         world.setBlockState(second, Blocks.AIR.getDefaultState());
         readWindowSections(world, snapshots, net.donila.friend.okno.МирВокругБори.что(window, who));
         context.assertTrue(windowState(snapshots, first).isAir(), "broken visible block became synthetic stone");
         context.assertTrue(windowState(snapshots, second).isAir(), "second opening was delayed by stale mask");
-        context.assertTrue(windowState(snapshots, hidden).isOf(Blocks.STONE), "opening exposed a sealed cavity");
+        context.assertTrue(windowState(snapshots, hidden).isOf(cover),
+                "opening exposed a sealed cavity at " + hidden + ": " + windowState(snapshots, hidden));
         net.donila.friend.okno.МирВокругБори.forget(who);
         who.discard();
         context.complete();
