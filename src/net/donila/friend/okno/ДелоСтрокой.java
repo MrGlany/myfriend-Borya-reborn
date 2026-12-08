@@ -63,7 +63,13 @@ public final class ДелоСтрокой {
             String имя = дело == null ? "" : дело.name();
             return new Дело((String)(имя.isEmpty() ? НИЧЕГО.строка() : Character.toUpperCase(имя.charAt(0)) + имя.substring(1)), ItemStack.EMPTY, 0);
         }
-        return new Дело(как.строка(), как.значок().apply(б), как.особый());
+        String status = как.строка();
+        if (!б.ordered() && дело != null && ("в своей шахте".equals(дело.name())
+                || "добыть дерево".equals(дело.name()) || "рубит себе дерево".equals(дело.name()))) {
+            String phase = дело.doing();
+            if (!phase.isBlank()) status = Character.toUpperCase(phase.charAt(0)) + phase.substring(1);
+        }
+        return new Дело(status, как.значок().apply(б), как.особый());
     }
 
     private record Как(String строка, Function<BoryaEntity, ItemStack> значок, int особый) {

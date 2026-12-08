@@ -40,6 +40,7 @@ import net.donila.friend.task.Теснота;
 import net.donila.friend.task.Уверенность;
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.Entity;
@@ -60,6 +61,8 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.tag.TagKey;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
@@ -144,6 +147,10 @@ public final class ПодЗемлёй {
     static final double ВНИЗУ_ДО = -2.0;
     static final double ПОД_НОГАМИ = 4.0;
 
+    private static final TagKey<Block> COMMON_ORES = TagKey.of(RegistryKeys.BLOCK, Identifier.of("c", "ores"));
+    private static final TagKey<Block> EXTRA_ORES = TagKey.of(RegistryKeys.BLOCK, Identifier.of("mcfriend", "additional_ores"));
+    private static final TagKey<Item> RAW_MATERIALS = TagKey.of(RegistryKeys.ITEM, Identifier.of("c", "raw_materials"));
+
     public static Руда руда(BlockState state) {
         if (state.isIn(BlockTags.COAL_ORES)) {
             return Руда.УГОЛЬ;
@@ -166,7 +173,16 @@ public final class ПодЗемлёй {
         if (state.isIn(BlockTags.DIAMOND_ORES)) {
             return Руда.АЛМАЗ;
         }
+        if (state.isIn(BlockTags.COPPER_ORES)) return Руда.МЕДЬ;
+        if (state.isIn(COMMON_ORES) || state.isIn(EXTRA_ORES)) return Руда.ДРУГАЯ;
         return null;
+    }
+
+    /** Generic ores are grouped by their actual block, not all metals at once. */
+    static boolean sameOre(BlockState sample, BlockState candidate) {
+        Руда kind = руда(sample);
+        return kind != null && kind == руда(candidate)
+                && (kind != Руда.ДРУГАЯ || sample.isOf(candidate.getBlock()));
     }
 
     public Показ ждёт() {
@@ -227,7 +243,7 @@ public final class ПодЗемлёй {
                 for (int dz = -r; dz <= r; ++dz) {
                     double д;
                     к.set(где.getX() + dx, где.getY() + dy, где.getZ() + dz);
-                    if (к.getSquaredDistance((Vec3i)где) > 9.0 || !мир.isChunkLoaded(к) || ПодЗемлёй.руда(мир.getBlockState((BlockPos)к)) != какая || !((д = Vec3d.ofCenter((Vec3i)к).squaredDistanceTo(глаза)) < ближе) || !ПодЗемлёй.видит(мир, who, (BlockPos)к)) continue;
+                    if (к.getSquaredDistance((Vec3i)где) > 9.0 || !мир.isChunkLoaded(к) || !sameOre(мир.getBlockState(где), мир.getBlockState(к)) || !((д = Vec3d.ofCenter((Vec3i)к).squaredDistanceTo(глаза)) < ближе) || !ПодЗемлёй.видит(мир, who, (BlockPos)к)) continue;
                     ближе = д;
                     лучшая = к.toImmutable();
                 }
@@ -310,6 +326,9 @@ public final class ПодЗемлёй {
     static Set<BlockPos> жила(World мир, BlockPos где, Руда какая) {
         HashSet<BlockPos> жила = new HashSet<BlockPos>();
         ArrayDeque<BlockPos> очередь = new ArrayDeque<BlockPos>();
+        if (!мир.isChunkLoaded(где) || какая == null) return жила;
+        BlockState sample = мир.getBlockState(где);
+        if (руда(sample) != какая) return жила;
         жила.add(где.toImmutable());
         очередь.add(где.toImmutable());
         int r = (int)Math.ceil(3.0);
@@ -319,7 +338,7 @@ public final class ПодЗемлёй {
                 for (int dy = -r; dy <= r; ++dy) {
                     for (int dz = -r; dz <= r; ++dz) {
                         BlockPos к = б.add(dx, dy, dz);
-                        if (к.getSquaredDistance((Vec3i)б) > 9.0 || к.getSquaredDistance((Vec3i)где) > 64.0 || жила.contains(к) || ПодЗемлёй.руда(мир.getBlockState(к)) != какая) continue;
+                        if (к.getSquaredDistance((Vec3i)б) > 9.0 || к.getSquaredDistance((Vec3i)где) > 64.0 || жила.size() >= 64 || жила.contains(к) || !мир.isChunkLoaded(к) || !sameOre(sample, мир.getBlockState(к))) continue;
                         жила.add(к);
                         очередь.add(к);
                     }
@@ -494,6 +513,8 @@ public final class ПодЗемлёй {
     }
 
     private boolean можноНазвать(long сейчас, Руда какая, BlockPos где) {
+        // Existing authored dialogue has no dedicated copper or arbitrary-mod ore tags.
+        if (какая == Руда.МЕДЬ || какая == Руда.ДРУГАЯ) return false;
         if (this.названные.stream().anyMatch(н -> н.getSquaredDistance((Vec3i)где) <= 9.0)) {
             return false;
         }
@@ -519,7 +540,7 @@ public final class ПодЗемлёй {
 
     static boolean рудное(ItemStack s) {
         BlockItem блок;
-        if (s.isOf(Items.COAL) || s.isOf(Items.RAW_IRON) || s.isOf(Items.RAW_GOLD) || s.isOf(Items.REDSTONE) || s.isOf(Items.LAPIS_LAZULI) || s.isOf(Items.EMERALD) || s.isOf(Items.DIAMOND)) {
+        if (s.isIn(RAW_MATERIALS) || s.isOf(Items.RAW_COPPER) || s.isOf(Items.COAL) || s.isOf(Items.RAW_IRON) || s.isOf(Items.RAW_GOLD) || s.isOf(Items.REDSTONE) || s.isOf(Items.LAPIS_LAZULI) || s.isOf(Items.EMERALD) || s.isOf(Items.DIAMOND)) {
             return true;
         }
         Item item = s.getItem();
@@ -1232,7 +1253,9 @@ public final class ПодЗемлёй {
         ЛАЗУРИТ("лазурит", 4, "лазурит", "обычный", "спокойно"),
         ЗОЛОТО("золото", 5, "золото", "радость", "радость"),
         ИЗУМРУД("изумруд", 8, "изумруд", "удивление", "радость"),
-        АЛМАЗ("алмаз", 9, "алмазы", "удивление", "радость");
+        АЛМАЗ("алмаз", 9, "алмазы", "удивление", "радость"),
+        МЕДЬ("медь", 2, "медь", "обычный", "спокойно"),
+        ДРУГАЯ("другая руда", 3, "руда", "обычный", "спокойно");
 
         public final String метка;
         final int цена;

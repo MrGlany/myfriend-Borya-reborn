@@ -105,6 +105,7 @@ implements Task {
     private static final int ВЗМАХ = 5;
     static final double ПЕРЕПОСЛАТЬ_ДАЛЬШЕ = 3.0;
     private Trees.Поиск поиск;
+    private boolean localSearch;
     private int trip = -1;
     private int наверхТрип = -1;
     private long наверхНеДо;
@@ -346,6 +347,7 @@ implements Task {
         boolean таЖе = this.просьба != null && this.просьба == who.дрова();
         this.просьба = who.дрова();
         this.поиск = null;
+        this.localSearch = false;
         this.trip = -1;
         this.наверхТрип = -1;
         this.стоять = null;
@@ -950,6 +952,7 @@ implements Task {
         if (р.сменилась) {
             р.сменилась = false;
             this.поиск = null;
+            this.localSearch = false;
             this.переменДля = null;
             return false;
         }
@@ -1194,6 +1197,7 @@ implements Task {
             return;
         }
         if (р.помощь && this.поиск == null) {
+            localSearch = false;
             if (this.сессияКончилась(who, мир, р)) {
                 р.шаг = Request.Шаг.ОТДАТЬ;
                 return;
@@ -1207,13 +1211,26 @@ implements Task {
             this.смотретьНа(who, (Entity)тыЖдал);
         }
         if (this.поиск == null) {
-            BlockPos где = р.далеко ? who.getBlockPos() : р.откуда;
-            this.поиск = new Trees.Поиск(где, Wood.радиусПоиска(who, р));
+            startTreeSearch(who, р);
         }
         if (!this.поиск.шаг(мир)) {
             return;
         }
-        Trees.Дерево д = this.выбрать(who, мир, р, this.поиск.найдено());
+        Trees.Дерево д;
+        if (localSearch) {
+            // A nearby ordinary tree is sufficient, unless the original species or grove
+            // preference would be lost. Fall back to the original broad scan otherwise.
+            д = chooseNearby(who, мир, р, this.поиск.найдено());
+            if (д == null) {
+                BlockPos где = р.далеко ? who.getBlockPos() : р.откуда;
+                this.поиск = new Trees.Поиск(где, Wood.радиусПоиска(who, р));
+                localSearch = false;
+                return;
+            }
+        } else {
+            д = this.выбрать(who, мир, р, this.поиск.найдено());
+        }
+        localSearch = false;
         McFriend.LOGGER.info("Боря: дрова — найдено деревьев {}, негодных {} — выбрал {}", new Object[]{this.поиск.найдено().size(), this.поиск.негодные(), д == null ? "никакое" : String.valueOf(д.порода()) + " у " + д.низ().toShortString() + (д.гигант() ? " (гигант)" : "") + (д.твоё() ? " (твоё)" : "")});
         this.поиск = null;
         if (д == null && р.помощь) {
@@ -1247,6 +1264,33 @@ implements Task {
             return;
         }
         р.шаг = Request.Шаг.ИДТИ;
+    }
+
+    private void startTreeSearch(BoryaEntity who, Request request) {
+        BlockPos origin = request.далеко ? who.getBlockPos() : request.откуда;
+        int fullRadius = Wood.радиусПоиска(who, request);
+        BlockPos here = who.getBlockPos();
+        int nearRadius = 16;
+        // The small search must stay inside the original request's allowed circle.
+        localSearch = !request.помощь && fullRadius > nearRadius
+                && Math.hypot(here.getX() - origin.getX(), here.getZ() - origin.getZ()) + nearRadius <= fullRadius;
+        this.поиск = new Trees.Поиск(localSearch ? here : origin, localSearch ? nearRadius : fullRadius);
+    }
+
+    private Trees.Дерево chooseNearby(BoryaEntity who, ServerWorld world, Request request,
+                                    List<Trees.Дерево> found) {
+        Set<Block> preferred = Chops.породы(world, request.чей);
+        Роща grove = who.роща();
+        boolean atHome = Роща.уДома(who);
+        return found.stream()
+                .filter(tree -> !tree.твоё() && !grove.гигант(tree)
+                        && (!atHome || grove.своё(tree))
+                        && (preferred.isEmpty() || preferred.contains(tree.порода()))
+                        && !request.нельзя.contains(tree.низ().asLong())
+                        && tree.брёвна().stream().noneMatch(pos -> request.нельзя.contains(pos.asLong()))
+                        && world.isChunkLoaded(tree.низ()) && world.getBlockState(tree.низ()).isOf(tree.порода()))
+                .min(Comparator.comparingDouble(tree -> tree.низ().getSquaredDistance(who.getBlockPos())))
+                .orElse(null);
     }
 
     private boolean наверх(BoryaEntity who, ServerWorld мир, Request р) {
@@ -2388,8 +2432,7 @@ implements Task {
             if (осталось > 3 || р.нарублено + осталось >= р.сколько || !р.бросил.isEmpty() && !"топор".equals(р.бросил)) {
                 return;
             }
-            BlockPos где = р.далеко ? who.getBlockPos() : р.откуда;
-            this.поиск = new Trees.Поиск(где, Wood.радиусПоиска(who, р));
+            startTreeSearch(who, р);
         }
         if (!this.поиск.готов()) {
             this.поиск.шаг(мир);

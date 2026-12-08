@@ -275,7 +275,10 @@ public final class Trees {
             ChunkPos середина = new ChunkPos(центр);
             for (int dx = -к; dx <= к; ++dx) {
                 for (int dz = -к; dz <= к; ++dz) {
-                    this.куски.add(new ChunkPos(середина.x + dx, середина.z + dz));
+                    ChunkPos chunk = new ChunkPos(середина.x + dx, середина.z + dz);
+                    long x = Math.max(0, Math.max(chunk.getStartX() - центр.getX(), центр.getX() - chunk.getEndX()));
+                    long z = Math.max(0, Math.max(chunk.getStartZ() - центр.getZ(), центр.getZ() - chunk.getEndZ()));
+                    if (x * x + z * z <= (long)радиус * радиус) this.куски.add(chunk);
                 }
             }
             this.куски.sort(Comparator.comparingDouble(ч -> Math.hypot(ч.getCenterX() - центр.getX(), ч.getCenterZ() - центр.getZ())));

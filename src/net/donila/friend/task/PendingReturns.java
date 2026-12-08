@@ -78,7 +78,7 @@ final class PendingReturns {
         if (!contains(entry) || entry.recipient != null) return;
         ItemStack remainder = who.stow(entry.stack.copy());
         int inserted = entry.stack.getCount() - remainder.getCount();
-        if (entry.ownOre && inserted > 0 && ПодЗемлёй.рудное(entry.stack)) who.кирка().добыл(entry.stack.getItem(), inserted);
+        if (entry.ownOre && inserted > 0) who.кирка().добыл(entry.stack.getItem(), inserted);
         if (remainder.isEmpty()) entries.remove(entry);
         else entry.stack.setCount(remainder.getCount());
     }

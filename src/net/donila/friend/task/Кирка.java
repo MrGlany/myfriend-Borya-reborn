@@ -51,7 +51,6 @@ import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtList;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.registry.tag.FluidTags;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
@@ -216,7 +215,7 @@ public final class Кирка {
     }
 
     static boolean рудаЛюбая(BlockState s) {
-        return s.isIn(BlockTags.COAL_ORES) || s.isIn(BlockTags.IRON_ORES) || s.isIn(BlockTags.COPPER_ORES) || s.isIn(BlockTags.GOLD_ORES) || s.isIn(BlockTags.REDSTONE_ORES) || s.isIn(BlockTags.LAPIS_ORES) || s.isIn(BlockTags.DIAMOND_ORES) || s.isIn(BlockTags.EMERALD_ORES);
+        return ПодЗемлёй.руда(s) != null;
     }
 
     void тыДобыл(ServerWorld мир, BoryaEntity who, PlayerEntity ты, BlockPos где, BlockState что) {
@@ -497,6 +496,11 @@ public final class Кирка {
 
     static boolean рудаЛи(ServerWorld мир, BlockPos б, ПодЗемлёй.Руда какая) {
         return какая != null && BehaviorMining.canChange(мир, б) && ПодЗемлёй.руда(мир.getBlockState(б)) == какая;
+    }
+
+    static boolean рудаЛи(ServerWorld мир, BlockPos б, Жила жила) {
+        return жила != null && рудаЛи(мир, б, жила.какая)
+                && ПодЗемлёй.sameOre(жила.образец, мир.getBlockState(б));
     }
 
     static boolean открыт(ServerWorld мир, BlockPos б) {
@@ -802,7 +806,7 @@ public final class Кирка {
         double ближе = Double.MAX_VALUE;
         for (BlockPos б : this.жила.блоки) {
             double д = Vec3d.ofCenter((Vec3i)б).squaredDistanceTo(глаза);
-            if (д >= ближе || !Кирка.рудаЛи(мир, б, this.жила.какая) || !Кирка.открыт(мир, б) || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б) || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
+            if (д >= ближе || !Кирка.рудаЛи(мир, б, this.жила) || !Кирка.открыт(мир, б) || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б) || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
             лучшая = б;
             ближе = д;
         }
@@ -815,7 +819,7 @@ public final class Кирка {
         }
         int n = 0;
         for (BlockPos б : this.жила.блоки) {
-            if (!Кирка.рудаЛи(мир, б, this.жила.какая)) continue;
+            if (!Кирка.рудаЛи(мир, б, this.жила)) continue;
             ++n;
         }
         return n;
@@ -841,7 +845,7 @@ public final class Кирка {
     void докопал(ServerWorld мир) {
         if (this.жила != null) {
             for (BlockPos б : this.отложены.keySet()) {
-                if (!Кирка.рудаЛи(мир, б, this.жила.какая)) continue;
+                if (!Кирка.рудаЛи(мир, б, this.жила)) continue;
                 this.недостать(мир, б);
             }
         }
@@ -998,7 +1002,7 @@ public final class Кирка {
     static int[] осталосьОткрыто(ServerWorld мир, BoryaEntity who, Жила жила) {
         int[] счёт = new int[3];
         for (BlockPos б : жила.блоки) {
-            if (!Кирка.рудаЛи(мир, б, жила.какая)) continue;
+            if (!Кирка.рудаЛи(мир, б, жила)) continue;
             счёт[0] = счёт[0] + 1;
             if (!Кирка.открыт(мир, б)) continue;
             счёт[1] = счёт[1] + 1;

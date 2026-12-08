@@ -37,6 +37,16 @@ public final class СвояШахта {
     public static final long ПОХОД_НЕ_ДОЛЬШЕ = 24000L;
     public static final int ПОЯСОВ = 3;
     public static final int ВИДОВ = ПодЗемлёй.Руда.values().length;
+    private static final int LEGACY_ORE_KINDS = 7;
+
+    static void restoreOreKinds(Поход trip, int[] saved) {
+        int width = saved.length == 3 * LEGACY_ORE_KINDS ? LEGACY_ORE_KINDS : ВИДОВ;
+        for (int tier = 0; tier < 3; tier++) for (int kind = 0; kind < width; kind++) {
+            int oldIndex = tier * width + kind;
+            if (oldIndex < saved.length)
+                trip.виды[tier * ВИДОВ + kind] = Math.max(0, Math.min(trip.добыто[tier], saved[oldIndex]));
+        }
+    }
     public static final int[] ЭТАЖИ = new int[]{16, -16, -58};
     public static final int КОРИДОР = 64;
     public static final int ВЕТКА = 16;
@@ -608,9 +618,7 @@ public final class СвояШахта {
             }
             поход.доля[2] += quotaLeft;
             int[] виды = п.getIntArray("kinds");
-            for (int i = 0; i < поход.виды.length && i < виды.length; ++i) {
-                поход.виды[i] = Math.max(0, Math.min(поход.добыто[i / ВИДОВ], виды[i]));
-            }
+            restoreOreKinds(поход, виды);
             try {
                 поход.шаг = Шаг.valueOf(п.getString("step"));
             }

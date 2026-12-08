@@ -205,16 +205,23 @@ public final class МирВокругБори {
             long dz = ChunkSectionPos.unpackZ(key) - sz;
             return dx * dx + dy * dy + dz * dz;
         }));
-        int count = Math.min(SECTION_BUDGET, order.size());
-        int start = order.isEmpty() ? 0 : Math.floorMod(было.cursor, order.size());
+        // The central section and nearest neighbours change most visibly during work.
+        // Reserve seven slots for them; rotate the remaining slots without increasing budget.
+        int priority = Math.min(7, order.size());
+        int rotatingSize = order.size() - priority;
+        int rotatingCount = Math.min(SECTION_BUDGET - priority, rotatingSize);
+        int start = rotatingSize == 0 ? 0 : Math.floorMod(было.cursor, rotatingSize);
         Map<Long, ОкноБориМир.Кусок> raw = new java.util.LinkedHashMap<>();
-        for (int i = 0; i < count; i++) {
-            long key = order.get((start + i) % order.size());
-            ОкноБориМир.Кусок snapshot = снять(мир, loaded.get(key), key);
-            raw.put(key, snapshot);
-
+        for (int i = 0; i < priority; i++) {
+            long key = order.get(i);
+            raw.put(key, снять(мир, loaded.get(key), key));
         }
-        было.cursor = start + count;
+        for (int i = 0; i < rotatingCount; i++) {
+            long key = order.get(priority + (start + i) % rotatingSize);
+            raw.put(key, снять(мир, loaded.get(key), key));
+        }
+        int count = raw.size();
+        было.cursor = start + rotatingCount;
         ArrayList<ОкноБориМир.Кусок> changed = new ArrayList<>();
         int bytes = 0;
         for (Map.Entry<Long, ОкноБориМир.Кусок> entry : raw.entrySet()) {

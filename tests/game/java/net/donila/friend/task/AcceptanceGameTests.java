@@ -260,6 +260,59 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.complete();
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "commonOreTags")
+    public void commonTaggedOreIsRecognizedWithoutMixingVeins(TestContext c) {
+        var world = c.getWorld();
+        var pos = base(c).up(5);
+        var fixture = TestLootFixture.ORE.getDefaultState();
+        var quartz = Blocks.NETHER_QUARTZ_ORE.getDefaultState();
+        c.assertTrue(ПодЗемлёй.руда(Blocks.COPPER_ORE.getDefaultState()) == ПодЗемлёй.Руда.МЕДЬ,
+                "copper not recognized");
+        c.assertTrue(ПодЗемлёй.руда(fixture) == ПодЗемлёй.Руда.ДРУГАЯ,
+                "tagged external ore not recognized");
+        c.assertTrue(ПодЗемлёй.руда(quartz) == ПодЗемлёй.Руда.ДРУГАЯ, "additional tag not recognized");
+        c.assertTrue(ПодЗемлёй.руда(Blocks.STONE.getDefaultState()) == null, "stone considered ore");
+        world.setBlockState(pos, fixture);
+        world.setBlockState(pos.east(), quartz);
+        world.setBlockState(pos.north(), fixture);
+        var vein = ПодЗемлёй.жила(world, pos, ПодЗемлёй.Руда.ДРУГАЯ);
+        c.assertTrue(vein.contains(pos) && vein.contains(pos.north()) && !vein.contains(pos.east()),
+                "generic ore vein mixed distinct blocks");
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "oreQuotaMigration")
+    public void originalOreQuotaColumnsSurviveAdditionalOreCategories(TestContext c) {
+        var trip = new СвояШахта.Поход();
+        java.util.Arrays.fill(trip.добыто, 5);
+        int[] old = new int[21];
+        old[0] = 1;
+        old[7] = 2;
+        old[20] = 3;
+        СвояШахта.restoreOreKinds(trip, old);
+        int width = СвояШахта.ВИДОВ;
+        c.assertTrue(trip.виды[0] == 1 && trip.виды[width] == 2 && trip.виды[2 * width + 6] == 3,
+                "old tier indices shifted");
+        c.assertTrue(trip.виды[7] == 0 && trip.виды[8] == 0, "new kinds not zero");
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "oreLootOrigin")
+    public void exactOreLootWithoutItemTagRemainsDeliverable(TestContext c) {
+        var who = companion(c, base(c).up(5));
+        var pending = who.снаряжение().returns();
+        var entry = pending.acceptOreLoot(new ItemStack(Items.AMETHYST_SHARD, 2), who.age);
+        c.assertTrue(entry != null, "ore loot reservation");
+        pending.stowReserved(who, entry);
+        c.assertTrue(who.кирка().своя(who, Items.AMETHYST_SHARD) == 2,
+                "exact loot lost provenance without item tag");
+        c.assertTrue(РудаВСундук.нести(who).getOrDefault(Items.AMETHYST_SHARD, 0) == 2,
+                "untagged actual ore drop not deliverable to storage");
+        who.discard();
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400, batchId = "acceptancePerformance")
     public void sampleNavigationAndServerTicksWithOneTwoFourCompanions(TestContext c) {
         var pos=base(c).up(10);

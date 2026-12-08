@@ -109,9 +109,12 @@ implements Task {
         Inventory мешок = who.bag();
         for (int i = 0; i < мешок.size(); ++i) {
             ItemStack s = мешок.getStack(i);
-            if (!ПодЗемлёй.рудное(s)) continue;
-            есть.merge(s.getItem(), s.getCount(), Integer::sum);
+            if (s.isEmpty()) continue;
+            if (ПодЗемлёй.рудное(s) || who.кирка().своя(who, s.getItem()) > 0)
+                есть.merge(s.getItem(), s.getCount(), Integer::sum);
         }
+        есть.replaceAll((item, amount) -> ПодЗемлёй.рудное(new ItemStack(item))
+                ? amount : Math.min(amount, who.кирка().своя(who, item)));
         есть.replaceAll((что, n) -> n - who.подЗемлёй().твоей((Item)что));
         есть.values().removeIf(n -> n <= 0);
         ЖелезныеВещи.оставитьСебе(who, есть);

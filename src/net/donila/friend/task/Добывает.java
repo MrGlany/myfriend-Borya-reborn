@@ -120,7 +120,7 @@ implements Task {
         return switch (какая) {
             default -> throw new MatchException(null, null);
             case ПодЗемлёй.Руда.УГОЛЬ, ПодЗемлёй.Руда.КРАСНАЯ -> 1;
-            case ПодЗемлёй.Руда.ЖЕЛЕЗО -> 2;
+            case ПодЗемлёй.Руда.ЖЕЛЕЗО, ПодЗемлёй.Руда.МЕДЬ, ПодЗемлёй.Руда.ДРУГАЯ -> 2;
             case ПодЗемлёй.Руда.ЛАЗУРИТ, ПодЗемлёй.Руда.ЗОЛОТО -> 3;
             case ПодЗемлёй.Руда.АЛМАЗ, ПодЗемлёй.Руда.ИЗУМРУД -> 6;
         };
@@ -293,7 +293,7 @@ implements Task {
             this.кончил = true;
             return;
         }
-        if (this.цель == null || !Кирка.рудаЛи(мир, this.цель, жила.какая)) {
+        if (this.цель == null || !Кирка.рудаЛи(мир, this.цель, жила)) {
             this.цель = к.следующий(мир, who, this.цель);
             this.место = null;
             this.строя = false;
@@ -548,7 +548,7 @@ implements Task {
     private void бить(BoryaEntity who, ServerWorld мир, Кирка к, BlockPos б) {
         ItemStack кирка;
         Кирка.Жила жила = к.жила;
-        if (жила == null || !BehaviorMining.canChange(мир, б) || !Кирка.рудаЛи(мир, б, жила.какая)) {
+        if (жила == null || !BehaviorMining.canChange(мир, б) || !Кирка.рудаЛи(мир, б, жила)) {
             if (this.бью != null) мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
             this.бью = null;
             this.цель = null;
