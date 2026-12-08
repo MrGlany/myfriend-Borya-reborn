@@ -121,6 +121,10 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         long сейчас = мир.getTime();
+        if (this.цель != null && who.tasks().find(CraterRepair.class).adoptNavigationFill(who,мир,this.цель)) {
+            Burrow.cancelDigging(who,мир);
+            this.новая();
+        }
         if (this.цель != null && (!BehaviorMining.canChange(мир, this.цель)
                 || !who.постройка().matches(мир, this.цель))) {
             Burrow.cancelDigging(who, мир);
@@ -303,6 +307,7 @@ implements Task {
         ArrayList<BlockPos> есть = new ArrayList<BlockPos>();
         for (BlockPos б : new ArrayList<BlockPos>(постройка.блоки())) {
             if (!мир.isChunkLoaded(б)) continue;
+            if (who.tasks().find(CraterRepair.class).adoptNavigationFill(who,мир,б)) continue;
             if (!постройка.matches(мир, б)) {
                 постройка.забыть(б);
                 continue;

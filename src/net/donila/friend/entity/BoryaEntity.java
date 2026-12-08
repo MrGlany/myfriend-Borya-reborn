@@ -415,6 +415,7 @@ Speaks {
     private boolean вплавь;
     private boolean строить;
     private boolean строитьЕслиНет;
+    private Set<BlockPos> craterExitCells = Set.of();
     private boolean копатьЗаБлоками;
     private final Постройка постройка;
     private long вплавьДо;
@@ -2817,6 +2818,7 @@ Speaks {
             Remark.сказать(this, Lines.НЕ_ПОЙДУ, null);
             return false;
         }
+        this.craterExitCells = Set.of();
         this.заказЦель = destination.toImmutable();
         routeOwnership.accept(requester,owner!=null,exactNavigationRequest());
         this.digging = false;
@@ -2851,6 +2853,7 @@ Speaks {
     public void stop() {
         if (!mayChangeEndingRoute()) return;
         super.stop();
+        this.craterExitCells = Set.of();
         routeOwnership.stop();
         this.digging = false;
         this.подСебя = false;
@@ -2954,6 +2957,9 @@ Speaks {
         Moves.Digging копать;
         Moves.Body body = super.body();
         if (this.howMany(Items.OAK_DOOR) > 0 && this.howMany(Items.DIRT) > 0) body = body.digging(body.digging().withShaft());
+        if (!this.craterExitCells.isEmpty() && !routeOwnership.ordered()) {
+            return body.digging(Moves.Digging.NO).laying(body.laying().repairExit(this.craterExitCells)).afraidOfWater();
+        }
         if (this.подСебя) {
             Moves.Digging копать2;
             Moves.Digging digging = копать2 = routeOwnership.ordered() ? body.digging() : body.digging().only(Moves.Only.NATURE).own(this.постройка.блоки());
@@ -3027,8 +3033,26 @@ Speaks {
     }
 
     @Override
+    protected ItemStack routeBrick(BlockPos cell) {
+        if (!routeOwnership.ordered() && this.getWorld() instanceof ServerWorld world) {
+            var repair=tasks.find(net.donila.friend.task.CraterRepair.class);
+            if (!craterExitCells.isEmpty() && !craterExitCells.contains(cell)) return ItemStack.EMPTY;
+            if (repair!=null && repair.routeFillCell(this,world,cell)) {
+                var wanted=repair.routeFillMaterial(this,world,cell);
+                if (wanted==null) return ItemStack.EMPTY;
+                if (getMainHandStack().isOf(wanted)) return getMainHandStack();
+                for (int i=0;i<bag().size();i++) if (bag().getStack(i).isOf(wanted)) return bag().getStack(i);
+                return ItemStack.EMPTY;
+            }
+        }
+        return super.routeBrick(cell);
+    }
+
+    @Override
     protected void положил(BlockPos cell) {
         if (!routeOwnership.ordered() && this.getWorld() instanceof ServerWorld world) {
+            var repair=tasks.find(net.donila.friend.task.CraterRepair.class);
+            if (repair!=null && repair.creditNavigationFill(this,world,cell)) return;
             this.постройка.положил(world, cell);
         }
     }
@@ -3193,6 +3217,21 @@ Speaks {
     protected boolean tryHarder(String why) {
         ServerWorld мирПодЗемлёй;
         World world;
+        // A short reachable pocket is not a successful escape from a blast crater.
+        // Retry with the existing bridge/pillar movement, but only in the known footprint.
+        if (!routeOwnership.ordered() && !this.fleeing() && !this.выбирается()
+                && this.getWorld() instanceof ServerWorld worldNow) {
+            if (!craterExitCells.isEmpty()) return false;
+            var repair=tasks.find(net.donila.friend.task.CraterRepair.class);
+            if (repair!=null) {
+                var cells=repair.escapeCells(this,worldNow);
+                if (!cells.isEmpty() && this.естьЧемСтроить()) {
+                    craterExitCells=cells;
+                    McFriend.LOGGER.info("Боря: {} — в воронке, пробую выбраться с засыпкой ({} клеток)",why,cells.size());
+                    return true;
+                }
+            }
+        }
         if (this.пешком) {
             return false;
         }

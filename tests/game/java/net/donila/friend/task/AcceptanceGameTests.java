@@ -725,6 +725,46 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,player); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 500, batchId = "craterRouteRepair")
+    public void craterNavigationPillarBecomesPermanentFill(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(10);
+        floor(c,pos,-5,5,-5,5);
+        var player=player(c,pos.north(3));
+        var top=pos.down();
+        var bottom=top.down(2);
+        world.setBlockState(bottom,Blocks.STONE.getDefaultState(),3);
+        for (var side:net.minecraft.util.math.Direction.Type.HORIZONTAL)
+            world.setBlockState(bottom.up().offset(side),Blocks.STONE.getDefaultState(),3);
+        world.setBlockState(top,Blocks.AIR.getDefaultState(),3);
+        world.setBlockState(top.down(),Blocks.AIR.getDefaultState(),3);
+        var who=companion(c,bottom.up());
+        var repair=who.tasks().find(CraterRepair.class);
+        try {
+            who.хозяин(player.getUuid());
+            who.bag().setStack(0,new ItemStack(Items.DIRT));
+            who.bag().setStack(1,new ItemStack(Items.COBBLESTONE));
+            c.assertTrue(net.donila.friend.build.BuildSkills.completedRepair(who),"fixture unlock");
+            c.assertTrue(repair.request(who,player,bottom),"pit order not accepted");
+            c.assertTrue(repair.escapeCells(who,world).contains(top.down()),"escape footprint excludes feet");
+            c.assertFalse(repair.escapeCells(who,world).contains(pos.north()),"escape can build outside repair");
+            c.assertTrue(repair.routeFillMaterial(who,world,top.down())==Items.COBBLESTONE,"deep pillar wasted reserved dirt");
+            c.assertTrue(repair.routeFillMaterial(who,world,top)==Items.DIRT,"surface pillar not dirt");
+            // Exercise the same placement-credit/adoption paths used by the original walker.
+            world.setBlockState(top.down(),Blocks.COBBLESTONE.getDefaultState(),3);
+            who.постройка().положил(world,top.down());
+            c.assertTrue(repair.adoptNavigationFill(who,world,top.down()),"temporary escape not adopted");
+            c.assertFalse(who.постройка().блоки().contains(top.down()),"repair block still scheduled for demolition");
+            c.assertFalse(repair.adoptNavigationFill(who,world,top.down()),"duplicate route credit");
+            c.assertFalse(repair.creditNavigationFill(who,world,pos.north()),"outside block credited");
+            var nbt=new net.minecraft.nbt.NbtCompound();
+            repair.save(nbt);repair.load(nbt);
+            c.assertTrue(repair.activeFor(who,player),"repair lost after save");
+            c.assertTrue(repair.routeFillMaterial(who,world,top)==Items.DIRT,"remaining surface plan lost");
+            c.complete();
+        } finally { who.discard();removePlayer(c,player); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRest")
     public void emptyGardenWaitsFifteenMinutesBeforeNextSurvey(TestContext c) {
         var world=c.getWorld();

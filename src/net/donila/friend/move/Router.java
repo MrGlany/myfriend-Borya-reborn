@@ -366,6 +366,7 @@ public final class Router {
             if (this.done.contains(move.to())) {
                 return;
             }
+            if (!this.body.laying().permits(Moves.placed(move))) return;
             if (this.body.laying().careful() && Moves.placed(move) != null && this.heat.body(move.to()) <= 3) {
                 return;
             }

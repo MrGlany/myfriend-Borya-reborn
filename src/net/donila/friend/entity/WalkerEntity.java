@@ -828,6 +828,11 @@ extends PathAwareEntity {
         this.pickUp(cell);
     }
 
+    /** Execution may choose the material appropriate for a particular repair cell. */
+    protected ItemStack routeBrick(BlockPos cell) {
+        return this.brick();
+    }
+
     private ItemStack brick() {
         if (this.кирпич(this.getMainHandStack())) {
             return this.getMainHandStack();
@@ -2328,7 +2333,7 @@ extends PathAwareEntity {
         if (move.kind() == Move.Kind.PILLAR) {
             this.lookUnderFeet(cell);
         }
-        if ((brick = this.brick()).isEmpty()) {
+        if ((brick = this.routeBrick(cell)).isEmpty()) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: стелить нечем, пересчитываю");
             this.laying = false;
             this.carryOn("блоки кончились");

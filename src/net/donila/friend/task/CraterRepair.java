@@ -48,6 +48,7 @@ public final class CraterRepair implements Task {
     private int started, collectQuiet, inspectedTicks;
     private long nextTry;
     private long nextMissingRemark;
+    private long deferredDropsUntil;
     private boolean finished, checkedHome;
     private final Set<Item> exhaustedMaterials = new HashSet<>();
 
@@ -74,6 +75,65 @@ public final class CraterRepair implements Task {
         site = new CraterSite(UUID.randomUUID(), who.хозяин(), world.getRegistryKey().getValue().toString(), center, cells, world.getTime());
         nextTry = world.getTime();
         nextMissingRemark = 0;
+        return true;
+    }
+
+    /** The original walking AI may use the exact remembered crater as an escape scaffold.
+     * Only accepted repair cells can become permanent restoration. */
+    public Set<BlockPos> escapeCells(BoryaEntity who, ServerWorld world) {
+        if (site==null || !site.matches(who,world) || who.isTouchingWater() || who.isInLava()
+                || !site.accepted && world.getTime()-site.seen>OFFER_LIFETIME) return Set.of();
+        BlockPos feet=who.getBlockPos();
+        boolean belowRim=site.cells.stream().anyMatch(c -> c.surface()
+                && Math.abs(c.pos().getX()-feet.getX())<=1 && Math.abs(c.pos().getZ()-feet.getZ())<=1
+                && c.pos().getY()>feet.getY());
+        if (!belowRim) return Set.of();
+        Set<BlockPos> cells=new HashSet<>();
+        for (CraterSite.Cell c:site.cells) {
+            BlockPos pos=c.pos();
+            if (WorldAccess.available(world,pos) && world.getBlockState(pos).isAir()
+                    && !net.donila.friend.home.Placed.of(world).есть(pos)
+                    && WorldAccess.autonomous(who,world,pos,WorldAccess.Action.PLACE)
+                    && (!site.accepted || !c.surface() || who.howMany(Items.DIRT)>0)) cells.add(pos);
+        }
+        return Set.copyOf(cells);
+    }
+
+    private CraterSite.Cell plannedCell(BoryaEntity who,ServerWorld world,BlockPos pos) {
+        if (site==null || !site.accepted || !site.matches(who,world)) return null;
+        return site.cells.stream().filter(c->c.pos().equals(pos)).findFirst().orElse(null);
+    }
+
+    public boolean routeFillCell(BoryaEntity who,ServerWorld world,BlockPos pos) {
+        return plannedCell(who,world,pos)!=null;
+    }
+
+    public Item routeFillMaterial(BoryaEntity who,ServerWorld world,BlockPos pos) {
+        CraterSite.Cell cell=plannedCell(who,world,pos);
+        if (cell==null || !WorldAccess.available(world,pos) || !world.getBlockState(pos).isAir()
+                || !WorldAccess.autonomous(who,world,pos,WorldAccess.Action.PLACE)) return null;
+        int dirt=who.howMany(Items.DIRT), stone=who.howMany(Items.COBBLESTONE);
+        if (cell.surface()) return dirt>0?Items.DIRT:null;
+        long remaining=site.cells.stream().filter(c->WorldAccess.available(world,c.pos())
+                && world.getBlockState(c.pos()).isAir()).count();
+        // Escaping takes priority over reserving the last dirt for the surface.
+        return dirt>=remaining && dirt>0?Items.DIRT:stone>0?Items.COBBLESTONE:dirt>0?Items.DIRT:null;
+    }
+
+    public boolean creditNavigationFill(BoryaEntity who,ServerWorld world,BlockPos pos) {
+        CraterSite.Cell cell=plannedCell(who,world,pos);
+        if (cell==null || !WorldAccess.available(world,pos)) return false;
+        var state=world.getBlockState(pos);
+        if (!state.isOf(Blocks.DIRT) && (cell.surface() || !state.isOf(Blocks.COBBLESTONE))) return false;
+        site.placed=Math.min(site.cells.size(),site.placed+1);
+        McFriend.LOGGER.info("Боря: блок выхода {} включён в восстановление ландшафта",pos.toShortString());
+        return true;
+    }
+
+    /** Also adopt authentic temporary blocks left by older builds or before consent. */
+    boolean adoptNavigationFill(BoryaEntity who,ServerWorld world,BlockPos pos) {
+        if (!who.постройка().matches(world,pos) || !creditNavigationFill(who,world,pos)) return false;
+        who.постройка().забыть(pos);
         return true;
     }
 
@@ -174,6 +234,7 @@ public final class CraterRepair implements Task {
 
     @Override public void begin(BoryaEntity who) {
         workWorld = (ServerWorld)who.getWorld();
+        for (BlockPos pos:List.copyOf(who.постройка().блоки())) adoptNavigationFill(who,workWorld,pos);
         started = who.age;
         finished = false;
         triedChests.clear();
@@ -286,11 +347,22 @@ public final class CraterRepair implements Task {
         ItemEntity next = items.stream().filter(e -> e.getOwner() == null && Drops.availableTo(who, e)
                 && NearbyDropPickup.fits(who.bag(), e.getStack()))
                 .min(java.util.Comparator.comparingDouble(e -> e.squaredDistanceTo(who))).orElse(null);
-        if (next == null) { missing(who); return; }
+        if (next == null) { deferDrops(who,"нет доступного дропа или места в сумке"); return; }
         BlockPos at = next.getBlockPos();
         if (!at.equals(target)) setTarget(who, at);
-        if (approach.expired(who)) { missing(who); return; }
+        if (approach.expired(who)) { deferDrops(who,"не подошёл к дропу"); return; }
         approach.ready(who, workWorld, next.getPos(), at, null, null);
+    }
+
+    private void deferDrops(BoryaEntity who,String reason) {
+        deferredDropsUntil=workWorld.getTime()+100;
+        McFriend.LOGGER.info("Боря: ремонт — {}, временно обхожу занятые колонки",reason);
+        transition(who,Phase.SUPPLY);
+    }
+
+    private static boolean dropColumn(BlockPos pos,List<ItemEntity> drops) {
+        return drops.stream().anyMatch(e -> e.getBlockPos().getX()==pos.getX()
+                && e.getBlockPos().getZ()==pos.getZ());
     }
 
     private record Needs(int total, int surface, boolean blocked) {}
@@ -425,15 +497,25 @@ public final class CraterRepair implements Task {
         Needs n = needs();
         if (n.blocked) { pause(); return; }
         if (n.total == 0) { complete(who); return; }
-        if (!groundDrops().isEmpty()) { transition(who, Phase.COLLECT); return; }
-        if (target == null || !workWorld.getBlockState(target).isAir()) {
-            int lowest = site.cells.stream().filter(c -> workWorld.getBlockState(c.pos()).isAir())
-                    .mapToInt(c -> c.pos().getY()).min().orElse(Integer.MAX_VALUE);
-            BlockPos next = site.cells.stream().filter(c -> c.pos().getY() == lowest
-                            && workWorld.getBlockState(c.pos()).isAir() && !failedCells.contains(c.pos()))
-                    .min(java.util.Comparator.comparingDouble(c -> who.squaredDistanceTo(Vec3d.ofCenter(c.pos()))))
-                    .map(CraterSite.Cell::pos).orElse(null);
-            if (next == null) { pause(); return; }
+        List<ItemEntity> remainingDrops=groundDrops();
+        if (!remainingDrops.isEmpty() && workWorld.getTime()>=deferredDropsUntil) {
+            transition(who,Phase.COLLECT); return;
+        }
+        if (target == null || !workWorld.getBlockState(target).isAir() || dropColumn(target,remainingDrops)) {
+            // Complete support from the bottom in each column, rather than blocking
+            // the entire repair on one unreachable cell at the global lowest Y.
+            var pending=site.cells.stream().filter(c -> workWorld.getBlockState(c.pos()).isAir())
+                    .map(CraterSite.Cell::pos).collect(java.util.stream.Collectors.toSet());
+            BlockPos next = pending.stream().filter(pos -> !failedCells.contains(pos)
+                            && !pending.contains(pos.down()) && !dropColumn(pos,remainingDrops))
+                    .min(java.util.Comparator.comparingInt(BlockPos::getY)
+                            .thenComparing(pos -> !FarmApproach.reachablePlacement(who,workWorld,pos))
+                            .thenComparingDouble(pos -> who.squaredDistanceTo(Vec3d.ofCenter(pos))))
+                    .orElse(null);
+            if (next == null) {
+                McFriend.LOGGER.info("Боря: ремонт — доступных клеток сейчас нет, осталось {}",n.total);
+                pause(); return;
+            }
             setTarget(who,next);
         }
         if (approach.expired(who)) { failedCells.add(target); setTarget(who,null); return; }

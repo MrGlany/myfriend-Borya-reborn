@@ -1619,7 +1619,23 @@ public final class Moves {
         }
     }
 
-    public record Laying(boolean allowed, ItemStack brick, BlockState state, int stock, boolean careful) {
+    public record Laying(boolean allowed, ItemStack brick, BlockState state, int stock, boolean careful, Set<BlockPos> allowedCells) {
+        public Laying {
+            if (allowedCells != null) allowedCells=Set.copyOf(allowedCells);
+        }
+
+        public Laying(boolean allowed, ItemStack brick, BlockState state, int stock, boolean careful) {
+            this(allowed,brick,state,stock,careful,null);
+        }
+
+        /** A repair exit may build only inside the server-authorized damaged footprint. */
+        public Laying repairExit(Set<BlockPos> cells) {
+            return new Laying(allowed,brick,state,stock,false,cells);
+        }
+
+        public boolean permits(BlockPos pos) {
+            return pos==null || allowedCells==null || allowedCells.contains(pos);
+        }
         public static final Laying NO = new Laying(false, ItemStack.EMPTY, null, 0);
 
         public Laying(boolean allowed, ItemStack brick, BlockState state, int stock) {
@@ -1631,7 +1647,7 @@ public final class Moves {
         }
 
         public Laying cautious() {
-            return new Laying(this.allowed, this.brick, this.state, this.stock, true);
+            return new Laying(this.allowed, this.brick, this.state, this.stock, true, this.allowedCells);
         }
     }
 
