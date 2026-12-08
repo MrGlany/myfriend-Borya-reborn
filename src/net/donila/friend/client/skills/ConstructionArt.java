@@ -10,7 +10,7 @@ final class ConstructionArt {
     private ConstructionArt() {}
 
     static boolean isCube(String name) {
-        return "oak_log".equals(name) || "bricks".equals(name) || "barrel".equals(name);
+        return "dirt".equals(name) || "oak_log".equals(name) || "bricks".equals(name) || "barrel".equals(name);
     }
 
     static SkillArt.Картинка cube(SkillArt art, String name) {

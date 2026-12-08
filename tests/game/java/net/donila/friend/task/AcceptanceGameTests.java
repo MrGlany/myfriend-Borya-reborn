@@ -400,11 +400,13 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(task.done(who),"garden session did not end");
             task.end(who);
             c.assertFalse(task.claims(who),"garden immediately monopolized next session");
+            c.assertFalse(task.surveyAllowed(world.getTime()+17999),"session rest ended before 15 minutes");
+            c.assertTrue(task.surveyAllowed(world.getTime()+18000),"session rest did not expire after 15 minutes");
             c.waitAndRun(101,()->{
                 try {
                     world.setBlockState(crop.down(),Blocks.FARMLAND.getDefaultState(),18);
                     world.setBlockState(crop,Blocks.CARROTS.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7),18);
-                    c.assertTrue(task.claims(who),"garden failed to resume after rest");
+                    c.assertFalse(task.claims(who),"garden resumed after old five-second rest");
                     c.complete();
                 } finally {who.discard();removePlayer(c,p);}
             });
@@ -648,7 +650,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(repair.activeFor(who,player),"manual order lost after reload");
             repair.begin(who);
             for(int i=0;i<160&&!repair.done(who);i++){who.age++;repair.tick(who);}
-            c.assertTrue(world.getBlockState(top).isOf(Blocks.DIRT)&&world.getBlockState(top.down()).isOf(Blocks.COBBLESTONE),"manual mixed fill failed: "+repair.doing());
+            c.assertTrue(world.getBlockState(top).isOf(Blocks.DIRT)&&world.getBlockState(top.down()).isOf(Blocks.COBBLESTONE),"manual mixed fill failed: "+repair.doing()+"; top="+world.getBlockState(top)+" deep="+world.getBlockState(top.down())+"; position="+who.getPos()+"; reach="+FarmApproach.reachablePlacement(who,world,top.down()));
             c.assertFalse(repair.activeFor(who,player),"completed order not cleared");
             c.assertTrue(who.howMany(Items.DIRT)==0&&who.howMany(Items.COBBLESTONE)==0,"manual repair did not consume blocks");
             net.donila.friend.skills.WorldSkills.под(player.getUuid());

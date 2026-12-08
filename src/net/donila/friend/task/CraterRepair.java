@@ -252,8 +252,14 @@ public final class CraterRepair implements Task {
         }
         if (approach.expired(who)) { pause(); return; }
         if (!approach.readyOutside(who,workWorld,Vec3d.ofCenter(target).add(0,0.65,0),target.up(),new Box(target))) return;
-        // The authorized footprint was surveyed on the server at selection.
-        // Inspect from the rim before collecting supplies; never expand the order.
+        // Re-survey from the rim before the first placement. Never expand the
+        // footprint the player authorized, even if terrain changed during travel.
+        if (site.placed==0 && !new HashSet<>(PitSurvey.plan(who,workWorld,site.center)).equals(new HashSet<>(site.cells))) {
+            Remark.сказать(who,McFriend.id("pit_refuse"),this);
+            site=null;
+            finished=true;
+            return;
+        }
         transition(who,Phase.COLLECT);
     }
 
@@ -426,7 +432,7 @@ public final class CraterRepair implements Task {
             setTarget(who,next);
         }
         if (approach.expired(who)) { failedCells.add(target); setTarget(who,null); return; }
-        if (!approach.readyOutside(who, workWorld, Vec3d.ofCenter(target), target, new Box(target), BuildSkills.placementTicks(who))) return;
+        if (!approach.readyPlacement(who,workWorld,target,BuildSkills.placementTicks(who))) return;
         if (occupied(target,false)) { failedCells.add(target); setTarget(who,null); return; }
         boolean surface = site.cells.stream().anyMatch(c -> c.pos().equals(target) && c.surface());
         Item item = fillMaterial(surface,n.total,n.surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE));
@@ -439,7 +445,7 @@ public final class CraterRepair implements Task {
     }
 
     static boolean place(BoryaEntity who, ServerWorld world, BlockPos pos, Item material) {
-        if (material != Items.DIRT && material != Items.COBBLESTONE || !FarmApproach.reachable(who, world, Vec3d.ofCenter(pos),pos)
+        if (material != Items.DIRT && material != Items.COBBLESTONE || !FarmApproach.reachablePlacement(who,world,pos)
                 || !world.getBlockState(pos).isAir() || net.donila.friend.home.Placed.of(world).есть(pos)
                 || !world.getOtherEntities(null,new Box(pos),e -> e.isAlive() && (e instanceof LivingEntity || e instanceof ItemEntity)).isEmpty()) return false;
         var block = material == Items.DIRT ? Blocks.DIRT : Blocks.COBBLESTONE;

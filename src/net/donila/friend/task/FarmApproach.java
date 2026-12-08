@@ -15,6 +15,7 @@ import net.minecraft.world.RaycastContext;
 /** Bounded physical approach shared by gardening and animal husbandry. */
 final class FarmApproach {
     private static final double REACH_SQ = 9.0;
+    private static final double PLACE_REACH_SQ = 4.5 * 4.5;
     private static final int TIMEOUT = 240;
     private final int timeout;
     private static final float BODY_TURN_STEP = 12.0f;
@@ -33,13 +34,17 @@ final class FarmApproach {
     FarmApproach(int timeout) { this.timeout = timeout; }
 
     static boolean reachable(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit) {
-        return who.isAlive() && who.getWorld() == world
-                && WorldAccess.available(world, BlockPos.ofFloored(target))
-                && visible(who, world, who.getEyePos(), target, allowedHit);
+        return reachable(who,world,target,allowedHit,REACH_SQ);
     }
 
-    private static boolean visible(BoryaEntity who, ServerWorld world, Vec3d eye, Vec3d target, BlockPos allowedHit) {
-        if (eye.squaredDistanceTo(target) > REACH_SQ) return false;
+    private static boolean reachable(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,double reachSq) {
+        return who.isAlive() && who.getWorld() == world
+                && WorldAccess.available(world, BlockPos.ofFloored(target))
+                && visible(who, world, who.getEyePos(), target, allowedHit,reachSq);
+    }
+
+    private static boolean visible(BoryaEntity who, ServerWorld world, Vec3d eye, Vec3d target, BlockPos allowedHit,double reachSq) {
+        if (eye.squaredDistanceTo(target) > reachSq) return false;
         var hit = world.raycast(new RaycastContext(eye, target, RaycastContext.ShapeType.COLLIDER,
                 RaycastContext.FluidHandling.NONE, who));
         return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(allowedHit);
@@ -59,7 +64,7 @@ final class FarmApproach {
 
     boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
                   Vec3d second, BlockPos secondHit) {
-        return ready(who, world, target, allowedHit, second, secondHit, null, 6);
+        return ready(who, world, target, allowedHit, second, secondHit, null, 6,REACH_SQ);
     }
 
     /** Stand outside a volume that will be filled or lose its supporting block. */
@@ -68,14 +73,26 @@ final class FarmApproach {
     }
 
     boolean readyOutside(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit, Box avoid, int settleTicks) {
-        return ready(who, world, target, allowedHit, null, null, avoid, settleTicks);
+        return ready(who, world, target, allowedHit, null, null, avoid, settleTicks,REACH_SQ);
+    }
+
+    // Place through the open top of a cell, rather than looking through its side wall.
+    // Vanilla-like block interaction range; other farm actions retain their short reach.
+    private static Vec3d placementPoint(BlockPos pos) { return Vec3d.ofCenter(pos).add(0,0.49,0); }
+
+    static boolean reachablePlacement(BoryaEntity who,ServerWorld world,BlockPos pos) {
+        return reachable(who,world,placementPoint(pos),pos,PLACE_REACH_SQ);
+    }
+
+    boolean readyPlacement(BoryaEntity who,ServerWorld world,BlockPos pos,int settleTicks) {
+        return ready(who,world,placementPoint(pos),pos,null,null,new Box(pos),settleTicks,PLACE_REACH_SQ);
     }
 
     private boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
-                          Vec3d second, BlockPos secondHit, Box avoid, int settleTicks) {
+                          Vec3d second, BlockPos secondHit, Box avoid, int settleTicks,double reachSq) {
         if ((avoid == null || !who.getBoundingBox().intersects(avoid))
-                && reachable(who, world, target, allowedHit)
-                && (second == null || reachable(who, world, second, secondHit))) {
+                && reachable(who, world, target, allowedHit,reachSq)
+                && (second == null || reachable(who, world, second, secondHit,reachSq))) {
             if (route.идёт(who)) who.stop();
             route.сброс();
             gaze = target;
@@ -99,7 +116,7 @@ final class FarmApproach {
         double score = Double.MAX_VALUE;
         double eyeHeight = who.getEyeY() - who.getY();
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-            for (int dy = -1; dy <= 1; dy++) {
+            for (int dy = -1; dy <= (reachSq>REACH_SQ ? 4 : 1); dy++) {
                 BlockPos feet = origin.add(dx, dy, dz);
                 if (!WorldAccess.available(world, feet) || !WorldAccess.available(world, feet.down())
                         || !Terrain.standable(world, feet, who.getHeight())) continue;
@@ -110,8 +127,8 @@ final class FarmApproach {
                 double cost = who.getPos().squaredDistanceTo(standing);
                 if (cost < 0.25) continue; // Already here and actual eye cannot reach: do not request a zero-step route.
                 Vec3d eye = standing.add(0, eyeHeight, 0);
-                if (!visible(who, world, eye, target, allowedHit)
-                        || second != null && !visible(who, world, eye, second, secondHit)) continue;
+                if (!visible(who, world, eye, target, allowedHit,reachSq)
+                        || second != null && !visible(who, world, eye, second, secondHit,reachSq)) continue;
                 if (world.getBlockState(feet).getBlock() instanceof FarmlandBlock
                         || world.getBlockState(feet.down()).getBlock() instanceof FarmlandBlock) cost += 6.0;
                 if (cost < score) { best = feet; score = cost; }

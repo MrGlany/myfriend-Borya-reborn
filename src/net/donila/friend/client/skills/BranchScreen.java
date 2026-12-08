@@ -416,7 +416,7 @@ extends Screen {
             int очки = BranchPoints.своя(this.ветка.id()) ? BranchPoints.очки(this.ветка.id()) : BoryaProgress.очки();
             if (очки <= 0) {
                 String чем = net.donila.friend.talk.Язык.т(switch (this.ветка.id()) {
-                    case "build" -> "закончи постройку";
+                    case "build" -> "засыпь яму или закончи постройку";
                     case "friend" -> "побудь рядом с Борей";
                     case "garden" -> "поработай на грядках";
                     case "herd" -> "покорми зверей";
