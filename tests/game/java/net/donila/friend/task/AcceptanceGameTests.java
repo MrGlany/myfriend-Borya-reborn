@@ -187,6 +187,52 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,p); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPatrolRoute")
+    public void patrolDoesNotReplaceOrStopAnUnownedTrip(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-8,8,-8,8);
+        var who=companion(c,pos);
+        var patrol=who.tasks().find(Дозор.class);
+        try {
+            patrol.begin(who);
+            patrol.tick(who);
+            c.assertTrue(who.цельХода()!=null, "patrol did not request a route");
+            int original=who.trip();
+            who.age+=80;
+            patrol.tick(who);
+            c.assertTrue(who.trip()==original, "patrol replaced its active route");
+            who.stop();
+            c.assertTrue(who.WalkTo(pos.south(5)), "foreign route fixture");
+            int foreign=who.trip();
+            who.age+=80;
+            patrol.tick(who);
+            patrol.end(who);
+            c.assertTrue(who.trip()==foreign && who.цельХода()!=null, "patrol canceled foreign route");
+        } finally {who.stop();who.discard();}
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditHerdFood")
+    public void herdFindsTwoSingleItemSlotsWithoutConsumingFood(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-2,2,-2,2);
+        var who=companion(c,pos);
+        var first=EntityType.COW.create(c.getWorld());
+        var second=EntityType.COW.create(c.getWorld());
+        try {
+            first.refreshPositionAndAngles(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5,0,0);
+            second.refreshPositionAndAngles(pos.getX()-0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            first.setBreedingAge(0);second.setBreedingAge(0);
+            who.bag().setStack(0,new ItemStack(Items.WHEAT,1));
+            c.assertTrue(AnimalPairFeeding.find(who,List.of(first,second))==null,"one item selected for two animals");
+            who.bag().setStack(1,new ItemStack(Items.WHEAT,1));
+            var pair=AnimalPairFeeding.find(who,List.of(first,second));
+            c.assertTrue(pair!=null && pair.firstSlot()!=pair.secondSlot(),"split food not selected");
+            c.assertTrue(who.howMany(Items.WHEAT)==2 && !first.isInLove() && !second.isInLove(),"selection mutated state");
+        } finally {first.discard();second.discard();who.discard();}
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceHerd")
     public void herdTaskFeedsExactlyOnePairAndCompletes(TestContext c) {
         var pos=base(c);

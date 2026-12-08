@@ -27,6 +27,36 @@ public final class SkillGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditFarmProgress")
+    public void farmActionsAccumulateAcrossSessionsAndProfiles(TestContext context) {
+        var who = net.donila.friend.entity.ModEntities.BORYA.create(context.getWorld());
+        context.assertTrue(who != null, "companion creation");
+        UUID owner = UUID.randomUUID(), other = UUID.randomUUID();
+        who.хозяин(owner);
+        WorldSkills.под(owner);
+        try {
+            BranchPoints.completedFarmAction(who,"herd");
+            BranchPoints.completedFarmAction(who,"garden");
+            context.assertTrue(BranchPoints.очки("herd")==0 && BranchPoints.очки("garden")==0, "premature award");
+            NbtCompound saved = WorldSkills.get().writeNbt(new NbtCompound(), context.getWorld().getRegistryManager());
+            var reload = WorldSkills.load(saved, context.getWorld().getRegistryManager());
+            context.assertTrue(reload.herdActionRemainder==1 && reload.gardenActionRemainder==1, "partial progress lost on save");
+            who.хозяин(other);
+            BranchPoints.completedFarmAction(who,"herd");
+            context.assertTrue(BranchPoints.очки("herd")==0, "other owner leaked progress");
+            who.хозяин(owner);
+            BranchPoints.completedFarmAction(who,"herd");
+            BranchPoints.completedFarmAction(who,"garden");
+            context.assertTrue(BranchPoints.очки("herd")==1 && BranchPoints.очки("garden")==1, "second action not awarded");
+            context.assertTrue(WorldSkills.get().herdActionRemainder==0 && WorldSkills.get().gardenActionRemainder==0, "remainder not reset");
+            saved.putInt("ступеньСада",Integer.MAX_VALUE);
+            saved.putInt("ступеньСтада",-1);
+            reload = WorldSkills.load(saved, context.getWorld().getRegistryManager());
+            context.assertTrue(reload.ступеньСада==3 && reload.ступеньСтада==0,"invalid saved skill tier");
+        } finally { WorldSkills.назад(); who.discard(); }
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditSkillBounds")
     public void progressionDoesNotOverflowOrUnlockFromPresentation(TestContext context) {
         WorldSkills.под(UUID.randomUUID());

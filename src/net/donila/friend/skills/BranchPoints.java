@@ -121,6 +121,31 @@ public final class BranchPoints {
         }
     }
 
+    /** Two successful actions earn one point, including across task sessions or saves. */
+    public static void completedFarmAction(BoryaEntity who, String branch) {
+        if (who == null || !who.isAlive() || !(who.getWorld() instanceof ServerWorld)) return;
+        WorldSkills.под(who.хозяин());
+        try {
+            WorldSkills profile = WorldSkills.get();
+            boolean award;
+            synchronized (profile) {
+                switch (branch) {
+                    case "garden" -> {
+                        award = profile.gardenActionRemainder == 1;
+                        profile.gardenActionRemainder = award ? 0 : 1;
+                    }
+                    case "herd" -> {
+                        award = profile.herdActionRemainder == 1;
+                        profile.herdActionRemainder = award ? 0 : 1;
+                    }
+                    default -> { return; }
+                }
+                profile.изменено();
+            }
+            if (award) заработать(who, branch, 1);
+        } finally { WorldSkills.назад(); }
+    }
+
     private static void оповестить(BoryaEntity who, String ветка) {
         World world = who.getWorld();
         if (!(world instanceof ServerWorld)) {

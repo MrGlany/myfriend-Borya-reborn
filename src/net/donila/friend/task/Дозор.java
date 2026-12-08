@@ -17,6 +17,10 @@ public final class Дозор implements Task {
     private int шаг;
     private int конец;
     private boolean тревога;
+    private ServerWorld patrolWorld;
+    private int trip = -1;
+    private int nextMove;
+    private int nextWatch;
 
     @Override
     public String name() {
@@ -43,6 +47,10 @@ public final class Дозор implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
+        this.patrolWorld = who.getWorld() instanceof ServerWorld world ? world : null;
+        this.trip = -1;
+        this.nextMove = who.age;
+        this.nextWatch = who.age;
         this.центр = who.getBlockPos();
         this.шаг = 0;
         this.конец = who.age + 2400;
@@ -51,30 +59,42 @@ public final class Дозор implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        ServerWorld мир = (ServerWorld)who.getWorld();
-        boolean злойРядом = !мир.getEntitiesByClass(MobEntity.class,
-            who.getBoundingBox().expand(12.0), м -> м.isAlive() && Enemies.злой(м)).isEmpty();
-        if (злойРядом && !this.тревога) {
-            this.тревога = Remark.сказать(who, Lines.ДОЗОР, this);
+        if (patrolWorld == null || who.getWorld() != patrolWorld) return;
+        ServerWorld мир = patrolWorld;
+        if (!тревога && who.age - nextWatch >= 0) {
+            nextWatch = who.age + 10;
+            boolean enemy = !мир.getEntitiesByClass(MobEntity.class,
+                    who.getBoundingBox().expand(12.0), м -> м.isAlive() && Enemies.злой(м)).isEmpty();
+            if (enemy) тревога = Remark.сказать(who, Lines.ДОЗОР, this);
         }
-        if (who.age % 80 != 0) {
-            return;
-        }
+        // Never replace a live trip (ours or somebody else's) just to advance the circle.
+        if (who.age - nextMove < 0 || who.цельХода() != null) return;
+        nextMove = who.age + 80;
         double угол = (double)this.шаг * 0.9;
         int x = this.центр.getX() + (int)Math.round(Math.cos(угол) * 6.0);
         int z = this.центр.getZ() + (int)Math.round(Math.sin(угол) * 6.0);
-        who.WalkTo(new BlockPos(x, this.центр.getY(), z));
         ++this.шаг;
+        for (int dy : new int[]{0, 1, -1, 2, -2}) {
+            BlockPos feet = new BlockPos(x, центр.getY()+dy, z);
+            if (!net.donila.friend.net.WorldAccess.available(мир, feet)
+                    || !net.donila.friend.net.WorldAccess.available(мир, feet.down())
+                    || !net.donila.friend.move.Terrain.standable(мир, feet, who.getHeight())) continue;
+            if (who.WalkTo(feet)) trip = who.trip();
+            break;
+        }
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return who.age >= this.конец || !who.getWorld().isNight() || who.isSleeping() || who.вОбмороке();
+        return who.age - конец >= 0 || who.getWorld() != patrolWorld || !who.getWorld().isNight()
+                || !who.isAlive() || who.isSleeping() || who.вОбмороке();
     }
 
     @Override
     public void end(BoryaEntity who) {
-        who.stop();
+        if (trip >= 0 && who.trip() == trip && who.цельХода() != null) who.stop();
+        trip = -1;
+        patrolWorld = null;
         McFriend.LOGGER.info("Боря: закончил дозор, тревога {}", this.тревога);
     }
 }

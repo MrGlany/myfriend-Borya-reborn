@@ -36,25 +36,32 @@ final class AnimalPairFeeding {
     }
 
     static Pair find(BoryaEntity who, List<AnimalEntity> animals) {
-        animals = new java.util.ArrayList<>(animals);
-        animals.sort(java.util.Comparator.comparingDouble(animal -> who.squaredDistanceTo(animal)));
-        for (int i = 0; i < animals.size(); i++) {
-            AnimalEntity first = animals.get(i);
-            if (!eligible(first)) continue;
-            for (int j = i + 1; j < animals.size(); j++) {
-                AnimalEntity second = animals.get(j);
-                if (!compatible(first, second)) continue;
-                for (int a = 0; a < who.bag().size(); a++) {
-                    ItemStack stack = who.bag().getStack(a);
-                    if (stack.isEmpty() || !first.isBreedingItem(stack)) continue;
-                    for (int b = 0; b < who.bag().size(); b++) {
-                        ItemStack other = who.bag().getStack(b);
-                        if (!other.isEmpty() && second.isBreedingItem(other)
-                                && (a != b || stack.getCount() >= 2)) {
-                            return new Pair(first, second, a, b);
-                        }
-                    }
-                }
+        // Compute compatible food once per animal, not once per candidate pair.
+        // Two distinct slots are sufficient: either the first pair of slots differs,
+        // one stack has two items, or one animal has an alternative slot.
+        record Candidate(AnimalEntity animal, int first, int alternate) {}
+        var candidates = new java.util.ArrayList<Candidate>();
+        for (AnimalEntity animal : animals) {
+            if (!eligible(animal) || animal.getWorld() != who.getWorld()) continue;
+            int first = -1, alternate = -1;
+            for (int slot = 0; slot < who.bag().size(); slot++) {
+                ItemStack stack = who.bag().getStack(slot);
+                if (stack.isEmpty() || !animal.isBreedingItem(stack)) continue;
+                if (first < 0) first = slot;
+                else { alternate = slot; break; }
+            }
+            if (first >= 0) candidates.add(new Candidate(animal, first, alternate));
+        }
+        candidates.sort(java.util.Comparator.comparingDouble(c -> who.squaredDistanceTo(c.animal())));
+        for (int i = 0; i < candidates.size(); i++) {
+            Candidate a = candidates.get(i);
+            for (int j = i + 1; j < candidates.size(); j++) {
+                Candidate b = candidates.get(j);
+                if (!compatible(a.animal(), b.animal())) continue;
+                if (a.first() != b.first() || who.bag().getStack(a.first()).getCount() >= 2)
+                    return new Pair(a.animal(), b.animal(), a.first(), b.first());
+                if (b.alternate() >= 0) return new Pair(a.animal(), b.animal(), a.first(), b.alternate());
+                if (a.alternate() >= 0) return new Pair(a.animal(), b.animal(), a.alternate(), b.first());
             }
         }
         return null;

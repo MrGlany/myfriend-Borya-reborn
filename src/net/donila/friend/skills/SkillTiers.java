@@ -31,15 +31,17 @@ public final class SkillTiers {
         return SkillTiers.сохранённая(ветка);
     }
 
+    static int boundedTier(int tier) { return Math.max(0, Math.min(3, tier)); }
+
     private static int сохранённая(String ветка) {
         WorldSkills п = WorldSkills.get();
         return switch (ветка) {
             // Ступень от 0: ветку ещё не прокачивали. Экран проводит это как
             // «0 очков / пустая шкала», а не фантомный «1» (issue #5).
-            case "garden" -> Math.max(0, п.ступеньСада);
-            case "herd" -> Math.max(0, п.ступеньСтада);
-            case "friend" -> Math.max(0, п.ступеньДружбы);
-            case "build" -> Math.max(0, п.ступеньСтройки);
+            case "garden" -> boundedTier(п.ступеньСада);
+            case "herd" -> boundedTier(п.ступеньСтада);
+            case "friend" -> boundedTier(п.ступеньДружбы);
+            case "build" -> boundedTier(п.ступеньСтройки);
             default -> 1;
         };
     }

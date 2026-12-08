@@ -20,6 +20,7 @@ import net.minecraft.world.World;
 public final class Животноводство implements Task {
     static final int RANK = 2;
     private long следующая;
+    private ServerWorld workWorld;
     private int начал;
     private int сделано;
     private boolean исчерпал;
@@ -41,6 +42,10 @@ public final class Животноводство implements Task {
         World world = who.getWorld();
         if (!(world instanceof ServerWorld) || who.isSleeping() || who.вОбмороке()) {
             return false;
+        }
+        if (workWorld != world) {
+            workWorld = (ServerWorld)world;
+            следующая = world.getTime();
         }
         if (world.getTime() < this.следующая) {
             return false;
@@ -78,6 +83,10 @@ public final class Животноводство implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)who.getWorld();
+        if (workWorld != мир) {
+            исчерпал = true;
+            return;
+        }
         if (мир.getTime() < this.следующая) return;
         PlayerEntity ты = who.свойРядом(дальность());
         if (ты == null || ты.isSpectator()) {
@@ -109,7 +118,7 @@ public final class Животноводство implements Task {
         }
         who.swingHand(net.minecraft.util.Hand.MAIN_HAND);
         ++сделано;
-        if (сделано % 2 == 0) BranchPoints.заработать(who, "herd", 1);
+        BranchPoints.completedFarmAction(who, "herd");
         McFriend.LOGGER.info("Боря: звери — подкормил пару {} в {}", pair.first().getType().getUntranslatedName(), who.getBlockPos().toShortString());
         pair = null;
         approach.stop(who);

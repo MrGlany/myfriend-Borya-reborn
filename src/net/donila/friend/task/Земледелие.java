@@ -26,7 +26,6 @@ public final class Земледелие implements Task {
     static final int RANK = 2;
     private long следующая;
     private int начал;
-    private int сделано;
     private boolean исчерпал;
     private final FarmApproach approach = new FarmApproach();
     private BlockPos target;
@@ -87,7 +86,6 @@ public final class Земледелие implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.начал = who.age;
-        this.сделано = 0;
         this.исчерпал = false;
         target = null;
         approach.begin(who);
@@ -160,10 +158,7 @@ public final class Земледелие implements Task {
         approach.stop(who);
         target = null;
         if (убрал) {
-            ++this.сделано;
-            if (this.сделано % 2 == 0) {
-                BranchPoints.заработать(who, "garden", 1);
-            }
+            BranchPoints.completedFarmAction(who, "garden");
             Remark.сказать(who, Lines.ЗЕМЛЕДЕЛИЕ, this);
             McFriend.LOGGER.info("Боря: грядки — {} в {}", harvesting ? "убрал урожай, дроп на земле" : "посадил семена", цель.toShortString());
         }

@@ -89,6 +89,8 @@ extends PersistentState {
     // Свои очки каждой ветки: очки Бори сюда больше не попадают.
     volatile int очкиСада;
     volatile int очкиСтада;
+    int gardenActionRemainder;
+    int herdActionRemainder;
     volatile int очкиДружбы;
 
     /** Профили по хозяину. Заполнено только у корня. */
@@ -236,6 +238,8 @@ extends PersistentState {
         к.ступеньДружбы = this.ступеньДружбы;
         к.очкиСада = this.очкиСада;
         к.очкиСтада = this.очкиСтада;
+        к.gardenActionRemainder = this.gardenActionRemainder;
+        к.herdActionRemainder = this.herdActionRemainder;
         к.очкиДружбы = this.очкиДружбы;
     }
 
@@ -320,13 +324,15 @@ extends PersistentState {
         this.первыйЛазурит = тег.getBoolean("первыйЛазурит");
         this.первыеРуды = тег.contains("первыеРуды") ? WorldSkills.строки(тег, "первыеРуды") : List.of();
         this.первоеКопаниеЖдёт = тег.getBoolean("первоеКопаниеЖдёт");
-        this.ступеньСада = Math.max(0, тег.getInt("ступеньСада"));
-        this.ступеньСтада = Math.max(0, тег.getInt("ступеньСтада"));
-        this.ступеньДружбы = Math.max(0, тег.getInt("ступеньДружбы"));
-        this.ступеньСтройки = Math.max(0, тег.getInt("ступеньСтройки"));
+        this.ступеньСада = SkillTiers.boundedTier(тег.getInt("ступеньСада"));
+        this.ступеньСтада = SkillTiers.boundedTier(тег.getInt("ступеньСтада"));
+        this.ступеньДружбы = SkillTiers.boundedTier(тег.getInt("ступеньДружбы"));
+        this.ступеньСтройки = SkillTiers.boundedTier(тег.getInt("ступеньСтройки"));
         this.очкиСтройки = Math.max(0, тег.getInt("очкиСтройки"));
         this.очкиСада = Math.max(0, тег.getInt("очкиСада"));
         this.очкиСтада = Math.max(0, тег.getInt("очкиСтада"));
+        this.gardenActionRemainder = Math.max(0, Math.min(1, тег.getInt("gardenActionRemainder")));
+        this.herdActionRemainder = Math.max(0, Math.min(1, тег.getInt("herdActionRemainder")));
         this.очкиДружбы = Math.max(0, тег.getInt("очкиДружбы"));
     }
 
@@ -409,6 +415,8 @@ extends PersistentState {
         nbt.putInt("очкиСтройки", this.очкиСтройки);
         nbt.putInt("очкиСада", this.очкиСада);
         nbt.putInt("очкиСтада", this.очкиСтада);
+        nbt.putInt("gardenActionRemainder", this.gardenActionRemainder);
+        nbt.putInt("herdActionRemainder", this.herdActionRemainder);
         nbt.putInt("очкиДружбы", this.очкиДружбы);
     }
 
