@@ -195,11 +195,8 @@ public final class Replay {
             try {
                 int поменяли = 0;
                 for (Клетка к : Replay.вокруг(мирФайл)) {
-                    BlockState было = мир.getBlockState(к.где());
-                    if (было == к.как()) continue;
-                    Replay.идёт.стояло.add(new Клетка(к.где(), было));
-                    мир.setBlockState(к.где(), к.как(), 50);
-                    ++поменяли;
+                    BlockState было = идёт.access.read(к.где());
+                    if (было != null && идёт.changes.apply(идёт.access, к.где(), было, к.как())) ++поменяли;
                 }
                 ответ.append(" Мир вокруг пути — как на стенде: поправлено блоков ").append(поменяли).append('.');
             }
@@ -228,11 +225,8 @@ public final class Replay {
             return;
         }
         идёт = null;
-        Replay.применитьДо(п, Integer.MIN_VALUE, false);
-        for (int i = п.стояло.size() - 1; i >= 0; --i) {
-            Клетка к = п.стояло.get(i);
-            п.мир.setBlockState(к.где(), к.как(), 50);
-        }
+        int skipped = п.changes.restore(п.access);
+        if (skipped > 0) McFriend.LOGGER.warn("Replay: {} cells not restored (external change or unavailable)", skipped);
         if (п.актёр != null && !п.актёр.isRemoved()) {
             п.актёр.discard();
         }
@@ -441,14 +435,20 @@ public final class Replay {
         Блок б;
         List<Блок> блоки = п.запись.блоки;
         while (п.применено < блоки.size() && блоки.get(п.применено).тик() <= тик) {
-            б = блоки.get(п.применено++);
-            п.мир.setBlockState(б.где(), б.стало(), 50);
+            int index = п.применено++;
+            б = блоки.get(index);
+            if (!п.changes.apply(п.access, б.где(), б.было(), б.стало())) continue;
+            п.applied.set(index);
             if (!живьём) continue;
             Replay.эффект(п.мир, б);
         }
         while (п.применено > 0 && блоки.get(п.применено - 1).тик() > тик) {
-            б = блоки.get(--п.применено);
-            п.мир.setBlockState(б.где(), б.было(), 50);
+            int index = --п.применено;
+            б = блоки.get(index);
+            if (п.applied.get(index)) {
+                п.changes.apply(п.access, б.где(), б.стало(), б.было());
+                п.applied.clear(index);
+            }
         }
     }
 
@@ -740,7 +740,9 @@ public final class Replay {
         ArmorStandEntity ты;
         double позиция;
         int применено;
-        final List<Клетка> стояло = new ArrayList<Клетка>();
+        final ReplayChanges<BlockPos, BlockState> changes = new ReplayChanges<>();
+        final java.util.BitSet applied = new java.util.BitSet();
+        final ReplayChanges.Access<BlockPos, BlockState> access;
         int показан;
         double скорость = 1.0;
         boolean пауза;
@@ -753,6 +755,19 @@ public final class Replay {
         Показ(Запись запись, ServerWorld мир, UUID кто) {
             this.запись = запись;
             this.мир = мир;
+            this.access = new ReplayChanges.Access<>() {
+                @Override public BlockState read(BlockPos key) {
+                    if (!net.donila.friend.net.WorldAccess.available(мир, key)) return null;
+                    BlockState state = мир.getBlockState(key);
+                    return net.donila.friend.net.WorldAccess.ordinaryBlock(state) ? state : null;
+                }
+                @Override public boolean write(BlockPos key, BlockState expected, BlockState next) {
+                    return expected.equals(read(key))
+                            && net.donila.friend.net.WorldAccess.ordinaryBlock(next)
+                            && мир.setBlockState(key, next, 50)
+                            && мир.getBlockState(key).equals(next);
+                }
+            };
             this.кто = кто;
             this.показан = запись.первый;
         }

@@ -27,6 +27,34 @@ public final class SkillGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditSkillBounds")
+    public void progressionDoesNotOverflowOrUnlockFromPresentation(TestContext context) {
+        WorldSkills.под(UUID.randomUUID());
+        try {
+            WorldSkills profile = WorldSkills.get();
+            profile.ступеньСада = 0;
+            SkillTiers.показать("garden",1);
+            context.assertTrue(SkillTiers.ступень("garden")==0,"display granted a tier");
+            profile.уровеньБоя=0;
+            profile.опытБоя=5;
+            profile.очкиБоя=Integer.MAX_VALUE;
+            FightProgress.добавитьОпыт(-10);
+            context.assertTrue(profile.опытБоя==5,"negative award changed experience");
+            FightProgress.добавитьОпыт(Integer.MAX_VALUE);
+            context.assertTrue(profile.уровеньБоя==FightProgress.ПОСЛЕДНИЙ && profile.очкиБоя==Integer.MAX_VALUE,"fight overflow");
+            FightProgress.плюсУровень();
+            context.assertTrue(profile.уровеньБоя==FightProgress.ПОСЛЕДНИЙ,"fight level above maximum");
+            profile.уровеньШахты=1;
+            profile.опытШахты=5;
+            profile.очкиШахты=Integer.MAX_VALUE;
+            MineProgress.добавитьОпыт(Integer.MAX_VALUE);
+            context.assertTrue(profile.уровеньШахты==MineProgress.ПОСЛЕДНИЙ && profile.очкиШахты==Integer.MAX_VALUE,"mine overflow");
+            profile.прожито=Long.MAX_VALUE;
+            context.assertTrue(BoryaProgress.заработано()>0 && Float.isFinite(BoryaProgress.доля()),"long lived progress invalid");
+        } finally { WorldSkills.назад(); }
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBranchAward")
     public void entityAwardSelectsOwnerAndRestoresOuterProfile(TestContext context) {
         var who = net.donila.friend.entity.ModEntities.BORYA.create(context.getWorld());

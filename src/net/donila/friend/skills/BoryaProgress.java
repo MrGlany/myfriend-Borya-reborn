@@ -16,7 +16,9 @@ public final class BoryaProgress {
     }
 
     static long нужно(int очков) {
-        return 6000L * (long)очков * (long)(очков + 1) / 2L;
+        if (очков <= 0) return 0L;
+        long n = очков;
+        return SkillNumbers.threshold(n);
     }
 
     public static void боряЕсть(ServerWorld мир) {
@@ -44,7 +46,7 @@ public final class BoryaProgress {
                 continue;
             }
             if (прошло > 0L) {
-                п.прожито += прошло;
+                п.прожито = SkillNumbers.addLong(п.прожито, прошло);
                 п.изменено();
             }
         }
@@ -59,12 +61,7 @@ public final class BoryaProgress {
     }
 
     public static int заработано() {
-        long прожито = WorldSkills.get().прожито;
-        int очков = 0;
-        while (прожито >= BoryaProgress.нужно(очков + 1)) {
-            ++очков;
-        }
-        return очков;
+        return SkillNumbers.earned(WorldSkills.get().прожито);
     }
 
     public static float доля() {
@@ -72,8 +69,9 @@ public final class BoryaProgress {
         if (прожито <= 0L) {
             return 0.0f;
         }
-        long было = BoryaProgress.нужно(BoryaProgress.заработано());
-        return (float)(прожито - было) / (float)(BoryaProgress.нужно(BoryaProgress.заработано() + 1) - было);
+        int earned = SkillNumbers.earned(прожито);
+        long было = BoryaProgress.нужно(earned);
+        return (float)Math.min(1.0, (double)(прожито - было) / (6000L * (earned + 1L)));
     }
 
     public static int очки() {

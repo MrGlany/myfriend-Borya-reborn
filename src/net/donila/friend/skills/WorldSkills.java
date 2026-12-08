@@ -294,21 +294,21 @@ extends PersistentState {
 
     private void прочитать(NbtCompound тег) {
         this.открытые = WorldSkills.строки(тег, "открытые");
-        this.очкиБоя = тег.getInt("очкиБоя");
-        this.уровеньБоя = тег.getInt("уровеньБоя");
-        this.опытБоя = тег.getInt("опытБоя");
+        this.очкиБоя = Math.max(0, тег.getInt("очкиБоя"));
+        this.уровеньБоя = Math.max(0, Math.min(FightProgress.ПОСЛЕДНИЙ, тег.getInt("уровеньБоя")));
+        this.опытБоя = Math.max(0, тег.getInt("опытБоя"));
         this.стенкиПоказаны = тег.contains("стенкиПоказаны") ? WorldSkills.числа(тег, "стенкиПоказаны") : null;
         this.узлыПоказаны = тег.contains("узлыПоказаны") ? WorldSkills.строки(тег, "узлыПоказаны") : null;
         this.ступеньБояПоказана = тег.contains("ступеньБояПоказана") ? Integer.valueOf(тег.getInt("ступеньБояПоказана")) : null;
         this.замокБояСломан = тег.getBoolean("замокБояСломан");
         this.прожито = тег.contains("прожито") ? тег.getLong("прожито") : -1L;
         this.часыБыли = тег.contains("часыБыли") ? тег.getLong("часыБыли") : -1L;
-        this.очкиБориВзято = тег.getInt("очкиБориВзято");
-        this.очкиБориПоказано = тег.getInt("очкиБориПоказано");
+        this.очкиБориВзято = Math.max(0, тег.getInt("очкиБориВзято"));
+        this.очкиБориПоказано = Math.max(0, тег.getInt("очкиБориПоказано"));
         this.ступеньБориПоказана = тег.contains("ступеньБориПоказана") ? Integer.valueOf(тег.getInt("ступеньБориПоказана")) : null;
-        this.очкиШахты = тег.getInt("очкиШахты");
-        this.уровеньШахты = тег.getInt("уровеньШахты");
-        this.опытШахты = тег.getInt("опытШахты");
+        this.очкиШахты = Math.max(0, тег.getInt("очкиШахты"));
+        this.уровеньШахты = Math.max(0, Math.min(MineProgress.ПОСЛЕДНИЙ, тег.getInt("уровеньШахты")));
+        this.опытШахты = Math.max(0, тег.getInt("опытШахты"));
         this.стенкиШахтыПоказаны = тег.contains("стенкиШахтыПоказаны") ? WorldSkills.числа(тег, "стенкиШахтыПоказаны") : null;
         this.узлыШахтыПоказаны = тег.contains("узлыШахтыПоказаны") ? WorldSkills.строки(тег, "узлыШахтыПоказаны") : null;
         this.ступеньШахтыПоказана = тег.contains("ступеньШахтыПоказана") ? Integer.valueOf(тег.getInt("ступеньШахтыПоказана")) : null;

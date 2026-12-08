@@ -73,7 +73,7 @@ public final class MineProgress {
             return 0;
         }
         int был = н.уровеньШахты;
-        н.опытШахты += сколько;
+        н.опытШахты = SkillNumbers.add(н.опытШахты, сколько);
         MineProgress.поднять(н);
         н.изменено();
         return н.уровеньШахты > был ? н.уровеньШахты : 0;
@@ -83,7 +83,7 @@ public final class MineProgress {
         while (н.уровеньШахты >= 1 && н.уровеньШахты < ПОСЛЕДНИЙ && н.опытШахты >= ЦЕНЫ[н.уровеньШахты - 1]) {
             н.опытШахты -= ЦЕНЫ[н.уровеньШахты - 1];
             ++н.уровеньШахты;
-            ++н.очкиШахты;
+            н.очкиШахты = SkillNumbers.add(н.очкиШахты, 1);
         }
         if (н.уровеньШахты >= ПОСЛЕДНИЙ) {
             н.опытШахты = 0;
@@ -100,7 +100,7 @@ public final class MineProgress {
             OpenSkills.открыть("mine", КИРКА);
         } else {
             ++н.уровеньШахты;
-            ++н.очкиШахты;
+            н.очкиШахты = SkillNumbers.add(н.очкиШахты, 1);
         }
         MineProgress.поднять(н);
         н.изменено();
@@ -227,7 +227,7 @@ public final class MineProgress {
 
     public static synchronized long плюсВместе(long тиков) {
         WorldSkills н = WorldSkills.get();
-        н.вместеВШахте = Math.max(0L, н.вместеВШахте) + тиков;
+        н.вместеВШахте = SkillNumbers.addLong(н.вместеВШахте, тиков);
         н.изменено();
         return н.вместеВШахте;
     }

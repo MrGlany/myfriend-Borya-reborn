@@ -57,15 +57,16 @@ public final class FightProgress {
 
     public static synchronized int добавитьОпыт(int сколько) {
         WorldSkills н = WorldSkills.get();
-        if (н.уровеньБоя >= ПОСЛЕДНИЙ) {
+        if (сколько <= 0 || н.уровеньБоя >= ПОСЛЕДНИЙ) {
             return 0;
         }
-        н.опытБоя += сколько;
+        н.уровеньБоя = Math.max(0, н.уровеньБоя);
+        н.опытБоя = SkillNumbers.add(н.опытБоя, сколько);
         int был = н.уровеньБоя;
         while (н.уровеньБоя < ПОСЛЕДНИЙ && н.опытБоя >= ЗОМБИ_НА_УРОВЕНЬ[н.уровеньБоя] * 6) {
             н.опытБоя -= ЗОМБИ_НА_УРОВЕНЬ[н.уровеньБоя] * 6;
             ++н.уровеньБоя;
-            ++н.очкиБоя;
+            н.очкиБоя = SkillNumbers.add(н.очкиБоя, 1);
         }
         if (н.уровеньБоя >= ПОСЛЕДНИЙ) {
             н.опытБоя = 0;
@@ -76,8 +77,9 @@ public final class FightProgress {
 
     public static synchronized void плюсУровень() {
         WorldSkills н = WorldSkills.get();
-        ++н.уровеньБоя;
-        ++н.очкиБоя;
+        if (н.уровеньБоя >= ПОСЛЕДНИЙ) return;
+        н.уровеньБоя = Math.max(0, н.уровеньБоя) + 1;
+        н.очкиБоя = SkillNumbers.add(н.очкиБоя, 1);
         н.изменено();
     }
 

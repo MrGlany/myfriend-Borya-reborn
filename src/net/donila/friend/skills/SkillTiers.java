@@ -116,8 +116,7 @@ public final class SkillTiers {
             п.изменено();
             return;
         }
-        // Сад/стадо/дружба теперь сохраняются, отдельный счётчик «показано» не нужен.
-        SkillTiers.сохранить(ветка, ст);
+        // Other branches display the actual tier; presentation must never change progression.
     }
 
     public static boolean есть(String ветка) {
