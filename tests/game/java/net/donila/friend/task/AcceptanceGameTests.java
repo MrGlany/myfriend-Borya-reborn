@@ -139,7 +139,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
             var sleep=who.tasks().find(Sleep.class);
             c.assertTrue(sleep.rank(who)>=15,"owner sleep did not raise ordinary work priority");
             c.assertTrue(Sleep.hasKnownBed(who) && head.equals(Sleep.кудаЛечь(world,who)),"marked bed not selected");
-            c.assertTrue(sleep.claims(who),"full energy follower refused owner sleep");
+            c.assertTrue(Sleep.пораПоВремени(world,who) && Sleep.пораЛечь(world,who),"owner sleep rejected by time gate");
+            c.assertTrue(sleep.claims(who),"full energy follower refused owner sleep: ordered="+who.ordered()+", goingHome="+who.вПутиДомой()+", hurt="+who.hurtTime+", angryUntil="+who.обиделсяДо()+", now="+world.getTime()+", day="+world.isDay());
             c.complete();
         } finally {
             if (p.isSleeping()) p.wakeUp();

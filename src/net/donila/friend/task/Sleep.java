@@ -192,7 +192,7 @@ implements Task {
             return false;
         }
         ServerWorld мир = (ServerWorld)world;
-        if (who.вПутиДомой() && !Tiredness.устал(who)) {
+        if (who.вПутиДомой() && !Tiredness.устал(who) && !Sleep.тыЛёг(мир, who)) {
             return false;
         }
         if (who.hurtTime > 0) {
@@ -257,6 +257,8 @@ implements Task {
         if (who.свояШахта().вПоходе()) {
             return Tiredness.отдыхает(who);
         }
+        // Actual nearby owner sleep is stronger evidence than cached sky darkness.
+        if (Sleep.тыЛёг(мир, who)) return true;
         if (who.шахта().заперта() || who.заМнойДалеко()) {
             return Sleep.кроватьВШахте(мир, who) != null || Sleep.можноСпать(мир) && Sleep.тыЛёг(мир, who);
         }
@@ -276,6 +278,7 @@ implements Task {
     }
 
     static boolean пораЛечь(ServerWorld мир, BoryaEntity who) {
+        if (Sleep.тыЛёг(мир, who)) return true;
         if (who.шахта().заперта() || who.заМнойДалеко()) {
             return Sleep.кроватьВШахте(мир, who) != null || Sleep.можноСпать(мир) && Sleep.тыЛёг(мир, who);
         }
@@ -598,7 +601,7 @@ implements Task {
             if (!this.промок && this.лёгСухим && who.age % 20 == 0 && BoryaBed.подДождём(мир, this.кровать)) {
                 this.промок = true;
             }
-            if (мир.isDay()) {
+            if (мир.isDay() && !Sleep.тыЛёг(мир, who)) {
                 if (this.лёгДнём && (Tiredness.отдыхает(who) || this.лёгВПути && who.meters().value("энергия") < 5.0)) {
                     return;
                 }
