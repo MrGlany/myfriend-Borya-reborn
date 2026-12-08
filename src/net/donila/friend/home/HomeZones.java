@@ -6,6 +6,7 @@ package net.donila.friend.home;
 import java.util.ArrayList;
 import java.util.List;
 import net.donila.friend.McFriend;
+import net.donila.friend.net.PacketBounds;
 import net.donila.friend.home.HomeGuess;
 import net.donila.friend.home.HomeMemory;
 import net.minecraft.network.PacketByteBuf;
@@ -61,26 +62,26 @@ public record HomeZones(List<Зона> зоны) implements CustomPayload
     }
 
     private static HomeZones read(PacketByteBuf buf) {
-        int сколько = buf.readVarInt();
+        int сколько = PacketBounds.count(buf, 32768, 1, "home zones");
         ArrayList<Зона> зоны = new ArrayList<Зона>(сколько);
         for (int k = 0; k < сколько; ++k) {
-            int n = buf.readVarInt();
+            int n = PacketBounds.count(buf, PacketBounds.MAX_POSITIONS, 2 * Float.BYTES, "home zone vertices");
             float[] x = new float[n];
             float[] z = new float[n];
             for (int i = 0; i < n; ++i) {
-                x[i] = buf.readFloat();
-                z[i] = buf.readFloat();
+                x[i] = PacketBounds.finite(buf, "home zone geometry or evidence");
+                z[i] = PacketBounds.finite(buf, "home zone geometry or evidence");
             }
             int низ = buf.readVarInt();
             int верх = buf.readVarInt();
-            float вероятность = buf.readFloat();
+            float вероятность = PacketBounds.finite(buf, "home zone geometry or evidence");
             int улики = buf.readVarInt();
             float[] доли = new float[HomeGuess.Материал.values().length];
             for (int i = 0; i < доли.length; ++i) {
-                доли[i] = buf.readFloat();
+                доли[i] = PacketBounds.finite(buf, "home zone geometry or evidence");
             }
-            float природные = buf.readFloat();
-            float обжито = buf.readFloat();
+            float природные = PacketBounds.finite(buf, "home zone geometry or evidence");
+            float обжито = PacketBounds.finite(buf, "home zone geometry or evidence");
             зоны.add(new Зона(x, z, низ, верх, вероятность, улики, доли, природные, обжито, buf.readVarInt() - 1));
         }
         return new HomeZones(зоны);

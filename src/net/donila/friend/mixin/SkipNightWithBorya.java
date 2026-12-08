@@ -16,9 +16,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 public abstract class SkipNightWithBorya {
     @Redirect(method={"tick"}, at=@At(value="INVOKE", target="Lnet/minecraft/server/world/SleepManager;canResetTime(ILjava/util/List;)Z"))
     private boolean mcfriend$иБоряСпит(SleepManager статус, int процент, List<ServerPlayerEntity> игроки) {
-        boolean игрокиСпят = статус.canResetTime(процент, игроки);
-        boolean боряСпит = NightSkip.можно((ServerWorld)(Object)this);
-        return игрокиСпят && боряСпит;
+        return статус.canResetTime(процент, игроки) && NightSkip.можно((ServerWorld)(Object)this);
     }
 }
 

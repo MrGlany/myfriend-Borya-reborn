@@ -4,6 +4,7 @@
 package net.donila.friend.home;
 
 import net.donila.friend.McFriend;
+import net.donila.friend.net.PacketBounds;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
@@ -22,7 +23,7 @@ public record PlacedMarks(long[] cells) implements CustomPayload
     }
 
     private static PlacedMarks read(PacketByteBuf buf) {
-        return new PlacedMarks(buf.readLongArray());
+        return new PlacedMarks(PacketBounds.positions(buf, "placed marks"));
     }
 }
 

@@ -104,7 +104,9 @@ public class Settings {
                 Settings loaded = GSON.fromJson(data, Settings.class);
                 if (loaded != null) {
                     // Удаляем устаревшие поля внешнего диалога из существующего конфига.
-                    if (removeLegacyFields(data)) loaded.save();
+                    boolean migrated = removeLegacyFields(data);
+                    boolean repaired = loaded.repairNonFinite();
+                    if (migrated || repaired) loaded.save();
                     McFriend.LOGGER.info("Настройки прочитаны: {}", path);
                     return loaded;
                 }
@@ -118,6 +120,25 @@ public class Settings {
         return fresh;
     }
 
+    /** Keep valid settings; repair only non-finite numeric values before use or JSON serialization. */
+    boolean repairNonFinite() {
+        Settings defaults = new Settings();
+        boolean changed = false;
+        if (!Double.isFinite(hearingRange)) { hearingRange = defaults.hearingRange; changed = true; }
+        if (!Double.isFinite(satietyPerMinute)) { satietyPerMinute = defaults.satietyPerMinute; changed = true; }
+        if (!Double.isFinite(attentionPerMinute)) { attentionPerMinute = defaults.attentionPerMinute; changed = true; }
+        if (!Double.isFinite(energyPerMinute)) { energyPerMinute = defaults.energyPerMinute; changed = true; }
+        if (!Double.isFinite(pickupReach)) { pickupReach = defaults.pickupReach; changed = true; }
+        if (!Double.isFinite(idleStandMinSeconds)) { idleStandMinSeconds = defaults.idleStandMinSeconds; changed = true; }
+        if (!Double.isFinite(idleStandMaxSeconds)) { idleStandMaxSeconds = defaults.idleStandMaxSeconds; changed = true; }
+        if (!Double.isFinite(idleStandAgainChance)) { idleStandAgainChance = defaults.idleStandAgainChance; changed = true; }
+        if (!Double.isFinite(idleShortWalkChance)) { idleShortWalkChance = defaults.idleShortWalkChance; changed = true; }
+        if (!Double.isFinite(idleLookAroundMinSeconds)) { idleLookAroundMinSeconds = defaults.idleLookAroundMinSeconds; changed = true; }
+        if (!Double.isFinite(idleLookAroundMaxSeconds)) { idleLookAroundMaxSeconds = defaults.idleLookAroundMaxSeconds; changed = true; }
+        if (!Double.isFinite(idleStepAsideChance)) { idleStepAsideChance = defaults.idleStepAsideChance; changed = true; }
+        return changed;
+    }
+
     static boolean removeLegacyFields(JsonObject data) {
         boolean changed = false;
         for (String key : new String[]{"url", "apiKey", "model", "temperature", "maxTokens",
@@ -128,6 +149,7 @@ public class Settings {
     }
 
     public synchronized void save() {
+        repairNonFinite();
         Path path = Settings.file();
         try {
             Files.createDirectories(path.getParent(), new FileAttribute[0]);

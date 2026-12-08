@@ -4,6 +4,7 @@
 package net.donila.friend.home;
 
 import net.donila.friend.McFriend;
+import net.donila.friend.net.PacketBounds;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
@@ -22,7 +23,7 @@ public record BoryaBeds(long[] heads) implements CustomPayload
     }
 
     private static BoryaBeds read(PacketByteBuf buf) {
-        return new BoryaBeds(buf.readLongArray());
+        return new BoryaBeds(PacketBounds.positions(buf, "bed positions"));
     }
 }
 

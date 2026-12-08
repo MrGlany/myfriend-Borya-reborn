@@ -6,6 +6,7 @@ package net.donila.friend.debug;
 import java.util.ArrayList;
 import java.util.List;
 import net.donila.friend.McFriend;
+import net.donila.friend.net.PacketBounds;
 import net.minecraft.entity.ai.pathing.Path;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
@@ -62,7 +63,7 @@ public record PathReport(int entityId, List<BlockPos> route, int nextNode, List<
     }
 
     private static List<BlockPos> readPositions(PacketByteBuf buf) {
-        int count = buf.readVarInt();
+        int count = PacketBounds.count(buf, PacketBounds.MAX_POSITIONS, Long.BYTES, "path positions");
         ArrayList<BlockPos> positions = new ArrayList<BlockPos>(count);
         for (int i = 0; i < count; ++i) {
             positions.add(buf.readBlockPos());

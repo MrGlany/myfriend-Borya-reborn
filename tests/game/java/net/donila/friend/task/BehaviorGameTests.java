@@ -2707,6 +2707,71 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "diagnosticCodecBounds")
+    public void diagnosticCodecsRejectMaliciousCountsBeforeAllocation(TestContext context) {
+        var buffer = new net.minecraft.network.PacketByteBuf(io.netty.buffer.Unpooled.buffer());
+        try {
+            for (int bad : new int[]{-1, Integer.MAX_VALUE, 2}) {
+                buffer.clear();
+                buffer.writeVarInt(7);
+                buffer.writeVarInt(bad);
+                rejectDiagnostic(context, () -> net.donila.friend.debug.PathReport.CODEC.decode(buffer));
+                buffer.clear();
+                buffer.writeVarInt(7);
+                buffer.writeVarInt(bad);
+                rejectDiagnostic(context, () -> net.donila.friend.debug.RouteReport.CODEC.decode(buffer));
+                buffer.clear();
+                buffer.writeVarInt(bad);
+                rejectDiagnostic(context, () -> net.donila.friend.home.PlacedMarks.CODEC.decode(buffer));
+                buffer.clear();
+                buffer.writeVarInt(bad);
+                rejectDiagnostic(context, () -> net.donila.friend.home.BoryaBeds.CODEC.decode(buffer));
+            }
+            buffer.clear();
+            buffer.writeVarInt(1);
+            buffer.writeVarInt(Integer.MAX_VALUE);
+            rejectDiagnostic(context, () -> net.donila.friend.home.HomeZones.CODEC.decode(buffer));
+            buffer.clear();
+            buffer.writeVarInt(1);
+            buffer.writeVarInt(1);
+            buffer.writeFloat(Float.NaN);
+            buffer.writeFloat(0);
+            rejectDiagnostic(context, () -> net.donila.friend.home.HomeZones.CODEC.decode(buffer));
+        } finally { buffer.release(); }
+        context.complete();
+    }
+
+    private static void rejectDiagnostic(TestContext context, Runnable decode) {
+        boolean rejected = false;
+        try { decode.run(); } catch (IllegalArgumentException expected) { rejected = true; }
+        context.assertTrue(rejected, "malformed diagnostic payload not rejected");
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "diagnosticCodecRoundtrip")
+    public void diagnosticCodecsPreserveValidWireFormat(TestContext context) {
+        var buffer = new net.minecraft.network.PacketByteBuf(io.netty.buffer.Unpooled.buffer());
+        var pos = new BlockPos(-7, 64, 13);
+        try {
+            var path = new net.donila.friend.debug.PathReport(7, java.util.List.of(pos), 0,
+                    java.util.List.of(), pos, java.util.List.of(), java.util.List.of());
+            net.donila.friend.debug.PathReport.CODEC.encode(buffer, path);
+            context.assertTrue(path.equals(net.donila.friend.debug.PathReport.CODEC.decode(buffer)), "path packet changed");
+            buffer.clear();
+            var route = new net.donila.friend.debug.RouteReport(7, java.util.List.of(pos), java.util.List.of(1), 0, pos, 1, 2.5f, 20);
+            net.donila.friend.debug.RouteReport.CODEC.encode(buffer, route);
+            context.assertTrue(route.equals(net.donila.friend.debug.RouteReport.CODEC.decode(buffer)), "route packet changed");
+            buffer.clear();
+            var marks = new net.donila.friend.home.PlacedMarks(new long[]{pos.asLong(), 0});
+            net.donila.friend.home.PlacedMarks.CODEC.encode(buffer, marks);
+            context.assertTrue(java.util.Arrays.equals(marks.cells(), net.donila.friend.home.PlacedMarks.CODEC.decode(buffer).cells()), "placed positions changed");
+            buffer.clear();
+            var beds = new net.donila.friend.home.BoryaBeds(new long[]{pos.asLong()});
+            net.donila.friend.home.BoryaBeds.CODEC.encode(buffer, beds);
+            context.assertTrue(java.util.Arrays.equals(beds.heads(), net.donila.friend.home.BoryaBeds.CODEC.decode(buffer).heads()), "bed positions changed");
+        } finally { buffer.release(); }
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "windowCodec")
     public void windowCodecRejectsOversizeEntityCountAndDuplicateSections(TestContext context) {
         var buffer = new net.minecraft.network.RegistryByteBuf(io.netty.buffer.Unpooled.buffer(),

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import net.donila.friend.McFriend;
+import net.donila.friend.net.PacketBounds;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
@@ -49,12 +50,12 @@ public record RouteReport(int entityId, List<BlockPos> steps, List<Integer> kind
 
     private static RouteReport read(PacketByteBuf buf) {
         int id = buf.readVarInt();
-        int stepCount = buf.readVarInt();
+        int stepCount = PacketBounds.count(buf, PacketBounds.MAX_POSITIONS, Long.BYTES, "route steps");
         ArrayList<BlockPos> steps = new ArrayList<BlockPos>(stepCount);
         for (int i = 0; i < stepCount; ++i) {
             steps.add(buf.readBlockPos());
         }
-        int kindCount = buf.readVarInt();
+        int kindCount = PacketBounds.count(buf, PacketBounds.MAX_POSITIONS, 1, "route kinds");
         ArrayList<Integer> kinds = new ArrayList<Integer>(kindCount);
         for (int i = 0; i < kindCount; ++i) {
             kinds.add(Integer.valueOf(buf.readByte()));
@@ -62,7 +63,7 @@ public record RouteReport(int entityId, List<BlockPos> steps, List<Integer> kind
         int step = buf.readVarInt();
         BlockPos goal = buf.readBoolean() ? buf.readBlockPos() : null;
         byte channel = buf.readByte();
-        return new RouteReport(id, steps, kinds, step, goal, channel, buf.readFloat(), buf.readVarInt());
+        return new RouteReport(id, steps, kinds, step, goal, channel, PacketBounds.finite(buf, "route timing"), buf.readVarInt());
     }
 }
 

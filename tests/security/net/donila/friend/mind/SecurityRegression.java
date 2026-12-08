@@ -25,6 +25,22 @@ public final class SecurityRegression {
             require(!saved.has(key), "obsolete field: " + key);
         }
         require(!new Settings().panelOpen, "debug panel disabled by default");
+        settings.hearingRange = Double.POSITIVE_INFINITY;
+        settings.pickupReach = Double.NaN;
+        settings.energyPerMinute = Double.NEGATIVE_INFINITY;
+        settings.idleStandAgainChance = Double.NaN;
+        settings.idleLookAroundMinSeconds = Double.POSITIVE_INFINITY;
+        require(settings.repairNonFinite(), "corrupt numeric settings detected");
+        require(!settings.repairNonFinite(), "numeric repair is idempotent");
+        Settings defaults = new Settings();
+        require(settings.hearingRange == defaults.hearingRange && settings.pickupReach() == defaults.pickupReach()
+                && settings.energyPerMinute() == defaults.energyPerMinute()
+                && settings.idleStandAgainChance() == defaults.idleStandAgainChance()
+                && settings.idleLookAroundMinTicks() == defaults.idleLookAroundMinTicks(),
+                "invalid settings did not recover to defaults");
+        require(settings.ownLoading() == 7 && !settings.ownerOnly && settings.lowGraphics,
+                "numeric repair overwrote valid settings");
+        require(gson.toJson(settings).contains("pickupReach"), "repaired settings cannot be serialized");
         RequestGuardRegression.run();
         net.donila.friend.net.AccessRegression.run();
         net.donila.friend.wheel.WheelSessionRegression.run();

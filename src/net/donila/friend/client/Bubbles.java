@@ -4,6 +4,9 @@
 package net.donila.friend.client;
 
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,7 +36,8 @@ public final class Bubbles {
     private static final int БЕЛЫЙ = -1;
     private static final int ПУСТО = 0;
     private static final int ЯРКО = 0xF000F0;
-    private static final Map<Integer, Integer> СКАЗАННОЕ = new HashMap<Integer, Integer>();
+    private static final Map<UUID, Integer> СКАЗАННОЕ = new HashMap<>();
+    private static Object lastWorld;
 
     private Bubbles() {
     }
@@ -82,9 +86,12 @@ public final class Bubbles {
     }
 
     public static void слушать(MinecraftClient игра) {
-        if (игра.player == null || игра.world == null) {
-            return;
+        if (lastWorld != игра.world || игра.player == null) {
+            СКАЗАННОЕ.clear();
+            lastWorld = игра.world;
         }
+        if (игра.player == null || игра.world == null) return;
+        Set<UUID> nearby = new HashSet<>();
         // Раньше перебирались ВСЕ загруженные сущности мира каждый клиентский
         // тик. Достаточно тех, кто в радиусе слышимости вокруг игрока.
         for (Entity рядом : игра.world.getOtherEntities(игра.player, игра.player.getBoundingBox().expand(32.0))) {
@@ -93,10 +100,13 @@ public final class Bubbles {
             if (рядом.squaredDistanceTo((Entity)игра.player) > 1024.0) continue;
             Bubble облако = говорит.bubble();
             int номер = облако.номер();
-            Integer было = СКАЗАННОЕ.put(рядом.getId(), номер);
+            UUID id = рядом.getUuid();
+            nearby.add(id);
+            Integer было = СКАЗАННОЕ.put(id, номер);
             if (было == null || было == номер || облако.текст().isEmpty() && !"мурчит".equals(облако.настроение())) continue;
             Sounds.мяу(рядом, облако.настроение());
         }
+        СКАЗАННОЕ.keySet().retainAll(nearby);
     }
 }
 
