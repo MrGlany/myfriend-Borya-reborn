@@ -13,12 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "e973c728c6c68c127592a8e7f00216921b02bc0f"
 PACKAGE = "net/donila/friend/task/"
 REPORT = ROOT / "reports/behavior-history.md"
-# Explicitly approved additions; historical files must still be byte-identical.
-APPROVED_DIALOGUE_ADDITIONS = {
-    f"assets/mcfriend/{directory}/{kind}.md"
-    for directory in ("lines", "lines_en")
-    for kind in ("garden_repair_hoe", "garden_repair_seed", "crater_offer", "crater_missing", "crater_done", "pit_accept", "pit_refuse", "pit_done")
-}
+from dialogue_inventory import APPROVED_DIALOGUE_ADDITIONS
 
 def historical(path):
     return subprocess.check_output(["git", "show", f"{BASE}:{path}"], cwd=ROOT)

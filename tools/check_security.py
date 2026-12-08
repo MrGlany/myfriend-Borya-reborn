@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import zipfile
+from dialogue_inventory import ORIGINAL_DIALOGUE_COUNT, APPROVED_DIALOGUE_ADDITIONS, EXPECTED_DIALOGUE_COUNT
 
 root = Path(__file__).resolve().parent.parent
 src = root / "src"
@@ -99,10 +100,14 @@ if "--jar" in sys.argv:
             if any(n.endswith(("/Llm.class", "/ChatWithBorya.class")) for n in names):
                 errors.append(f"{jar.name}: external dialogue class found")
             dialogue = [n for n in names if re.match(r"assets/mcfriend/lines(?:_en)?/.*\.md$", n)]
-            if len(dialogue) != 984:
-                errors.append(f"{jar.name}: expected 968 original and 16 approved repair dialogue resources")
+            if len(dialogue) != EXPECTED_DIALOGUE_COUNT:
+                errors.append(f"{jar.name}: expected {ORIGINAL_DIALOGUE_COUNT} original and "
+                              f"{len(APPROVED_DIALOGUE_ADDITIONS)} approved repair dialogue resources; got {len(dialogue)}")
             else:
                 print(f"{jar.name}: {len(dialogue)} dialogue resources")
+            absent = APPROVED_DIALOGUE_ADDITIONS - set(dialogue)
+            if absent:
+                errors.append(f"{jar.name}: missing approved dialogue: " + ", ".join(sorted(absent)))
             for entry in dialogue:
                 source = asset_root / entry
                 if not source.is_file() or archive.read(entry) != source.read_bytes():
