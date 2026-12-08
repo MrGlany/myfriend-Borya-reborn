@@ -23,6 +23,8 @@ public final class Животноводство implements Task {
     private int начал;
     private int сделано;
     private boolean исчерпал;
+    private final FarmApproach approach = new FarmApproach();
+    private AnimalPairFeeding.Pair pair;
 
     @Override
     public String name() {
@@ -66,6 +68,8 @@ public final class Животноводство implements Task {
         this.начал = who.age;
         this.сделано = 0;
         this.исчерпал = false;
+        pair = null;
+        approach.begin(who);
     }
 
     @Override
@@ -80,31 +84,35 @@ public final class Животноводство implements Task {
             this.исчерпал = true;
             return;
         }
-        List<AnimalEntity> звери = this.рядом(мир, ты);
-        // Прокачка «Животноводство»: с 3-й ступени Боря кормит сразу
-        // несколько пар за один заход.
-        int пар = 1 + Math.max(0, уровень() - 2);
-        if (BranchPerks.есть("herd", "golden_carrot")) {
-            ++пар;
-        }
-        boolean накормил = false;
-        for (int i = 0; i < пар; ++i) {
-            AnimalPairFeeding.Pair пара = AnimalPairFeeding.find(who, звери);
-            if (!AnimalPairFeeding.feed(who, пара, ты)) {
-                this.исчерпал = true;
-                break;
+        if (pair == null) {
+            pair = AnimalPairFeeding.find(who, рядом(мир, ты));
+            if (pair == null) {
+                исчерпал = true;
+                следующая = мир.getTime() + 40L;
+                return;
             }
-            звери.remove(пара.first());
-            звери.remove(пара.second());
-            ++this.сделано;
-            if (this.сделано % 2 == 0) BranchPoints.заработать(who, "herd", 1);
-            накормил = true;
-            McFriend.LOGGER.info("Боря: звери — подкормил пару {} в {}", пара.first().getType().getUntranslatedName(), ты.getBlockPos().toShortString());
+            approach.begin(who);
         }
-        if (!накормил) {
-            this.следующая = мир.getTime() + 40L;
+        if (!AnimalPairFeeding.valid(who, pair) || approach.expired(who)) {
+            исчерпал = true;
+            следующая = мир.getTime() + 100L;
+            approach.stop(who);
             return;
         }
+        if (!approach.ready(who, мир, AnimalPairFeeding.point(pair.first()), null,
+                AnimalPairFeeding.point(pair.second()), null)) return;
+        if (!AnimalPairFeeding.feed(who, pair, ты)) {
+            исчерпал = true;
+            следующая = мир.getTime() + 100L;
+            approach.stop(who);
+            return;
+        }
+        who.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+        ++сделано;
+        if (сделано % 2 == 0) BranchPoints.заработать(who, "herd", 1);
+        McFriend.LOGGER.info("Боря: звери — подкормил пару {} в {}", pair.first().getType().getUntranslatedName(), who.getBlockPos().toShortString());
+        pair = null;
+        approach.stop(who);
         Remark.сказать(who, Lines.ЖИВОТНОВОДСТВО, this);
         long пауза = Math.max(50L, 200L - (long)уровень() * 30L);
         int этап = Math.max(1, SkillTiers.ступень("herd"));
@@ -121,10 +129,20 @@ public final class Животноводство implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        approach.stop(who);
+        pair = null;
+    }
+
+    @Override
+    public String doing() {
+        return pair == null ? "ищет животных" : "подходит к животным";
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.исчерпал || this.сделано >= 1 + уровень() / 2 || who.age - this.начал > 400;
+        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || this.исчерпал
+                || this.сделано >= Math.max(1 + уровень() / 2, 1 + Math.max(0, уровень() - 2)
+                    + (BranchPerks.есть("herd", "golden_carrot") ? 1 : 0))
+                || who.age - this.начал > 1200;
     }
 }

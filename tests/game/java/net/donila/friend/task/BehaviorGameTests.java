@@ -309,6 +309,9 @@ public final class BehaviorGameTests implements FabricGameTest {
         var other = net.minecraft.entity.EntityType.COW.create(world);
         var chicken = net.minecraft.entity.EntityType.CHICKEN.create(world);
         context.assertTrue(cow != null && other != null && chicken != null, "animal creation failed");
+        cow.setPosition(who.getX()+1, who.getY(), who.getZ());
+        other.setPosition(who.getX()-1, who.getY(), who.getZ());
+        chicken.setPosition(who.getX(), who.getY(), who.getZ()+1);
         cow.setBreedingAge(0);
         other.setBreedingAge(0);
         chicken.setBreedingAge(0);

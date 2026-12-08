@@ -7,6 +7,9 @@ import net.minecraft.entity.passive.AnimalEntity;
 import net.minecraft.entity.passive.TameableEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.Vec3d;
+import net.donila.friend.net.WorldAccess;
 
 /** Select and pay for both animals together; no changes during selection. */
 final class AnimalPairFeeding {
@@ -28,10 +31,13 @@ final class AnimalPairFeeding {
         // Vanilla canBreedWith requires the animals to already be in love.
         // Before feeding, check readiness and the same species instead.
         return first != second && first.getWorld() == second.getWorld()
-                && first.getType() == second.getType() && eligible(first) && eligible(second);
+                && first.getType() == second.getType() && eligible(first) && eligible(second)
+                && first.squaredDistanceTo(second) <= 16.0;
     }
 
     static Pair find(BoryaEntity who, List<AnimalEntity> animals) {
+        animals = new java.util.ArrayList<>(animals);
+        animals.sort(java.util.Comparator.comparingDouble(animal -> who.squaredDistanceTo(animal)));
         for (int i = 0; i < animals.size(); i++) {
             AnimalEntity first = animals.get(i);
             if (!eligible(first)) continue;
@@ -54,7 +60,11 @@ final class AnimalPairFeeding {
         return null;
     }
 
-    static boolean feed(BoryaEntity who, Pair pair, PlayerEntity player) {
+    static Vec3d point(AnimalEntity animal) {
+        return animal.getBoundingBox().getCenter();
+    }
+
+    static boolean valid(BoryaEntity who, Pair pair) {
         if (pair == null || !compatible(pair.first(), pair.second())
                 || pair.first().getWorld() != who.getWorld()) return false;
         ItemStack a = who.bag().getStack(pair.firstSlot());
@@ -62,6 +72,15 @@ final class AnimalPairFeeding {
         if (a.isEmpty() || b.isEmpty() || !pair.first().isBreedingItem(a)
                 || !pair.second().isBreedingItem(b)
                 || (pair.firstSlot() == pair.secondSlot() && a.getCount() < 2)) return false;
+        return true;
+    }
+
+    static boolean feed(BoryaEntity who, Pair pair, PlayerEntity player) {
+        if (!valid(who, pair) || !(who.getWorld() instanceof ServerWorld world)
+                || !FarmApproach.reachable(who, world, point(pair.first()), null)
+                || !FarmApproach.reachable(who, world, point(pair.second()), null)
+                || !WorldAccess.autonomous(who, world, pair.first().getBlockPos(), WorldAccess.Action.INTERACT)
+                || !WorldAccess.autonomous(who, world, pair.second().getBlockPos(), WorldAccess.Action.INTERACT)) return false;
         if (pair.firstSlot() == pair.secondSlot()) {
             who.bag().removeStack(pair.firstSlot(), 2);
         } else {

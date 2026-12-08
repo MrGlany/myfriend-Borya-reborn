@@ -18,6 +18,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 /** Боря помогает на грядках: убирает спелые культуры и подсаживает семена. */
@@ -27,6 +28,12 @@ public final class Земледелие implements Task {
     private int начал;
     private int сделано;
     private boolean исчерпал;
+    private final FarmApproach approach = new FarmApproach();
+    private BlockPos target;
+    private boolean harvesting;
+    private BlockPos failedTarget;
+    private ServerWorld failedWorld;
+    private long failedUntil;
 
     @Override
     public String name() {
@@ -60,10 +67,10 @@ public final class Земледелие implements Task {
         }
         // Раньше задача бралась только если уже была спелая культура —
         // посадить семена на пустую грядку Боря никогда не начинал.
-        if (this.найти(мир, центр, true) != null) {
+        if (this.найти(мир, who, центр, true) != null) {
             return true;
         }
-        if (this.семена(who) >= 0 && this.найти(мир, центр, false) != null) return true;
+        if (this.семена(who) >= 0 && this.найти(мир, who, центр, false) != null) return true;
         this.следующая = мир.getTime() + 20L;
         return false;
     }
@@ -81,6 +88,8 @@ public final class Земледелие implements Task {
         this.начал = who.age;
         this.сделано = 0;
         this.исчерпал = false;
+        target = null;
+        approach.begin(who);
     }
 
     @Override
@@ -92,17 +101,31 @@ public final class Земледелие implements Task {
             return;
         }
         BlockPos центр = ты != null && !ты.isSpectator() ? ты.getBlockPos() : who.getBlockPos();
-        BlockPos цель = this.найти(мир, центр, true);
         int слот = this.семена(who);
-        if (цель == null && слот >= 0) {
-            цель = this.найти(мир, центр, false);
+        if (target == null) {
+            target = найти(мир, who, центр, true);
+            harvesting = target != null;
+            if (target == null && слот >= 0) target = найти(мир, who, центр, false);
+            if (target == null) {
+                исчерпал = true;
+                следующая = мир.getTime() + 20L;
+                return;
+            }
+            approach.begin(who);
         }
-        if (цель == null) {
-            this.исчерпал = true;
-            this.следующая = мир.getTime() + 20L;
+        BlockPos цель = target;
+        if (!BehaviorMining.canChange(мир, цель) || approach.expired(who)) {
+            abandon(who, мир);
             return;
         }
         BlockState state = мир.getBlockState(цель);
+        if (harvesting ? !(state.getBlock() instanceof CropBlock crop && crop.isMature(state))
+                : !(state.getBlock() instanceof FarmlandBlock) || слот < 0 || !мир.getBlockState(цель.up()).isAir()) {
+            abandon(who, мир);
+            return;
+        }
+        BlockPos actionPos = harvesting ? цель : цель.up();
+        if (!approach.ready(who, мир, Vec3d.ofCenter(actionPos), actionPos, null, null)) return;
         boolean убрал = false;
         if (state.getBlock() instanceof CropBlock && ((CropBlock)state.getBlock()).isMature(state)) {
             убрал = BehaviorMining.harvestCrop(who, мир, цель, state);
@@ -113,6 +136,13 @@ public final class Земледелие implements Task {
             boolean расход = !неТратит && (ур < 4 || мир.random.nextFloat() >= 0.15f * (ур - 3));
             убрал = посадить(мир, who, цель, слот, расход);
         }
+        if (!убрал) {
+            abandon(who, мир);
+            return;
+        }
+        who.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+        approach.stop(who);
+        target = null;
         if (убрал) {
             ++this.сделано;
             if (this.сделано % 2 == 0) {
@@ -130,7 +160,24 @@ public final class Земледелие implements Task {
         this.следующая = мир.getTime() + пауза;
     }
 
-    private BlockPos найти(ServerWorld мир, BlockPos ноги, boolean спелые) {
+    private void abandon(BoryaEntity who, ServerWorld world) {
+        failedTarget = target;
+        failedWorld = world;
+        failedUntil = world.getTime() + 200L;
+        target = null;
+        approach.stop(who);
+        исчерпал = true;
+        следующая = world.getTime() + 20L;
+    }
+
+    @Override
+    public String doing() {
+        return target == null ? "ищет грядки" : (harvesting ? "идёт собирать урожай" : "идёт сажать семена");
+    }
+
+    private BlockPos найти(ServerWorld мир, BoryaEntity who, BlockPos ноги, boolean спелые) {
+        BlockPos best = null;
+        double nearest = Double.MAX_VALUE;
         BlockPos.Mutable к = new BlockPos.Mutable();
         int р = 5 + уровень();
         for (int dx = -р; dx <= р; ++dx) {
@@ -148,12 +195,15 @@ public final class Земледелие implements Task {
                         // Для сбора возвращаем позицию культуры, а не грядки:
                         // раньше tick() проверял CropBlock на FarmlandBlock и
                         // урожай не собирался никогда.
-                        return (спелые ? к.up() : к).toImmutable();
+                        BlockPos candidate = спелые ? к.up() : к;
+                        if (мир == failedWorld && мир.getTime() < failedUntil && candidate.equals(failedTarget)) continue;
+                        double distance = who.getPos().squaredDistanceTo(Vec3d.ofCenter(candidate));
+                        if (distance < nearest) { best = candidate.toImmutable(); nearest = distance; }
                     }
                 }
             }
         }
-        return null;
+        return best;
     }
 
     private int семена(BoryaEntity who) {
@@ -170,7 +220,8 @@ public final class Земледелие implements Task {
                 || !мир.isChunkLoaded(грядка.getX() >> 4, грядка.getZ() >> 4)
                 || !(мир.getBlockState(грядка).getBlock() instanceof FarmlandBlock)) return false;
         BlockPos над = грядка.up();
-        if (!BehaviorMining.canChange(мир, над) || !мир.getBlockState(над).isAir()) return false;
+        if (!FarmApproach.reachable(who, мир, Vec3d.ofCenter(над), над)
+                || !BehaviorMining.canChange(мир, над) || !мир.getBlockState(над).isAir()) return false;
         Block культура = культура(who.bag().getStack(слот));
         if (культура == null) return false;
         // Beetroot, stems and pitcher crops do not share one universal AGE property.
@@ -204,12 +255,14 @@ public final class Земледелие implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        approach.stop(who);
+        target = null;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
         // Раньше хватало одного действия: Боря собрал одну грядку и бросил.
         // Чем выше садовничество, тем больше грядок за один заход.
-        return this.исчерпал || this.сделано >= 3 + уровень() || who.age - this.начал > 1200;
+        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || this.исчерпал || this.сделано >= 3 + уровень() || who.age - this.начал > 1200;
     }
 }

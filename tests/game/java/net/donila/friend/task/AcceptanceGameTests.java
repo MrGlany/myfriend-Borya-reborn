@@ -164,14 +164,14 @@ public final class AcceptanceGameTests implements FabricGameTest {
             world.setBlockState(field.up(),Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7));
             var garden=who.tasks().find(Земледелие.class);
             c.assertTrue(garden.claims(who),"mature crop not discovered");
-            garden.begin(who);garden.tick(who);
+            garden.begin(who);for(int i=0;i<6;i++) garden.tick(who);
             c.assertTrue(world.getBlockState(field.up()).isAir(),"garden task failed to harvest crop");
             garden.end(who);
             who.bag().setStack(0,new ItemStack(Items.BEETROOT_SEEDS,2));
             // Fresh task instance tests the planting entry independently of the harvest cooldown.
             var planting=new Земледелие();
             c.assertTrue(planting.claims(who),"empty farmland not discovered");
-            planting.begin(who);planting.tick(who);planting.end(who);
+            planting.begin(who);for(int i=0;i<6;i++) planting.tick(who);planting.end(who);
             c.assertTrue(world.getBlockState(field.up()).isOf(Blocks.BEETROOTS) && who.bag().getStack(0).getCount()==1,"garden task did not plant exact seed");
             c.complete();
         } finally { who.discard();removePlayer(c,p); }
@@ -195,12 +195,69 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.bag().setStack(0,new ItemStack(Items.WHEAT,2));
             var herd=who.tasks().find(Животноводство.class);
             c.assertTrue(herd.claims(who),"pair not found by herd task");
-            herd.begin(who);herd.tick(who);
+            herd.begin(who);for(int i=0;i<6;i++) herd.tick(who);
             c.assertTrue(a.isInLove() && b.isInLove() && who.bag().getStack(0).isEmpty(),"herd task did not feed pair exactly");
             c.assertTrue(herd.done(who),"completed pair did not finish herd task");
             herd.end(who);
             c.complete();
         } finally {a.discard();b.discard();who.discard();removePlayer(c,p);}
+    }
+
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenReach")
+    public void gardenCannotWorkRemotelyOrThroughWall(TestContext c) {
+        var pos = base(c).up(5);
+        floor(c,pos,-1,7,-2,2);
+        var world = c.getWorld();
+        var who = companion(c,pos);
+        var field = pos.east(5).down();
+        world.setBlockState(field, Blocks.FARMLAND.getDefaultState());
+        var crop = field.up();
+        var wheat = Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7);
+        world.setBlockState(crop,wheat);
+        c.assertFalse(BehaviorMining.harvestCrop(who,world,crop,wheat),"remote harvest");
+        c.assertTrue(world.getBlockState(crop).equals(wheat),"remote harvest changed crop");
+        who.refreshPositionAndAngles(crop.getX()-1.5,crop.getY(),crop.getZ()+0.5,0,0);
+        world.setBlockState(crop.west(),Blocks.STONE.getDefaultState());
+        world.setBlockState(crop.west().up(),Blocks.STONE.getDefaultState());
+        c.assertFalse(BehaviorMining.harvestCrop(who,world,crop,wheat),"harvest through solid wall");
+        world.setBlockState(crop,Blocks.AIR.getDefaultState());
+        who.bag().setStack(0,new ItemStack(Items.WHEAT_SEEDS,2));
+        c.assertFalse(Земледелие.посадить(world,who,field,0,true),"plant through solid wall");
+        c.assertTrue(who.bag().getStack(0).getCount()==2,"blocked planting consumed seed");
+        world.setBlockState(crop.west(),Blocks.AIR.getDefaultState());
+        world.setBlockState(crop.west().up(),Blocks.AIR.getDefaultState());
+        c.assertTrue(Земледелие.посадить(world,who,field,0,true),"reachable planting refused");
+        who.discard();
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "herdReach")
+    public void herdCannotFeedRemotelyOrThroughWall(TestContext c) {
+        var pos = base(c).up(5);
+        floor(c,pos,-1,7,-2,2);
+        var world = c.getWorld();
+        var who = companion(c,pos);
+        var first = EntityType.COW.create(world);
+        var second = EntityType.COW.create(world);
+        c.assertTrue(first!=null && second!=null,"cow creation");
+        first.refreshPositionAndAngles(pos.getX()+5.5,pos.getY(),pos.getZ()+0.5,0,0);
+        second.refreshPositionAndAngles(pos.getX()+5.5,pos.getY(),pos.getZ()+1.5,0,0);
+        first.setBreedingAge(0); second.setBreedingAge(0);
+        who.bag().setStack(0,new ItemStack(Items.WHEAT,2));
+        var pair = AnimalPairFeeding.find(who,List.of(first,second));
+        c.assertTrue(pair!=null,"pair selection");
+        c.assertFalse(AnimalPairFeeding.feed(who,pair,null),"remote feeding");
+        who.refreshPositionAndAngles(pos.getX()+3.5,pos.getY(),pos.getZ()+0.5,0,0);
+        for(int z=0;z<=1;z++) for(int y=0;y<=1;y++)
+            world.setBlockState(pos.add(4,y,z),Blocks.STONE.getDefaultState());
+        c.assertFalse(AnimalPairFeeding.feed(who,pair,null),"feeding through wall");
+        c.assertTrue(who.bag().getStack(0).getCount()==2 && !first.isInLove() && !second.isInLove(),"blocked feed changed resources");
+        for(int z=0;z<=1;z++) for(int y=0;y<=1;y++)
+            world.setBlockState(pos.add(4,y,z),Blocks.AIR.getDefaultState());
+        c.assertTrue(AnimalPairFeeding.feed(who,pair,null),"reachable pair refused");
+        first.discard(); second.discard(); who.discard();
+        c.complete();
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400, batchId = "acceptancePerformance")
