@@ -282,6 +282,29 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "garden")
+    public void gardenRepairOnlyRemembersConfirmedTrampling(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 1, 1);
+        BoryaEntity other = companion(context, 3, 3);
+        var world = context.getWorld();
+        BlockPos pos = context.getAbsolutePos(new BlockPos(2, 0, 2));
+        world.setBlockState(pos, Blocks.FARMLAND.getDefaultState());
+        GardenRepair repair = who.tasks().find(GardenRepair.class);
+        repair.beforeLanding(world, pos);
+        repair.afterLanding(world, pos);
+        context.assertFalse(repair.pending(world, pos), "landing without trampling created work");
+        repair.beforeLanding(world, pos);
+        world.setBlockState(pos, Blocks.DIRT.getDefaultState());
+        repair.afterLanding(world, pos);
+        context.assertTrue(repair.pending(world, pos), "confirmed trample not remembered");
+        context.assertFalse(other.tasks().find(GardenRepair.class).pending(world, pos), "repair leaked across companions");
+        context.assertFalse(GardenRepair.till(who, world, pos, new ItemStack(Items.STICK)), "tilled without a hoe");
+        world.setBlockState(pos, Blocks.FARMLAND.getDefaultState());
+        context.assertFalse(repair.claims(who), "already repaired bed was claimed");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "garden")
     public void gardenPlantsBeetrootOnlyOnSuccessfulPlacement(TestContext context) {
         floor(context);
         BoryaEntity who = companion(context, 1, 1);

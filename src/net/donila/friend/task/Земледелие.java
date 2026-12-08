@@ -110,7 +110,7 @@ public final class Земледелие implements Task {
         if (мир.getTime() < this.следующая) return;
         if (target == null) {
             target = garden.nearestReplant(who, мир, центр, 5 + уровень(),
-                    bed -> !failed.containsKey(bed) && семена(who, garden.preferred(bed)) >= 0);
+                    bed -> !failed.containsKey(bed) && !who.tasks().find(GardenRepair.class).pending(мир, bed) && семена(who, garden.preferred(bed)) >= 0);
             harvesting = false;
             if (target == null) {
                 target = найти(мир, who, центр, true);
@@ -220,6 +220,7 @@ public final class Земледелие implements Task {
                         // урожай не собирался никогда.
                         BlockPos candidate = спелые ? к.up() : к;
                         if (failed.containsKey(candidate)) continue;
+                        if (!спелые && who.tasks().find(GardenRepair.class).pending(мир, candidate)) continue;
                         if (!спелые && garden.waitingForSeed(candidate)
                                 && семена(who, garden.preferred(candidate)) < 0) continue;
                         // Prefer unworked/older beds when crops grow rapidly, then the
@@ -280,7 +281,7 @@ public final class Земледелие implements Task {
         return true;
     }
 
-    private static Block культура(ItemStack stack) {
+    static Block культура(ItemStack stack) {
         if (stack.isEmpty()) {
             return null;
         }
