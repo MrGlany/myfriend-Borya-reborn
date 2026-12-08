@@ -52,8 +52,21 @@ public final class BuildSkills {
         finally { net.donila.friend.skills.WorldSkills.назад(); }
     }
 
+    /** Tier four grants procurement, not the legacy tier-three pickaxe ID. */
     public static boolean сам() {
-        return есть(САМ);
+        return unlocked() && есть(СКОРОСТЬ) && есть(САМ) && есть(СКЛАД);
+    }
+
+    public static boolean procurement(net.donila.friend.entity.BoryaEntity who) {
+        if (who.хозяин() == null) return false;
+        net.donila.friend.skills.WorldSkills.под(who.хозяин());
+        try { return сам(); }
+        finally { net.donila.friend.skills.WorldSkills.назад(); }
+    }
+
+    /** The introductory creeper repair must remain possible before skills unlock. */
+    public static boolean repairProcurement(net.donila.friend.entity.BoryaEntity who, boolean manual) {
+        return procurement(who) || !manual && !unlocked(who);
     }
 
     public static boolean скорость() {

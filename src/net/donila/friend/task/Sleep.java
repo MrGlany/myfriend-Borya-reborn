@@ -115,7 +115,7 @@ implements Task {
     private int trip = -1;
     private int шёл;
     private final Set<BlockPos> плохие = new HashSet<BlockPos>();
-    private long ночьПлохих = -1L;
+    private long плохиеДо = -1L;
     static final int РЯДОМ_НИЧЬЯ = 24;
     static final int СПИТ_ДОЛГО = 100;
     private boolean немогуЛечь;
@@ -159,7 +159,9 @@ implements Task {
     public int rank(BoryaEntity who) {
         // Exhausted companions must be able to seek a bed before collapsing.
         // The existing claims predicate still decides whether sleep is possible.
-        return Tiredness.устал(who) ? Math.max(15, rank()) : rank();
+        return Tiredness.устал(who)
+                || who.getWorld() instanceof ServerWorld world && Sleep.тыЛёг(world, who)
+                ? Math.max(15, rank()) : rank();
     }
 
     @Override
@@ -213,7 +215,7 @@ implements Task {
             return false;
         }
         Task сейчас = who.tasks().current();
-        if (!(сейчас == null || сейчас instanceof NothingToDo || сейчас instanceof HomeIdle || Tiredness.устал(who))) {
+        if (!(сейчас == null || сейчас instanceof NothingToDo || сейчас instanceof HomeIdle || Tiredness.устал(who) || Sleep.тыЛёг(мир, who))) {
             return false;
         }
         who.кровать().проверить(who);
@@ -294,6 +296,13 @@ implements Task {
         ServerWorld мир;
         World world = who.getWorld();
         return world instanceof ServerWorld && Sleep.кудаЛечь(мир = (ServerWorld)world, who) != null;
+    }
+
+    /** A known intact bed can exist even while sleep is temporarily blocked. */
+    public static boolean hasKnownBed(BoryaEntity who) {
+        BlockPos bed = who.кровать().где();
+        return bed != null && who.getWorld() instanceof ServerWorld world
+                && BehaviorMining.canChange(world, bed) && BoryaBed.изголовье(world, bed);
     }
 
     public static boolean домОченьДалеко(BoryaEntity who) {
@@ -1211,10 +1220,11 @@ implements Task {
     private void неДошёл(BoryaEntity who, String почему) {
         this.неГлядеть(who);
         this.кончил = true;
-        this.плохие.add(this.кровать);
         World world = who.getWorld();
         if (world instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)world;
+            this.плохие(мир).add(this.кровать);
+            this.плохиеДо = мир.getTime() + 200L;
             if (this.кровать.equals(who.кровать().где())) {
                 who.кровать().недоступна(this.кровать, мир);
             }
@@ -1308,10 +1318,8 @@ implements Task {
     }
 
     private Set<BlockPos> плохие(ServerWorld мир) {
-        long ночьСейчас = мир.getTimeOfDay() / 24000L;
-        if (ночьСейчас != this.ночьПлохих) {
+        if (мир.getTime() >= this.плохиеДо) {
             this.плохие.clear();
-            this.ночьПлохих = ночьСейчас;
         }
         return this.плохие;
     }

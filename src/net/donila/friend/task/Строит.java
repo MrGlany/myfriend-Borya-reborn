@@ -252,13 +252,29 @@ public final class Строит implements Task {
             pause(who);
             return false;
         }
-        if (BuildSkills.сам() && world.getTime() - искалВ >= 20L) {
+        // Home stores are permitted even at tier three. Never read arbitrary chests.
+        for (BlockPos home : ДеревянныеВещи.сундукиДома(who, world)) {
+            if (home.equals(pos)) continue;
+            Inventory stock = net.donila.friend.box.Box.autonomousAt(who, world, home);
+            if (materialSlot(stock, item) < 0) continue;
+            if (!approach(who, world, project, home, 16.0)) return false;
+            stock = net.donila.friend.box.Box.autonomousAt(who, world, home);
+            if (stock != null) net.donila.friend.box.Box.move(stock, who.bag(), stack -> stack.isOf(item), 16);
+            if (materialSlot(who.bag(), item) >= 0) return true;
+            pause(who);
+            return false;
+        }
+        if (BuildSkills.procurement(who) && world.getTime() - искалВ >= 20L) {
             искалВ = world.getTime();
             if (добыть(who, world, project, item)) return true;
         }
         if (world.getTime() - спросилВ > 600L) {
             спросилВ = world.getTime();
             Remark.сказать(who, Lines.СТРОЙ_ДАЙ, null);
+            var owner = world.getServer().getPlayerManager().getPlayer(project.хозяин());
+            if (owner != null) owner.sendMessage(net.minecraft.text.Text.literal(
+                    net.donila.friend.talk.Язык.т("Боре не хватает материала: "))
+                    .append(new ItemStack(item).getName()), false);
         }
         pause(who);
         return false;

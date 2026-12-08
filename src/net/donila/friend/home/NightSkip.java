@@ -18,6 +18,7 @@ public final class NightSkip {
     public static final String ИДЁТ = "mcfriend.sleep.borya_going";
     public static final String ЗАСЫПАЕТ = "mcfriend.sleep.borya_falling_asleep";
     public static final String ЗЛИТСЯ = "mcfriend.sleep.borya_angry";
+    public static final String ЖДЁТ = "mcfriend.sleep.borya_waiting";
     public static final String НЕ_НАШЁЛ = "mcfriend.sleep.borya_no_bed";
     public static volatile String надпись;
     public static volatile long надписьКогда;
@@ -42,6 +43,7 @@ public final class NightSkip {
             boolean ненашёл = false;
             boolean идёт = false;
             boolean злится = false;
+            boolean ждёт = false;
             for (BoryaEntity боря : бори) {
                 if (Sleep.спитДолго(боря) || боря.isSleeping() || боря.вОбмороке()) continue;
                 if (мир.getTime() < боря.обиделсяДо()) {
@@ -53,9 +55,10 @@ public final class NightSkip {
                     идёт = true;
                     continue;
                 }
-                ненашёл = true;
+                if (Sleep.hasKnownBed(боря) || Sleep.естьГдеЛечь(боря)) ждёт = true;
+                else ненашёл = true;
             }
-            String ключ = злится ? ЗЛИТСЯ : (ненашёл ? НЕ_НАШЁЛ : (идёт ? ИДЁТ : ЗАСЫПАЕТ));
+            String ключ = злится ? ЗЛИТСЯ : (ненашёл ? НЕ_НАШЁЛ : (идёт ? ИДЁТ : (ждёт ? ЖДЁТ : ЗАСЫПАЕТ)));
             MutableText текст = Text.translatable((String)ключ);
             for (ServerPlayerEntity игрок : мир.getPlayers()) {
                 if (!игрок.isSleeping()) continue;

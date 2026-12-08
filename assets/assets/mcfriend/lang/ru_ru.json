@@ -35,6 +35,7 @@
   "key.mcfriend.borya_window": "Окно Бори",
   "mcfriend.sleep.borya_going": "Боря идёт спать…",
   "mcfriend.sleep.borya_falling_asleep": "Боря засыпает…",
+  "mcfriend.sleep.borya_waiting": "Боря пока не может лечь спать",
   "mcfriend.sleep.borya_no_bed": "Боря не может найти кровать",
   "mcfriend.sleep.borya_angry": "Боря злится и не идёт спать",
   "death.attack.mcfriend.borya_hit": "%1$s получил сдачи от %2$s",

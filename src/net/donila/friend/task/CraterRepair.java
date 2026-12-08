@@ -332,6 +332,7 @@ public final class CraterRepair implements Task {
             return;
         }
         checkedHome = true;
+        if (!BuildSkills.repairProcurement(who, site.manual)) { missing(who); return; }
         Item next = dirt < n.surface ? Items.DIRT
                 : who.естьКирка() && !exhaustedMaterials.contains(Items.COBBLESTONE) ? Items.COBBLESTONE : Items.DIRT;
         if (exhaustedMaterials.contains(next)) { missing(who); return; }
@@ -366,6 +367,7 @@ public final class CraterRepair implements Task {
     }
 
     private void search(BoryaEntity who) {
+        if (!BuildSkills.repairProcurement(who, site.manual)) { missing(who); return; }
         Needs n = needs();
         if (n.blocked) { pause(); return; }
         if (enough(n.total,n.surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE))) {
@@ -384,6 +386,7 @@ public final class CraterRepair implements Task {
     }
 
     private void mine(BoryaEntity who) {
+        if (!BuildSkills.repairProcurement(who, site.manual)) { missing(who); return; }
         if (!CraterMaterialSearch.safe(who, workWorld, site.center, target, material) || approach.expired(who)) {
             failSource(who); return;
         }

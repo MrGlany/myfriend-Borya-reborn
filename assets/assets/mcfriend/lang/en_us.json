@@ -35,6 +35,7 @@
   "key.mcfriend.borya_window": "Borya's window",
   "mcfriend.sleep.borya_going": "Borya is going to bed…",
   "mcfriend.sleep.borya_falling_asleep": "Borya is falling asleep…",
+  "mcfriend.sleep.borya_waiting": "Borya cannot go to bed yet",
   "mcfriend.sleep.borya_no_bed": "Borya can't find a bed",
   "mcfriend.sleep.borya_angry": "Borya is angry and won't go to bed",
   "death.attack.mcfriend.borya_hit": "%1$s got hit back by %2$s",

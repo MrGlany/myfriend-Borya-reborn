@@ -126,6 +126,11 @@ public final class AcceptanceGameTests implements FabricGameTest {
         long oldTime=world.getTimeOfDay();
         world.setTimeOfDay(1000);
         who.кровать().назначить(who,head);
+        who.кровать().недоступна(head,world);
+        c.assertTrue(Sleep.hasKnownBed(who),"temporarily unavailable bed reported missing");
+        c.assertFalse(who.кровать().доступна(head,world),"missing bed retry cooldown");
+        who.кровать().назначить(who,head);
+        c.assertTrue(who.кровать().доступна(head,world),"reassigned bed retained stale failure");
         who.meters().set(Meters.ЭНЕРГИЯ,0.8);
         who.age=19;
         c.assertTrue(world.spawnEntity(who),"sleep companion spawn");
@@ -659,6 +664,13 @@ public final class AcceptanceGameTests implements FabricGameTest {
                 net.donila.friend.skills.OpenSkills.открыть("build","iron_pickaxe");
             } finally { net.donila.friend.skills.WorldSkills.назад(); }
             c.assertTrue(net.donila.friend.build.BuildSkills.buildings(who),"third tier did not permit blueprints");
+            c.assertFalse(net.donila.friend.build.BuildSkills.procurement(who),"third tier incorrectly enables procurement");
+            c.assertFalse(net.donila.friend.build.BuildSkills.repairProcurement(who,true),"manual repair bypasses tier four");
+            net.donila.friend.skills.WorldSkills.под(player.getUuid());
+            try { net.donila.friend.skills.OpenSkills.открыть("build","chest"); }
+            finally { net.donila.friend.skills.WorldSkills.назад(); }
+            c.assertTrue(net.donila.friend.build.BuildSkills.procurement(who),"fourth tier did not enable procurement");
+            c.assertTrue(net.donila.friend.build.BuildSkills.repairProcurement(who,true),"fourth tier did not enable repair procurement");
             repair.end(who);
             c.complete();
         } finally { who.discard();removePlayer(c,player); }

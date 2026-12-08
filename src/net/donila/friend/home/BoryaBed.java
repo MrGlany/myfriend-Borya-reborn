@@ -66,7 +66,7 @@ public final class BoryaBed {
     private BlockPos где;
     private boolean назначена;
     private BlockPos недоступна;
-    private long ночьНедоступна = -1L;
+    private long недоступнаДо = -1L;
     private Block несу;
     private BlockPos взялОтсюда;
     private BlockPos несуВ;
@@ -139,11 +139,11 @@ public final class BoryaBed {
 
     public void недоступна(BlockPos кровать, ServerWorld мир) {
         this.недоступна = кровать.toImmutable();
-        this.ночьНедоступна = мир.getTimeOfDay() / 24000L;
+        this.недоступнаДо = мир.getTime() + 200L;
     }
 
     public boolean доступна(BlockPos кровать, ServerWorld мир) {
-        return !кровать.equals(this.недоступна) || мир.getTimeOfDay() / 24000L != this.ночьНедоступна;
+        return !кровать.equals(this.недоступна) || мир.getTime() >= this.недоступнаДо;
     }
 
     public boolean назначена() {
@@ -153,6 +153,8 @@ public final class BoryaBed {
     public void назначить(BoryaEntity who, BlockPos изголовье) {
         this.где = изголовье.toImmutable();
         this.назначена = true;
+        this.недоступна = null;
+        this.недоступнаДо = -1L;
         this.новуюСказать = false;
         McFriend.LOGGER.info("Боря: моя кровать — {} (назначили)", this.где.toShortString());
         BoryaBed.записать(who, МОЯ, "назначили");
