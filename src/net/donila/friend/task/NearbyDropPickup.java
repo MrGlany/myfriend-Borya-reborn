@@ -1,0 +1,164 @@
+package net.donila.friend.task;
+
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
+import net.donila.friend.drop.Drops;
+import net.donila.friend.entity.BoryaEntity;
+import net.minecraft.entity.ItemEntity;
+import net.minecraft.inventory.Inventory;
+import net.minecraft.item.ItemStack;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+
+/** Shared bounded physical pickup for local work, with a task-specific item filter. */
+class NearbyDropPickup {
+    private final Predicate<ItemEntity> wanted;
+    NearbyDropPickup(Predicate<ItemEntity> wanted) { this.wanted = wanted; }
+    static final int RADIUS = 8;
+    private static final int SCAN_INTERVAL = 5;
+    private static final int ROUTE_INTERVAL = 10;
+    private static final int STALL_TICKS = 60;
+    private static final int TARGET_TICKS = 200;
+    private static final int RETRY_TICKS = 100;
+    private static final int MAX_RETRIES = 128;
+    private final Map<UUID, Integer> retryAfter = new HashMap<>();
+    private ServerWorld world;
+    private int nextScan;
+    private int nextRoute;
+    private int targetSince;
+    private int lastProgress;
+    private double bestDistance;
+    private int trip = -1;
+    private ItemEntity target;
+    private BlockPos destination;
+
+    boolean active() { return target != null; }
+    void scanNow() { nextScan = 0; }
+
+    /** True only while pursuing a real item. Empty space never stalls the wood task. */
+    boolean tick(BoryaEntity who, ServerWorld world, Runnable beforeTravel) {
+        if (this.world != world) {
+            clear(who);
+            this.world = world;
+        }
+        int now = who.age;
+        if (target != null) {
+            if (!eligible(who, target) || target.squaredDistanceTo(who) > 144) {
+                finishTarget(who);
+            } else if (Pickup.достаёт(who, target) && !target.cannotPickup()) {
+                if (!who.притянуть(target)) defer(target, now);
+                finishTarget(who);
+                scanNow();
+            } else {
+                double distance = target.squaredDistanceTo(who);
+                if (Math.sqrt(distance) + 0.25 < Math.sqrt(bestDistance)) {
+                    bestDistance = distance;
+                    lastProgress = now;
+                }
+                if (now - targetSince >= TARGET_TICKS || now - lastProgress >= STALL_TICKS) {
+                    defer(target, now);
+                    finishTarget(who);
+                } else if (now >= nextRoute) {
+                    nextRoute = now + ROUTE_INTERVAL;
+                    if (Pickup.достаёт(who, target)) {
+                        stopRoute(who);
+                    } else if (trip < 0 || who.trip() != trip || who.цельХода() == null
+                            || destination == null || destination.getSquaredDistance(target.getBlockPos()) > 4) {
+                        if (!routeTo(who, world)) {
+                            defer(target, now);
+                            finishTarget(who);
+                        }
+                    }
+                }
+                if (target != null) return true;
+            }
+        }
+        if (now < nextScan) return false;
+        nextScan = now + SCAN_INTERVAL;
+        retryAfter.values().removeIf(until -> until <= now);
+        var items = world.getNonSpectatingEntities(ItemEntity.class, who.getBoundingBox().expand(RADIUS, 4, RADIUS))
+                .stream().filter(item -> eligible(who, item) && item.squaredDistanceTo(who) <= RADIUS * RADIUS)
+                .filter(item -> Pickup.лежит(item) && !item.cannotPickup())
+                .sorted(Comparator.comparingDouble(item -> item.squaredDistanceTo(who))).toList();
+        for (ItemEntity item : items) {
+            if (Pickup.достаёт(who, item)) {
+                if (!who.притянуть(item)) defer(item, now);
+                continue;
+            }
+            if (target == null && who.canSee(item)) target = item;
+        }
+        if (target == null) return false;
+        targetSince = lastProgress = now;
+        bestDistance = target.squaredDistanceTo(who);
+        nextRoute = now + ROUTE_INTERVAL;
+        beforeTravel.run();
+        if (routeTo(who, world)) return true;
+        defer(target, now);
+        finishTarget(who);
+        return false;
+    }
+
+    private boolean routeTo(BoryaEntity who, ServerWorld world) {
+        BlockPos at = target.getBlockPos();
+        BlockPos best = null;
+        double score = Double.MAX_VALUE;
+        int height = (int)Math.ceil(who.getHeight());
+        // Dropped items may lie on grass, ledges or against a wall: aim for legal feet,
+        // preferring the item cell and then an adjacent standing position.
+        for (BlockPos cell : BlockPos.iterate(at.add(-1, -1, -1), at.add(1, 1, 1))) {
+            if (!world.isChunkLoaded(cell) || !Wood.можноСтоять(world, cell, height)) continue;
+            double candidate = cell.getSquaredDistance(at) * 100 + cell.getSquaredDistance(who.getBlockPos());
+            if (candidate < score) {
+                best = cell.toImmutable();
+                score = candidate;
+            }
+        }
+        if (best == null || !who.WalkTo(best)) return false;
+        trip = who.trip();
+        destination = best;
+        return true;
+    }
+
+    private boolean eligible(BoryaEntity who, ItemEntity item) {
+        return Drops.availableTo(who, item) && item.getOwner() == null
+                && !retryAfter.containsKey(item.getUuid())
+                && wanted.test(item) && fits(who.bag(), item.getStack());
+    }
+
+    private void defer(ItemEntity item, int now) {
+        if (retryAfter.size() >= MAX_RETRIES) retryAfter.clear();
+        retryAfter.put(item.getUuid(), now + RETRY_TICKS);
+    }
+
+    static boolean fits(Inventory bag, ItemStack item) {
+        if (item.isEmpty()) return false;
+        if (bag instanceof net.donila.friend.entity.МешокБори companionBag) return companionBag.canInsert(item);
+        for (int i = 0; i < bag.size(); i++) {
+            ItemStack slot = bag.getStack(i);
+            if ((slot.isEmpty() && bag.isValid(i, item)) || (ItemStack.areItemsAndComponentsEqual(slot, item)
+                    && slot.getCount() < slot.getMaxCount())) return true;
+        }
+        return false;
+    }
+
+    private void stopRoute(BoryaEntity who) {
+        if (trip >= 0 && who.trip() == trip) who.stop();
+        trip = -1;
+        destination = null;
+    }
+
+    private void finishTarget(BoryaEntity who) {
+        stopRoute(who);
+        target = null;
+    }
+
+    void clear(BoryaEntity who) {
+        finishTarget(who);
+        world = null;
+        retryAfter.clear();
+        scanNow();
+    }
+}

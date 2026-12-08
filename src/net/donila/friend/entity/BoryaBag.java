@@ -8,7 +8,6 @@ import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.МешокБори;
 import net.donila.friend.okno.ОкноБори;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
@@ -49,35 +48,22 @@ extends ScreenHandler {
     private static final Identifier[] СИЛУЭТ_БРОНИ = new Identifier[]{PlayerScreenHandler.EMPTY_HELMET_SLOT_TEXTURE, PlayerScreenHandler.EMPTY_CHESTPLATE_SLOT_TEXTURE, PlayerScreenHandler.EMPTY_LEGGINGS_SLOT_TEXTURE, PlayerScreenHandler.EMPTY_BOOTS_SLOT_TEXTURE};
 
     public static void register() {
-        AttackEntityCallback.EVENT.register((игрок, мир, рука, кто, попал) -> {
-            if (кто instanceof BoryaEntity && BoryaBag.можно(игрок) && !миромКлиент(мир) && net.donila.friend.net.BoryaAccess.near(игрок, (BoryaEntity)кто)) {
-                BoryaBag.открыть(игрок, (BoryaEntity)кто);
-                return ActionResult.SUCCESS;
-            }
-            return ActionResult.PASS;
-        });
-        // Shift + ПКМ по Боре — окно заказа добычи (обычный ПКМ — диалог/ followers).
+        // The default gesture follows vanilla's rebindable sneak/use actions.
+        // The obsolete mining-order screen has no gameplay entry point.
         UseEntityCallback.EVENT.register((игрок, мир, рука, кто, удар) -> {
-            if (!(кто instanceof BoryaEntity) || !игрок.isSneaking() || игрок.isSpectator()) {
+            if (!(кто instanceof BoryaEntity боря) || !можно(игрок) || рука != Hand.MAIN_HAND) {
                 return ActionResult.PASS;
             }
-            if (!миромКлиент(мир)) {
-                if (!net.donila.friend.net.BoryaAccess.near(игрок, (BoryaEntity)кто)) return ActionResult.PASS;
-                игрок.openHandledScreen(new net.minecraft.screen.SimpleNamedScreenHandlerFactory(
-                    (id, твой, игрок2) -> new ЗаказДобычиМеню(id, твой, (BoryaEntity)кто),
-                    Text.literal(net.donila.friend.talk.Язык.т("Заказ добычи Боре"))));
+            if (!мир.isClient) {
+                if (!net.donila.friend.net.BoryaAccess.near(игрок, боря)) return ActionResult.PASS;
+                открыть(игрок, боря);
             }
             return ActionResult.SUCCESS;
         });
     }
 
-    private static boolean миромКлиент(net.minecraft.world.World мир) {
-        return мир.isClient;
-    }
-
     public static boolean можно(PlayerEntity игрок) {
-        // Раньше мешок открывался только в креативе. Теперь Shift+ЛКМ
-        // работает и в выживании — distance проверяется в canUse().
+        // Sneak + use, including survival. Ownership and distance are server checked.
         return игрок.isSneaking() && !игрок.isSpectator();
     }
 

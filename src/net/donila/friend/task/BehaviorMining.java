@@ -30,11 +30,16 @@ final class BehaviorMining {
 
     /** Crops are intentionally harvested, but a known foreign planter's crop is not. */
     static boolean harvestCrop(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected) {
+        return harvestCrop(who, world, pos, expected, stack -> {});
+    }
+
+    static boolean harvestCrop(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected,
+                               java.util.function.Consumer<ItemStack> onLoot) {
         if (!FarmApproach.reachable(who, world, Vec3d.ofCenter(pos), pos)
                 || !canChange(world, pos) || !(expected.getBlock() instanceof net.minecraft.block.CropBlock crop)
                 || !crop.isMature(expected)) return false;
         var owner = net.donila.friend.home.Placed.of(world).containerOwner(pos);
-        return (owner == null || owner.equals(who.хозяин())) && HarvestTransaction.collectCrop(who, world, pos, expected);
+        return (owner == null || owner.equals(who.хозяин())) && HarvestTransaction.collectCrop(who, world, pos, expected, onLoot);
     }
 
     /** Original trapped-companion reaction: only the owner's observed barricade

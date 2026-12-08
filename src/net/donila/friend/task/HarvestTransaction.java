@@ -26,16 +26,34 @@ final class HarvestTransaction {
 
     static boolean collect(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected,
                            UUID recipient, boolean ownOre, int rolls, boolean chargeTool) {
-        return collect(who, world, pos, expected, recipient, ownOre, rolls, chargeTool, false);
+        return collectInternal(who, world, pos, expected, recipient, ownOre, rolls, chargeTool);
     }
 
-    /** Garden work must fit in the bag before changing the crop. */
-    static boolean collectCrop(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected) {
-        return collect(who, world, pos, expected, null, false, 1, false, true);
+    /** Roll once, break once, and produce real ground entities. A rejected spawn
+     * is retained by the world's durable drop queue, never silently inserted. */
+    static boolean collectCrop(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected,
+                               java.util.function.Consumer<ItemStack> onLoot) {
+        if (who.getWorld() != world || !WorldAccess.available(world, pos) || !singleBlock(expected)
+                || !world.getBlockState(pos).equals(expected) || expected.isAir()
+                || !world.getGameRules().getBoolean(GameRules.DO_TILE_DROPS)) return false;
+        ItemStack tool = who.getMainHandStack();
+        if (!Breaking.сДобычей(expected, tool)) return false;
+        List<ItemStack> loot = Block.getDroppedStacks(expected, world, pos, null, who, tool)
+                .stream().filter(stack -> !stack.isEmpty()).toList();
+        if (loot.isEmpty() || !(who.bag() instanceof net.donila.friend.entity.МешокБори bag)
+                || !bag.canFitAll(loot)) return false;
+        if (!WorldAccess.breakExpected(who, world, pos, expected, false)) return false;
+        for (ItemStack stack : loot) {
+            if (!net.donila.friend.drop.DeathReturns.spawn(world, pos, stack, null))
+                net.donila.friend.drop.DeathReturns.of(world).retain(pos, stack, null);
+            onLoot.accept(stack);
+        }
+        expected.onStacksDropped(world, pos, tool, true);
+        return true;
     }
 
-    private static boolean collect(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected,
-                                   UUID recipient, boolean ownOre, int rolls, boolean chargeTool, boolean garden) {
+    private static boolean collectInternal(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected,
+                                   UUID recipient, boolean ownOre, int rolls, boolean chargeTool) {
         if (who.getWorld() != world || !WorldAccess.available(world, pos) || !singleBlock(expected)
                 || !world.getBlockState(pos).equals(expected) || expected.isAir()) return false;
         ItemStack tool = who.getMainHandStack();
@@ -47,14 +65,11 @@ final class HarvestTransaction {
                 if (!stack.isEmpty()) loot.add(stack);
             }
         }
-        if (garden && (!drops || loot.isEmpty()
-                || !(who.bag() instanceof net.donila.friend.entity.МешокБори bag) || !bag.canFitAll(loot))) return false;
         PendingReturns pending = who.снаряжение().returns();
         if (!pending.hasRoom(loot.size())) return false;
         List<PendingReturns.Entry> reserved = new ArrayList<>(loot.size());
         for (ItemStack stack : loot) {
-            var entry = garden ? pending.acceptGardenLoot(stack, who.age)
-                    : ownOre ? pending.acceptOreLoot(stack, who.age) : pending.acceptOrderLoot(stack, recipient, who.age);
+            var entry = ownOre ? pending.acceptOreLoot(stack, who.age) : pending.acceptOrderLoot(stack, recipient, who.age);
             if (entry == null) {
                 reserved.forEach(pending::discard);
                 return false;

@@ -116,6 +116,7 @@ implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.WALKER, WalkerRenderer::new);
         EntityRendererRegistry.register(ModEntities.BORYA, BoryaRenderer::new);
         HandledScreens.register(BoryaBag.ТИП, BoryaBagScreen::new);
+        BagKey.register();
         HandledScreens.register(net.donila.friend.entity.ЗаказДобычиМеню.ТИП, ЗаказДобычиScreen::new);
         EntityRendererRegistry.register(Peepers.PEEPER, PeeperRenderer::new);
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {

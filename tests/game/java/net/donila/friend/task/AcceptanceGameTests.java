@@ -166,8 +166,17 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(garden.claims(who),"mature crop not discovered");
             garden.begin(who);for(int i=0;i<6;i++) garden.tick(who);
             c.assertTrue(world.getBlockState(field.up()).isAir(),"garden task failed to harvest crop");
-            c.assertTrue(who.howMany(Items.WHEAT) == 1, "harvest did not enter companion bag");
+            c.assertTrue(who.howMany(Items.WHEAT) == 0, "harvest teleported into companion bag");
+            var drops = world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,
+                    new net.minecraft.util.math.Box(field.up()).expand(2), e -> true);
+            c.assertTrue(drops.stream().anyMatch(e -> e.getStack().isOf(Items.WHEAT)), "no physical wheat drop");
+            for (var item : drops) { item.setPickupDelay(0); item.setVelocity(0,0,0); }
+            who.age += 5;
+            garden.tick(who);
+            c.assertTrue(who.howMany(Items.WHEAT) == 1, "garden did not pick up nearby physical wheat");
+            c.assertTrue(drops.stream().noneMatch(net.minecraft.entity.Entity::isAlive), "picked crop duplicated");
             garden.end(who);
+            who.bag().clear();
             who.bag().setStack(0,new ItemStack(Items.BEETROOT_SEEDS,2));
             // Fresh task instance tests the planting entry independently of the harvest cooldown.
             var planting=new Земледелие();
@@ -225,15 +234,90 @@ public final class AcceptanceGameTests implements FabricGameTest {
         who.bag().setStack(0,ItemStack.EMPTY);
         who.bag().setStack(1,ItemStack.EMPTY);
         c.assertTrue(BehaviorMining.harvestCrop(who,world,crop,mature),"harvest refused after space freed");
-        int carrots = who.howMany(Items.CARROT);
-        c.assertTrue(carrots>0 && world.getBlockState(crop).isAir(),"actual carrots not stored");
-        c.assertTrue(world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> true).size()==before,
-                "harvest spawned ground items instead of collecting");
+        c.assertTrue(who.howMany(Items.CARROT)==0 && world.getBlockState(crop).isAir(),"crop teleported to bag");
+        var drops=world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> e.getStack().isOf(Items.CARROT));
+        int carrots=drops.stream().mapToInt(e -> e.getStack().getCount()).sum();
+        c.assertTrue(carrots>0 && world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> true).size()>before,
+                "harvest did not produce physical drops");
         c.assertFalse(BehaviorMining.harvestCrop(who,world,crop,mature),"same crop harvested twice");
-        c.assertTrue(who.howMany(Items.CARROT)==carrots,"stale crop duplicated loot");
+        c.assertTrue(world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e -> e.getStack().isOf(Items.CARROT))
+                .stream().mapToInt(e -> e.getStack().getCount()).sum()==carrots,"stale crop duplicated loot");
+        drops.forEach(net.minecraft.entity.Entity::discard);
         c.assertTrue(who.снаряжение().returns().snapshot().isEmpty(),"harvest left unneeded pending loot");
         who.discard();
         c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenPhysicalDetour")
+    public void gardenPursuesGroundDropsThenPrefersSameCrop(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-3,9,-3,3);
+        var world=c.getWorld();
+        var p=player(c,pos);
+        var who=companion(c,pos);
+        var field=pos.east().down();
+        var crop=field.up();
+        try {
+            who.хозяин(p.getUuid());
+            who.age=200;
+            world.setBlockState(field,Blocks.FARMLAND.getDefaultState());
+            world.setBlockState(crop,Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7));
+            who.bag().setStack(0,new ItemStack(Items.BEETROOT_SEEDS,2));
+            who.bag().setStack(1,new ItemStack(Items.WHEAT_SEEDS,2));
+            var garden=who.tasks().find(Земледелие.class);
+            garden.begin(who);
+            for(int i=0;i<6;i++) {who.age++;garden.tick(who);}
+            c.assertTrue(world.getBlockState(crop).isAir() && who.howMany(Items.WHEAT)==0,"crop not physically harvested");
+            var loot=world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,
+                    new net.minecraft.util.math.Box(crop).expand(1),e -> true);
+            var wheat=loot.stream().filter(e -> e.getStack().isOf(Items.WHEAT)).findFirst().orElseThrow();
+            var far=pos.east(4);
+            wheat.refreshPositionAndAngles(far.getX()+0.5,far.getY(),far.getZ()+0.5,0,0);
+            for(var item:loot){item.setPickupDelay(0);item.setVelocity(0,0,0);}
+            who.age+=5;garden.tick(who);
+            c.assertTrue(wheat.isAlive() && who.цельХода()!=null && garden.doing().contains("подбирает"),"garden did not physically pursue dropped crop");
+            who.refreshPositionAndAngles(far.getX()+0.5,far.getY(),far.getZ()+0.5,0,0);
+            who.age++;garden.tick(who);
+            c.assertFalse(wheat.isAlive(),"garden did not collect on arrival");
+            c.assertTrue(who.howMany(Items.WHEAT)==1,"crop lost or duplicated");
+            garden.end(who);
+            // Retained bed preference should survive a temporary interruption.
+            who.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            c.waitAndRun(90,()->{
+                try {
+                    garden.begin(who);
+                    for(int i=0;i<6;i++){who.age++;garden.tick(who);}
+                    c.assertTrue(world.getBlockState(crop).isOf(Blocks.WHEAT),"harvested bed was not replanted with original crop");
+                    c.assertTrue(who.howMany(Items.BEETROOT_SEEDS)==2,"wrong seeds consumed");
+                    garden.end(who);
+                    c.complete();
+                } finally {loot.forEach(e->{if(e.isAlive())e.discard();});who.discard();removePlayer(c,p);}
+            });
+        } catch(RuntimeException | AssertionError failure){who.discard();removePlayer(c,p);throw failure;}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "bagAccessKey")
+    public void dedicatedBagKeyRejectsOtherPlayerAndOpensForOwner(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-2,2,-2,2);
+        var who=companion(c,pos);
+        var owner=player(c,pos.west());
+        var stranger=player(c,pos.east());
+        try {
+            who.хозяин(owner.getUuid());
+            c.assertTrue(c.getWorld().spawnEntity(who),"companion spawn");
+            var request=new net.donila.friend.net.BagOpen(who.getId());
+            net.donila.friend.net.BagOpen.receive(request,stranger);
+            c.assertFalse(stranger.currentScreenHandler instanceof net.donila.friend.entity.BoryaBag,"stranger opened bag");
+            net.donila.friend.net.BagOpen.receive(request,owner);
+            c.assertTrue(owner.currentScreenHandler instanceof net.donila.friend.entity.BoryaBag,"owner could not open bag");
+            owner.closeHandledScreen();
+            net.donila.friend.net.RequestGuard.forget(owner);
+            owner.refreshPositionAndAngles(pos.getX()+20.5,pos.getY(),pos.getZ()+0.5,0,0);
+            net.donila.friend.net.BagOpen.receive(request,owner);
+            c.assertFalse(owner.currentScreenHandler instanceof net.donila.friend.entity.BoryaBag,"remote key opened bag");
+            c.complete();
+        } finally {who.discard();removePlayer(c,stranger);removePlayer(c,owner);}
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenLootPersistence")

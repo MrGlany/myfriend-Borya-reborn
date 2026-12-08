@@ -101,6 +101,10 @@ implements ModInitializer {
         Settings.get(); // migrate obsolete configuration before any game or debug feature is used
         ModEntities.register();
         BoryaBag.register();
+        PayloadTypeRegistry.playC2S().register(net.donila.friend.net.BagOpen.TYPE, net.donila.friend.net.BagOpen.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(net.donila.friend.net.BagOpen.TYPE, (packet, context) ->
+                net.donila.friend.net.BagOpen.receive(packet, context.player()));
+        // Keep the legacy menu type and order protocol for a future redesigned interface.
         net.donila.friend.entity.ЗаказДобычиМеню.register();
         Peepers.register();
         Sounds.register();

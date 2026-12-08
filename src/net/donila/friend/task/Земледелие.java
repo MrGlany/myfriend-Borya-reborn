@@ -31,9 +31,10 @@ public final class Земледелие implements Task {
     private final FarmApproach approach = new FarmApproach();
     private BlockPos target;
     private boolean harvesting;
-    private BlockPos failedTarget;
-    private ServerWorld failedWorld;
-    private long failedUntil;
+    private final java.util.Map<BlockPos, Long> failed = new java.util.HashMap<>();
+    private ServerWorld workWorld;
+    private final GardenMemory garden = new GardenMemory();
+    private final NearbyDropPickup drops = new NearbyDropPickup(garden::matches);
 
     @Override
     public String name() {
@@ -65,6 +66,8 @@ public final class Земледелие implements Task {
         } else {
             return false;
         }
+        prepareWorld(who, мир);
+        if (garden.nearby(who, мир)) return true;
         // Раньше задача бралась только если уже была спелая культура —
         // посадить семена на пустую грядку Боря никогда не начинал.
         if (this.найти(мир, who, центр, true) != null) {
@@ -94,18 +97,26 @@ public final class Земледелие implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (!(who.getWorld() instanceof ServerWorld мир) || мир.getTime() < this.следующая) return;
+        if (!(who.getWorld() instanceof ServerWorld мир)) return;
+        prepareWorld(who, мир);
         PlayerEntity ты = who.свойРядом(дальность());
         if ((ты == null || ты.isSpectator()) && !(who.дружит() && who.уДома())) {
             this.исчерпал = true;
             return;
         }
         BlockPos центр = ты != null && !ты.isSpectator() ? ты.getBlockPos() : who.getBlockPos();
-        int слот = this.семена(who);
+        // Pick up actual drops before the next crop action, even during its cooldown.
+        if (drops.tick(who, мир, () -> approach.begin(who))) return;
+        if (мир.getTime() < this.следующая) return;
         if (target == null) {
-            target = найти(мир, who, центр, true);
-            harvesting = target != null;
-            if (target == null && слот >= 0) target = найти(мир, who, центр, false);
+            target = garden.nearestReplant(who, мир, центр, 5 + уровень(),
+                    bed -> !failed.containsKey(bed) && семена(who, garden.preferred(bed)) >= 0);
+            harvesting = false;
+            if (target == null) {
+                target = найти(мир, who, центр, true);
+                harvesting = target != null;
+            }
+            if (target == null && семена(who) >= 0) target = найти(мир, who, центр, false);
             if (target == null) {
                 исчерпал = true;
                 следующая = мир.getTime() + 20L;
@@ -114,6 +125,8 @@ public final class Земледелие implements Task {
             approach.begin(who);
         }
         BlockPos цель = target;
+        int слот = harvesting ? -1 : семена(who, garden.preferred(цель));
+        if (!harvesting && слот < 0 && !garden.waitingForSeed(цель)) слот = семена(who);
         if (!BehaviorMining.canChange(мир, цель) || approach.expired(who)) {
             abandon(who, мир);
             return;
@@ -128,7 +141,12 @@ public final class Земледелие implements Task {
         if (!approach.ready(who, мир, Vec3d.ofCenter(actionPos), actionPos, null, null)) return;
         boolean убрал = false;
         if (state.getBlock() instanceof CropBlock && ((CropBlock)state.getBlock()).isMature(state)) {
-            убрал = BehaviorMining.harvestCrop(who, мир, цель, state);
+            var loot = new java.util.HashSet<net.minecraft.item.Item>();
+            убрал = BehaviorMining.harvestCrop(who, мир, цель, state, stack -> loot.add(stack.getItem()));
+            if (убрал) {
+                garden.harvested(мир, цель, state.getBlock(), loot);
+                drops.scanNow();
+            }
         } else if (слот >= 0) {
             // The perk can waive the cost, never the successful placement check.
             int ур = уровень();
@@ -149,7 +167,7 @@ public final class Земледелие implements Task {
                 BranchPoints.заработать(who, "garden", 1);
             }
             Remark.сказать(who, Lines.ЗЕМЛЕДЕЛИЕ, this);
-            McFriend.LOGGER.info("Боря: грядки — {} в {}", убрал ? "убрал урожай/посадил" : "ничего", цель.toShortString());
+            McFriend.LOGGER.info("Боря: грядки — {} в {}", harvesting ? "убрал урожай, дроп на земле" : "посадил семена", цель.toShortString());
         }
         long пауза = Math.max(30L, 80L - (long)уровень() * 10L);
         int этап = Math.max(1, SkillTiers.ступень("garden"));
@@ -161,17 +179,18 @@ public final class Земледелие implements Task {
     }
 
     private void abandon(BoryaEntity who, ServerWorld world) {
-        failedTarget = target;
-        failedWorld = world;
-        failedUntil = world.getTime() + 200L;
+        if (target != null) {
+            if (failed.size() >= 128) failed.clear();
+            failed.put(target.toImmutable(), world.getTime() + 200L);
+        }
         target = null;
         approach.stop(who);
-        исчерпал = true;
-        следующая = world.getTime() + 20L;
+        следующая = world.getTime() + 5L;
     }
 
     @Override
     public String doing() {
+        if (drops.active()) return "подбирает урожай и семена";
         return target == null ? "ищет грядки" : (harvesting ? "идёт собирать урожай" : "идёт сажать семена");
     }
 
@@ -196,7 +215,9 @@ public final class Земледелие implements Task {
                         // раньше tick() проверял CropBlock на FarmlandBlock и
                         // урожай не собирался никогда.
                         BlockPos candidate = спелые ? к.up() : к;
-                        if (мир == failedWorld && мир.getTime() < failedUntil && candidate.equals(failedTarget)) continue;
+                        if (failed.containsKey(candidate)) continue;
+                        if (!спелые && garden.waitingForSeed(candidate)
+                                && семена(who, garden.preferred(candidate)) < 0) continue;
                         double distance = who.getPos().squaredDistanceTo(Vec3d.ofCenter(candidate));
                         if (distance < nearest) { best = candidate.toImmutable(); nearest = distance; }
                     }
@@ -206,9 +227,24 @@ public final class Земледелие implements Task {
         return best;
     }
 
-    private int семена(BoryaEntity who) {
+    private void prepareWorld(BoryaEntity who, ServerWorld world) {
+        if (workWorld != world) {
+            approach.stop(who);
+            drops.clear(who);
+            target = null;
+            failed.clear();
+            workWorld = world;
+        }
+        failed.values().removeIf(until -> until <= world.getTime());
+        garden.update(world);
+    }
+
+    private int семена(BoryaEntity who) { return семена(who, null); }
+
+    private int семена(BoryaEntity who, Block preferred) {
         for (int i = 0; i < who.bag().size(); ++i) {
-            if (this.культура(who.bag().getStack(i)) != null) {
+            Block type = культура(who.bag().getStack(i));
+            if (type != null && (preferred == null || type == preferred)) {
                 return i;
             }
         }
@@ -256,13 +292,15 @@ public final class Земледелие implements Task {
     @Override
     public void end(BoryaEntity who) {
         approach.stop(who);
+        drops.clear(who);
         target = null;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        // Раньше хватало одного действия: Боря собрал одну грядку и бросил.
-        // Чем выше садовничество, тем больше грядок за один заход.
-        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || this.исчерпал || this.сделано >= 3 + уровень() || who.age - this.начал > 1200;
+        // Finish a productive garden session rather than bouncing between work
+        // and idle after a handful of actions. Higher-priority tasks still interrupt.
+        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || this.исчерпал
+                || who.age - this.начал > 1200;
     }
 }
