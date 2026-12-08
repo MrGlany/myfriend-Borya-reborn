@@ -153,14 +153,24 @@ public final class CraterRepair implements Task {
         ServerWorld world=player.getServerWorld();
         var plan=PitSurvey.plan(who,world,floor);
         if (plan.isEmpty()) {
+            McFriend.LOGGER.info("Боря: отказ засыпки {} — не найден замкнутый безопасный контур",floor.toShortString());
+            player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(
+                    "Боря: не удалось определить безопасные границы ямы. Посмотри на открытое дно.")),false);
             who.ответить(McFriend.id("pit_refuse"),player);
             return false;
         }
-        if (!remember(who,world,floor,plan)) return false;
+        if (!remember(who,world,floor,plan)) {
+            player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(
+                    "Боря: уже есть незавершённый ремонт.")),false);
+            return false;
+        }
         site.manual=true;
         site.offered=true;
         site.accepted=true;
         if (who.ordered()) who.stop();
+        McFriend.LOGGER.info("Боря: принял просьбу засыпать яму {}, {} клеток",floor.toShortString(),plan.size());
+        player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(
+                "Боря: принял заказ на засыпку. Блоков: ")+plan.size()),false);
         who.ответить(McFriend.id("pit_accept"),player);
         return true;
     }
@@ -318,6 +328,10 @@ public final class CraterRepair implements Task {
         // Re-survey from the rim before the first placement. Never expand the
         // footprint the player authorized, even if terrain changed during travel.
         if (site.placed==0 && !new HashSet<>(PitSurvey.plan(who,workWorld,site.center)).equals(new HashSet<>(site.cells))) {
+            var player=owner(who,workWorld);
+            if(player!=null) player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(
+                    "Боря: границы ямы изменились. Покажи её ещё раз.")),false);
+            McFriend.LOGGER.info("Боря: отменил засыпку {} — контур изменился до начала работы",site.center.toShortString());
             Remark.сказать(who,McFriend.id("pit_refuse"),this);
             site=null;
             finished=true;

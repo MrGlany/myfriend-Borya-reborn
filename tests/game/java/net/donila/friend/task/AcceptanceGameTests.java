@@ -765,6 +765,52 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,player); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "pitBesideHouse")
+    public void manualPitBesideHouseWallAndOverhang(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(10);
+        floor(c,pos,-8,8,-8,8);
+        var player=player(c,pos.north(3));
+        var who=companion(c,pos.north(2));
+        var top=pos.down();
+        var bottom=top.down(2);
+        var adjacent=top.east();
+        try {
+            who.хозяин(player.getUuid());
+            // Two columns: one exposed, one beneath a wooden overhang.
+            for(var column:List.of(top,adjacent)) {
+                world.setBlockState(column.down(2),Blocks.DIRT.getDefaultState(),3);
+                world.setBlockState(column.down(),Blocks.AIR.getDefaultState(),3);
+                world.setBlockState(column,Blocks.AIR.getDefaultState(),3);
+                for(var dir:net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                    var side=column.offset(dir);
+                    if(!side.equals(top)&&!side.equals(adjacent))
+                        world.setBlockState(side.down(),Blocks.STONE.getDefaultState(),3);
+                }
+            }
+            var wall=top.west();
+            world.setBlockState(wall,Blocks.OAK_PLANKS.getDefaultState(),3);
+            world.setBlockState(wall.down(),Blocks.OAK_PLANKS.getDefaultState(),3);
+            world.setBlockState(wall.up(),Blocks.OAK_PLANKS.getDefaultState(),3);
+            world.setBlockState(adjacent.up(),Blocks.OAK_PLANKS.getDefaultState(),3);
+            var cells=PitSurvey.plan(who,world,bottom);
+            c.assertTrue(cells.size()==4 && cells.stream().anyMatch(cell->cell.surface()&&cell.pos().equals(adjacent)),
+                    "pit beside wooden wall / under overhang rejected: "+cells);
+            c.assertFalse(cells.stream().anyMatch(cell->cell.pos().equals(wall)||cell.pos().equals(adjacent.up())),
+                    "survey included house blocks");
+            c.assertTrue(net.donila.friend.build.BuildSkills.completedRepair(who),"fixture unlock");
+            var repair=who.tasks().find(CraterRepair.class);
+            c.assertTrue(repair.request(who,player,bottom) && repair.activeFor(who,player),"manual request rejected beside house");
+            // Fully roofed and open-side basins must not be accepted.
+            world.setBlockState(top.up(),Blocks.OAK_PLANKS.getDefaultState(),3);
+            c.assertTrue(PitSurvey.plan(who,world,bottom).isEmpty(),"fully roofed pit accepted");
+            world.setBlockState(top.up(),Blocks.AIR.getDefaultState(),3);
+            world.setBlockState(top.north().down(),Blocks.AIR.getDefaultState(),3);
+            c.assertTrue(PitSurvey.plan(who,world,bottom).isEmpty(),"open tunnel accepted");
+            c.complete();
+        } finally { who.discard();removePlayer(c,player); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRest")
     public void emptyGardenWaitsFifteenMinutesBeforeNextSurvey(TestContext c) {
         var world=c.getWorld();
