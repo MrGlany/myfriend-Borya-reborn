@@ -20,7 +20,6 @@ import net.minecraft.client.render.RenderLayer;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.client.util.InputUtil;
 import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.sound.SoundEvents;
@@ -86,11 +85,7 @@ extends Screen {
     }
 
     private static boolean клавишаНажата(MinecraftClient игра) {
-        if (клавиша == null) {
-            return false;
-        }
-        InputUtil.Key к = InputUtil.fromTranslationKey((String)клавиша.getBoundKeyTranslationKey());
-        return к.getCategory() == InputUtil.Type.KEYSYM && к.getCode() >= 0 && InputUtil.isKeyPressed((long)игра.getWindow().getHandle(), (int)к.getCode());
+        return net.donila.friend.client.BoundKeyState.pressed(игра, клавиша);
     }
 
     private static float изогнуть(int изгиб, float p) {
@@ -105,7 +100,7 @@ extends Screen {
     public WheelScreen(WheelShow колесо) {
         super((Text)Text.literal((String)net.donila.friend.talk.Язык.т(колесо.вопрос())));
         this.колесо = колесо;
-        this.клавишаОтпущена = клавиша == null || !клавиша.isPressed();
+        this.клавишаОтпущена = !клавишаНажата(MinecraftClient.getInstance());
     }
 
     public boolean shouldPause() {
@@ -483,6 +478,13 @@ extends Screen {
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (клавиша != null && клавиша.matchesMouse(button)) {
+            if (клавишаОтпущена) {
+                ждётОтпускания = true;
+                this.close();
+            }
+            return true;
+        }
         if (this.уходит || this.выбранВ >= 0L || this.сменаВ >= 0L) {
             return true;
         }
@@ -599,6 +601,19 @@ extends Screen {
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (клавиша != null && клавиша.matchesMouse(button)) {
+            клавишаОтпущена = true;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    public static void resetInput() {
+        ждётОтпускания = false;
     }
 
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {

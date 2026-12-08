@@ -27,6 +27,22 @@ public final class SkillGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditShownTiers")
+    public void corruptedPresentationTiersCannotProduceInvalidIndex(TestContext c) {
+        WorldSkills.под(UUID.randomUUID());
+        try {
+            var profile=WorldSkills.get();
+            profile.ступеньБориПоказана=-100;
+            profile.ступеньБояПоказана=Integer.MIN_VALUE;
+            profile.ступеньШахтыПоказана=0;
+            for(String branch : new String[]{"borya","fight","mine"})
+                c.assertTrue(SkillTiers.показано(branch)>=1, "negative presentation index: "+branch);
+            profile.ступеньБориПоказана=Integer.MAX_VALUE;
+            c.assertTrue(SkillTiers.показано("borya")<=SkillTiers.ступень("borya"),"display exceeded actual tier");
+        } finally { WorldSkills.назад(); }
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditFarmProgress")
     public void farmActionsAccumulateAcrossSessionsAndProfiles(TestContext context) {
         var who = net.donila.friend.entity.ModEntities.BORYA.create(context.getWorld());

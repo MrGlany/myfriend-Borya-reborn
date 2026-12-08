@@ -3,8 +3,6 @@
  */
 package net.donila.friend.skills;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import net.donila.friend.skills.FightProgress;
 import net.donila.friend.skills.MineProgress;
 import net.donila.friend.skills.OpenSkills;
@@ -12,8 +10,6 @@ import net.donila.friend.skills.WorldSkills;
 
 public final class SkillTiers {
     public static final String[] ВЕТКИ = new String[]{"borya", "mine", "herd", "garden", "fight", "friend", "build"};
-    private static final Map<String, Integer> СТУПЕНЬ = new ConcurrentHashMap<String, Integer>();
-    private static final Map<String, Integer> ПОКАЗАНО = new ConcurrentHashMap<String, Integer>();
 
     private SkillTiers() {
     }
@@ -62,14 +58,14 @@ public final class SkillTiers {
 
     public static int показано(String ветка) {
         if ("fight".equals(ветка)) {
-            return Math.min(SkillTiers.ступень(ветка), FightProgress.показаннаяСтупень());
+            return Math.max(1, Math.min(SkillTiers.ступень(ветка), FightProgress.показаннаяСтупень()));
         }
         if ("mine".equals(ветка)) {
-            return Math.min(SkillTiers.ступень(ветка), MineProgress.показаннаяСтупень());
+            return Math.max(1, Math.min(SkillTiers.ступень(ветка), MineProgress.показаннаяСтупень()));
         }
         if ("borya".equals(ветка)) {
             Integer п = WorldSkills.get().ступеньБориПоказана;
-            return Math.min(SkillTiers.ступень(ветка), п == null ? 1 : п);
+            return Math.max(1, Math.min(SkillTiers.ступень(ветка), п == null ? 1 : п));
         }
         // Эта ветка ещё не прокачана (ступаень == 0), но отрисовка узлов идёт
         // по «показано» как индексу в списке ступеней — её не спускать ниже 1.

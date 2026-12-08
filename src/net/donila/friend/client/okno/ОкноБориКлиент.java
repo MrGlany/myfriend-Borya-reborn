@@ -26,7 +26,6 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.network.packet.CustomPayload;
-import org.lwjgl.glfw.GLFW;
 
 @Environment(value=EnvType.CLIENT)
 public final class ОкноБориКлиент {
@@ -37,12 +36,7 @@ public final class ОкноБориКлиент {
     }
 
     static boolean зажата(MinecraftClient игра) {
-        InputUtil.Key кнопка = KeyBindingHelper.getBoundKeyOf((KeyBinding)клавиша);
-        long окно = игра.getWindow().getHandle();
-        if (кнопка.getCategory() == InputUtil.Type.MOUSE) {
-            return GLFW.glfwGetMouseButton((long)окно, (int)кнопка.getCode()) == 1;
-        }
-        return кнопка.getCode() != InputUtil.UNKNOWN_KEY.getCode() && InputUtil.isKeyPressed((long)окно, (int)кнопка.getCode());
+        return net.donila.friend.client.BoundKeyState.pressed(игра, клавиша);
     }
 
     public static void register() {

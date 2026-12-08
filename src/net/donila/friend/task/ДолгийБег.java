@@ -40,6 +40,7 @@ public final class ДолгийБег {
     private int сказано;
     private final ArrayDeque<Vec3d> тыБыл = new ArrayDeque<>();
     private UUID чей;
+    private ServerWorld sampleWorld;
     private long записан = -4611686018427387904L;
     private String ждёт = "";
     private long ждётВ = -4611686018427387904L;
@@ -61,8 +62,8 @@ public final class ДолгийБег {
     }
 
     public void поставить(long бег, long стоим, boolean второй) {
-        this.бег = бег;
-        this.стоим = стоим;
+        this.бег = Math.max(0, Math.min(СНОВА, бег));
+        this.стоим = Math.max(0, Math.min(СТОЯЛИ, стоим));
         this.второй = второй;
     }
 
@@ -88,10 +89,10 @@ public final class ДолгийБег {
             return;
         }
         if (ДолгийБег.вместе(who, ты) && this.бежишь(мир, ты)) {
-            this.бег += 20L;
+            this.бег = Math.min(СНОВА, this.бег + 20L);
             this.стоим = 0L;
         } else {
-            this.стоим += 20L;
+            this.стоим = Math.min(СТОЯЛИ, this.стоим + 20L);
             if (this.стоим >= 3600L) {
                 this.сначала("3 минуты не бежали");
                 return;
@@ -104,9 +105,11 @@ public final class ДолгийБег {
 
     private void записать(ServerWorld мир, PlayerEntity ты) {
         long сейчас = мир.getTime();
-        if (!ты.getUuid().equals(this.чей) || сейчас - this.записан > 25L) {
+        if (чей != null && !ты.getUuid().equals(чей)) сначала("сменился спутник");
+        if (!ты.getUuid().equals(this.чей) || sampleWorld != мир || сейчас < записан || сейчас - записан > 25L) {
             this.тыБыл.clear();
         }
+        sampleWorld = мир;
         this.чей = ты.getUuid();
         this.записан = сейчас;
         this.тыБыл.addLast(ты.getPos());
@@ -186,10 +189,11 @@ public final class ДолгийБег {
     }
 
     public void load(NbtCompound tag) {
-        this.бег = tag.getLong("ДолгийБег");
-        this.стоим = tag.getLong("ДолгийБегСтоим");
-        this.второй = tag.getBoolean("ДолгийБегВторой");
+        поставить(tag.getLong("ДолгийБег"), tag.getLong("ДолгийБегСтоим"), tag.getBoolean("ДолгийБегВторой"));
         this.тыБыл.clear();
+        this.чей = null;
+        this.sampleWorld = null;
+        this.записан = -4611686018427387904L;
     }
 }
 

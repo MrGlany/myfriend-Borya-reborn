@@ -187,6 +187,34 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,p); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditLongRunMemory")
+    public void longRunMemoryRejectsOverflowAndNegativeCounters(TestContext c) {
+        var memory=new ДолгийБег();
+        var nbt=new net.minecraft.nbt.NbtCompound();
+        nbt.putLong("ДолгийБег",Long.MAX_VALUE);
+        nbt.putLong("ДолгийБегСтоим",Long.MIN_VALUE);
+        memory.load(nbt);
+        c.assertTrue(memory.бег()==ДолгийБег.СНОВА && memory.стоим()==0,"saved run counters not bounded");
+        memory.поставить(-1,Long.MAX_VALUE,true);
+        c.assertTrue(memory.бег()==0 && memory.стоим()==ДолгийБег.СТОЯЛИ && memory.второй(),"manual counters not bounded");
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditFishingWater")
+    public void fishingChoosesNearestExposedWater(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-8,8,-8,8);
+        var world=c.getWorld();
+        var blocked=pos.east();
+        var near=pos.south(2);
+        var far=pos.west(6);
+        for(var water:List.of(blocked,near,far))
+            world.setBlockState(water,Blocks.WATER.getDefaultState(),18);
+        world.setBlockState(blocked.up(),Blocks.STONE.getDefaultState(),18);
+        c.assertTrue(near.equals(Рыбалка.найтиВоду(world,pos)),"fishing did not prefer closest exposed water");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPatrolRoute")
     public void patrolDoesNotReplaceOrStopAnUnownedTrip(TestContext c) {
         var pos=base(c).up(8);

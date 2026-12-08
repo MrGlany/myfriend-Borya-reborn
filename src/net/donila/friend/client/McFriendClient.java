@@ -92,6 +92,7 @@ implements ClientModInitializer {
      * и ничего не разблокирует.
      */
     public static void показатьНавыки(MinecraftClient client) {
+        if (client.player == null || client.world == null) return;
         FightProgress.показатьСтупень(Math.max(1, Math.min(5, FightProgress.ступень())));
         MineProgress.показатьСтупень(Math.max(1, Math.min(5, MineProgress.ступень())));
         for (String ветка : new String[]{"borya", "garden", "herd", "friend", "build"}) {
@@ -171,6 +172,9 @@ implements ClientModInitializer {
             Tracer.set(client, false);
             КамераПовтора.reset();
             ВерстакПризрак.forget();
+            SkillsScreen.resetInput();
+            WheelScreen.resetInput();
+            WorldSkills.держать(null);
             client.options.forwardKey.setPressed(false);
             client.options.sprintKey.setPressed(false);
             client.options.jumpKey.setPressed(false);
@@ -208,7 +212,7 @@ implements ClientModInitializer {
             Tracer.tick(client);
             boolean можно = SkillsScreen.можноОткрыть(client);
             while (openSkills.wasPressed()) {
-                if (!можно || client.currentScreen != null) continue;
+                if (!можно || client.currentScreen != null || client.player == null || client.world == null) continue;
                 client.setScreen((Screen)new SkillsScreen());
             }
             if (client.currentScreen == null && client.player != null) {

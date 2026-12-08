@@ -21,7 +21,9 @@ public final class Рыбалка implements Task {
     private BlockPos вода;
     private ServerWorld plannedWorld;
     private int nextScan;
-    private final Посылка route = new Посылка();
+    private final FarmApproach approach = new FarmApproach();
+    private int retryAfter;
+    private boolean failed;
     private int конец;
     private int поймал;
     private boolean сказал;
@@ -55,6 +57,11 @@ public final class Рыбалка implements Task {
         if (ты == null && !who.уДома() && !who.рыбачитьПросили()) {
             return false;
         }
+        if (plannedWorld != world) {
+            retryAfter = who.age;
+            nextScan = who.age;
+        }
+        if (who.age - retryAfter < 0) return false;
         if (plannedWorld != world || who.age - nextScan >= 0) {
             plannedWorld = (ServerWorld)world;
             nextScan = who.age + 40;
@@ -69,21 +76,29 @@ public final class Рыбалка implements Task {
                 player -> player.isAlive() && !player.isSpectator() && player instanceof PlayerEntity p && who.мой(p));
     }
 
-    private BlockPos найтиВоду(ServerWorld мир, BlockPos центр) {
+    static BlockPos найтиВоду(ServerWorld мир, BlockPos центр) {
         BlockPos.Mutable к = new BlockPos.Mutable();
+        BlockPos nearest = null;
+        double distance = Double.MAX_VALUE;
         // Ищем воду не только на уровне ног: пруд может быть на берегу выше
         // или ниже, а раньше такой Боря не видел и «ловил» без воды.
         for (int dy = -3; dy <= 2; ++dy) {
             for (int dx = -8; dx <= 8; ++dx) {
                 for (int dz = -8; dz <= 8; ++dz) {
                     к.set(центр.getX() + dx, центр.getY() + dy, центр.getZ() + dz);
-                    if (BehaviorMining.canChange(мир, к) && мир.getFluidState(к).isIn(FluidTags.WATER)) {
-                        return к.toImmutable();
+                    double d = к.getSquaredDistance(центр);
+                    if (d < distance && BehaviorMining.canChange(мир, к)
+                            && BehaviorMining.canChange(мир, к.up())
+                            && мир.getFluidState(к).isIn(FluidTags.WATER)
+                            && мир.getFluidState(к.up()).isEmpty()
+                            && мир.getBlockState(к.up()).getCollisionShape(мир, к.up()).isEmpty()) {
+                        nearest = к.toImmutable();
+                        distance = d;
                     }
                 }
             }
         }
-        return null;
+        return nearest;
     }
 
     private boolean validWater(BoryaEntity who) {
@@ -105,7 +120,8 @@ public final class Рыбалка implements Task {
     @Override
     public void begin(BoryaEntity who) {
         ServerWorld мир = (ServerWorld)who.getWorld();
-        route.сброс();
+        approach.begin(who);
+        failed = false;
         if (plannedWorld != мир || !validWater(who)) {
             this.конец = who.age;
             return;
@@ -113,9 +129,7 @@ public final class Рыбалка implements Task {
         this.конец = who.age + 1000;
         this.поймал = 0;
         this.сказал = false;
-        if (this.вода != null) {
-            route.к(who, this.вода, net.minecraft.util.math.Vec3d.ofCenter(this.вода), 1.5);
-        }
+        // The approach targets a standing position near water, not the water cell itself.
     }
 
     @Override
@@ -123,17 +137,18 @@ public final class Рыбалка implements Task {
         if (!this.сказал) {
             this.сказал = Remark.сказать(who, Lines.РЫБАЛКА, this);
         }
-        if (!validWater(who) || !естьУдочка(who) || who.age % 120 != 0) {
+        if (!validWater(who) || !естьУдочка(who)) return;
+        var point = net.minecraft.util.math.Vec3d.ofCenter(вода);
+        if (!FarmApproach.reachable(who, plannedWorld, point, null) && approach.expired(who)) {
+            failed = true;
+            retryAfter = who.age + 200;
             return;
         }
+        if (!approach.ready(who, plannedWorld, point, null, null, null) || who.age % 120 != 0) return;
         PlayerEntity ты = Рыбалка.свой(who, 12.0);
         if (ты != null) {
             // Готовую рыбу отдаём сразу; сырую сперва жарит задача «Готовит».
             if (returnCooked(who, ты)) return;
-        }
-        if (who.squaredDistanceTo(net.minecraft.util.math.Vec3d.ofCenter(this.вода)) > 16.0) {
-            route.к(who, this.вода, net.minecraft.util.math.Vec3d.ofCenter(this.вода), 1.5);
-            return;
         }
         int сколько = net.donila.friend.skills.BoryaSkills.есть(net.donila.friend.skills.BoryaSkills.УЛОВ) ? 2 : 1;
         ItemStack рыба = new ItemStack((net.minecraft.item.ItemConvertible)(who.getRandom().nextBoolean() ? Items.COD : Items.SALMON), сколько);
@@ -153,13 +168,12 @@ public final class Рыбалка implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return who.age - this.конец >= 0 || this.поймал >= 4 || who.isSleeping() || who.вОбмороке()
+        return failed || who.age - this.конец >= 0 || this.поймал >= 4 || who.isSleeping() || who.вОбмороке()
                 || !validWater(who) || !естьУдочка(who);
     }
 
     @Override
     public void end(BoryaEntity who) {
-        if (route.идёт(who)) who.stop();
-        route.сброс();
+        approach.stop(who);
     }
 }

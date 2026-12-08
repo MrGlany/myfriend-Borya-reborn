@@ -55,7 +55,6 @@ import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.Window;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
@@ -144,15 +143,11 @@ extends Screen {
 
     public SkillsScreen() {
         super((Text)Text.translatable((String)"screen.mcfriend.skills"));
-        this.клавишаОтпущена = клавиша == null || !клавиша.isPressed();
+        this.клавишаОтпущена = !клавишаНажата(MinecraftClient.getInstance());
     }
 
     private static boolean клавишаНажата(MinecraftClient игра) {
-        if (клавиша == null) {
-            return false;
-        }
-        InputUtil.Key к = InputUtil.fromTranslationKey((String)клавиша.getBoundKeyTranslationKey());
-        return к.getCategory() == InputUtil.Type.KEYSYM && к.getCode() >= 0 && InputUtil.isKeyPressed((long)игра.getWindow().getHandle(), (int)к.getCode());
+        return net.donila.friend.client.BoundKeyState.pressed(игра, клавиша);
     }
 
     public void шахтуЕслиМожно() {
@@ -180,6 +175,20 @@ extends Screen {
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (клавиша != null && клавиша.matchesMouse(button)) {
+            клавишаОтпущена = true;
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    public static void resetInput() {
+        ждётОтпускания = false;
+        шахтуСразу = false;
     }
 
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
@@ -489,6 +498,13 @@ extends Screen {
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (клавиша != null && клавиша.matchesMouse(button)) {
+            if (клавишаОтпущена && !заперто()) {
+                ждётОтпускания = true;
+                this.close();
+            }
+            return true;
+        }
         if (button == 0) {
             this.масштаб();
             double[] мышь = this.мышь();

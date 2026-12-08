@@ -81,12 +81,17 @@ implements AutoCloseable {
 
     Текстура новая(Картинка к, int крупно, int поле, boolean гладко) {
         int id = TextureUtil.generateTextureId();
-        this.мои.add(id);
-        int w = к.w() * крупно + 2 * поле;
-        int h = к.h() * крупно + 2 * поле;
-        TextureUtil.prepareImage((int)id, (int)(гладко ? SkillArt.уровней(Math.min(w, h)) : 0), (int)w, (int)h);
-        this.залить(id, к, крупно, поле, гладко);
-        return new Текстура(id, (float)поле / (float)(к.w() * крупно));
+        try {
+            int w = Math.addExact(Math.multiplyExact(к.w(), крупно), Math.multiplyExact(2, поле));
+            int h = Math.addExact(Math.multiplyExact(к.h(), крупно), Math.multiplyExact(2, поле));
+            TextureUtil.prepareImage(id, гладко ? SkillArt.уровней(Math.min(w, h)) : 0, w, h);
+            this.залить(id, к, крупно, поле, гладко);
+            this.мои.add(id);
+            return new Текстура(id, (float)поле / (float)(к.w() * крупно));
+        } catch (RuntimeException | Error failure) {
+            TextureUtil.releaseTextureId(id);
+            throw failure;
+        }
     }
 
     private static int уровней(int n) {

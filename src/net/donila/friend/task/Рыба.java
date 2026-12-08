@@ -86,8 +86,11 @@ public final class Рыба {
         McFriend.LOGGER.info("Боря: рыба — сейчас «я в деле»");
     }
 
-    boolean естьПодарок(long сейчас) {
-        if (this.подарок != null && сейчас > this.подарок.до()) {
+    boolean естьПодарок(BoryaEntity who) {
+        long сейчас = who.getWorld().getTime();
+        if (this.подарок != null && (!this.подарок.от().isAlive()
+                || this.подарок.от().isRemoved() || this.подарок.от().getWorld() != who.getWorld()
+                || сейчас > this.подарок.до())) {
             this.подарок = null;
         }
         return this.подарок != null;
@@ -104,6 +107,8 @@ public final class Рыба {
     public void сброс() {
         this.ждётДо = -1L;
         this.подарок = null;
+        this.взялаВ = Long.MIN_VALUE;
+        this.взялаОт = null;
     }
 
     public void save(NbtCompound tag) {
@@ -111,8 +116,8 @@ public final class Рыба {
     }
 
     public void load(NbtCompound tag) {
+        сброс();
         this.ждётДо = tag.contains("РыбаДо") ? tag.getLong("РыбаДо") : -1L;
-        this.подарок = null;
     }
 
     record Подарок(ItemStack что, PlayerEntity от, long до) {

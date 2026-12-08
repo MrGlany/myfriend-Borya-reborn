@@ -70,7 +70,7 @@ implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         long сейчас = who.getWorld().getTime();
-        if (who.рыба().естьПодарок(сейчас)) {
+        if (who.рыба().естьПодарок(who)) {
             return Цветы.свободен(who) && !who.bubble().говорит();
         }
         return who.age >= this.неИдтиДо && who.рыба().ждёт(сейчас) && Follow.стоитСТобой(who) && ДержитРыбу.лежит(who) != null;
@@ -78,7 +78,7 @@ implements Task {
 
     private static ItemEntity лежит(BoryaEntity who) {
         ItemEntity e = who.брошеноМне(Рыба::рыба);
-        return e != null && Рыба.рыба(e.getStack()) && !who.цветокМусор(e) && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 ? e : null;
+        return net.donila.friend.drop.Drops.availableTo(who, e) && Рыба.рыба(e.getStack()) && !who.цветокМусор(e) && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 ? e : null;
     }
 
     @Override
@@ -88,7 +88,7 @@ implements Task {
         this.ты = null;
         this.рука = null;
         this.тыБыл = null;
-        if (who.рыба().естьПодарок(who.getWorld().getTime())) {
+        if (who.рыба().естьПодарок(who)) {
             this.смотреть(who);
             return;
         }
@@ -120,11 +120,11 @@ implements Task {
     }
 
     private void идёт(BoryaEntity who) {
-        if (who.рыба().естьПодарок(who.getWorld().getTime())) {
+        if (who.рыба().естьПодарок(who)) {
             this.смотреть(who);
             return;
         }
-        if (this.рыба == null || !this.рыба.isAlive()) {
+        if (!net.donila.friend.drop.Drops.availableTo(who, this.рыба)) {
             return;
         }
         if (this.тыПошёл(who)) {
@@ -134,7 +134,7 @@ implements Task {
         }
         Gaze.глазами(who, (Entity)this.рыба);
         if (Pickup.достаёт(who, this.рыба)) {
-            who.stop();
+            if (посылка.идёт(who)) who.stop();
             return;
         }
         this.посылка.к(who, this.рыба.getBlockPos(), this.рыба.getPos(), 1.5);
@@ -158,8 +158,13 @@ implements Task {
     }
 
     private void смотреть(BoryaEntity who) {
-        who.stop();
+        if (посылка.идёт(who)) who.stop();
+        посылка.сброс();
         Рыба.Подарок подарок = who.рыба().подарок();
+        if (подарок == null || !who.рыба().естьПодарок(who)) {
+            кончил = true;
+            return;
+        }
         this.шаг = Шаг.СМОТРИТ;
         this.ты = подарок.от();
         this.взялВ = who.age;
@@ -200,6 +205,10 @@ implements Task {
     }
 
     private void глядит(BoryaEntity who) {
+        if (this.ты == null || !this.ты.isAlive() || this.ты.getWorld() != who.getWorld()) {
+            this.кончил = true;
+            return;
+        }
         Gaze.глазами(who, (Entity)this.ты);
         if (who.age - this.глядитС >= 40) {
             this.сказать(who);
@@ -224,7 +233,7 @@ implements Task {
         return switch (this.шаг.ordinal()) {
             default -> throw new MatchException(null, null);
             case 0 -> {
-                if (!(who.рыба().естьПодарок(who.getWorld().getTime()) || this.рыба != null && this.рыба.isAlive() && who.age - this.с <= 200 && !((double)this.рыба.distanceTo((Entity)who) > 12.0))) {
+                if (!(who.рыба().естьПодарок(who) || net.donila.friend.drop.Drops.availableTo(who, this.рыба) && who.age - this.с <= 200 && !((double)this.рыба.distanceTo((Entity)who) > 12.0))) {
                     yield true;
                 }
                 yield false;
@@ -237,7 +246,8 @@ implements Task {
     @Override
     public void end(BoryaEntity who) {
         if (this.шаг == Шаг.ИДЁТ) {
-            who.stop();
+            if (посылка.идёт(who)) who.stop();
+            посылка.сброс();
             Gaze.отпустить(who, this.рыба);
         }
         who.рыба().забыть();
