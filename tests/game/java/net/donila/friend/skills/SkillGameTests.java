@@ -27,6 +27,47 @@ public final class SkillGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditServerSkillPurchase")
+    public void serverSkillPurchasesValidatePrerequisitesAndOnlyExposeOwnProfile(TestContext c) {
+        var player=c.createMockCreativeServerPlayerInWorld();
+        var other=c.createMockCreativeServerPlayerInWorld();
+        try {
+            WorldSkills.под(player.getUuid());
+            try {
+                var profile=WorldSkills.get();
+                profile.очкиСада=3;
+                profile.очкиБоя=8;
+                profile.очкиШахты=8;
+                profile.прожито=60000;
+                OpenSkills.открыть("borya","бой");
+                OpenSkills.открыть("borya","шахта");
+                c.assertFalse(SkillPurchaseRules.purchase("garden","netherite_hoe"),"branch prerequisite bypass");
+                c.assertFalse(SkillPurchaseRules.purchase("fight","м5"),"fight wall bypass");
+                c.assertFalse(SkillPurchaseRules.purchase("mine","к1"),"automatic skill purchased");
+                c.assertFalse(SkillPurchaseRules.purchase("borya","invented"),"unknown node purchased");
+                c.assertTrue(SkillPurchaseRules.purchase("garden","wooden_hoe"),"valid purchase denied");
+                c.assertFalse(SkillPurchaseRules.purchase("garden","wooden_hoe"),"duplicate purchase");
+                c.assertTrue(SkillPurchaseRules.purchase("fight","м1"),"valid sword denied");
+                c.assertTrue(SkillPurchaseRules.purchase("fight","б1"),"valid armor denied");
+                c.assertTrue(FightProgress.ступень()==2,"actual tier depends on client animation");
+                c.assertTrue(SkillPurchaseRules.purchase("fight","м2"),"second tier denied");
+                c.assertTrue(profile.очкиСада==2 && profile.очкиБоя==5,"wrong costs");
+            } finally {WorldSkills.назад();}
+            var response=SkillNetwork.handle(player,new SkillNetwork.Request(SkillNetwork.BUY,7,"garden","stone_hoe"));
+            c.assertTrue(response!=null && response.purchased() && response.sequence()==7,"valid server purchase");
+            c.assertFalse(response.profile().contains("профили"),"other profiles leaked");
+            c.assertTrue(response.profile().getInt("очкиСада")==1,"snapshot is stale");
+            var remote=WorldSkills.remoteView(player.getUuid(),response.profile(),null);
+            c.assertTrue(remote.очкиСада==1,"snapshot not detached");
+            var otherView=SkillNetwork.handle(other,new SkillNetwork.Request(SkillNetwork.QUERY,0,"",""));
+            c.assertTrue(otherView!=null && otherView.profile().getInt("очкиСада")==0,"other player inherited purchased points");
+            c.complete();
+        } finally {
+            c.getWorld().getServer().getPlayerManager().remove(other);
+            c.getWorld().getServer().getPlayerManager().remove(player);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditShownTiers")
     public void corruptedPresentationTiersCannotProduceInvalidIndex(TestContext c) {
         WorldSkills.под(UUID.randomUUID());

@@ -96,14 +96,7 @@ public final class FightProgress {
     }
 
     public static int ступень() {
-        List<Integer> с = FightProgress.показСтенки();
-        int выше = 0;
-        if (с != null) {
-            for (int после : с) {
-                выше = Math.max(выше, после);
-            }
-        }
-        return Math.min(5, 1 + выше);
+        return SkillPurchaseRules.tier("fight");
     }
 
     public static int показаннаяСтупень() {

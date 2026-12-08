@@ -154,6 +154,39 @@ extends PersistentState {
     }
 
     /** Хозяин выбранного профиля; null — общий. */
+    /** Snapshot of one selected owner only; never serializes the world's profile map. */
+    static NbtCompound selectedSnapshot() {
+        NbtCompound tag = new NbtCompound();
+        get().тело(tag);
+        return tag;
+    }
+
+    /** Detached client-only view. Presentation fields can change locally without modifying the server. */
+    public static WorldSkills remoteView(UUID owner, NbtCompound tag, WorldSkills previous) {
+        WorldSkills view = new WorldSkills();
+        view.чей = owner;
+        if (tag != null) view.прочитать(tag);
+        view.стартовые();
+        if (previous != null && owner.equals(previous.чей)
+                && view.открытые.containsAll(previous.открытые)) {
+            view.стенкиПоказаны = previous.стенкиПоказаны;
+            view.узлыПоказаны = previous.узлыПоказаны;
+            view.ступеньБояПоказана = previous.ступеньБояПоказана;
+            view.замокБояСломан = previous.замокБояСломан;
+            view.очкиБориПоказано = previous.очкиБориПоказано;
+            view.ступеньБориПоказана = previous.ступеньБориПоказана;
+            view.стенкиШахтыПоказаны = previous.стенкиШахтыПоказаны;
+            view.узлыШахтыПоказаны = previous.узлыШахтыПоказаны;
+            view.ступеньШахтыПоказана = previous.ступеньШахтыПоказана;
+            view.киркаШахтыПоказана = previous.киркаШахтыПоказана;
+        }
+        return view;
+    }
+
+    public static void selectRemote(WorldSkills view) {
+        CONTEXT.select(КОРЕНЬ, view);
+    }
+
     public static UUID чей() {
         return WorldSkills.get().чей;
     }
@@ -244,6 +277,7 @@ extends PersistentState {
     }
 
     public static void register() {
+        SkillNetwork.register();
         ServerWorldEvents.LOAD.register((сервер, мир) -> {
             if (мир.getRegistryKey() == World.OVERWORLD) {
                 WorldSkills.открыт(мир);

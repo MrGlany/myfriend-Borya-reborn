@@ -516,11 +516,13 @@ extends Screen {
         if (this.откр != -1L || this.отпир != null || this.взятие != null || this.вид(n) != Вид.МОЖНО) {
             return;
         }
-        if (!FightProgress.взять(n.id())) {
-            FightScreen.з((SoundEvent)SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.35, 0.7);
-            return;
-        }
-        this.взятие = new Взятие(n, Util.getMeasuringTimeMs());
+        ClientSkillSync.purchase("fight", n.id(), accepted -> {
+            if (!accepted) {
+                FightScreen.з((SoundEvent)SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.35, 0.7);
+                return;
+            }
+            this.взятие = new Взятие(n, Util.getMeasuringTimeMs());
+        });
     }
 
     private void следующее() {

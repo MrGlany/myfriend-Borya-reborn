@@ -82,9 +82,7 @@ extends Screen {
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0 && this.под != null && this.вид(this.под) == Branches.Вид.МОЖНО && this.можно(this.под)) {
-            boolean взято = BranchPoints.своя(this.ветка.id())
-                ? BranchPoints.взять(this.ветка.id(), this.под.id(), this.предок(this.под))
-                : BoryaProgress.взять(this.ветка.id(), this.под.id());
+            ClientSkillSync.purchase(this.ветка.id(), this.под.id(), взято -> {
             if (взято) {
                 this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master((RegistryEntry)SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
                 SkillSounds.звук(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.22, 1.1);
@@ -92,6 +90,7 @@ extends Screen {
             } else {
                 SkillSounds.звук((SoundEvent)SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.35, 0.7);
             }
+            });
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

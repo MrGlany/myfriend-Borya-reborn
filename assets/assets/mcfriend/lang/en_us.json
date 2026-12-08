@@ -1,4 +1,5 @@
 {
+  "mcfriend.skills.server_required": "This server does not support Borya skill synchronization. Update the server mod.",
   "entity.mcfriend.friend": "Friend",
   "entity.mcfriend.walker": "Walker",
   "entity.mcfriend.borya": "Borya",

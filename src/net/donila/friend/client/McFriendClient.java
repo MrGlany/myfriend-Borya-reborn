@@ -118,6 +118,7 @@ implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.BORYA, BoryaRenderer::new);
         HandledScreens.register(BoryaBag.ТИП, BoryaBagScreen::new);
         BagKey.register();
+        net.donila.friend.client.skills.ClientSkillSync.register();
         HandledScreens.register(net.donila.friend.entity.ЗаказДобычиМеню.ТИП, ЗаказДобычиScreen::new);
         EntityRendererRegistry.register(Peepers.PEEPER, PeeperRenderer::new);
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
@@ -174,7 +175,7 @@ implements ClientModInitializer {
             ВерстакПризрак.forget();
             SkillsScreen.resetInput();
             WheelScreen.resetInput();
-            WorldSkills.держать(null);
+            net.donila.friend.client.skills.ClientSkillSync.reset();
             client.options.forwardKey.setPressed(false);
             client.options.sprintKey.setPressed(false);
             client.options.jumpKey.setPressed(false);
@@ -203,20 +204,20 @@ implements ClientModInitializer {
         КамераПовтора.init();
         HudRenderCallback.EVENT.register((холст, доля) -> BubbleHud.draw(холст));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            // Экраны навыков читают и пишут прогресс хозяина: в одиночке
-            // это локальный игрок, чей сервер и Боря живут в том же JVM.
-            if (client.player != null) {
-                WorldSkills.держать(client.player.getUuid());
-            }
+            net.donila.friend.client.skills.ClientSkillSync.tick(client);
             WalkerWatch.tick(client);
             Tracer.tick(client);
             boolean можно = SkillsScreen.можноОткрыть(client);
             while (openSkills.wasPressed()) {
-                if (!можно || client.currentScreen != null || client.player == null || client.world == null) continue;
+                if (!можно || client.currentScreen != null || client.player == null || client.world == null
+                        || !net.donila.friend.client.skills.ClientSkillSync.canOpen(client)) continue;
                 client.setScreen((Screen)new SkillsScreen());
             }
-            if (client.currentScreen == null && client.player != null) {
+            if (client.currentScreen == null && client.player != null && client.getServer()!=null) {
                 MineProgress.вИгре();
+            }
+            if (SkillsScreen.шахтуСразу && client.player != null) {
+                if (!net.donila.friend.client.skills.ClientSkillSync.canOpen(client)) SkillsScreen.шахтуСразу=false;
             }
             if (SkillsScreen.шахтуСразу && client.player != null) {
                 if (client.currentScreen == null) {

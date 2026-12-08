@@ -1,4 +1,5 @@
 {
+  "mcfriend.skills.server_required": "Сервер не поддерживает синхронизацию навыков Бори. Обнови мод на сервере.",
   "entity.mcfriend.friend": "Друг",
   "entity.mcfriend.walker": "Ходок",
   "entity.mcfriend.borya": "Боря",

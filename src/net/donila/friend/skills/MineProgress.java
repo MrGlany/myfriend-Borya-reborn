@@ -126,14 +126,7 @@ public final class MineProgress {
     }
 
     public static int ступень() {
-        List<Integer> с = MineProgress.показСтенки();
-        int выше = 0;
-        if (с != null) {
-            for (int после : с) {
-                выше = Math.max(выше, после);
-            }
-        }
-        return Math.min(5, 1 + выше);
+        return SkillPurchaseRules.tier("mine");
     }
 
     public static int показаннаяСтупень() {

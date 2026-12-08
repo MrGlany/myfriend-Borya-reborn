@@ -440,7 +440,7 @@ extends Screen {
             this.показУзлы.addAll(у);
         }
         this.киркаВспышка = MineProgress.взят("к1") && !MineProgress.киркаПоказана();
-        MineProgress.окноШахтыОткрылось();
+        if (MinecraftClient.getInstance().getServer()!=null) MineProgress.окноШахтыОткрылось();
     }
 
     public void resize(MinecraftClient client, int width, int height) {
@@ -587,11 +587,14 @@ extends Screen {
         if (this.откр != -1L || this.отпир != null || this.взятие != null || this.вид(n) != Вид.МОЖНО) {
             return;
         }
-        if (MineScreen.кирка(n) || !MineProgress.взять(n.id())) {
-            MineScreen.з((SoundEvent)SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.35, 0.7);
-            return;
-        }
-        this.взятие = new Взятие(n, Util.getMeasuringTimeMs());
+        if (MineScreen.кирка(n)) return;
+        ClientSkillSync.purchase("mine", n.id(), accepted -> {
+            if (!accepted) {
+                MineScreen.з((SoundEvent)SoundEvents.BLOCK_NOTE_BLOCK_BASS.value(), 0.35, 0.7);
+                return;
+            }
+            this.взятие = new Взятие(n, Util.getMeasuringTimeMs());
+        });
     }
 
     private void следующее() {
