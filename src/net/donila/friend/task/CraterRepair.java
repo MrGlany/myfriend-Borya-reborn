@@ -9,6 +9,7 @@ import net.donila.friend.build.BuildSkills;
 import net.donila.friend.drop.Drops;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.net.WorldAccess;
+import net.donila.friend.perception.Weather;
 import net.donila.friend.talk.Remark;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.EquipmentSlot;
@@ -124,7 +125,7 @@ public final class CraterRepair implements Task {
 
     @Override public boolean claims(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld world) || !valid(who, world)
-                || who.isSleeping() || who.вОбмороке() || who.ordered() || who.плохоОтносится()
+                || who.isSleeping() || who.вОбмороке() || who.ordered() || who.плохоОтносится() || Weather.rainInArea(who)
                 || Поесть.сытость(who) < 2 || world.getTime() < nextTry) return false;
         var player = owner(who, world);
         if (player == null) return false;
@@ -150,6 +151,7 @@ public final class CraterRepair implements Task {
     }
 
     @Override public void tick(BoryaEntity who) {
+        if (Weather.rainInArea(who)) return;
         if (finished || who.getWorld() != workWorld || !valid(who, workWorld)) { finished = true; return; }
         if (owner(who, workWorld) == null) { pause(); return; }
         switch (phase) {
@@ -398,7 +400,7 @@ public final class CraterRepair implements Task {
 
     @Override public boolean done(BoryaEntity who) {
         return finished || site == null || !who.isAlive() || who.isSleeping() || who.вОбмороке()
-                || who.getWorld() != workWorld || Поесть.сытость(who)<2 || who.age-started>=SESSION_TICKS;
+                || who.getWorld() != workWorld || Weather.rainInArea(who) || Поесть.сытость(who)<2 || who.age-started>=SESSION_TICKS;
     }
 
     @Override public void end(BoryaEntity who) {

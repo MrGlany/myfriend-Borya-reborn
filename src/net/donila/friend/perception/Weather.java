@@ -50,6 +50,20 @@ public final class Weather {
         return this.вУкрытии() || (что == Осадки.ДОЖДЬ || что == Осадки.ГРОЗА) && this.сейчас.где() == Где.РЯДОМ;
     }
 
+    /**
+     * Live local rain, even when the companion has already found a roof.
+     * Outdoor jobs must not start again merely because he is currently dry.
+     * No nearby-column scan, and no global ban in snowy/dry biomes or dimensions.
+     */
+    public static boolean rainInArea(BoryaEntity who) {
+        World world = who.getWorld();
+        if (!бываетПогода(world) || !world.isRaining()) return false;
+        BlockPos feet = who.getBlockPos();
+        BlockPos top = world.getTopPosition(Heightmap.Type.MOTION_BLOCKING, feet);
+        BlockPos exposed = top.getY() > feet.getY() ? top : feet;
+        return world.getBiome(exposed).value().getPrecipitation(exposed) == Biome.Precipitation.RAIN;
+    }
+
     public static BlockPos голова(BoryaEntity who) {
         BlockPos ноги = who.getBlockPos();
         return BlockPos.ofFloored((double)ноги.getX(), (double)who.getBoundingBox().maxY, (double)ноги.getZ());

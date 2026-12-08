@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.perception.Weather;
 import net.donila.friend.skills.BranchPoints;
 import net.donila.friend.skills.BranchPerks;
 import net.donila.friend.skills.SkillTiers;
@@ -40,7 +41,7 @@ public final class Животноводство implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         World world = who.getWorld();
-        if (!(world instanceof ServerWorld) || who.isSleeping() || who.вОбмороке()) {
+        if (!(world instanceof ServerWorld) || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who)) {
             return false;
         }
         if (workWorld != world) {
@@ -79,6 +80,7 @@ public final class Животноводство implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
+        if (Weather.rainInArea(who)) return;
         if (!(who.getWorld() instanceof ServerWorld)) {
             return;
         }
@@ -149,7 +151,7 @@ public final class Животноводство implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || this.исчерпал
+        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who) || this.исчерпал
                 || this.сделано >= Math.max(1 + уровень() / 2, 1 + Math.max(0, уровень() - 2)
                     + (BranchPerks.есть("herd", "golden_carrot") ? 1 : 0))
                 || who.age - this.начал > 1200;

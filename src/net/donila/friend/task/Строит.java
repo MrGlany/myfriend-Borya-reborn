@@ -5,6 +5,7 @@ import net.donila.friend.build.BuildSkills;
 import net.donila.friend.build.Проект;
 import net.donila.friend.build.Чертёж;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.perception.Weather;
 import net.donila.friend.home.Placed;
 import net.donila.friend.skills.BranchPoints;
 import net.donila.friend.talk.Lines;
@@ -59,7 +60,7 @@ public final class Строит implements Task {
         World world = who.getWorld();
         Проект project = who.стройки().первый();
         return world instanceof ServerWorld server && eligible(who, server, project)
-            && who.age - pauseUntil >= 0 && !who.isSleeping() && !who.вОбмороке() && !who.ordered()
+            && who.age - pauseUntil >= 0 && !who.isSleeping() && !who.вОбмороке() && !who.ordered() && !Weather.rainInArea(who)
             && Поесть.сытость(who) >= 2.0;
     }
 
@@ -109,11 +110,12 @@ public final class Строит implements Task {
         // Совсем голодный Боря бросает стройку и идёт есть; при сытости 3
         // и выше стройка важнее, как и просили в issue #5.
         return !(who.getWorld() instanceof ServerWorld world) || active != who.стройки().первый()
-                || !eligible(who, world, active) || who.age - pauseUntil < 0 || Поесть.сытость(who) < 2.0;
+                || Weather.rainInArea(who) || !eligible(who, world, active) || who.age - pauseUntil < 0 || Поесть.сытость(who) < 2.0;
     }
 
     @Override
     public void tick(BoryaEntity who) {
+        if (Weather.rainInArea(who)) return;
         ServerWorld мир = (ServerWorld)who.getWorld();
         Проект проект = who.стройки().первый();
         if (проект != active || !eligible(who, мир, проект)) return;

@@ -2,6 +2,7 @@ package net.donila.friend.task;
 
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.perception.Weather;
 import net.donila.friend.skills.BranchPoints;
 import net.donila.friend.skills.BranchPerks;
 import net.donila.friend.skills.SkillTiers;
@@ -51,7 +52,7 @@ public final class Земледелие implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         World world = who.getWorld();
-        if (!(world instanceof ServerWorld) || who.isSleeping() || who.вОбмороке()) {
+        if (!(world instanceof ServerWorld) || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who)) {
             return false;
         }
         ServerWorld мир = (ServerWorld)world;
@@ -97,7 +98,7 @@ public final class Земледелие implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (!(who.getWorld() instanceof ServerWorld мир)) return;
+        if (!(who.getWorld() instanceof ServerWorld мир) || Weather.rainInArea(who)) return;
         prepareWorld(who, мир);
         PlayerEntity ты = who.свойРядом(дальность());
         if ((ты == null || ты.isSpectator()) && !(who.дружит() && who.уДома())) {
@@ -318,6 +319,6 @@ public final class Земледелие implements Task {
         // Complete an in-flight pickup before yielding, unless a higher priority
         // task interrupts us. This never imposes a timer on crop growth itself.
         sessionExpired = who.age - начал >= SESSION_TICKS && !drops.active();
-        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || исчерпал || sessionExpired;
+        return !who.isAlive() || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who) || исчерпал || sessionExpired;
     }
 }

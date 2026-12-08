@@ -545,6 +545,57 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard(); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRain")
+    public void rainInterruptsGardenAndPreventsRestartUnderRoof(TestContext c) {
+        var world = c.getWorld();
+        var pos = base(c).up(10);
+        floor(c,pos,-3,4,-3,3);
+        var player = player(c,pos.north(2));
+        var who = companion(c,pos);
+        float previousRain = world.getRainGradient(1.0f);
+        var field = pos.east().down();
+        var crop = field.up();
+        var damaged = pos.west().down();
+        var garden = who.tasks().find(Земледелие.class);
+        var repair = who.tasks().find(GardenRepair.class);
+        var hide = who.tasks().find(Hide.class);
+        try {
+            who.хозяин(player.getUuid());
+            who.age = 200;
+            world.setRainGradient(0);
+            world.setBlockState(field,Blocks.FARMLAND.getDefaultState(),3);
+            world.setBlockState(crop,Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7),3);
+            world.setBlockState(damaged,Blocks.FARMLAND.getDefaultState(),3);
+            repair.beforeLanding(world,damaged);
+            world.setBlockState(damaged,Blocks.DIRT.getDefaultState(),3);
+            repair.afterLanding(world,damaged);
+            c.assertTrue(garden.claims(who) && repair.claims(who),"dry work not available");
+            garden.begin(who);
+            repair.begin(who);
+            world.setRainGradient(1);
+            c.assertTrue(net.donila.friend.perception.Weather.rainInArea(who),"rain fixture is not rainy");
+            c.assertTrue(hide.rank(who)>garden.rank(who) && hide.rank(who)>repair.rank(who),"shelter not prioritized");
+            c.assertTrue(garden.done(who) && repair.done(who),"rain did not interrupt work");
+            for(int i=0;i<20;i++){who.age++;garden.tick(who);repair.tick(who);}
+            c.assertTrue(world.getBlockState(crop).isOf(Blocks.WHEAT) && world.getBlockState(damaged).isOf(Blocks.DIRT),"wet work changed blocks");
+            garden.end(who);repair.end(who);
+            c.assertFalse(garden.claims(who) || repair.claims(who),"wet work restarted");
+            // A real roof shields the companion but must not reset his aversion.
+            world.setBlockState(pos.up(3),Blocks.OAK_PLANKS.getDefaultState(),3);
+            c.assertFalse(world.hasRain(pos.up()),"roof does not shelter fixture");
+            c.assertTrue(net.donila.friend.perception.Weather.rainInArea(who),"roof hid surrounding rain");
+            c.assertFalse(garden.claims(who) || repair.claims(who),"left shelter for garden work");
+            c.assertFalse(who.tasks().find(Животноводство.class).claims(who),"herd allowed during rain");
+            world.setRainGradient(0);
+            c.assertTrue(garden.claims(who) && repair.claims(who),"dry work did not resume or repair memory lost");
+            c.assertTrue(hide.rank(who)<repair.rank(who),"rain priority remained after clearing");
+            c.complete();
+        } finally {
+            world.setRainGradient(previousRain);
+            who.discard();removePlayer(c,player);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenPhysicalDetour")
     public void gardenPursuesGroundDropsThenPrefersSameCrop(TestContext c) {
         var pos=base(c).up(8);

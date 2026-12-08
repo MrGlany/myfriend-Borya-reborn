@@ -8,6 +8,7 @@ import java.util.function.Predicate;
 import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.net.WorldAccess;
+import net.donila.friend.perception.Weather;
 import net.donila.friend.talk.Remark;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
@@ -88,7 +89,7 @@ public final class GardenRepair implements Task, Мастерит {
     }
 
     @Override public boolean claims(BoryaEntity who) {
-        if (!(who.getWorld() instanceof ServerWorld current) || who.isSleeping() || who.вОбмороке()) return false;
+        if (!(who.getWorld() instanceof ServerWorld current) || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who)) return false;
         prepare(current);
         if (current.getTime() < nextTry) return false;
         beds.entrySet().removeIf(entry -> current.isChunkLoaded(entry.getKey()) && resolved(current, entry.getKey(), entry.getValue()));
@@ -120,6 +121,7 @@ public final class GardenRepair implements Task, Мастерит {
     }
 
     @Override public void tick(BoryaEntity who) {
+        if (Weather.rainInArea(who)) return;
         if (finished || who.getWorld() != world || target == null || !world.isChunkLoaded(target)) { finished = true; return; }
         Bed bed = beds.get(target);
         if (bed == null || resolved(world, target, bed)) { beds.remove(target); finished = true; return; }
@@ -244,7 +246,7 @@ public final class GardenRepair implements Task, Мастерит {
     }
 
     private void retry() { nextTry = world.getTime() + RETRY; finished = true; }
-    @Override public boolean done(BoryaEntity who) { return finished || !who.isAlive() || who.isSleeping() || who.вОбмороке() || who.getWorld() != world; }
+    @Override public boolean done(BoryaEntity who) { return finished || !who.isAlive() || who.isSleeping() || who.вОбмороке() || who.getWorld() != world || Weather.rainInArea(who); }
     @Override public void end(BoryaEntity who) {
         approach.stop(who);
         seeds.suspend(who);

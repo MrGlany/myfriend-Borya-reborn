@@ -20,6 +20,7 @@ import net.minecraft.world.World;
 public final class Hide
 implements Task {
     static final int RANK = 2;
+    private static final int RAIN_RANK = 14;
     static final double РЯДОМ = 2.0;
     static final int ДОШАГНУТЬ = 2;
     static final double ОТ_МЕСТА = 4.0;
@@ -41,6 +42,13 @@ implements Task {
     @Override
     public int rank() {
         return 2;
+    }
+
+    @Override
+    public int rank(BoryaEntity who) {
+        // Ordinary outdoor work must yield to shelter, but emergencies, combat,
+        // urgent sleep and critical hunger still use their original priorities.
+        return Weather.rainInArea(who) && Поесть.сытость(who) >= 2.0 ? RAIN_RANK : RANK;
     }
 
     @Override
