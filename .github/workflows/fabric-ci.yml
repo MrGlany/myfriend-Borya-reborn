@@ -70,19 +70,26 @@ jobs:
             build/reports/checkstyle/main.xml
           if-no-files-found: warn
       - name: Prepare private test build manifest
+        id: test_package
         if: success() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
         run: |
-          test -f build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar
+          jar="$(python3 tools/test_build_archive.py)"
+          filename="$(basename "$jar")"
+          stem="${filename%.jar}"
+          versions="${stem#myfriend-Borya-reborn-}"
+          mod_version="${versions%-fabric-*}"
+          mc_version="${versions##*-fabric-}"
           mkdir -p build/test-package
-          cp build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar build/test-package/
-          (cd build/test-package && sha256sum myfriend-Borya-reborn-fabric-1.21.1.jar > SHA256SUMS)
-          python3 tools/prepare_test_guide.py
-          printf 'commit=%s\nversion=1.5.18\nminecraft=1.21.1\njava=21\nstatus=TEST_ONLY_NOT_RELEASED\n' "$GITHUB_SHA" > build/test-package/BUILD.txt
+          cp "$jar" build/test-package/
+          (cd build/test-package && sha256sum "$filename" > SHA256SUMS)
+          python3 tools/prepare_test_guide.py "$mod_version"
+          printf 'commit=%s\nversion=%s\nminecraft=%s\njava=21\nstatus=TEST_ONLY_NOT_RELEASED\n' "$GITHUB_SHA" "$mod_version" "$mc_version" > build/test-package/BUILD.txt
+          printf 'name=%s\n' "$stem" >> "$GITHUB_OUTPUT"
       - name: Upload Fabric JAR
         if: success() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
         uses: actions/upload-artifact@v6
         with:
-          name: myfriend-Borya-reborn-fabric-1.21.1-${{ github.sha }}
+          name: ${{ steps.test_package.outputs.name }}-${{ github.sha }}
           path: |
             build/test-package/
           retention-days: 30

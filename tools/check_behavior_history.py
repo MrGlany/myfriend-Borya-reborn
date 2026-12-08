@@ -7,6 +7,8 @@ import re
 import subprocess
 import zipfile
 
+from test_build_archive import find_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "e973c728c6c68c127592a8e7f00216921b02bc0f"
 PACKAGE = "net/donila/friend/task/"
@@ -40,7 +42,7 @@ def main():
     original = registrations(old_source[start:old_source.index("return new Tasks", start)])
     if not original:
         raise SystemExit("Cannot locate original task registration")
-    built = ROOT / "build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar"
+    built = find_archive(ROOT)
     with zipfile.ZipFile(BytesIO(historical("original-mcfriend-1.0.0.jar"))) as old, zipfile.ZipFile(built) as new:
         old_names, new_names = set(old.namelist()), set(new.namelist())
         absent_in_reference = sorted(name for name in original if PACKAGE + name + ".class" not in old_names)

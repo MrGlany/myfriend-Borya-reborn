@@ -19,7 +19,7 @@ base {
 
 // Only the installable remapped JAR has the stable distribution filename.
 tasks.named('remapJar') {
-    archiveFileName.set("myfriend-Borya-reborn-fabric-${mcVersion}.jar")
+    archiveFileName.set("myfriend-Borya-reborn-${project.version}-fabric-${mcVersion}.jar")
 }
 
 repositories {

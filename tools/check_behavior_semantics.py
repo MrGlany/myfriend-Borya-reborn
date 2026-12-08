@@ -8,6 +8,8 @@ import tempfile
 import zipfile
 from classfile_audit import ClassFile
 
+from test_build_archive import find_archive
+
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "e973c728c6c68c127592a8e7f00216921b02bc0f"
 PACKAGE = "net/donila/friend/"
@@ -133,7 +135,7 @@ def main():
         old = Path(tmp) / "original.jar"
         old.write_bytes(subprocess.check_output(
             ["git", "show", f"{BASE}:original-mcfriend-1.0.0.jar"], cwd=ROOT))
-        new = ROOT / "build/libs/myfriend-Borya-reborn-fabric-1.21.1.jar"
+        new = find_archive(ROOT)
         old_classes, new_classes = classes(old), classes(new)
         old_meta, new_meta = metadata(old, old_classes), metadata(new, new_classes)
         a = disassemble(old, sorted(old_classes), old_meta)
