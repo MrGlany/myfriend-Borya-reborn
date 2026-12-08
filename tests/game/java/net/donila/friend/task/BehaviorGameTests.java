@@ -1273,7 +1273,11 @@ public final class BehaviorGameTests implements FabricGameTest {
                     "missing/shared task instance: " + type.getSimpleName());
         }
         context.assertTrue(original.size() == 59 && registered.containsAll(original), "original task missing at runtime");
-        context.assertTrue(registered.size() == 71, "unexpected registry count");
+        var additional = java.util.Set.of("Готовит", "GardenRepair", "Земледелие", "Животноводство", "Рыбалка", "Дозор", "Маршрут", "Строит", "ДобычаПоЗаказу", "КБлоку", "ЛутаетДанж", "Скука", "Оффлайн");
+        var expected = new java.util.HashSet<>(original);
+        expected.addAll(additional);
+        context.assertTrue(expected.size() == 72 && registered.equals(expected),
+                "unexpected registry: expected " + expected + ", got " + registered);
         first.discard();
         second.discard();
         context.complete();
