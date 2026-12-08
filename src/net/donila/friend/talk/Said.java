@@ -27,6 +27,11 @@ public final class Said {
     private boolean молчит;
 
     public static long срок(Identifier вид) {
+        // Explicit repair requests must be answerable again, not once per 30 minutes.
+        if ("mcfriend".equals(вид.getNamespace()) && (вид.getPath().startsWith("pit_")
+                || вид.getPath().equals("crater_missing") || вид.getPath().equals("crater_done"))) {
+            return вид.getPath().startsWith("pit_need_") || вид.getPath().equals("crater_missing") ? 600L : 20L;
+        }
         if (Lines.БОЙ.contains(вид)) {
             if (Lines.БОЙ_СЗАДИ.equals(вид) || Lines.БОЙ_КРИПЕР.equals(вид)) {
                 return 200L;

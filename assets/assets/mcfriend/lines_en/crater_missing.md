@@ -1,6 +1,6 @@
 # crater_missing
 взгляд обычный
 голос спокойно
-1. not enough supplies yet. i need more dirt or stone. [тебе]
-2. i don't want to bury anything. need to make room.
-3. can't finish without supplies. i'll try again later.
+1. can't keep going yet. i'll try again later.
+2. something's in the way. need to figure it out.
+3. don't want to fill too much. i'll wait for now.

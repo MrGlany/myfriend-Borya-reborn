@@ -154,14 +154,11 @@ public final class CraterRepair implements Task {
         var plan=PitSurvey.plan(who,world,floor);
         if (plan.isEmpty()) {
             McFriend.LOGGER.info("Боря: отказ засыпки {} — не найден замкнутый безопасный контур",floor.toShortString());
-            player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(
-                    "Боря: не удалось определить безопасные границы ямы. Посмотри на открытое дно.")),false);
-            who.ответить(McFriend.id("pit_refuse"),player);
+            Remark.сказать(who,McFriend.id("pit_refuse"),null);
             return false;
         }
         if (!remember(who,world,floor,plan)) {
-            player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(
-                    "Боря: уже есть незавершённый ремонт.")),false);
+            Remark.сказать(who,McFriend.id("pit_busy"),null);
             return false;
         }
         site.manual=true;
@@ -169,9 +166,8 @@ public final class CraterRepair implements Task {
         site.accepted=true;
         if (who.ordered()) who.stop();
         McFriend.LOGGER.info("Боря: принял просьбу засыпать яму {}, {} клеток",floor.toShortString(),plan.size());
-        player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(
-                "Боря: принял заказ на засыпку. Блоков: ")+plan.size()),false);
-        who.ответить(McFriend.id("pit_accept"),player);
+        Remark.сказать(who,McFriend.id("pit_accept"),null,Set.of(),Set.of(),
+                java.util.Map.of("blocks",Integer.toString(plan.size())));
         return true;
     }
 
@@ -328,11 +324,8 @@ public final class CraterRepair implements Task {
         // Re-survey from the rim before the first placement. Never expand the
         // footprint the player authorized, even if terrain changed during travel.
         if (site.placed==0 && !new HashSet<>(PitSurvey.plan(who,workWorld,site.center)).equals(new HashSet<>(site.cells))) {
-            var player=owner(who,workWorld);
-            if(player!=null) player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(
-                    "Боря: границы ямы изменились. Покажи её ещё раз.")),false);
             McFriend.LOGGER.info("Боря: отменил засыпку {} — контур изменился до начала работы",site.center.toShortString());
-            Remark.сказать(who,McFriend.id("pit_refuse"),this);
+            Remark.сказать(who,McFriend.id("pit_changed"),null);
             site=null;
             finished=true;
             return;
@@ -574,22 +567,15 @@ public final class CraterRepair implements Task {
     private void missing(BoryaEntity who) {
         if (workWorld.getTime()>=nextMissingRemark) {
             nextMissingRemark=workWorld.getTime()+600L;
-            Remark.сказать(who,McFriend.id("crater_missing"),this);
-            var player=owner(who,workWorld);
             Needs n=needs();
-            if (player!=null && !n.blocked) {
+            if (!n.blocked) {
                 int dirt=who.howMany(Items.DIRT), stone=who.howMany(Items.COBBLESTONE);
                 int surface=Math.max(0,n.surface-dirt);
                 int deep=Math.max(0,n.total-dirt-stone-surface);
-                var message=net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т("Боре не хватает для засыпки: "));
-                if (surface>0) message.append(new ItemStack(Items.DIRT).getName()).append(" × "+surface);
-                if (deep>0) {
-                    if (surface>0) message.append(", ");
-                    message.append(new ItemStack(Items.DIRT).getName()).append(" / ")
-                            .append(new ItemStack(Items.COBBLESTONE).getName()).append(" × "+deep);
-                }
-                if (surface>0 || deep>0) player.sendMessage(message,false);
-            }
+                String kind=surface>0 && deep>0 ? "pit_need_both" : surface>0 ? "pit_need_dirt" : deep>0 ? "pit_need_deep" : "crater_missing";
+                Remark.сказать(who,McFriend.id(kind),null,Set.of(),Set.of(),
+                        java.util.Map.of("dirt",Integer.toString(surface),"deep",Integer.toString(deep)));
+            } else Remark.сказать(who,McFriend.id("crater_missing"),null);
         }
         pause();
     }

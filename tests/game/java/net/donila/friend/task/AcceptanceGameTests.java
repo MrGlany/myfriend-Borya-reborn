@@ -801,6 +801,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(net.donila.friend.build.BuildSkills.completedRepair(who),"fixture unlock");
             var repair=who.tasks().find(CraterRepair.class);
             c.assertTrue(repair.request(who,player,bottom) && repair.activeFor(who,player),"manual request rejected beside house");
+            c.assertTrue(who.bubble().прозвучали().stream().anyMatch(line->"pit_accept".equals(line.место())),
+                    "pit acceptance did not start native speech");
             // Fully roofed and open-side basins must not be accepted.
             world.setBlockState(top.up(),Blocks.OAK_PLANKS.getDefaultState(),3);
             c.assertTrue(PitSurvey.plan(who,world,bottom).isEmpty(),"fully roofed pit accepted");
