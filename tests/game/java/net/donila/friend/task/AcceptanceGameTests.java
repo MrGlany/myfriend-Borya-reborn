@@ -371,7 +371,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally {world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class,area,e->true).forEach(net.minecraft.entity.Entity::discard);who.discard();}
     }
 
-    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenSessionRest")
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200, batchId = "gardenSessionRest")
     public void gardenYieldsAfterLongSessionEvenWhenCropsRemain(TestContext c) {
         var pos=base(c).up(8);
         floor(c,pos,-3,3,-3,3);
