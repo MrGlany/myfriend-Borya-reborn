@@ -16,6 +16,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.Objects;
 import net.donila.friend.McFriend;
 import net.donila.friend.diary.Diary;
 import net.donila.friend.entity.BoryaEntity;
@@ -25,6 +27,7 @@ import net.donila.friend.home.Placed;
 import net.donila.friend.home.Structures;
 import net.donila.friend.home.Zones;
 import net.donila.friend.talk.Lines;
+import net.donila.friend.talk.Язык;
 import net.minecraft.block.BarrelBlock;
 import net.minecraft.block.BedBlock;
 import net.minecraft.block.Block;
@@ -125,16 +128,17 @@ public final class HomeEvents {
             return null;
         }
         Ждёт ж = this.ждёт;
-        Lines.Фраза фраза = HomeEvents.фраза(who, ж);
-        List<Вещь> вещи = фраза.наВещи() ? HomeEvents.новыеВещи(who.getWorld(), ж.зона(), ж.место(), who.getEyePos()) : List.of();
-        return new Сказано(фраза, вещи, ж.место(), ж.пункт());
+        Prepared prepared = HomeEvents.фраза(who, ж);
+        List<Вещь> вещи = prepared.phrase().наВещи() ? HomeEvents.новыеВещи(who.getWorld(), ж.зона(), ж.место(), who.getEyePos()) : List.of();
+        return new Сказано(prepared, вещи, ж.место(), ж.пункт());
     }
 
     public String готовая() {
-        if (this.ждёт == null || this.ждёт.место().готова == null || this.ждёт.место().готовПункт != this.ждёт.пункт()) {
+        if (this.ждёт == null || this.ждёт.место().готова == null
+                || this.ждёт.место().готова.point() != this.ждёт.пункт()) {
             return null;
         }
-        return this.ждёт.место().готова.текст();
+        return this.ждёт.место().готова.phrase().текст();
     }
 
     public String сказаноПоследним() {
@@ -153,11 +157,24 @@ public final class HomeEvents {
         return this.ждёт == null ? -1 : HomeEvents.новыеВещи(level, this.ждёт.зона(), this.ждёт.место(), Vec3d.ZERO).size();
     }
 
-    private static Lines.Фраза фраза(BoryaEntity who, Ждёт ж) {
+    private record Prepared(Пункт point, UUID owner, String language, Set<String> tags, Lines.Фраза phrase) {
+        boolean matches(Ждёт pending, UUID actualOwner, String actualLanguage) {
+            return point == pending.пункт() && Objects.equals(owner, actualOwner)
+                    && language.equals(actualLanguage) && tags.equals(pending.метки());
+        }
+    }
+
+    private static Prepared фраза(BoryaEntity who, Ждёт ж) {
         Место м = ж.место();
-        if (м.готова == null || м.готовПункт != ж.пункт()) {
-            м.готова = ж.пункт() == Пункт.НАЧАЛ && ж.метки().contains(СВОЙ_В_ДЕРЕВНЕ) ? Lines.про(ж.пункт().файл, (Entity)who, who.met(), who.getRandom(), ж.метки(), Set.of(СВОЙ_В_ДЕРЕВНЕ)) : Lines.про(ж.пункт().файл, (Entity)who, who.met(), who.getRandom(), ж.метки());
-            м.готовПункт = ж.пункт();
+        String language = who.dialogueLanguage();
+        UUID owner = who.хозяин();
+        if (м.готова == null || !м.готова.matches(ж, owner, language)) {
+            try (var scope = Язык.scope(language)) {
+                Lines.Фраза phrase = ж.пункт() == Пункт.НАЧАЛ && ж.метки().contains(СВОЙ_В_ДЕРЕВНЕ)
+                        ? Lines.про(ж.пункт().файл, who, who.met(), who.getRandom(), ж.метки(), Set.of(СВОЙ_В_ДЕРЕВНЕ))
+                        : Lines.про(ж.пункт().файл, who, who.met(), who.getRandom(), ж.метки());
+                м.готова = new Prepared(ж.пункт(), owner, language, Set.copyOf(ж.метки()), phrase);
+            }
         }
         return м.готова;
     }
@@ -176,7 +193,7 @@ public final class HomeEvents {
     }
 
     public void проверить(BoryaEntity who, ServerPlayerEntity игрок, List<HomeGuess.Оценка> рядом) {
-        if (игрок == null || !игрок.isAlive() || игрок.isSpectator() || игрок.getWorld() != who.getWorld()) return;
+        if (игрок == null || !who.мой(игрок) || !игрок.isAlive() || игрок.isSpectator() || игрок.getWorld() != who.getWorld()) return;
         ServerWorld мир = игрок.getServerWorld();
         long сейчас = мир.getTime();
         ArrayList<double[]> прошлые = new ArrayList<double[]>(this.выше);
@@ -357,6 +374,8 @@ public final class HomeEvents {
             тамТы = ты;
         }
         if (выбрал == null) {
+            // Keep the persistent milestone, not a stale physical visit target.
+            this.ждёт = null;
             return;
         }
         if (this.ждёт != null && this.ждёт.место() != место && (!тамТы || this.тыУПостройки((PlayerEntity)игрок))) {
@@ -380,14 +399,14 @@ public final class HomeEvents {
         Ждёт ж = this.ждёт;
         this.ждёт = null;
         ж.место().сказан[ж.пункт().ordinal()] = who.getWorld().getTime();
-        Lines.Фраза фраза = HomeEvents.фраза(who, ж);
+        Prepared prepared = HomeEvents.фраза(who, ж);
+        Lines.Фраза фраза = prepared.phrase();
         ж.место().готова = null;
-        ж.место().готовПункт = null;
         List<Вещь> вещи = фраза.наВещи() ? HomeEvents.новыеВещи(who.getWorld(), ж.зона(), ж.место(), who.getEyePos()) : List.of();
         McFriend.LOGGER.info("Боря: дом — {}{} — {}{}", new Object[]{String.join((CharSequence)", ", ж.метки()), ж.пункт() == Пункт.ПОЧТИ ? " (почти дом)" : (ж.пункт() == Пункт.ДОМ ? " (стало домом)" : ""), фраза.куски().isEmpty() ? "реплики нет, молчит" : "«" + фраза.текст() + "»", фраза.наВещи() ? "; новых вещей " + вещи.size() : ""});
         who.bubble().сказатьСЛицом(фраза, чья);
         this.последняя = фраза.текст();
-        return new Сказано(фраза, вещи, ж.место(), ж.пункт());
+        return new Сказано(prepared, вещи, ж.место(), ж.пункт());
     }
 
     private Место событие(BoryaEntity who, HomeGuess.Оценка о, Как как, Set<String> постройка, long сейчас, String почему) {
@@ -691,8 +710,7 @@ public final class HomeEvents {
         final Map<Long, Integer> осмотрено = new HashMap<Long, Integer>();
         long отложено = -4611686018427387904L;
         HomeGuess.Ступень ступень;
-        Lines.Фраза готова;
-        Пункт готовПункт;
+        Prepared готова;
 
         Место(double x, double z, Set<String> метки) {
             this.x = x;
@@ -715,13 +733,13 @@ public final class HomeEvents {
     }
 
     public static final class Сказано {
-        private final Lines.Фраза фраза;
+        private final Prepared prepared;
         private final List<Вещь> вещи;
         private final Место место;
         private final Пункт пункт;
 
-        private Сказано(Lines.Фраза фраза, List<Вещь> вещи, Место место, Пункт пункт) {
-            this.фраза = фраза;
+        private Сказано(Prepared prepared, List<Вещь> вещи, Место место, Пункт пункт) {
+            this.prepared = prepared;
             this.вещи = вещи;
             this.место = место;
             this.пункт = пункт;
@@ -729,13 +747,12 @@ public final class HomeEvents {
 
         public void несказано(long сейчас) {
             this.место.сказан[this.пункт.ordinal()] = -1L;
-            this.место.готова = this.фраза;
-            this.место.готовПункт = this.пункт;
+            this.место.готова = this.prepared;
             this.место.отложено = сейчас;
         }
 
         public Lines.Фраза фраза() {
-            return this.фраза;
+            return this.prepared.phrase();
         }
 
         public List<Вещь> вещи() {

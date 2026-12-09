@@ -36,6 +36,75 @@ public final class HomeScanGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditHomeLocale")
+    public void preparedHomeRemarkUsesCurrentOwnerLanguage(TestContext context) {
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(0, 1, 0));
+        var owner = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var stranger = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var who = net.donila.friend.entity.ModEntities.BORYA.create(world);
+        try {
+            who.хозяин(owner.getUuid());
+            who.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            owner.refreshPositionAndAngles(pos.getX()+2.5,pos.getY(),pos.getZ()+0.5,0,0);
+            stranger.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            locale(owner, "ru_ru");
+            locale(stranger, "en_us");
+            context.assertTrue(HomeMemory.recipient(who,64)==owner, "nearer stranger stole the home recipient");
+            context.assertTrue(HomeMemory.recipient(who,1)==null, "stranger replaced out-of-range owner");
+            var point = new net.minecraft.nbt.NbtCompound();
+            point.putDouble("x",pos.getX()+1); point.putDouble("z",pos.getZ()+1);
+            var tags = new net.minecraft.nbt.NbtList();
+            tags.add(net.minecraft.nbt.NbtString.of("строит сам"));
+            point.put("метки",tags);
+            point.putByteArray("положен",new byte[]{1,0,0});
+            point.putLongArray("сказан",new long[]{-1,-1,-1});
+            var points = new net.minecraft.nbt.NbtList(); points.add(point);
+            var saved = new net.minecraft.nbt.NbtCompound(); saved.put("места",points);
+            var root = new net.minecraft.nbt.NbtCompound(); root.put("СобытияДома",saved);
+            var events = who.событияДома();
+            events.load(root, world.getTime());
+            double x=pos.getX(),z=pos.getZ();
+            var zone = new Zones.Зона(new double[]{x,x+4,x+4,x},new double[]{z,z,z+4,z+4},pos.getY(),pos.getY()+3,16);
+            var assessment = new HomeGuess.Оценка(zone,new HomeGuess.Признаки(0,new float[0],16,0,0,0),0.4);
+            var nearby = java.util.List.of(assessment);
+            events.проверить(who,stranger,nearby);
+            context.assertFalse(events.ждёт(),"foreign assessment created pending speech");
+            events.проверить(who,owner,nearby);
+            String outer = net.donila.friend.talk.Язык.код();
+            var russian = events.приготовить(who);
+            context.assertTrue(russian!=null && russian.фраза().текст().matches("(?s).*\\p{IsCyrillic}.*"),"Russian home remark missing");
+            context.assertTrue(events.приготовить(who).фраза()==russian.фраза(),"same locale rerolled prepared speech");
+            locale(owner,"en_us");
+            var english = events.сказатьТебе(who,events);
+            context.assertTrue(english!=null && !english.фраза().пусто() && !english.фраза().текст().matches("(?s).*\\p{IsCyrillic}.*"),"prepared Russian phrase spoken after locale changed");
+            english.несказано(world.getTime());
+            who.bubble().замолчать();
+            events.проверить(who,owner,nearby);
+            context.assertTrue(events.приготовить(who).фраза()==english.фраза(),"unchanged-language retry lost original phrase");
+            locale(owner,"ru_ru");
+            var retry = events.приготовить(who);
+            context.assertTrue(retry.фраза().текст().matches("(?s).*\\p{IsCyrillic}.*"),"interrupted English phrase leaked into Russian retry");
+            context.assertTrue(net.donila.friend.talk.Язык.код().equals(outer),"home dialogue leaked thread locale");
+            events.проверить(who,owner,java.util.List.of());
+            context.assertFalse(events.ждёт(),"missing house assessment retained stale visit");
+            events.проверить(who,owner,nearby);
+            context.assertTrue(events.ждёт(),"lost persistent milestone after stale visit cleared");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(stranger);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
+    private static void locale(net.minecraft.server.network.ServerPlayerEntity player,String language) {
+        var old=player.getClientOptions();
+        player.setClientOptions(new net.minecraft.network.packet.c2s.common.SyncedClientOptions(
+                language,old.viewDistance(),old.chatVisibility(),old.chatColorsEnabled(),
+                old.playerModelParts(),old.mainArm(),old.filtersText(),old.allowsServerListing()));
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "homePrep")
     public void preparationAndHullPreserveConnectedBorder(TestContext context) {
         Placed marks = new Placed();

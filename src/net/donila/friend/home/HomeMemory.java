@@ -11,7 +11,6 @@ import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.home.HomeGuess;
 import net.donila.friend.home.Presence;
 import net.donila.friend.home.Zones;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtIntArray;
@@ -74,13 +73,27 @@ public final class HomeMemory {
         return this.игрок;
     }
 
+    /** Home assessments and directed home remarks belong to the bound owner,
+     * even if general social interactions with other players are enabled. */
+    public static ServerPlayerEntity recipient(BoryaEntity who, double radius) {
+        if (!(who.getWorld() instanceof ServerWorld world)) return null;
+        ServerPlayerEntity closest = null;
+        double best = radius * radius;
+        for (ServerPlayerEntity player : world.getPlayers()) {
+            if (!who.мой(player) || !player.isAlive() || player.isSpectator()) continue;
+            double distance = who.squaredDistanceTo(player);
+            if (distance <= best) { closest = player; best = distance; }
+        }
+        return closest;
+    }
+
     public boolean tick(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld world)) return false;
         if (!scanPhaseSet) { this.тиков = Math.floorMod(who.getId(), 20); scanPhaseSet = true; }
         if (scanWorld != null) {
             if (world != scanWorld) { clearScan(); return false; }
-            PlayerEntity nearby = who.свойРядом(ИГРОК_ДАЛЬШЕ);
-            if (!(nearby instanceof ServerPlayerEntity player) || !player.isAlive() || player.isSpectator()
+            ServerPlayerEntity player = recipient(who, ИГРОК_ДАЛЬШЕ);
+            if (player == null
                     || player.getServerWorld() != scanWorld || !player.getUuid().equals(scanOwner)
                     || player.getBlockPos().getSquaredDistance(scanCenter) > SCAN_MOVE_LIMIT * SCAN_MOVE_LIMIT) {
                 clearScan();
@@ -97,8 +110,8 @@ public final class HomeMemory {
         }
         if (++this.тиков < КАЖДЫЕ) return false;
         this.тиков = 0;
-        PlayerEntity nearby = who.свойРядом(ИГРОК_ДАЛЬШЕ);
-        if (nearby instanceof ServerPlayerEntity player && player.isAlive() && !player.isSpectator()) {
+        ServerPlayerEntity player = recipient(who, ИГРОК_ДАЛЬШЕ);
+        if (player != null) {
             scanOwner = player.getUuid();
             scanCenter = player.getBlockPos().toImmutable();
             scanWorld = world;
@@ -124,7 +137,7 @@ public final class HomeMemory {
     }
 
     public void проверить(BoryaEntity who, ServerPlayerEntity игрок) {
-        if (игрок == null || !игрок.isAlive() || игрок.isSpectator() || игрок.getWorld() != who.getWorld()) return;
+        if (игрок == null || !who.мой(игрок) || !игрок.isAlive() || игрок.isSpectator() || игрок.getWorld() != who.getWorld()) return;
         ServerWorld мир = игрок.getServerWorld();
         clearScan();
         applyAssessment(who, игрок, HomeGuess.оценить(мир, игрок.getBlockPos(), РАДИУС, игрок));

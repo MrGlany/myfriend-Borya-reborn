@@ -12,6 +12,7 @@ import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.home.HomeEvents;
 import net.donila.friend.home.HomeGuess;
+import net.donila.friend.home.HomeMemory;
 import net.donila.friend.home.Zones;
 import net.donila.friend.task.Boom;
 import net.donila.friend.task.Fear;
@@ -22,7 +23,6 @@ import net.donila.friend.task.Spots;
 import net.donila.friend.task.Task;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.hit.HitResult;
@@ -233,10 +233,8 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         if (!validPlayer(who)) {
+            // A running visit must not switch recipient halfway through.
             this.player = null;
-        }
-        this.look(who);
-        if (this.player == null) {
             return;
         }
         if(visitScan!=null) {
@@ -675,7 +673,7 @@ implements Task {
     }
 
     private boolean validPlayer(BoryaEntity who) {
-        return this.player != null && this.player.isAlive() && !this.player.isSpectator()
+        return this.player != null && who.мой(this.player) && this.player.isAlive() && !this.player.isSpectator()
                 && this.player.getWorld() == who.getWorld() && who.squaredDistanceTo(this.player) <= 64.0 * 64.0;
     }
 
@@ -684,7 +682,7 @@ implements Task {
             return;
         }
         this.nextLook = who.age + 10;
-        this.player = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 64.0, entity -> EntityPredicates.EXCEPT_SPECTATOR.test(entity) && entity.isAlive());
+        this.player = HomeMemory.recipient(who, 64.0);
     }
 
     private static enum Шаг {
