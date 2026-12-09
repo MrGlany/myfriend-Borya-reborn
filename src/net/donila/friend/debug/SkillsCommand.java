@@ -51,14 +51,14 @@ public final class SkillsCommand {
             LiteralArgumentBuilder<ServerCommandSource> шахтаУровень = CommandManager.literal("уровень");
             шахтаУровень.executes(c -> SkillsCommand.уровниШахты(c.getSource(), 1));
             RequiredArgumentBuilder<ServerCommandSource, Integer> сколькоШахты =
-                CommandManager.argument("сколько", (ArgumentType)IntegerArgumentType.integer(1, 100));
+                CommandManager.argument("сколько", IntegerArgumentType.integer(1, 100));
             сколькоШахты.executes(c -> SkillsCommand.уровниШахты(c.getSource(), IntegerArgumentType.getInteger(c, "сколько")));
             шахтаУровень.then(сколькоШахты);
             шахта.then(шахтаУровень);
 
             LiteralArgumentBuilder<ServerCommandSource> шахтаОпыт = CommandManager.literal("опыт");
             RequiredArgumentBuilder<ServerCommandSource, Integer> сколькоОпыта =
-                CommandManager.argument("сколько", (ArgumentType)IntegerArgumentType.integer(1, 100000));
+                CommandManager.argument("сколько", IntegerArgumentType.integer(1, 100000));
             сколькоОпыта.executes(c -> SkillsCommand.под(c.getSource(), () -> {
                 MineProgress.добавитьОпыт(IntegerArgumentType.getInteger(c, "сколько"));
                 return SkillsCommand.сказатьШахта(c.getSource());
@@ -84,7 +84,7 @@ public final class SkillsCommand {
         LiteralArgumentBuilder<ServerCommandSource> уровень = CommandManager.literal("уровень");
         уровень.executes(c -> SkillsCommand.уровни(c.getSource(), 1));
         RequiredArgumentBuilder<ServerCommandSource, Integer> сколько =
-            CommandManager.argument("сколько", (ArgumentType)IntegerArgumentType.integer(1, 100));
+            CommandManager.argument("сколько", IntegerArgumentType.integer(1, 100));
         сколько.executes(c -> SkillsCommand.уровни(c.getSource(), IntegerArgumentType.getInteger(c, "сколько")));
         уровень.then(сколько);
         return уровень;
@@ -98,7 +98,7 @@ public final class SkillsCommand {
         LiteralArgumentBuilder<ServerCommandSource> уровень = CommandManager.literal("уровень");
         уровень.executes(c -> SkillsCommand.очкиВетки(c.getSource(), ветка, 1));
         RequiredArgumentBuilder<ServerCommandSource, Integer> сколько =
-            CommandManager.argument("сколько", (ArgumentType)IntegerArgumentType.integer(1, 100));
+            CommandManager.argument("сколько", IntegerArgumentType.integer(1, 100));
         сколько.executes(c -> SkillsCommand.очкиВетки(c.getSource(), ветка, IntegerArgumentType.getInteger(c, "сколько")));
         уровень.then(сколько);
         родитель.then(уровень);
@@ -152,7 +152,7 @@ public final class SkillsCommand {
      */
     private static int под(ServerCommandSource откуда, java.util.function.IntSupplier дело) {
         WorldSkills.под(SkillsCommand.владелец(откуда));
-        try {
+        try (var language = net.donila.friend.talk.Язык.scope(net.donila.friend.talk.Язык.для(откуда.getPlayer()))) {
             return дело.getAsInt();
         }
         finally {

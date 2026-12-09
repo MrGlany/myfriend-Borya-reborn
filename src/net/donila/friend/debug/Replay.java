@@ -83,7 +83,7 @@ public final class Replay {
 
     private static Запись прочитать(Path файл) throws IOException {
         Запись з = new Запись();
-        RegistryWrapper.Impl реестр = Registries.BLOCK.getReadOnlyWrapper();
+        RegistryWrapper.Impl<Block> реестр = Registries.BLOCK.getReadOnlyWrapper();
         try (ReplayInput input = ReplayInput.open(файл, false)) {
         String строка;
         while ((строка = input.readLine()) != null) {
@@ -113,7 +113,7 @@ public final class Replay {
                         break;
                     }
                     case "б": {
-                        з.блоки.add(new Блок(Integer.parseInt(ч[1]), new BlockPos(Integer.parseInt(ч[2]), Integer.parseInt(ч[3]), Integer.parseInt(ч[4])), BlockArgumentParser.block((RegistryWrapper)реестр, (String)ч[5], (boolean)false).blockState(), BlockArgumentParser.block((RegistryWrapper)реестр, (String)ч[6], (boolean)false).blockState()));
+                        з.блоки.add(new Блок(Integer.parseInt(ч[1]), new BlockPos(Integer.parseInt(ч[2]), Integer.parseInt(ч[3]), Integer.parseInt(ч[4])), BlockArgumentParser.block(реестр, (String)ч[5], (boolean)false).blockState(), BlockArgumentParser.block(реестр, (String)ч[6], (boolean)false).blockState()));
                         break;
                     }
                     case "п": {
@@ -239,7 +239,7 @@ public final class Replay {
     }
 
     private static List<Клетка> вокруг(Path файл) throws IOException, CommandSyntaxException {
-        RegistryWrapper.Impl реестр = Registries.BLOCK.getReadOnlyWrapper();
+        RegistryWrapper.Impl<Block> реестр = Registries.BLOCK.getReadOnlyWrapper();
         ArrayList<BlockState> палитра = new ArrayList<BlockState>();
         ArrayList<Клетка> клетки = new ArrayList<Клетка>();
         try (ReplayInput чтение = ReplayInput.open(файл, true)) {
@@ -247,7 +247,7 @@ public final class Replay {
             while ((строка = чтение.readLine()) != null) {
                 String[] ч = строка.split(" ");
                 if ("з".equals(ч[0])) {
-                    палитра.add(BlockArgumentParser.block((RegistryWrapper)реестр, (String)ч[2], (boolean)false).blockState());
+                    палитра.add(BlockArgumentParser.block(реестр, (String)ч[2], (boolean)false).blockState());
                     continue;
                 }
                 if (!"в".equals(ч[0])) continue;
@@ -606,18 +606,18 @@ public final class Replay {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
             return;
         }
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal((String)"повтор").requires(кто -> кто.hasPermissionLevel(2))).executes(c -> Replay.список((ServerCommandSource)c.getSource()))).then(CommandManager.argument((String)"номер", (ArgumentType)IntegerArgumentType.integer((int)1)).executes(c -> Replay.пуск((ServerCommandSource)c.getSource(), IntegerArgumentType.getInteger((CommandContext)c, (String)"номер"))))).then(CommandManager.literal((String)"пауза").executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(((((((((CommandManager.literal((String)"повтор").requires(кто -> кто.hasPermissionLevel(2))).executes(c -> Replay.список((ServerCommandSource)c.getSource()))).then(CommandManager.argument((String)"номер", IntegerArgumentType.integer((int)1)).executes(c -> Replay.пуск((ServerCommandSource)c.getSource(), IntegerArgumentType.getInteger(c, (String)"номер"))))).then(CommandManager.literal((String)"пауза").executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
             п.пауза = !п.пауза;
             return п.пауза ? "Пауза. Ещё раз /повтор пауза — дальше." : "Дальше.";
-        })))).then(CommandManager.literal((String)"скорость").then(CommandManager.argument((String)"во_сколько", (ArgumentType)DoubleArgumentType.doubleArg((double)0.05, (double)4.0)).executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
-            п.скорость = DoubleArgumentType.getDouble((CommandContext)c, (String)"во_сколько");
+        })))).then(CommandManager.literal((String)"скорость").then(CommandManager.argument((String)"во_сколько", DoubleArgumentType.doubleArg((double)0.05, (double)4.0)).executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
+            п.скорость = DoubleArgumentType.getDouble(c, (String)"во_сколько");
             return "Скорость ×" + Replay.скорость(п.скорость) + ".";
         }))))).then(CommandManager.literal((String)"беда").executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
             Replay.перейти(п, п.запись.последний() - 400);
             п.пауза = false;
             return "За 20 секунд до конца записи.";
-        })))).then(CommandManager.literal((String)"тик").then(CommandManager.argument((String)"n", (ArgumentType)IntegerArgumentType.integer((int)0)).executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
-            Replay.перейти(п, IntegerArgumentType.getInteger((CommandContext)c, (String)"n"));
+        })))).then(CommandManager.literal((String)"тик").then(CommandManager.argument((String)"n", IntegerArgumentType.integer((int)0)).executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
+            Replay.перейти(п, IntegerArgumentType.getInteger(c, (String)"n"));
             return "Тик " + п.тик() + " из " + п.запись.последний() + ".";
         }))))).then(CommandManager.literal((String)"надписи").executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
             п.надписи = !п.надписи;

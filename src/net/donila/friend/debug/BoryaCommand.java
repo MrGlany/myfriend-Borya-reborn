@@ -56,7 +56,7 @@ public final class BoryaCommand {
     }
 
     public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal((String)"боря").requires(кто -> кто.hasPermissionLevel(2))).then(CommandManager.literal((String)"очнись").executes(c -> BoryaCommand.очнись((ServerCommandSource)c.getSource())))).then(((LiteralArgumentBuilder)CommandManager.literal((String)"моб").requires(кто -> кто.hasPermissionLevel(2))).then(((RequiredArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"кто", (ArgumentType)RegistryEntryReferenceArgumentType.registryEntry((CommandRegistryAccess)registry, RegistryKeys.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES), false).then(BoryaCommand.слово("дома", false, Где.ДОМА))).then((ArgumentBuilder)BoryaCommand.места(CommandManager.argument((String)"блоков", (ArgumentType)IntegerArgumentType.integer((int)1, (int)64)), true))))));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(((CommandManager.literal((String)"боря").requires(кто -> кто.hasPermissionLevel(2))).then(CommandManager.literal((String)"очнись").executes(c -> BoryaCommand.очнись((ServerCommandSource)c.getSource())))).then((CommandManager.literal((String)"моб").requires(кто -> кто.hasPermissionLevel(2))).then((BoryaCommand.места(CommandManager.argument((String)"кто", RegistryEntryReferenceArgumentType.registryEntry((CommandRegistryAccess)registry, RegistryKeys.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES), false).then(BoryaCommand.слово("дома", false, Где.ДОМА))).then(BoryaCommand.места(CommandManager.argument((String)"блоков", IntegerArgumentType.integer((int)1, (int)64)), true))))));
         registerRecovery();
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
                 dispatcher.register(CommandManager.literal("боря").requires(source -> source.hasPermissionLevel(2))
@@ -121,7 +121,7 @@ public final class BoryaCommand {
     }
 
     private static LiteralArgumentBuilder<ServerCommandSource> слово(String слово, boolean сЧислом, Где где) {
-        return (LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal((String)слово).executes(c -> BoryaCommand.моб((CommandContext<ServerCommandSource>)c, сЧислом, где, false))).then(CommandManager.literal((String)"шлем").executes(c -> BoryaCommand.моб((CommandContext<ServerCommandSource>)c, сЧислом, где, true)));
+        return (CommandManager.literal((String)слово).executes(c -> BoryaCommand.моб((CommandContext<ServerCommandSource>)c, сЧислом, где, false))).then(CommandManager.literal((String)"шлем").executes(c -> BoryaCommand.моб((CommandContext<ServerCommandSource>)c, сЧислом, где, true)));
     }
 
     private static int очнись(ServerCommandSource откуда) {
@@ -141,7 +141,7 @@ public final class BoryaCommand {
         boolean вШлеме;
         BlockPos ноги;
         ServerCommandSource откуда = (ServerCommandSource)c.getSource();
-        RegistryEntry.Reference кто = RegistryEntryReferenceArgumentType.getSummonableEntityType(c, (String)"кто");
+        RegistryEntry.Reference<EntityType<?>> кто = RegistryEntryReferenceArgumentType.getSummonableEntityType(c, (String)"кто");
         int блоков = сЧислом ? IntegerArgumentType.getInteger(c, (String)"блоков") : где.даль;
         ServerWorld мир = откуда.getWorld();
         Vec3d я = откуда.getPosition();
@@ -165,7 +165,7 @@ public final class BoryaCommand {
             откуда.sendError((Text)Text.literal((String)(где == Где.ДОМА ? "В доме Бори негде встать" : "Там негде встать: поверни Борю или поставь ближе")));
             return 0;
         }
-        Entity моб = SummonCommand.summon((ServerCommandSource)откуда, (RegistryEntry.Reference)кто, (Vec3d)Vec3d.ofBottomCenter((Vec3i)ноги), (NbtCompound)new NbtCompound(), (boolean)true);
+        Entity моб = SummonCommand.summon((ServerCommandSource)откуда, кто, (Vec3d)Vec3d.ofBottomCenter((Vec3i)ноги), (NbtCompound)new NbtCompound(), (boolean)true);
         boolean bl = вШлеме = шлем && моб instanceof MobEntity;
         if (вШлеме) {
             ItemStack каска = new ItemStack((ItemConvertible)Items.LEATHER_HELMET);

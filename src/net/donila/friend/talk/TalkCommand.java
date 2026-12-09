@@ -35,15 +35,15 @@ public final class TalkCommand {
 
             // Один аргумент — номер ответа в текущем разговоре.
             RequiredArgumentBuilder<ServerCommandSource, Integer> индекс =
-                CommandManager.argument("index", (ArgumentType)IntegerArgumentType.integer(-1));
+                CommandManager.argument("index", IntegerArgumentType.integer(-1));
             индекс.executes(c -> TalkCommand.новейший(c, IntegerArgumentType.getInteger(c, "index")));
             ответ.then(индекс);
 
             // Старая форма с внутренним номером строки — для старых кнопок в чате.
             RequiredArgumentBuilder<ServerCommandSource, Long> строка =
-                CommandManager.argument("line", (ArgumentType)LongArgumentType.longArg(1L));
+                CommandManager.argument("line", LongArgumentType.longArg(1L));
             RequiredArgumentBuilder<ServerCommandSource, Integer> старыйИндекс =
-                CommandManager.argument("index", (ArgumentType)IntegerArgumentType.integer(-1));
+                CommandManager.argument("index", IntegerArgumentType.integer(-1));
             старыйИндекс.executes(TalkCommand::answer);
             строка.then(старыйИндекс);
             ответ.then(строка);

@@ -29,12 +29,12 @@ public final class КамераПовтора {
     }
 
     public static void init() {
-        ClientCommandRegistrationCallback.EVENT.register((команды, среда) -> команды.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)ClientCommandManager.literal((String)"камера").executes(с -> {
+        ClientCommandRegistrationCallback.EVENT.register((команды, среда) -> команды.register((ClientCommandManager.literal((String)"камера").executes(с -> {
             вкл = !вкл;
             ((FabricClientCommandSource)с.getSource()).sendFeedback((Text)Text.literal((String)(вкл ? "Камера за Ходоком: вкл, " + (int)даль + " бл. Режим наблюдателя: /gamemode spectator" : "Камера за Ходоком: выкл")));
             return 1;
-        })).then(ClientCommandManager.argument((String)"даль", (ArgumentType)DoubleArgumentType.doubleArg((double)2.0, (double)40.0)).executes(с -> {
-            даль = DoubleArgumentType.getDouble((CommandContext)с, (String)"даль");
+        })).then(ClientCommandManager.argument((String)"даль", DoubleArgumentType.doubleArg((double)2.0, (double)40.0)).executes(с -> {
+            даль = DoubleArgumentType.getDouble(с, (String)"даль");
             вкл = true;
             ((FabricClientCommandSource)с.getSource()).sendFeedback((Text)Text.literal((String)("Камера за Ходоком: вкл, " + (int)даль + " бл")));
             return 1;

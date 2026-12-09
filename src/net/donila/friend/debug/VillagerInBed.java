@@ -40,7 +40,7 @@ public final class VillagerInBed {
     }
 
     public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((LiteralArgumentBuilder)((LiteralArgumentBuilder)CommandManager.literal((String)"житель").requires(кто -> кто.hasPermissionLevel(2))).executes(c -> VillagerInBed.положить((ServerCommandSource)c.getSource()))));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((CommandManager.literal((String)"житель").requires(кто -> кто.hasPermissionLevel(2))).executes(c -> VillagerInBed.положить((ServerCommandSource)c.getSource()))));
     }
 
     private static int положить(ServerCommandSource откуда) throws CommandSyntaxException {
@@ -74,7 +74,7 @@ public final class VillagerInBed {
         мир.spawnEntity((Entity)житель);
         BlockPos место = кровать;
         мир.getPointOfInterestStorage().getPosition(тип -> тип.matchesKey(PointOfInterestTypes.HOME), (тип, где) -> где.equals(место), место, 1);
-        житель.getBrain().remember(MemoryModuleType.HOME, GlobalPos.create((RegistryKey)мир.getRegistryKey(), (BlockPos)кровать));
+        житель.getBrain().remember(MemoryModuleType.HOME, GlobalPos.create(мир.getRegistryKey(), (BlockPos)кровать));
         житель.sleep(кровать);
         McFriend.LOGGER.info("Боря: /житель — житель лёг в {} {}", (смотришь ? "кровать под прицелом" : "кровать Бори"), кровать.toShortString());
         откуда.sendFeedback(() -> Text.literal((String)(смотришь ? "Житель лёг в эту кровать." : "Житель лёг в кровать Бори. Ночью Боря придёт и прогонит его.")), false);
