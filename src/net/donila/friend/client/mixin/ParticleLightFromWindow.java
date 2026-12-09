@@ -39,7 +39,7 @@ public abstract class ParticleLightFromWindow {
             return;
         }
         BlockPos где = BlockPos.ofFloored((double)this.x, (double)this.y, (double)this.z);
-        if (!this.world.isChunkLoaded(где) && МирКопия.ОН.есть(где)) {
+        if (!this.world.isChunkLoaded(где.getX() >> 4, где.getZ() >> 4) && МирКопия.ОН.есть(где)) {
             ответ.setReturnValue(WorldRenderer.getLightmapCoordinates((BlockRenderView)МирКопия.ОН, (BlockPos)где));
         }
     }

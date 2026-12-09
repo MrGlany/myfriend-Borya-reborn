@@ -370,7 +370,7 @@ final class ПроверкаДрака {
     }
 
     private static Проверка.Пункт помощь(String кто, String сделать, String должно, UnaryOperator<Проверка.Сцена> снаряжение, Function<BoryaEntity, List<? extends MobEntity>> злые) {
-        return new Проверка.Пункт("Помогу тебе: " + кто, "Ничего не делай, стой и смотри. " + сделать, должно, с -> ((Проверка.Сцена)снаряжение.apply((Проверка.Сцена)с)).через(0, б -> ПроверкаДрака.безУрона(с)).через(100, б -> ((List<MobEntity>)злые.apply((BoryaEntity)б)).forEach(злой -> ПроверкаДрака.наТебя(с, злой))));
+        return new Проверка.Пункт("Помогу тебе: " + кто, "Ничего не делай, стой и смотри. " + сделать, должно, с -> ((Проверка.Сцена)снаряжение.apply((Проверка.Сцена)с)).через(0, б -> ПроверкаДрака.безУрона(с)).через(100, б -> злые.apply(б).forEach(злой -> ПроверкаДрака.наТебя(с, злой))));
     }
 
     private static void наТебя(Проверка.Сцена с, MobEntity злой) {
@@ -606,14 +606,14 @@ final class ПроверкаДрака {
         ServerWorld мир = (ServerWorld)боря.getWorld();
         int x = боря.getBlockX() + dx;
         int z = боря.getBlockZ() + dz;
-        MobEntity злой = (MobEntity)вид.create((World)мир);
+        T злой = вид.create(мир);
         злой.refreshPositionAndAngles((double)x + 0.5, (double)мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z), (double)z + 0.5, мир.random.nextFloat() * 360.0f, 0.0f);
         злой.setPersistent();
         if (наКого != null) {
             злой.setTarget(наКого);
         }
         мир.spawnEntity((Entity)злой);
-        return (T)злой;
+        return злой;
     }
 
     private static boolean наБоре(SkeletonEntity скелет, BoryaEntity боря) {

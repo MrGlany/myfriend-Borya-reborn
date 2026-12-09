@@ -487,7 +487,7 @@ public final class ПроверкаПостройки {
             край.getChunk(0, 0);
             int y = край.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, 0, 8);
             с.ты.teleport(край, 0.5, (double)y, 8.5, 180.0f, 0.0f);
-            if (край.getEntitiesByType((TypeFilter)EntityType.ENDER_DRAGON, д -> д.isAlive()).isEmpty()) {
+            if (край.getEntitiesByType(EntityType.ENDER_DRAGON, д -> д.isAlive()).isEmpty()) {
                 EntityType.ENDER_DRAGON.spawn(край, new BlockPos(0, y + 30, 0), SpawnReason.COMMAND);
             }
         });

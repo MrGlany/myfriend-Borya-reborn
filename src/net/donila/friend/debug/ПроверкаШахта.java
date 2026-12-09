@@ -281,18 +281,18 @@ public final class ПроверкаШахта {
     }
 
     static <E extends MobEntity> E живой(Проверка.Сцена с, EntityType<E> вид, BlockPos где) {
-        MobEntity м = (MobEntity)вид.create((World)с.мир);
+        E м = вид.create(с.мир);
         if (м == null) {
             return null;
         }
         м.refreshPositionAndAngles((double)где.getX() + 0.5, (double)где.getY(), (double)где.getZ() + 0.5, 90.0f, 0.0f);
         м.setPersistent();
         с.мир.spawnEntity((Entity)м);
-        return (E)м;
+        return м;
     }
 
     private static <E extends MobEntity> E безУма(Проверка.Сцена с, EntityType<E> вид, BlockPos где) {
-        MobEntity м = (MobEntity)вид.create((World)с.мир);
+        E м = вид.create(с.мир);
         if (м == null) {
             return null;
         }
@@ -300,7 +300,7 @@ public final class ПроверкаШахта {
         м.setAiDisabled(true);
         м.setPersistent();
         с.мир.spawnEntity((Entity)м);
-        return (E)м;
+        return м;
     }
 
     private static Проверка.Сцена тоннель(Проверка.Сцена с) {

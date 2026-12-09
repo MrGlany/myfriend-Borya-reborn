@@ -378,8 +378,11 @@ final class ПроверкаРоща {
                 Item саженец = (Item)что;
                 мир.setBlockState(низ, ((BlockItem)саженец).getBlock().getDefaultState(), 2);
             } else {
-                RegistryKey вид = (RegistryKey)что;
-                ПроверкаРоща.вырастить(мир, вид, низ);
+                if (что instanceof RegistryKey<?> key && key.isOf(RegistryKeys.CONFIGURED_FEATURE)) {
+                    ПроверкаРоща.вырастить(мир, RegistryKey.of(RegistryKeys.CONFIGURED_FEATURE, key.getValue()), низ);
+                } else {
+                    throw new IllegalArgumentException("Unknown grove fixture: " + что);
+                }
             }
             k += 3;
         }

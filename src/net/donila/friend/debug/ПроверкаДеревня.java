@@ -61,11 +61,11 @@ public final class ПроверкаДеревня {
         if (была != null) {
             return была;
         }
-        RegistryEntryList.Named какие = мир.getRegistryManager().get(RegistryKeys.STRUCTURE).getEntryList(StructureTags.VILLAGE).orElse(null);
+        var какие = мир.getRegistryManager().get(RegistryKeys.STRUCTURE).getEntryList(StructureTags.VILLAGE).orElse(null);
         if (какие == null) {
             return null;
         }
-        Pair нашлось = мир.getChunkManager().getChunkGenerator().locateStructure(мир, (RegistryEntryList)какие, new BlockPos(4650, 64, -3100), 100, false);
+        var нашлось = мир.getChunkManager().getChunkGenerator().locateStructure(мир, какие, new BlockPos(4650, 64, -3100), 100, false);
         if (нашлось == null) {
             McFriend.LOGGER.info("ПРОВЕРКА | деревни у поля голода не нашлось");
             return null;

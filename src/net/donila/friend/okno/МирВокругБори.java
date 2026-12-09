@@ -48,7 +48,7 @@ public final class МирВокругБори {
     public static boolean видноБоре(BoryaEntity боря, double x, double y, double z) {
         if (!(боря.getWorld() instanceof ServerWorld world)) return false;
         BlockPos pos = BlockPos.ofFloored(x, y, z);
-        if (!world.isChunkLoaded(pos) || world.isOutOfHeightLimit(pos)
+        if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4) || world.isOutOfHeightLimit(pos)
                 || !открыт(world, world.getBlockState(pos), pos)) return false;
         int bx = pos.getX(), by = pos.getY(), bz = pos.getZ();
         Видно local = LOCAL_VISIBLE.get(боря);
@@ -122,7 +122,7 @@ public final class МирВокругБори {
         BlockPos.Mutable pos = new BlockPos.Mutable();
         VisibilityFlood.OpenCell open = (x, y, z) -> {
             pos.set(mask.x0 + x, mask.y0 + y, mask.z0 + z);
-            return !world.isOutOfHeightLimit(pos) && world.isChunkLoaded(pos)
+            return !world.isOutOfHeightLimit(pos) && world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
                     && открыт(world, world.getBlockState(pos), pos);
         };
         BlockPos eye = BlockPos.ofFloored(who.getEyePos());

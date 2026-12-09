@@ -123,12 +123,12 @@ public final class ПроверкаГолод {
         int n = случай[0];
         случай[0] = n + 1;
         int к = n % 12;
-        EntityType[] звери = new EntityType[]{EntityType.COW, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN};
+        java.util.List<EntityType<? extends AnimalEntity>> звери = java.util.List.of(EntityType.COW, EntityType.PIG, EntityType.SHEEP, EntityType.CHICKEN);
         String[] места = new String[]{"выше", "ниже", "за преградой"};
         String где = места[к % 3];
-        EntityType кто = звери[к / 3];
+        EntityType<? extends AnimalEntity> кто = звери.get(к / 3);
         ПроверкаГолод.голодный(с, 4.0, б -> {
-            ПроверкаГолод.недоступный(б, (EntityType<? extends AnimalEntity>)кто, где);
+            ПроверкаГолод.недоступный(б, кто, где);
             PlayerEntity ты = б.getWorld().getClosestPlayer((Entity)б, 32.0);
             if (ты != null) {
                 ты.sendMessage((Text)Text.literal((String)("Случай: " + кто.getName().getString() + ", " + где)), false);

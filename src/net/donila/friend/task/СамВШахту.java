@@ -982,7 +982,7 @@ implements Task {
                 for (int dz = -4; dz <= 4; ++dz) {
                     for (int dy = -1; dy <= 1; ++dy) {
                         BlockPos к = BlockPos.ofFloored((double)(дом.x() + (double)dx), (double)(дом.низ() + dy), (double)(дом.z() + (double)dz));
-                        if (!(Math.hypot((double)к.getX() + 0.5 - дом.x(), (double)к.getZ() + 0.5 - дом.z()) <= 3.5) || !мир.isChunkLoaded(к) || Terrain.wet((BlockView)мир, к) || !Terrain.standable((BlockView)мир, к, рост) || !this.назад.add(к.asLong())) continue;
+                        if (!(Math.hypot((double)к.getX() + 0.5 - дом.x(), (double)к.getZ() + 0.5 - дом.z()) <= 3.5) || !мир.isChunkLoaded(к.getX() >> 4, к.getZ() >> 4) || Terrain.wet((BlockView)мир, к) || !Terrain.standable((BlockView)мир, к, рост) || !this.назад.add(к.asLong())) continue;
                         this.назадОчередь.add(к);
                     }
                 }
@@ -997,7 +997,7 @@ implements Task {
             for (Direction сторона : Direction.Type.HORIZONTAL) {
                 for (int dy : НАЗАД_ШАГИ) {
                     BlockPos оттуда = сюда.offset(сторона).up(dy);
-                    if (Math.abs(оттуда.getX() - cx) > размах || Math.abs(оттуда.getZ() - cz) > размах || были.contains(оттуда.asLong()) || !мир.isChunkLoaded(оттуда) || Terrain.wet((BlockView)мир, оттуда) || !Terrain.standable((BlockView)мир, оттуда, рост)) continue;
+                    if (Math.abs(оттуда.getX() - cx) > размах || Math.abs(оттуда.getZ() - cz) > размах || были.contains(оттуда.asLong()) || !мир.isChunkLoaded(оттуда.getX() >> 4, оттуда.getZ() >> 4) || Terrain.wet((BlockView)мир, оттуда) || !Terrain.standable((BlockView)мир, оттуда, рост)) continue;
                     boolean пусто = true;
                     for (int y = 2; y <= dy + 1 && пусто; ++y) {
                         BlockPos над = сюда.up(y);

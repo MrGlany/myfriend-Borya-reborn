@@ -1384,7 +1384,7 @@ implements Task {
                         && (preferred.isEmpty() || preferred.contains(tree.порода()))
                         && !request.нельзя.contains(tree.низ().asLong())
                         && tree.брёвна().stream().noneMatch(pos -> request.нельзя.contains(pos.asLong()))
-                        && world.isChunkLoaded(tree.низ()) && world.getBlockState(tree.низ()).isOf(tree.порода()))
+                        && world.isChunkLoaded(tree.низ().getX() >> 4, tree.низ().getZ() >> 4) && world.getBlockState(tree.низ()).isOf(tree.порода()))
                 .min(Comparator.comparingDouble(tree -> tree.низ().getSquaredDistance(who.getBlockPos())))
                 .orElse(null);
     }

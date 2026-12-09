@@ -258,7 +258,7 @@ public final class Where {
                 if (dx == 0 && dz == 0) continue;
                 int x = ноги.getX() + dx * 3;
                 int z = ноги.getZ() + dz * 3;
-                if (!мир.isChunkLoaded(new BlockPos(x, ноги.getY(), z))) continue;
+                if (!мир.isChunkLoaded(x >> 4, z >> 4)) continue;
                 boolean стоит = мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z) >= ноги.getY() + 2;
                 boolean bl = рельеф = Where.рельеф(мир, x, z, Heightmap.Type.WORLD_SURFACE_WG) >= ноги.getY() + 2;
                 if (!стоит || !рельеф) continue;
@@ -270,7 +270,7 @@ public final class Where {
 
     private static BlockPos вода(ServerWorld мир, BlockPos ноги) {
         for (BlockPos клетка : BlockPos.iterateOutwards((BlockPos)ноги, (int)4, (int)2, (int)4)) {
-            if (!мир.isChunkLoaded(клетка) || !мир.getFluidState(клетка).isIn(FluidTags.WATER)) continue;
+            if (!мир.isChunkLoaded(клетка.getX() >> 4, клетка.getZ() >> 4) || !мир.getFluidState(клетка).isIn(FluidTags.WATER)) continue;
             return клетка.toImmutable();
         }
         return Where.открытаяВода(мир, ноги);
@@ -286,7 +286,7 @@ public final class Where {
                 if (dx * dx + dz * dz > 64) continue;
                 int x = ноги.getX() + dx;
                 int z = ноги.getZ() + dz;
-                if (!мир.isChunkLoaded(new BlockPos(x, ноги.getY(), z)) || (верх = new BlockPos(x, мир.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1, z)).getY() < ноги.getY() - 20 || верх.getY() > ноги.getY() + 2 || !мир.getFluidState(верх).isIn(FluidTags.WATER) || !((даль = верх.getSquaredDistance((Vec3i)ноги)) < ближе)) continue;
+                if (!мир.isChunkLoaded(x >> 4, z >> 4) || (верх = new BlockPos(x, мир.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1, z)).getY() < ноги.getY() - 20 || верх.getY() > ноги.getY() + 2 || !мир.getFluidState(верх).isIn(FluidTags.WATER) || !((даль = верх.getSquaredDistance((Vec3i)ноги)) < ближе)) continue;
                 ближняя = верх;
                 ближе = даль;
             }
@@ -302,7 +302,7 @@ public final class Where {
         int сколько = 0;
         while (!очередь.isEmpty() && сколько < предел) {
             BlockPos клетка = (BlockPos)очередь.poll();
-            if (!мир.isChunkLoaded(клетка) || !годится.test(клетка)) continue;
+            if (!мир.isChunkLoaded(клетка.getX() >> 4, клетка.getZ() >> 4) || !годится.test(клетка)) continue;
             ++сколько;
             for (Direction куда : Direction.values()) {
                 BlockPos рядом = клетка.offset(куда);

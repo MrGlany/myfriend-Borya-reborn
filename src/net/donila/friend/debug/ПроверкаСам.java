@@ -354,7 +354,7 @@ public final class ПроверкаСам {
         ДВА_ИТОГ = "два зомби в пещере, вид «" + вид + "»: в пещеру он не выглянул, зомби не появились";
         int[] счёт = new int[]{0};
         boolean[] заУглом = new boolean[]{false};
-        AtomicReference места = new AtomicReference();
+        AtomicReference<List<BlockPos>> места = new AtomicReference<>();
         McFriend.LOGGER.info("ПРОВЕРКА | два зомби в пещере: вид «{}»", вид);
         Проверка.ждать(б -> {
             block5: {
@@ -377,11 +377,11 @@ public final class ПроверкаСам {
             BlockPos окно = б.свояШахта().окно();
             BlockPos окноБыло = окно == null ? б.getBlockPos() : окно.toImmutable();
             ЗаписьСцены.начать(с.мир, б);
-            for (BlockPos к : (List<BlockPos>)места.get()) {
+            for (BlockPos к : места.get()) {
                 ПроверкаСам.дваЗомбиВ(с.мир, к);
             }
             ПроверкаСам.дваНачать(с.мир, б, окноБыло);
-            McFriend.LOGGER.info("ПРОВЕРКА | два зомби в пещере: вид «{}», появились в {} и {} ({}); Боря {}, окно {}, от окна {} бл, здоровье {}", new Object[]{вид, ((BlockPos)((List)места.get()).get(0)).toShortString(), ((BlockPos)((List)места.get()).get(1)).toShortString(), заУглом[0] ? "за углом, его не видят" : "его видят: за углом места не нашлось", б.getBlockPos().toShortString(), окноБыло.toShortString(), String.format(Locale.ROOT, "%.1f", дваОтОкна), (int)б.getHealth()});
+            McFriend.LOGGER.info("ПРОВЕРКА | два зомби в пещере: вид «{}», появились в {} и {} ({}); Боря {}, окно {}, от окна {} бл, здоровье {}", new Object[]{вид, места.get().get(0).toShortString(), места.get().get(1).toShortString(), заУглом[0] ? "за углом, его не видят" : "его видят: за углом места не нашлось", б.getBlockPos().toShortString(), окноБыло.toShortString(), String.format(Locale.ROOT, "%.1f", дваОтОкна), (int)б.getHealth()});
             Проверка.ждать(кто -> {
                 ПроверкаСам.дваТик(с.мир, кто, окноБыло, вид);
                 return false;
@@ -480,7 +480,7 @@ public final class ПроверкаСам {
         String вид = ПроверкаСам.дваВид();
         ДВА_ИТОГ = "два зомби в яме, вид «" + вид + "»: яму выкопать было негде, зомби не появились";
         int[] счёт = new int[]{0};
-        AtomicReference место = new AtomicReference();
+        AtomicReference<BlockPos[]> место = new AtomicReference<>();
         McFriend.LOGGER.info("ПРОВЕРКА | два зомби в яме: вид «{}»", вид);
         Проверка.ждать(б -> {
             СвояШахта ш;
@@ -505,8 +505,8 @@ public final class ПроверкаСам {
             место.set(яма);
             return true;
         }, б -> {
-            BlockPos дверь = ((BlockPos[])место.get())[0];
-            BlockPos колодец = ((BlockPos[])место.get())[1];
+            BlockPos дверь = место.get()[0];
+            BlockPos колодец = место.get()[1];
             ЗаписьСцены.начать(с.мир, б);
             BlockState пусто = Blocks.AIR.getDefaultState();
             с.мир.setBlockState(дверь, пусто, 3);
