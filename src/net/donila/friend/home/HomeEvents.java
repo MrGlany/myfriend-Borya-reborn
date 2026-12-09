@@ -208,6 +208,8 @@ public final class HomeEvents {
         for (BlockPos p : свежие) {
             Как как;
             HomeGuess.Оценка о;
+            // A recent placement can outlive its loaded chunk; never load it for a remark.
+            if (мир.isOutOfHeightLimit(p) || мир.getChunkManager().getWorldChunk(p.getX() >> 4, p.getZ() >> 4, false) == null) continue;
             BlockState state = мир.getBlockState(p);
             if (!HomeEvents.вещь(state) || (о = HomeEvents.зона(рядом, p)) == null || !о.есть(HomeGuess.Улика.КОРОБКА) || о.вероятность() < 0.35 || о.признаки().природные() < 0.5f || this.место(о) != null || HomeEvents.другойДом(who, о)) continue;
             float чужие = о.признаки().чужие();
@@ -450,7 +452,9 @@ public final class HomeEvents {
                     if (HomeGuess.внутри(з, (double)x + 0.5, (double)z + 0.5)) {
                         BlockState s;
                         p.set(x, y, z);
-                        if (отметки.есть((BlockPos)p) && HomeEvents.дляОсмотра(s = мир.getBlockState((BlockPos)p))) {
+                        if (отметки.есть((BlockPos)p) && !мир.isOutOfHeightLimit(p)
+                                && мир.getChunkManager().getWorldChunk(x >> 4, z >> 4, false) != null
+                                && HomeEvents.дляОсмотра(s = мир.getBlockState((BlockPos)p))) {
                             клетки.put(p.asLong(), s);
                         }
                     }

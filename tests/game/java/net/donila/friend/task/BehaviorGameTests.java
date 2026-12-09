@@ -1241,7 +1241,14 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertFalse(unreachable.reached(), "unknown origin reported reached");
         var arrived = net.donila.friend.move.Router.find(world, at, at, body);
         context.assertTrue(arrived.reached() && arrived.isEmpty(), "zero-length loaded route was reported as failed");
-        context.assertTrue(world.getChunkManager().getWorldChunk(cx, cz, false) == null, "hazard or route lookup loaded a distant chunk");
+        var explorer = companion(context, 1, 1);
+        var visited = new java.util.HashSet<BlockPos>();
+        visited.add(at);
+        context.assertTrue(Вылазка.дальше(world, explorer, new СвояШахта(), far, visited, true) == null,
+                "cave exploration started in unknown terrain");
+        context.assertTrue(visited.isEmpty(), "unknown origin leaked into visited cave cells");
+        context.assertTrue(world.getChunkManager().getWorldChunk(cx, cz, false) == null, "hazard, route or cave lookup loaded a distant chunk");
+        explorer.discard();
         context.complete();
     }
 

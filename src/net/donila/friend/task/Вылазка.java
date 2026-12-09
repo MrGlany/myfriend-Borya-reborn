@@ -51,6 +51,8 @@ final class Вылазка {
     static BlockPos дальше(ServerWorld мир, BoryaEntity who, СвояШахта ш, BlockPos от, Set<BlockPos> дошёл, boolean начало) {
         boolean проход;
         дошёл.clear();
+        // A saved/obsolete origin is not permission to load or explore terrain.
+        if (!loaded(мир, от)) return null;
         double рост = who.getHeight();
         Heat жар = Heat.of((BlockView)мир);
         HashMap<BlockPos, Integer> шаги = new HashMap<BlockPos, Integer>();
@@ -74,7 +76,7 @@ final class Вылазка {
             for (int[] с : СТОРОНЫ) {
                 for (int dy = -1; dy <= 1; ++dy) {
                     BlockPos туда = здесь.add(с[0], dy, с[1]);
-                    if (шаги.containsKey(туда) || !мир.canSetBlock(туда) || !Вылазка.встанет(мир, жар, здесь, туда, dy, рост)) continue;
+                    if (шаги.containsKey(туда) || !loaded(мир, туда) || !мир.canSetBlock(туда) || !Вылазка.встанет(мир, жар, здесь, туда, dy, рост)) continue;
                     шаги.put(туда, шаг + 1);
                     очередь.add(туда);
                     дошёл.add(туда);
@@ -82,6 +84,10 @@ final class Вылазка {
             }
         }
         return проход || шаги.size() >= 700 ? лучшая : null;
+    }
+
+    private static boolean loaded(ServerWorld world, BlockPos pos) {
+        return !world.isOutOfHeightLimit(pos) && world.getChunkManager().getWorldChunk(pos.getX() >> 4, pos.getZ() >> 4, false) != null;
     }
 
     private static boolean встанет(ServerWorld мир, Heat жар, BlockPos здесь, BlockPos туда, int dy, double рост) {
