@@ -50,10 +50,12 @@ sourceSets {
     }
 }
 
+// Capture during configuration; do not access Task.project inside resource processing.
+def resourceVersion = project.version.toString()
 processResources {
-    inputs.property 'version', project.version
+    inputs.property('version', resourceVersion)
     filesMatching('fabric.mod.json') {
-        expand 'version': project.version
+        expand(version: resourceVersion)
     }
 }
 

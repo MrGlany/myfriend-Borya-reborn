@@ -57,17 +57,17 @@ import net.minecraft.world.BlockView;
 import net.minecraft.world.World;
 
 public class ModItems {
-    public static final Item WAND = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("wand"), (new Wand(new Item.Settings().maxCount(1))));
-    private static final RegistryKey<ItemGroup> TOOLS = RegistryKey.of((RegistryKey)RegistryKeys.ITEM_GROUP, (Identifier)Identifier.ofVanilla((String)"tools_and_utilities"));
-    public static final Item MARKER = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("marker"), (new Marker(new Item.Settings().maxCount(1))));
-    public static final Item GAUGE = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("gauge"), (new Gauge(new Item.Settings().maxCount(1))));
-    public static final Item CHISEL = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("chisel"), (new Chisel(new Item.Settings().maxCount(1))));
-    public static final Item FRAME = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("frame"), (new Frame(new Item.Settings().maxCount(1))));
-    public static final Item STAMP = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("stamp"), (new Stamp(new Item.Settings().maxCount(1))));
-    public static final Item CALL = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("call"), (new Call(new Item.Settings().maxCount(1))));
-    public static final Item EXIT = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("exit"), (new Exit(new Item.Settings().maxCount(1))));
-    public static final Item RECORDER = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("recorder"), (new Recorder(new Item.Settings().maxCount(1))));
-    public static final Item BORYA_EGG = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("borya_egg"), (new BoryaEggItem(new Item.Settings().maxCount(1))));
+    public static final Item WAND = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("wand"), (new Wand(new Item.Settings().maxCount(1))));
+    private static final RegistryKey<ItemGroup> TOOLS = RegistryKey.of(RegistryKeys.ITEM_GROUP, (Identifier)Identifier.ofVanilla((String)"tools_and_utilities"));
+    public static final Item MARKER = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("marker"), (new Marker(new Item.Settings().maxCount(1))));
+    public static final Item GAUGE = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("gauge"), (new Gauge(new Item.Settings().maxCount(1))));
+    public static final Item CHISEL = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("chisel"), (new Chisel(new Item.Settings().maxCount(1))));
+    public static final Item FRAME = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("frame"), (new Frame(new Item.Settings().maxCount(1))));
+    public static final Item STAMP = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("stamp"), (new Stamp(new Item.Settings().maxCount(1))));
+    public static final Item CALL = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("call"), (new Call(new Item.Settings().maxCount(1))));
+    public static final Item EXIT = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("exit"), (new Exit(new Item.Settings().maxCount(1))));
+    public static final Item RECORDER = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("recorder"), (new Recorder(new Item.Settings().maxCount(1))));
+    public static final Item BORYA_EGG = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("borya_egg"), (new BoryaEggItem(new Item.Settings().maxCount(1))));
 
     public static void register() {
         ToolSessions.register();

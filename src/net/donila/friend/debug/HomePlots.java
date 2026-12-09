@@ -727,7 +727,7 @@ public final class HomePlots {
         }
         if (лестница) {
             for (y = 0; y < п.в; ++y) {
-                с.блок(ix0, y, iz0, (BlockState)Blocks.LADDER.getDefaultState().with((Property)LadderBlock.FACING, (Comparable)Direction.SOUTH));
+                с.блок(ix0, y, iz0, (BlockState)Blocks.LADDER.getDefaultState().with(LadderBlock.FACING, Direction.SOUTH));
             }
             с.занять(ix0, iz0);
         }
@@ -799,7 +799,7 @@ public final class HomePlots {
                 boolean bl = край = x == 7 || x == 13 || z == 7 || z == 13;
                 if (!край) continue;
                 if (x == 10 && z == 13) {
-                    с.блок(x, 0, z, (BlockState)Blocks.OAK_FENCE_GATE.getDefaultState().with((Property)FenceGateBlock.FACING, (Comparable)Direction.SOUTH));
+                    с.блок(x, 0, z, (BlockState)Blocks.OAK_FENCE_GATE.getDefaultState().with(FenceGateBlock.FACING, Direction.SOUTH));
                     continue;
                 }
                 с.блок(x, 0, z, Blocks.OAK_FENCE.getDefaultState());
@@ -910,17 +910,17 @@ public final class HomePlots {
     }
 
     static void кровать(Стройка с, int x, int z, Block кровать) {
-        BlockState голова = (BlockState)((BlockState)кровать.getDefaultState().with((Property)BedBlock.FACING, (Comparable)Direction.NORTH)).with((Property)BedBlock.PART, (Comparable)BedPart.HEAD);
+        BlockState голова = (BlockState)((BlockState)кровать.getDefaultState().with(BedBlock.FACING, Direction.NORTH)).with(BedBlock.PART, BedPart.HEAD);
         с.блок(x, 0, z, голова);
-        с.блок(x, 0, z + 1, (BlockState)голова.with((Property)BedBlock.PART, (Comparable)BedPart.FOOT));
+        с.блок(x, 0, z + 1, (BlockState)голова.with(BedBlock.PART, BedPart.FOOT));
         с.занять(x, z);
         с.занять(x, z + 1);
     }
 
     static void дверь(Стройка с, int x, int z, Block дверь) {
-        BlockState низ = (BlockState)((BlockState)дверь.getDefaultState().with((Property)DoorBlock.FACING, (Comparable)Direction.NORTH)).with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.LOWER);
+        BlockState низ = (BlockState)((BlockState)дверь.getDefaultState().with(DoorBlock.FACING, Direction.NORTH)).with(DoorBlock.HALF, DoubleBlockHalf.LOWER);
         с.блок(x, 0, z, низ);
-        с.блок(x, 1, z, (BlockState)низ.with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.UPPER));
+        с.блок(x, 1, z, (BlockState)низ.with(DoorBlock.HALF, DoubleBlockHalf.UPPER));
     }
 
     static String имя(Block б) {

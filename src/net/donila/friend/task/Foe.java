@@ -1700,7 +1700,7 @@ implements Task {
                     if (this.дом.contains(где)) continue;
                     BlockState блок = мир.getBlockState(где);
                     if (блок.getBlock() instanceof DoorBlock) {
-                        нашли.add(блок.get((Property)DoorBlock.HALF) == DoubleBlockHalf.UPPER ? где.toImmutable() : где.up());
+                        нашли.add(блок.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? где.toImmutable() : где.up());
                         continue;
                     }
                     if (!(блок.getBlock() instanceof TransparentBlock) && !(блок.getBlock() instanceof PaneBlock)) continue;
@@ -1823,7 +1823,7 @@ implements Task {
         if (!(s.getBlock() instanceof DoorBlock)) {
             return false;
         }
-        Direction вдоль = (Direction)s.get((Property)DoorBlock.FACING);
+        Direction вдоль = (Direction)s.get(DoorBlock.FACING);
         return this.дом.contains(где.offset(вдоль)) || this.дом.contains(где.offset(вдоль.getOpposite()));
     }
 
@@ -1844,7 +1844,7 @@ implements Task {
             for (Direction к2 : Direction.Type.HORIZONTAL) {
                 BlockPos дверь = у.offset(к2);
                 BlockState s = мир.getBlockState(дверь);
-                if (!Terrain.openableDoor(s) || s.get((Property)DoorBlock.HALF) != DoubleBlockHalf.LOWER || ((Direction)s.get((Property)DoorBlock.FACING)).getAxis() != к2.getAxis() || this.неВышло.contains(дверь) || !Foe.неМимо(who, у, злые)) continue;
+                if (!Terrain.openableDoor(s) || s.get(DoorBlock.HALF) != DoubleBlockHalf.LOWER || ((Direction)s.get(DoorBlock.FACING)).getAxis() != к2.getAxis() || this.неВышло.contains(дверь) || !Foe.неМимо(who, у, злые)) continue;
                 все.add(new BlockPos[]{дверь.toImmutable(), у});
             }
         }
@@ -1913,7 +1913,7 @@ implements Task {
 
     private boolean ещёБежитВКомнату(BoryaEntity who) {
         BlockState s = who.getWorld().getBlockState(this.дверь);
-        return s.getBlock() instanceof DoorBlock && ((Boolean)s.get((Property)DoorBlock.OPEN) != false || who.getPos().distanceTo(Vec3d.ofBottomCenter((Vec3i)this.уДвери)) > 1.6);
+        return s.getBlock() instanceof DoorBlock && ((Boolean)s.get(DoorBlock.OPEN) != false || who.getPos().distanceTo(Vec3d.ofBottomCenter((Vec3i)this.уДвери)) > 1.6);
     }
 
     private static boolean неМимо(BoryaEntity who, BlockPos куда, List<MobEntity> злые) {
@@ -1969,8 +1969,8 @@ implements Task {
                 настиг = нацелился != null && (double)нацелился.distanceTo((Entity)who) < 2.0 && нацелился.canSee((Entity)who);
                 наМесте = who.getPos().distanceTo(Vec3d.ofBottomCenter((Vec3i)this.уДвери)) <= 1.6;
                 закрывают = who.закрываетДверь();
-                if (!(s.getBlock() instanceof DoorBlock) || this.тиков > 200 || настиг && (!наМесте ? !Foe.неМимо(who, this.уДвери, List.of(нацелился)) : (Boolean)s.get((Property)DoorBlock.OPEN) == false)) break block8;
-                if ((!this.закрывает || закрывают || !((Boolean)s.get((Property)DoorBlock.OPEN)).booleanValue()) && (this.идёт(who) || наМесте || закрывают)) break block9;
+                if (!(s.getBlock() instanceof DoorBlock) || this.тиков > 200 || настиг && (!наМесте ? !Foe.неМимо(who, this.уДвери, List.of(нацелился)) : (Boolean)s.get(DoorBlock.OPEN) == false)) break block8;
+                if ((!this.закрывает || закрывают || !((Boolean)s.get(DoorBlock.OPEN)).booleanValue()) && (this.идёт(who) || наМесте || закрывают)) break block9;
             }
             this.изДома(who, who.враги().вДоме(who, this.дом), нацелился, настиг);
             return;
@@ -1978,7 +1978,7 @@ implements Task {
         if (закрывают) {
             return;
         }
-        if (!((Boolean)s.get((Property)DoorBlock.OPEN)).booleanValue()) {
+        if (!((Boolean)s.get(DoorBlock.OPEN)).booleanValue()) {
             if (наМесте) {
                 McFriend.LOGGER.info("Боря: спрятался за дверью {}", this.дверь.toShortString());
                 this.неВышло.add(this.дверь);
@@ -2096,7 +2096,7 @@ implements Task {
             return;
         }
         BlockState s = who.getWorld().getBlockState(this.дверь);
-        if (!(s.getBlock() instanceof DoorBlock) || !((Boolean)s.get((Property)DoorBlock.OPEN)).booleanValue()) {
+        if (!(s.getBlock() instanceof DoorBlock) || !((Boolean)s.get(DoorBlock.OPEN)).booleanValue()) {
             McFriend.LOGGER.info("Боря: дверь {} закрыта — сижу дома", this.дверь.toShortString());
             this.отДвери(who);
             this.вДоме(who);

@@ -1854,7 +1854,7 @@ extends PathAwareEntity {
         }
         if (Terrain.shutGate((BlockView)this.getWorld(), at)) {
             this.swingHand(Hand.MAIN_HAND);
-            this.getWorld().setBlockState(at, (BlockState)state.with((Property)FenceGateBlock.OPEN, (Comparable)Boolean.valueOf(true)), 10);
+            this.getWorld().setBlockState(at, (BlockState)state.with(FenceGateBlock.OPEN, Boolean.valueOf(true)), 10);
             this.getWorld().playSound(null, at, SoundEvents.BLOCK_FENCE_GATE_OPEN, SoundCategory.BLOCKS, 1.0f, 1.0f);
             this.opened = at.toImmutable();
             return;
@@ -2029,7 +2029,7 @@ extends PathAwareEntity {
             }
         } else if (Terrain.openableGate(state) && !Terrain.shutGate((BlockView)this.getWorld(), this.opened)) {
             this.swingHand(Hand.MAIN_HAND);
-            this.getWorld().setBlockState(this.opened, (BlockState)state.with((Property)FenceGateBlock.OPEN, (Comparable)Boolean.valueOf(false)), 10);
+            this.getWorld().setBlockState(this.opened, (BlockState)state.with(FenceGateBlock.OPEN, Boolean.valueOf(false)), 10);
             this.getWorld().playSound(null, this.opened, SoundEvents.BLOCK_FENCE_GATE_CLOSE, SoundCategory.BLOCKS, 1.0f, 1.0f);
             McFriend.LOGGER.info(this.ярлык() + "Ходок: закрыл за собой калитку {}", this.opened.toShortString());
         }
@@ -2045,13 +2045,13 @@ extends PathAwareEntity {
         if (!(эта.getBlock() instanceof DoorBlock)) {
             return null;
         }
-        Direction лицо = (Direction)эта.get((Property)DoorBlock.FACING);
-        BlockPos низ = эта.get((Property)DoorBlock.HALF) == DoubleBlockHalf.UPPER ? дверь.down() : дверь;
+        Direction лицо = (Direction)эта.get(DoorBlock.FACING);
+        BlockPos низ = эта.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER ? дверь.down() : дверь;
         for (Direction вбок : new Direction[]{лицо.rotateYClockwise(), лицо.rotateYCounterclockwise()}) {
             Box проём;
             BlockPos там = низ.offset(вбок);
             BlockState та = мир.getBlockState(там);
-            if (!Terrain.openableDoor(та) || Terrain.shut(та) || та.get((Property)DoorBlock.FACING) != лицо || та.get((Property)DoorBlock.HALF) != DoubleBlockHalf.LOWER || !мир.getEntitiesByClass(MobEntity.class, проём = new Box(там).stretch(0.0, 1.0, 0.0), м -> м.isAlive() && м instanceof Monster).isEmpty()) continue;
+            if (!Terrain.openableDoor(та) || Terrain.shut(та) || та.get(DoorBlock.FACING) != лицо || та.get(DoorBlock.HALF) != DoubleBlockHalf.LOWER || !мир.getEntitiesByClass(MobEntity.class, проём = new Box(там).stretch(0.0, 1.0, 0.0), м -> м.isAlive() && м instanceof Monster).isEmpty()) continue;
             return там.toImmutable();
         }
         return null;
@@ -3968,7 +3968,7 @@ extends PathAwareEntity {
         }
         List<Box> тело = List.of(this.getBoundingBox().contract(0.01));
         for (Direction side : Direction.Type.HORIZONTAL) {
-            BlockState другой = (BlockState)низ.with((Property)DoorBlock.FACING, (Comparable)side);
+            BlockState другой = (BlockState)низ.with(DoorBlock.FACING, side);
             if (WalkerDoorGeometry.intersects(this.getWorld(), другой, низГде, выход) || WalkerDoorGeometry.intersects(this.getWorld(), другой, низГде, тело)) continue;
             level.setBlockState(низГде, другой, 18);
             level.setBlockState(низГде.up(), другой.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 18);

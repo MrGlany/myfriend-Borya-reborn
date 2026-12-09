@@ -447,11 +447,11 @@ implements Task {
         if (!(s.getBlock() instanceof BedBlock)) {
             return null;
         }
-        Direction смотрит = (Direction)s.get((Property)BedBlock.FACING);
+        Direction смотрит = (Direction)s.get(BedBlock.FACING);
         for (Direction бок : new Direction[]{смотрит.rotateYClockwise(), смотрит.rotateYCounterclockwise()}) {
             BlockPos рядом = голова.offset(бок);
             BlockState т = мир.getBlockState(рядом);
-            if (!(т.getBlock() instanceof BedBlock) || т.get((Property)BedBlock.PART) != BedPart.HEAD || т.get((Property)BedBlock.FACING) != смотрит) continue;
+            if (!(т.getBlock() instanceof BedBlock) || т.get(BedBlock.PART) != BedPart.HEAD || т.get(BedBlock.FACING) != смотрит) continue;
             return рядом;
         }
         return null;
@@ -766,7 +766,7 @@ implements Task {
             return;
         }
         BlockState s = мир.getBlockState(this.кровать);
-        Vec3d середина = BoryaBed.середина(this.кровать, (Direction)s.get((Property)BedBlock.FACING));
+        Vec3d середина = BoryaBed.середина(this.кровать, (Direction)s.get(BedBlock.FACING));
         this.глядеть(who, середина);
         ++this.смотрел;
         this.навес.tick(who);
@@ -799,7 +799,7 @@ implements Task {
             return;
         }
         BlockState s = мир.getBlockState(this.кровать);
-        Direction смотрит = (Direction)s.get((Property)BedBlock.FACING);
+        Direction смотрит = (Direction)s.get(BedBlock.FACING);
         BlockPos ноги = this.кровать.offset(смотрит.getOpposite());
         this.глядеть(who, BoryaBed.середина(this.кровать, смотрит));
         if (this.ломал % 6 == 0) {
@@ -839,7 +839,7 @@ implements Task {
         мир.setBlockBreakingInfo(who.getId(), this.кровать, -1);
         BlockState s = мир.getBlockState(this.кровать);
         if (s.getBlock() instanceof BedBlock) {
-            мир.setBlockBreakingInfo(-1 - who.getId(), this.кровать.offset(((Direction)s.get((Property)BedBlock.FACING)).getOpposite()), -1);
+            мир.setBlockBreakingInfo(-1 - who.getId(), this.кровать.offset(((Direction)s.get(BedBlock.FACING)).getOpposite()), -1);
         }
         who.кровать().трещины(-1);
     }
@@ -847,7 +847,7 @@ implements Task {
     private void ворчать(BoryaEntity who, ServerWorld мир) {
         LivingEntity кто = Sleep.занявший(мир, this.кровать);
         BlockState s = мир.getBlockState(this.кровать);
-        Vec3d смотреть = s.getBlock() instanceof BedBlock ? BoryaBed.середина(this.кровать, (Direction)s.get((Property)BedBlock.FACING)) : Vec3d.ofCenter((Vec3i)this.кровать);
+        Vec3d смотреть = s.getBlock() instanceof BedBlock ? BoryaBed.середина(this.кровать, (Direction)s.get(BedBlock.FACING)) : Vec3d.ofCenter((Vec3i)this.кровать);
         if (кто != null) {
             this.глядеть(who, (Entity)кто);
         } else {
@@ -1364,8 +1364,8 @@ implements Task {
             return true;
         }
         BlockState s = who.getWorld().getBlockState(кровать);
-        if (s.getBlock() instanceof BedBlock && s.contains((Property)BedBlock.FACING)) {
-            return Sleep.близко(who, кровать.offset(((Direction)s.get((Property)BedBlock.FACING)).getOpposite()));
+        if (s.getBlock() instanceof BedBlock && s.contains(BedBlock.FACING)) {
+            return Sleep.близко(who, кровать.offset(((Direction)s.get(BedBlock.FACING)).getOpposite()));
         }
         return false;
     }

@@ -188,19 +188,19 @@ public class BoryaEntity
 extends WalkerEntity
 implements Faced,
 Speaks {
-    private static final TrackedData<NbtCompound> FACE = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.NBT_COMPOUND);
+    private static final TrackedData<NbtCompound> FACE = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.NBT_COMPOUND);
     private final Eyes eyes = new Eyes((MobEntity)this, FACE).головаСвоя(false);
-    private static final TrackedData<NbtCompound> SAYS = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.NBT_COMPOUND);
-    private static final TrackedData<Integer> VEIN = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.INTEGER);
-    private static final TrackedData<Float> VEIN_HOLD = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.FLOAT);
-    private static final TrackedData<Integer> LIE = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.INTEGER);
-    private static final TrackedData<Boolean> SHOWS = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<Boolean> LOOKS = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.BOOLEAN);
-    private static final TrackedData<Boolean> TIGHT = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<NbtCompound> SAYS = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.NBT_COMPOUND);
+    private static final TrackedData<Integer> VEIN = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final TrackedData<Float> VEIN_HOLD = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.FLOAT);
+    private static final TrackedData<Integer> LIE = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.INTEGER);
+    private static final TrackedData<Boolean> SHOWS = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<Boolean> LOOKS = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<Boolean> TIGHT = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private int теснотаДо;
     private int сбойТик = -1000;
     private int осматриваетсяДо;
-    private static final TrackedData<Float> HUNT = DataTracker.registerData(BoryaEntity.class, (TrackedDataHandler)TrackedDataHandlerRegistry.FLOAT);
+    private static final TrackedData<Float> HUNT = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<ItemStack> SHOWN_OFFHAND = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.ITEM_STACK);
     private final Bubble bubble = new Bubble((MobEntity)this, SAYS);
     private final Said said = new Said();
@@ -280,7 +280,7 @@ Speaks {
     private boolean послеДракиСказать;
     private boolean пронеслоСказать;
     private final Броски броски = new Броски();
-    private static final RegistryKey<DamageType> СДАЧИ_ВИД = RegistryKey.of((RegistryKey)RegistryKeys.DAMAGE_TYPE, (Identifier)McFriend.id("borya_hit"));
+    private static final RegistryKey<DamageType> СДАЧИ_ВИД = RegistryKey.of(RegistryKeys.DAMAGE_TYPE, (Identifier)McFriend.id("borya_hit"));
     private static final float СДАЧИ_УРОН = 1.0f;
     private BlockPos замуровал;
     private UUID замуровалКто;
