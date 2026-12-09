@@ -2458,12 +2458,42 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(second.разбудилиВ() == -1L && !second.задумался() && second.идтиК() == null && !second.лутатьДанж(), "shared state");
         NbtCompound nbt = new NbtCompound();
         first.writeCustomDataToNbt(nbt);
+        second.попроситьИдти(target);
+        second.попроситьЛутать();
         second.readCustomDataFromNbt(nbt);
         context.assertTrue(second.разбудилиВ() == now && second.разбудилиДоУтра() && second.разбудилиБезСил()
                 && second.ударВоСне(now) == 3 && second.задумался(), "legacy sleep or attention persistence");
         context.assertTrue(second.идтиК() == null && !second.лутатьДанж(), "transient requests persisted");
         second.разбудилиЗабыть();
         context.assertTrue(first.разбудилиВ() == now, "sleep state shared");
+        first.хозяин(UUID.randomUUID());
+        context.assertTrue(first.идтиК() == null && !first.лутатьДанж(), "new owner inherited transient orders");
+        var sameOwner = first.хозяин();
+        first.попроситьИдти(target);
+        first.попроситьЛутать();
+        first.хозяин(sameOwner);
+        context.assertTrue(target.equals(first.идтиК()) && first.лутатьДанж(), "same owner assignment discarded orders");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditSleepNbt")
+    public void corruptSleepTimestampsCannotInventAnInterruption(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        long now = context.getWorld().getTime();
+        NbtCompound tag = new NbtCompound();
+        who.writeCustomDataToNbt(tag);
+        tag.putString("РазбудилиВ", "invalid");
+        tag.putBoolean("РазбудилиДоУтра", true);
+        tag.putBoolean("РазбудилиБезСил", true);
+        tag.putDouble("УдарыВоСнеС", Double.NaN);
+        tag.putInt("УдаровВоСне", 200);
+        who.readCustomDataFromNbt(tag);
+        context.assertTrue(who.разбудилиВ() == -1L && !who.разбудилиДоУтра()
+                && !who.разбудилиБезСил(), "invalid wake timestamp invented a sleep restriction");
+        context.assertTrue(who.ударВоСне(now) == 1, "invalid hit timestamp retained historical attacks");
+        tag.putLong("УдарыВоСнеС", now + 100);
+        who.readCustomDataFromNbt(tag);
+        context.assertTrue(who.ударВоСне(now) == 1, "future hit window retained attacks after clock rollback");
         context.complete();
     }
 

@@ -557,6 +557,9 @@ Speaks {
         if (!java.util.Objects.equals(this.хозяин, кто)) {
             ownerLanguage = "ru_ru";
             foodRequest.clearIfForeign(кто);
+            requests.clear();
+            this.дом.invalidateObservation();
+            this.событияДома.clearPending();
         }
         this.хозяин = кто;
     }
@@ -3428,6 +3431,7 @@ Speaks {
         super.readCustomDataFromNbt(nbt);
         foodRequest.read(nbt);
         pickups.clear();
+        requests.clear();
         offhandPresentation.reset(this.dataTracker, SHOWN_OFFHAND, SHOWS);
         // Old saves may contain a display copy in actual equipment. Limit
         // legacy cleanup to the old zero-drop-chance convention.

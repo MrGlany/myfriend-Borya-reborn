@@ -179,6 +179,14 @@ public final class HomeEvents {
         return м.готова;
     }
 
+    /** Discard transient targets on owner change without erasing milestone history. */
+    public void clearPending() {
+        this.ждёт = null;
+        this.выше.clear();
+        this.домом.clear();
+        for (Место place : this.места) place.готова = null;
+    }
+
     public void сбросить() {
         this.последнее = -4611686018427387904L;
         this.места.clear();

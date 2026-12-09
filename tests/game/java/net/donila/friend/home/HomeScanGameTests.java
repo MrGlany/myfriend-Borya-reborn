@@ -90,6 +90,9 @@ public final class HomeScanGameTests implements FabricGameTest {
             context.assertFalse(events.ждёт(),"missing house assessment retained stale visit");
             events.проверить(who,owner,nearby);
             context.assertTrue(events.ждёт(),"lost persistent milestone after stale visit cleared");
+            who.хозяин(stranger.getUuid());
+            context.assertFalse(events.ждёт(),"new owner inherited pending home visit");
+            context.assertTrue(HomeMemory.recipient(who,64)==stranger,"recipient not updated for new owner");
             context.complete();
         } finally {
             who.discard();

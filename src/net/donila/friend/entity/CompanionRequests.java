@@ -15,4 +15,5 @@ final class CompanionRequests {
     void loot(int age) { lootUntil = age + LOOT_TICKS; }
     boolean looting(int age) { return age < lootUntil; }
     void clearLoot() { lootUntil = -1L; }
+    void clear() { clearWalk(); clearLoot(); }
 }

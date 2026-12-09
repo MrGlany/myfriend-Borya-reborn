@@ -125,6 +125,16 @@ public final class HomeMemory {
 
     public void releaseScan() { clearScan(); }
 
+    /** Retain the known home, but discard observations tied to a previous owner. */
+    public void invalidateObservation() {
+        clearScan();
+        this.игрок = null;
+        this.последние = List.of();
+        this.ждёт = null;
+        this.ночей = 0;
+        this.день = -1L;
+    }
+
     private void clearScan() {
         if (scanWorld != null) {
             HomeScanBudget<HomeMemory> budget = SCAN_BUDGETS.get(scanWorld.getServer());
