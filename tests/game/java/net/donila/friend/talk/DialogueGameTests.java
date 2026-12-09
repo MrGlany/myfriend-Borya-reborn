@@ -19,4 +19,54 @@ public final class DialogueGameTests implements FabricGameTest {
         c.assertTrue(Lines.parseDialogue("Привет! [пауза 0,5] Пошли.").куски().get(1).пауза()==10, "comma pause");
         c.complete();
     }
+
+    private static void locale(net.minecraft.server.network.ServerPlayerEntity player, String language) {
+        var old = player.getClientOptions();
+        player.setClientOptions(new net.minecraft.network.packet.c2s.common.SyncedClientOptions(
+                language, old.viewDistance(), old.chatVisibility(), old.chatColorsEnabled(),
+                old.playerModelParts(), old.mainArm(), old.filtersText(), old.allowsServerListing()));
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "ownerLocale")
+    public void twoOwnersKeepIndependentCatalogsAndRestoreScope(TestContext c) {
+        var ru = c.createMockCreativeServerPlayerInWorld();
+        var en = c.createMockCreativeServerPlayerInWorld();
+        var a = net.donila.friend.entity.ModEntities.BORYA.create(c.getWorld());
+        var b = net.donila.friend.entity.ModEntities.BORYA.create(c.getWorld());
+        try {
+            locale(ru, "ru_ru");
+            locale(en, "en_us");
+            a.хозяин(ru.getUuid());
+            b.хозяин(en.getUuid());
+            var id = net.donila.friend.McFriend.id("idle_thought");
+            String outer = Язык.код();
+            try (var scope = Язык.scope(a)) {
+                var russian = Lines.все(id);
+                c.assertTrue(!russian.isEmpty() && russian.stream().anyMatch(p -> p.текст().contains("рыбку")), "Russian catalog absent");
+                try (var nested = Язык.scope(b)) {
+                    var english = Lines.все(id);
+                    c.assertTrue(!english.isEmpty() && english.stream().anyMatch(p -> p.текст().contains("fish")), "English catalog absent");
+                    c.assertTrue(!english.equals(russian), "catalogs mixed");
+                    c.assertTrue(Lines.все(id).size() == russian.size(), "approved translations differ in count");
+                }
+                c.assertTrue(Lines.все(id).equals(russian), "nested scope changed Russian catalog");
+            }
+            c.assertTrue(Язык.код().equals(outer), "locale leaked after scope");
+            locale(en, "ru_ru");
+            c.assertTrue(b.dialogueLanguage().equals("ru_ru"), "live language change ignored");
+            locale(en, "en_us");
+            c.assertTrue(b.dialogueLanguage().equals("en_us") && a.dialogueLanguage().equals("ru_ru"), "owner language crossed");
+            var tag = new net.minecraft.nbt.NbtCompound();
+            b.writeCustomDataToNbt(tag);
+            c.assertTrue(tag.getString("OwnerLanguage").equals("en_us"), "offline locale not saved");
+            b.хозяин(java.util.UUID.randomUUID());
+            c.assertTrue(b.dialogueLanguage().equals("ru_ru"), "new owner inherited old locale");
+            c.complete();
+        } finally {
+            a.discard();
+            b.discard();
+            c.getWorld().getServer().getPlayerManager().remove(en);
+            c.getWorld().getServer().getPlayerManager().remove(ru);
+        }
+    }
 }

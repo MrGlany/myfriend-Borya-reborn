@@ -551,8 +551,22 @@ Speaks {
         return this.хозяин;
     }
 
+    private String ownerLanguage = "ru_ru";
+
     public void хозяин(UUID кто) {
+        if (!java.util.Objects.equals(this.хозяин, кто)) ownerLanguage = "ru_ru";
         this.хозяин = кто;
+    }
+
+    /** Language belongs to the owner, never to the most recent server login. */
+    public String dialogueLanguage() {
+        if (this.getWorld().isClient) return net.donila.friend.talk.Язык.код();
+        if (this.хозяин == null) return "ru_ru";
+        if (this.getWorld() instanceof ServerWorld world) {
+            var player = world.getServer().getPlayerManager().getPlayer(this.хозяин);
+            if (player != null) ownerLanguage = net.donila.friend.talk.Язык.для(player);
+        }
+        return ownerLanguage;
     }
 
     public boolean мой(PlayerEntity игрок) {
@@ -753,7 +767,7 @@ Speaks {
         if (сервер) {
             WorldSkills.под(this.хозяин);
         }
-        try {
+        try (var language = net.donila.friend.talk.Язык.scope(this)) {
             this.tickSelf();
         }
         catch (RuntimeException fault) {
@@ -3418,6 +3432,7 @@ Speaks {
         progress.read(nbt);
         relationships.read(nbt);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
+        this.ownerLanguage = this.хозяин == null ? "ru_ru" : net.donila.friend.talk.Язык.normalize(nbt.getString("OwnerLanguage"));
         if (progress.healthLevel() > 0) {
             WorldSkills.под(this.хозяин);
             try {
@@ -3505,6 +3520,7 @@ Speaks {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
+        if (this.хозяин != null) nbt.putString("OwnerLanguage", dialogueLanguage());
         nbt.putBoolean("VisualOffhandV2", true);
         this.цветы.save(nbt);
         this.рыба.save(nbt);

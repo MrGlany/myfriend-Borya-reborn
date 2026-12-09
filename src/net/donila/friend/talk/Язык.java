@@ -23,29 +23,55 @@ import net.donila.friend.McFriend;
  */
 public final class Язык {
     private static final Gson GSON = new Gson();
-    private static volatile String код = "ru_ru";
+    private static final String DEFAULT = "ru_ru";
+    private static final ThreadLocal<String> код = ThreadLocal.withInitial(() -> DEFAULT);
     private static volatile Map<String, String> словарь;
 
     private Язык() {
     }
 
+    /** Client UI preference; does not affect the integrated or dedicated server thread. */
     public static void установить(String язык) {
-        if (язык == null || язык.isBlank()) {
-            return;
-        }
-        String новый = язык.trim().toLowerCase();
-        if (!новый.equals(код)) {
-            код = новый;
-            McFriend.LOGGER.info("Боря: язык интерфейса — {}", новый);
+        код.set(normalize(язык));
+    }
+
+    public static String normalize(String language) {
+        return language != null && language.trim().toLowerCase(java.util.Locale.ROOT).startsWith("en")
+                ? "en_us" : DEFAULT;
+    }
+
+    public static String код() { return код.get(); }
+    public static boolean английский() { return "en_us".equals(код()); }
+
+    public static String для(net.minecraft.server.network.ServerPlayerEntity player) {
+        return player == null ? DEFAULT : normalize(player.getClientOptions().language());
+    }
+
+    /** Nested lexical scope: callbacks and exceptional exits restore the previous context. */
+    public static Scope scope(String language) {
+        String previous = код();
+        установить(language);
+        return new Scope(previous);
+    }
+
+    public static Scope scope(net.donila.friend.entity.BoryaEntity companion) {
+        return scope(companion.dialogueLanguage());
+    }
+
+    public static final class Scope implements AutoCloseable {
+        private final String previous;
+        private boolean closed;
+        private Scope(String previous) { this.previous = previous; }
+        @Override public void close() {
+            if (!closed) {
+                closed = true;
+                код.set(previous);
+            }
         }
     }
 
-    public static String код() {
-        return код;
-    }
-
-    public static boolean английский() {
-        return код.startsWith("en");
+    public static String т(net.minecraft.server.network.ServerPlayerEntity player, String russian) {
+        try (Scope ignored = scope(для(player))) { return т(russian); }
     }
 
     /** Перевод строки интерфейса. Неизвестные строки не трогаем. */

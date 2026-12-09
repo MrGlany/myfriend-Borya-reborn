@@ -115,11 +115,6 @@ extends PersistentState {
             память.reconcileLoaded(world.getServer(), боря.хозяин(), боря);
         });
         ServerPlayConnectionEvents.JOIN.register((связь, отправитель, сервер) -> {
-            boolean былАнглийский = Язык.английский();
-            Язык.установить(связь.getPlayer().getClientOptions().language());
-            if (былАнглийский != Язык.английский()) {
-                Lines.load();
-            }
             Появление.вошёл(связь.getPlayer(), сервер);
             Появление.обновитьИмена(сервер);
         });
@@ -149,7 +144,7 @@ extends PersistentState {
         ItemStack яйцо = new ItemStack((ItemConvertible)net.donila.friend.item.ModItems.BORYA_EGG);
         if (!игрок.getInventory().contains(яйцо)) {
             if (!игрок.getInventory().insertStack(яйцо)) return;
-            игрок.sendMessage((net.minecraft.text.Text)net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т("Боря: яйцо снова у тебя — можешь позвать меня.")), false);
+            игрок.sendMessage((net.minecraft.text.Text)net.minecraft.text.Text.literal(Язык.т(игрок, "Боря: яйцо снова у тебя — можешь позвать меня.")), false);
             McFriend.LOGGER.info("Боря: яйцо возвращено после смерти игроку {}", игрок.getName().getString());
         }
     }
@@ -365,7 +360,7 @@ extends PersistentState {
         ItemStack яйцо = new ItemStack((ItemConvertible)net.donila.friend.item.ModItems.BORYA_EGG);
         if (!игрок.getInventory().contains(яйцо)) {
             if (!игрок.getInventory().insertStack(яйцо)) return;
-            игрок.sendMessage((net.minecraft.text.Text)net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т("Боря: решишь позвать меня — используй яйцо Бори.")), false);
+            игрок.sendMessage((net.minecraft.text.Text)net.minecraft.text.Text.literal(Язык.т(игрок, "Боря: решишь позвать меня — используй яйцо Бори.")), false);
             McFriend.LOGGER.info("Боря: выдано яйцо игроку {}", игрок.getName().getString());
         }
     }
@@ -446,7 +441,7 @@ extends PersistentState {
             net.minecraft.util.Formatting.LIGHT_PURPLE, net.minecraft.util.Formatting.RED,
             net.minecraft.util.Formatting.BLUE, net.minecraft.util.Formatting.DARK_GREEN};
         net.minecraft.util.Formatting цвет = цвета[Math.floorMod(игрок.getUuid().hashCode(), цвета.length)];
-        net.minecraft.text.Text имя = net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т("Боря") + " · " + игрок.getName().getString())
+        net.minecraft.text.Text имя = net.minecraft.text.Text.literal(Язык.т(игрок, "Боря") + " · " + игрок.getName().getString())
             .copy().withColor(цвет.getColorValue().intValue());
         боря.setCustomName(имя);
         боря.setCustomNameVisible(true);

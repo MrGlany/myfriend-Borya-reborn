@@ -170,7 +170,7 @@ implements ModInitializer {
             // Колесо смотрит навыки хозяина, который его крутит.
             if (!net.donila.friend.net.RequestGuard.allow(context.player(), net.donila.friend.net.RequestGuard.Action.WHEEL_OPEN)) return;
             WorldSkills.под(context.player().getUuid());
-            try {
+            try (var language = net.donila.friend.talk.Язык.scope(net.donila.friend.talk.Язык.для(context.player()))) {
                 Wheel.открыть(context.player(), просьба);
             }
             finally {
@@ -180,7 +180,7 @@ implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(WheelPick.TYPE, (выбор, context) -> {
             if (!net.donila.friend.net.RequestGuard.allow(context.player(), net.donila.friend.net.RequestGuard.Action.WHEEL_PICK)) return;
             WorldSkills.под(context.player().getUuid());
-            try {
+            try (var language = net.donila.friend.talk.Язык.scope(net.donila.friend.talk.Язык.для(context.player()))) {
                 Wheel.выбрал(context.player(), выбор);
             }
             finally {

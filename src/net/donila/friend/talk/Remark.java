@@ -37,6 +37,12 @@ public final class Remark {
     }
 
     public static boolean сказать(BoryaEntity who, Identifier вид, Object чья, Set<String> есть, Set<String> нужно, Map<String, String> слова, String взгляд, String голос) {
+        try (Язык.Scope ignored = Язык.scope(who)) {
+            return speak(who, вид, чья, есть, нужно, слова, взгляд, голос);
+        }
+    }
+
+    private static boolean speak(BoryaEntity who, Identifier вид, Object чья, Set<String> есть, Set<String> нужно, Map<String, String> слова, String взгляд, String голос) {
         long сейчас = who.getWorld().getTime();
         if (!Lines.знаем(вид) || !who.said().можно(вид, сейчас) || who.злитсяМолчит(чья) || who.молчитБезТебя()) {
             return false;

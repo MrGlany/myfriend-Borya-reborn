@@ -488,13 +488,9 @@ public final class Lines {
     public static final Set<Identifier> НАЙДИ = Set.of(НАЙДИ_ИДУ, НАЙДИ_ДОЖДЬ, НАЙДИ_УСТАЛ, НАЙДИ_ПОД_ЗЕМЛЁЙ, НАЙДИ_ЗЛЮСЬ_УДАРЫ, НАЙДИ_ЗЛЮСЬ_СТЕНА, НАЙДИ_ЗЛЮСЬ_ДОБЫЧА, НАЙДИ_ЗЛЮСЬ_ВОДА, НАЙДИ_ЗЛЮСЬ_ПЕЧКА, НАЙДИ_ЗА_МНОЙ_ДЕРЖИ, НАЙДИ_ЗА_МНОЙ_ПУСТО);
     public static final Set<Identifier> ЕДА = Set.of(ЕДА_ПРОСИТ, ЕДА_НАПОМНИТЬ, ЕДА_СПАСИБО, ЕДА_НЕ_ЕДА, ЕДА_НУ_ЛАДНО, ЕДА_СХОЖУ, ЕДА_ПОЕЛ, ЕДА_МОЁ, ЕДА_МОЁ_СПАСИБО, ЕДА_МОЁ_НЕТ);
     private static final List<Identifier> НЕ_ЗВЕРИ = List.of(McFriend.id("idle_animal_baby"), McFriend.id("idle_animal_tame"), McFriend.id("idle_animal_near"), McFriend.id("idle_thought"), McFriend.id("idle_crop_ripe"), McFriend.id("idle_crop_growing"), McFriend.id("home_repair_start"), McFriend.id("home_repair_done"), McFriend.id("home_repair_missing"), McFriend.id("pit_accept"), McFriend.id("pit_refuse"), McFriend.id("pit_done"), McFriend.id("pit_busy"), McFriend.id("pit_changed"), McFriend.id("pit_need_dirt"), McFriend.id("pit_need_deep"), McFriend.id("pit_need_both"), McFriend.id("crater_offer"), McFriend.id("crater_missing"), McFriend.id("crater_done"), McFriend.id("garden_repair_hoe"), McFriend.id("garden_repair_seed"), МЫСЛЬ, ЖЕЛЕЗО_ДАЙ, ЖЕЛЕЗО_СПАСИБО, ЖЕЛЕЗО_БЕЗ_ПРОСЬБЫ, ПЕЧКА_ГДЕ, ПЕЧКА_ПОКАЖУ, ПЕЧКА_ГДЕ_ХОЧЕШЬ, ПЕЧКА_ПОСТАВИЛ, ПЕЧКА_КАМЕНЬ_ДАЙ, ПЕЧКА_КАМЕНЬ_СПАСИБО, ПЕЧКА_КАМЕНЬ_МАЛО, ПЕЧКА_ЖДЁТ, ПЕЧКА_ВЕРНИ_СЛИТКИ, ПЕЧКА_ВЕРНИ_РУДУ, ПЕЧКА_ВЕРНИ_ТОПЛИВО, ПЕЧКА_ТОПЛИВО, ПЕЧКА_ВЕРНУЛ, ПЕЧКА_ЗЛЮСЬ, ПЕЧКА_ДРОВА_ЗЛЮСЬ, НАЙДИ_ЗЛЮСЬ_ПЕЧКА, ПЕЧКА_СЛОМАЛ, ШАХТА_ОСТАВИЛ_СЕБЕ, ЖЕЛЕЗО_СДЕЛАЛ, ДРОВА_ТЫ_ЗАБРАЛ, ЗАМУРОВАН_УКРЫТИЕ, ЗАМУРОВАН_ПРЕДУПРЕЖДАЮ, ЗАМУРОВАН_УХОЖУ, ВОДА_СТОЛКНУЛ, ВОДА_ЗЛЮСЬ, ВОДА_ДРОВА_ЗЛЮСЬ, ЦЕННОЕ, НАЙДИ_ЗЛЮСЬ_ВОДА, НАЙДИ_ЗА_МНОЙ_ДЕРЖИ, НАЙДИ_ЗА_МНОЙ_ПУСТО, СОЛНЦЕ, ЛУНА, УСТАВИЛСЯ, ВЗРЫВ, МОЛНИЯ, СПРЯТАЛСЯ, КРОВАТЬ, ФИТИЛЬ, ПОСЛЕ_ФИТИЛЯ, ПЕРЕД_ВОДОЙ, ПЛЮХ, ВЫЛЕЗ, ДОМ_НАЧАЛ, ДОМ_ПОЧТИ, ДОМ_СТАЛ, ДОЖДЬ_НАЧАЛСЯ, ДОЖДЬ_БЕЖИТ, ДОЖДЬ_УКРЫЛСЯ, ДОЖДЬ_ДОМА, ДОЖДЬ_НЕГДЕ, ДОЖДЬ_ЖДЁТ, ДОЖДЬ_КОНЧИЛСЯ, СНЕГ, СПОКОЙНОЙ_НОЧИ, ЖИТЕЛЬ_В_КРОВАТИ, ЖИТЕЛЬ_В_ЧУЖОЙ, ВСТАЛ_ЗА_ТОБОЙ, УСТАЛ, ЖДУ_НОЧИ, БЕЗ_СИЛ, НЕ_ПОЙДУ, ОЧНУЛСЯ, РАЗБУДИЛ, СПЛЮ_ДНЁМ, НЕТ_КРОВАТИ, НЕТ_ДОМА, СПАТЬ_ПОД_ДОЖДЁМ, УДАРИЛИ_СОННОГО, В_ВОДЕ_БЕЗ_СИЛ, КРОВАТЬ_СЛОМАЛИ, МОКНУ, МОКНУ_БЕЗ_СИЛ, ГРОЗА_ДНЁМ, ПАДАЮ, КРОВАТЬ_ЗАНЯЛ, УСТУПИЛ, ИДУ_ЗА_ТОБОЙ, ЗА_МНОЙ_ХВАТИТ, ШАХТА_НЕ_ПОЛЕЗУ, ШАХТА_ДОМОЙ, ШАХТА_ВЫШЕЛ, УСТАЛ_ЗА_ТОБОЙ, ДАЛ_СДАЧИ, ЗЛЮСЬ, ЗАМУРОВАН_ЗЛЮСЬ, ЗАМУРОВАН_ДРОВА_ЗЛЮСЬ, ДОБЫЧА_ЗЛЮСЬ, ДОБЫЧА_ДРОВА_ЗЛЮСЬ, ЕДА_ОТДАЁТ_СВОЮ, ЕДА_ОХОТА, ЕДА_ДОБЫЛ, ЕДА_СЫРОЕ, ЕДА_ЛЕНЬ, ЕДА_ОХОТА_НЕ_ВЫШЛА, ЕДА_ЗВЕРЬ_В_ВОДЕ, ЕДА_МЯСО_В_ВОДЕ, ЕДА_НЕ_ДОСТАТЬ_КОРОВУ, ЕДА_НЕ_ДОСТАТЬ_СВИНЬЮ, ЕДА_НЕ_ДОСТАТЬ_ОВЦУ, ЕДА_НЕ_ДОСТАТЬ_КУРИЦУ, ЕДА_ЗАМЕТИЛ, ЕДА_ОБОШЁЛ, ЕДА_ДОМОЙ, ЕДА_ПРИШЁЛ, ЕДА_УБЕЖАЛ, НАЙДИ_ИДУ, НАЙДИ_ДОЖДЬ, НАЙДИ_УСТАЛ, НАЙДИ_ПОД_ЗЕМЛЁЙ, НАЙДИ_ДЕРЖИ, НАЙДИ_НИЧЕГО, НАЙДИ_СЪЕЛ, НАЙДИ_НАШЁЛ_ТЕБЯ, НАЙДИ_ПОЛНЫЙ, НАЙДИ_ЗЛЮСЬ_УДАРЫ, НАЙДИ_ЗЛЮСЬ_СТЕНА, НАЙДИ_ЗЛЮСЬ_ДОБЫЧА, ЕДА_БУРЧИТ, ЕДА_ТЫ_ЕШЬ, ЕДА_ЖДАЛ, ЕДА_ЖИТЕЛЬ, ЕДА_ЗОЛОТО, ЕДА_ЗОЛОТО_СЪЕЛ, ЕДА_БЕЗ_ПРОСЬБЫ, ЕДА_БЕЗ_ПРОСЬБЫ_МНОГО, ЕДА_ЗОЛОТО_ВМЕСТО, НЕ_ДОГНАЛ, ОТСТАЛ, НОВАЯ_КРОВАТЬ, КРОВАТЬ_СМЕНИЛАСЬ_В_ПУТИ, КРОВАТЬ_УЖЕ_НЕ_МОЯ, КРОВАТЬ_НЕ_ПРОЙТИ, ИДУ_СПАТЬ, УТРО, НЕ_ВЫСПАЛСЯ, ПРОМОК_ВО_СНЕ, ДВОЙНАЯ, НЕСУ_КРОВАТЬ, НЕСУ_А_ТЫ_ЗОВЁШЬ, ДРОВА_ИДУ, ДРОВА_НЕТ_ТОПОРА, ДРОВА_ВЗЯЛ_ТОПОР, ДРОВА_СПАСИБО_А_ТОПОР, ДРОВА_РУКАМИ, ДРОВА_ДРУГАЯ_ПОРОДА, ДРОВА_МОЖНО_ТВОЁ, ДРОВА_МОЖНО, ДРОВА_НЕЛЬЗЯ, ДРОВА_ДЕРЖИ, ДРОВА_ЯБЛОКО, ДРОВА_В_СУНДУКЕ, ДРОВА_ИЗ_СУНДУКА, ДРОВА_ПРИ_ВСТРЕЧЕ, ДРОВА_ИЩУ_ДАЛЬШЕ, ДРОВА_НЕ_НАШЁЛ, ДРОВА_ТОПОР_СЛОМАЛСЯ, ДРОВА_БЕЗ_СИЛ, ДРОВА_УСТАЛ, ДРОВА_ВЫСПАЛСЯ, ДРОВА_ДОЖДЬ, ДРОВА_ДОЖДЬ_ПОШЁЛ, ДРОВА_ПРЯЧУСЬ, ДРОВА_УКРЫТИЕ_ДЕРЖИ, ДРОВА_ДОЖДЬ_ДЕРЖИ, ДРОВА_НОЧЬЮ, ДРОВА_ПОМОГУ, ДРОВА_БЕРУСЬ_РЯДОМ, ДРОВА_ПОМОГ_ДЕРЖИ, ДРОВА_ЗЛЮСЬ, ДРОВА_НЕ_ПОДНЯЛ, ДРОВА_УЖЕ, ДРОВА_ДОРУБЛЮ, ДРОВА_ХВАТИТ, ДРОВА_УЖЕ_ПОМОГАЮ, ДРОВА_ОТДАМ_СНОВА, ДРОВА_БРОСАЮ_СНИЗУ, ДРОВА_БРОСАЮ_ОТСЮДА, ДРОВА_СПУСКАЙСЯ, ДРОВА_МЕСТО_ЕСТЬ, ДРОВА_ЕЩЁ_А_В_СУНДУКЕ, ДРОВА_БОЛЬШЕ_НЕТ, ДРОВА_НЕ_УМЕЮ, ДРОВА_ПОДОЖДУ, ДРОВА_ДЕРЕВЬЕВ_НЕТ, ДРОВА_ДАЛЕКО, ДРОВА_ТЫ_УБЕЖАЛ, ДРОВА_ТЫ_УШЁЛ, ДРОВА_НЕ_УСПЕЛ, ЗАМУРОВАН_ЗАЧЕМ, ЗАМУРОВАН_ЛОМАЮ, БОЙ_ЗАМЕТИЛ, БОЙ_К_ТЕБЕ, БОЙ_ЗА_СПИНОЙ, БОЙ_ДОМОЙ, БОЙ_СПАССЯ, БОЙ_СЗАДИ, БОЙ_ДЕРЖИСЬ, БОЙ_РАНЕН, БОЙ_НА_СТОЛБЕ, БОЙ_В_ДОМЕ, БОЙ_НОРА, БОЙ_КРИПЕР, БОЙ_НЕ_ЛЕЧЬ, БОЙ_ОПАСНО, БОЙ_ПРОВОДИ, БОЙ_НЕ_ПРОВОДИЛ, БОЙ_ПОШЛИ, БОЙ_ДОШЛИ, БОЙ_СТРЕЛЯЕТ, БОЙ_НЕ_ТУДА, БОЙ_ПО_ДОРОГЕ, БОЙ_УТРО, БОЙ_С_ТОБОЙ, БОЙ_ПРОВОДИ_СНОВА, БОЙ_БРОСИЛ, БОЙ_ДЕРУСЬ, БОЙ_ПОМОГАЮ, БОЙ_ПОБЕДИЛ, БОЙ_БРОСАЮ, БОЙ_ИЗВИНИ, БОЙ_ВЗЯЛ, БОЙ_НЕ_УМЕЮ, БОЙ_ДАЙ, БОЙ_КУЛАКАМИ, БОЙ_СЛОМАЛОСЬ, БОЙ_С_ТОБОЙ_СНОВА, БОЙ_ДАЛЬШЕ_САМ, БОЙ_ИЗ_НОРЫ_ДОМОЙ, БОЙ_Я_ТУТ, БОЙ_ОН_ТУТ, БОЙ_НЕ_УХОДИ, БОЙ_ВЫЛЕЗ, БОЙ_КОРОБКА, БОЙ_ДРУГОЕ, БОЙ_СТРЕЛ_НЕТ, БОЙ_МИМО, БОЙ_В_ЩИТ, БОЙ_КРИПЕР_ОТСКОК, БОЙ_КРИПЕР_ЦЕЛ, БОЙ_КРИПЕР_ЗАДЕЛО, БОЙ_КРИПЕР_ЩИТ, ЛОПАТА_НЕ_УМЕЮ, РЫБА_В_ДЕЛЕ, БЛОКИ_ИДУ, БЛОКИ_РЯДОМ, БЛОКИ_СПАСИБО, БЛОКИ_ПЕРЕЕХАЛ, БЛОКИ_УБЕЖАЛ, БЛОКИ_МНОГО, БЛОКИ_ДАЙ, САЖЕНЦЫ_ИДУ, РОЩА_ИДУ, РОЩА_НЕ_ДОЙТИ, САЖЕНЦЫ_СПАСИБО, САЖЕНЦЫ_МНОГО, ИНСТР_САМ_ТОПОР, ИНСТР_ТОПОР_В_ЛЕСУ, ИНСТР_СПАСИБО, ИНСТР_ДЕРЕВА_НЕТ, ИНСТР_СДЕЛАЛ, ИНСТР_ИДУ, ВЕРСТАК_ГДЕ, ВЕРСТАК_ПОКАЖУ, ВЕРСТАК_ГДЕ_ХОЧЕШЬ, ВЕРСТАК_ПОСТАВИЛ, КАМЕНЬ_ИДУ, КАМЕНЬ_РЯДОМ, КАМЕНЬ_УБЕЖАЛ, КАМЕНЬ_ДАЙ, КАМЕНЬ_СПАСИБО, КАМЕНЬ_КИРКА_ТУТ, КАМЕНЬ_СДЕЛАЛ, ШАХТА_ВСКРЫЛ, ШАХТА_ЗАМЕТИЛ, ШАХТА_СЛЫШУ_БОЮСЬ, ШАХТА_СЛЫШУ_НЕ_БОЮСЬ, ШАХТА_ОТДАЮ, ШАХТА_ПРИМЕТА, ШАХТА_ПЫШНАЯ, ШАХТА_ЯГОДЫ_ЧТО, ШАХТА_ЯГОДЫ_СЪЕЛ, ШАХТА_КАРСТОВАЯ, ШАХТА_ВСПОМНИЛ, ШАХТА_ПРОСИТСЯ, ШАХТА_ПОШЛИ, ШАХТА_НЕ_ВЗЯЛ, ШАХТА_ДНЁМ_ПРОСИТСЯ, ШАХТА_ДНЁМ_ПОШЛИ, ШАХТА_ДНЁМ_НЕТ, БОЙ_ПРОСИТСЯ_НОЧЬЮ, БОЙ_ХОТЕЛ_ДРАТЬСЯ, ДОЛГИЙ_ПУТЬ, ДОЛГИЙ_БЕГ, ШАХТА_ЗАБРОШЕННАЯ, ШАХТА_ТЕЛЕЖКА, ШАХТА_ПАУТИНА, ШАХТА_РЕЛЬСЫ, ШАХТА_СПАВНЕР_ПАУКОВ, ШАХТА_ТЕМНИЦА, ШАХТА_СПАВНЕР, ШАХТА_СПАВНЕР_СЛОМАН, ШАХТА_ФАКЕЛ, ШАХТА_КРЕПОСТЬ, ШАХТА_БИБЛИОТЕКА, ШАХТА_РАМКА, ШАХТА_ЧЕШУЙНИЦА, ШАХТА_ПОРТАЛ_КРАЙ, ШАХТА_ГОРОД, ШАХТА_КРИКУН, ШАХТА_ВАРДЕН, ШАХТА_ЗАЛЫ, ШАХТА_ИСПЫТАНИЕ, ШАХТА_БРИЗ, ШАХТА_ХРАНИЛИЩЕ, ШАХТА_РАЗРУШЕННЫЙ_ПОРТАЛ, ШАХТА_ПОРТАЛ_АД, ШАХТА_ТЬМА, ШАХТА_ЖЕОДА, ШАХТА_ЖЕОДА_ИГРАЕТ, ШАХТА_КОСТИ, ШАХТА_КАНЬОН, ШАХТА_КАНЬОН_ЛАВА, ШАХТА_ОГРОМНАЯ, ШАХТА_СЛИЗЕНЬ, ШАХТА_ВЕРНУЛСЯ, ШАХТА_ДРАКОН, ИНВ_ДОМОЙ, ИНВ_ЗАБИТ, ИНВ_ВЫКИНУЛ, ИНВ_ДОГОНЮ, ДОМОЙ_ИДУ, ДОМОЙ_ЗЛОЙ, ДОМОЙ_БЕЗ_СИЛ, ПЕРВАЯ_ФРАЗА, ГОРИТ, ШАХТА_ПЕРВОЕ_ЖЕЛЕЗО, ШАХТА_ПЕРВЫЙ_ЛАЗУРИТ, ШАХТА_ПЕРВОЕ_ЗОЛОТО, ШАХТА_ПЕРВАЯ_КРАСНАЯ, ШАХТА_ПЕРВЫЙ_АЛМАЗ, ШАХТА_ПЕРВЫЙ_ИЗУМРУД, ШАХТА_НАУЧИЛСЯ, ШАХТА_ПЕРВЫЙ_УГОЛЬ, ШАХТА_ОТДАЛ_РУДУ, САМ_В_ШАХТУ_ИДУ, САМ_В_ШАХТУ_ПОСЛЕ_ДОЖДЯ, САМ_В_ШАХТУ_ТЫ_ПРИШЁЛ, САМ_В_ШАХТУ_Я_С_ТОБОЙ, ШАХТА_КИРКА_ТРЕЩИТ, ШАХТА_КИРКА_ХОЗЯЙКИ_ВСЁ, ШАХТА_ДАЙ_КИРКУ, ШАХТА_КИРКА_ВСЁ, ШАХТА_НЕ_ВЗЯТЬ, ШАХТА_ЛАВА_ЗА, ШАХТА_ЛАВА_У, ШАХТА_УСТАЛ, ШАХТА_БЕЗ_СИЛ, СОН_НЕТ_ВТОРОЙ, СОН_ТЫ_ПОСТАВИЛ, СОН_ОДИН_ДАЛЕКО, СОН_ТЫ_НЕДАЛЕКО, СОН_ТЫ_ТУТ, НАХОДКА, СКУКА, ХОЗЯЙКА, РОСТ, К_БЛОКУ, ОТНОШЕНИЯ_ПЛОХО, ОТНОШЕНИЯ_ХОРОШО, ДАНЖ_ЛУТ, ОФФЛАЙН, РЫБАЛКА, ДОЗОР, СТРОЙ_ДАЙ, СТРОЙ_ГОТОВО, ЗАКАЗ_НЕ_ЗНАЮ, ЗАКАЗ_НЕТ, ЗАКАЗ_ГОТОВО);
-    private static final Map<Identifier, Integer> ПРИОРИТЕТ = new LinkedHashMap<Identifier, Integer>();
     private static final double РЯДОМ = 16.0;
     private static final Pattern МЕТКА = Pattern.compile("\\[([^\\]]+)\\]");
     private static final Pattern ХВОСТ = Pattern.compile("\\s*\\[([^\\]]+)\\]\\s*$");
-    private static final Map<Identifier, List<Реплика>> ПРО = new LinkedHashMap<Identifier, List<Реплика>>();
-    private static final Map<Identifier, String> ЗОВУТ = new LinkedHashMap<Identifier, String>();
-    private static int отложено;
     private static final String ПАПКА = "assets/mcfriend/lines/";
     private static final String ПАПКА_АНГЛ = "assets/mcfriend/lines_en/";
     private static final Pattern С_НОМЕРОМ;
@@ -504,17 +500,33 @@ public final class Lines {
     private static final String ПОТОМ = ", потом ";
     private static final Map<String, Integer> ВЗГЛЯДЫ;
     static final double ТЕБЕ_СЛЫШНО = 16.0;
-    private static final Map<Identifier, Integer> ВЗГЛЯД;
-    private static final Map<Identifier, String> ГОЛОС;
-    private static final Map<Identifier, String> ГОЛОС_СНАЧАЛА;
-    private static final Map<Identifier, Identifier> ГРУППА;
     private static final Pattern ГРУППА_СТРОКА;
-    private static final Set<Identifier> БОИТСЯ;
-    private static final Set<Identifier> ВЕНОЙ;
-    private static final Map<Identifier, Double> ИЗДАЛЕКА;
     private static final Pattern ИЗДАЛЕКА_СТРОКА;
     private static final double ИЗДАЛЕКА_ОБЫЧНО = 16.0;
     private static final double ВЫСОКО;
+
+    // Each catalog is populated privately, then published as one immutable-by-ownership pair.
+    private static final class Catalog {
+        final Map<Identifier, List<Реплика>> ПРО = new LinkedHashMap<>();
+        final Map<Identifier, String> ЗОВУТ = new LinkedHashMap<>();
+        final Map<Identifier, Integer> ПРИОРИТЕТ = new LinkedHashMap<>();
+        final Map<Identifier, Integer> ВЗГЛЯД = new LinkedHashMap<>();
+        final Map<Identifier, String> ГОЛОС = new LinkedHashMap<>();
+        final Map<Identifier, String> ГОЛОС_СНАЧАЛА = new LinkedHashMap<>();
+        final Map<Identifier, Identifier> ГРУППА = new LinkedHashMap<>();
+        final Set<Identifier> БОИТСЯ = new HashSet<>();
+        final Set<Identifier> ВЕНОЙ = new HashSet<>();
+        final Map<Identifier, Double> ИЗДАЛЕКА = new LinkedHashMap<>();
+        int отложено;
+    }
+
+    private record Catalogs(Catalog russian, Catalog english) {}
+    private static volatile Catalogs catalogs = new Catalogs(new Catalog(), new Catalog());
+
+    private static Catalog catalog() {
+        Catalogs snapshot = catalogs;
+        return Язык.английский() ? snapshot.english() : snapshot.russian();
+    }
 
     private Lines() {
     }
@@ -617,8 +629,8 @@ public final class Lines {
      * Enabled unnecessary exception pruning
      * Enabled aggressive exception aggregation
      */
-    private static List<String> прочитать(String имя) {
-        if (Язык.английский()) {
+    private static List<String> прочитать(String имя, boolean english) {
+        if (english) {
             List<String> английские = Lines.прочитатьИз(ПАПКА_АНГЛ, имя);
             if (английские != null) {
                 return английские;
@@ -651,96 +663,92 @@ public final class Lines {
         return null;
     }
 
-    public static void load() {
+    public static synchronized void load() {
+        catalogs = new Catalogs(loadCatalog(false), loadCatalog(true));
+    }
+
+    private static Catalog loadCatalog(boolean english) {
+        Catalog c = new Catalog();
         List<String> строки;
-        ПРО.clear();
-        ЗОВУТ.clear();
-        ПРИОРИТЕТ.clear();
-        ВЗГЛЯД.clear();
-        ГОЛОС.clear();
-        ГОЛОС_СНАЧАЛА.clear();
-        БОИТСЯ.clear();
-        ВЕНОЙ.clear();
-        ИЗДАЛЕКА.clear();
-        отложено = 0;
-        ГРУППА.clear();
         for (Identifier вид : Registries.ENTITY_TYPE.getIds()) {
-            строки = Lines.прочитать((String)("minecraft".equals(вид.getNamespace()) ? вид.getPath() : вид.getNamespace() + "_" + вид.getPath()));
+            строки = Lines.прочитать((String)("minecraft".equals(вид.getNamespace()) ? вид.getPath() : вид.getNamespace() + "_" + вид.getPath()), english);
             if (строки == null) continue;
             String группа = Lines.группа(строки);
             if (группа != null) {
-                ГРУППА.put(вид, McFriend.id(группа));
+                c.ГРУППА.put(вид, McFriend.id(группа));
                 continue;
             }
-            Lines.разобрать(вид, строки);
+            Lines.разобрать(c, вид, строки);
         }
-        for (Identifier группа : new LinkedHashSet<Identifier>(ГРУППА.values())) {
-            строки = Lines.прочитать(группа.getPath());
+        for (Identifier группа : new LinkedHashSet<Identifier>(c.ГРУППА.values())) {
+            строки = Lines.прочитать(группа.getPath(), english);
             if (строки == null) {
                 McFriend.LOGGER.warn("Реплики: группы «{}» нет — файла {}{}.md не нашлось", new Object[]{группа.getPath(), ПАПКА, группа.getPath()});
                 continue;
             }
-            Lines.разобрать(группа, строки);
+            Lines.разобрать(c, группа, строки);
         }
         for (Identifier что : НЕ_ЗВЕРИ) {
-            строки = Lines.прочитать(что.getPath());
+            строки = Lines.прочитать(что.getPath(), english);
             if (строки == null) continue;
-            Lines.разобрать(что, строки);
+            Lines.разобрать(c, что, строки);
         }
         for (Identifier что : ЦВЕТЫ) {
-            строки = Lines.прочитать(что.getPath());
+            строки = Lines.прочитать(что.getPath(), english);
             if (строки == null) continue;
-            Lines.разобрать(что, строки);
+            Lines.разобрать(c, что, строки);
         }
         for (Identifier что : ЕДА) {
-            строки = Lines.прочитать(что.getPath());
+            строки = Lines.прочитать(что.getPath(), english);
             if (строки == null) continue;
-            Lines.разобрать(что, строки);
+            Lines.разобрать(c, что, строки);
         }
         for (Identifier что : ПОДАРКИ) {
-            строки = Lines.прочитать(что.getPath());
+            строки = Lines.прочитать(что.getPath(), english);
             if (строки != null) {
-                Lines.разобрать(что, строки);
+                Lines.разобрать(c, что, строки);
                 continue;
             }
             McFriend.LOGGER.warn("Реплики: нет файла {}{}.md (инструменты, список беты п. 22)", ПАПКА, что.getPath());
         }
-        int всего = ПРО.values().stream().mapToInt(List::size).sum();
-        McFriend.LOGGER.info("Реплики: {} зверей, {} фраз; ещё {} ждут условий и пока молчат", new Object[]{ПРО.size(), всего, отложено});
+        int всего = c.ПРО.values().stream().mapToInt(List::size).sum();
+        McFriend.LOGGER.info("Реплики ({}): {} зверей, {} фраз; ещё {} ждут условий и пока молчат", english ? "en" : "ru", c.ПРО.size(), всего, c.отложено);
+        c.ПРО.replaceAll((id, variants) -> List.copyOf(variants));
+        return c;
     }
 
-    private static void разобрать(Identifier вид, List<String> строки) {
-        ЗОВУТ.put(вид, вид.getPath());
-        ПРИОРИТЕТ.put(вид, 1);
+    private static void разобрать(Catalog c, Identifier вид, List<String> строки) {
+        c.ЗОВУТ.put(вид, вид.getPath());
+        c.ПРИОРИТЕТ.put(вид, 1);
         for (String сырая : строки) {
             String строка = сырая.trim();
             if (строка.startsWith("# ")) {
-                ЗОВУТ.put(вид, строка.substring(2).trim());
+                c.ЗОВУТ.put(вид, строка.substring(2).trim());
                 continue;
             }
             if ("боится".equals(строка.toLowerCase(Locale.ROOT))) {
-                БОИТСЯ.add(вид);
+                c.БОИТСЯ.add(вид);
                 continue;
             }
             if ("значок вена".equals(строка.toLowerCase(Locale.ROOT))) {
-                ВЕНОЙ.add(вид);
+                c.ВЕНОЙ.add(вид);
                 continue;
             }
             Matcher издалека = ИЗДАЛЕКА_СТРОКА.matcher(строка.toLowerCase(Locale.ROOT));
             if (издалека.matches()) {
-                ИЗДАЛЕКА.put(вид, издалека.group(1) == null ? 16.0 : Double.parseDouble(издалека.group(1)));
+                c.ИЗДАЛЕКА.put(вид, издалека.group(1) == null ? 16.0 : Double.parseDouble(издалека.group(1)));
                 continue;
             }
             Matcher приоритет = ПРИОРИТЕТ_СТРОКА.matcher(строка.toLowerCase(Locale.ROOT));
             if (приоритет.matches()) {
-                ПРИОРИТЕТ.put(вид, Integer.parseInt(приоритет.group(1)));
+                c.ПРИОРИТЕТ.put(вид, Integer.parseInt(приоритет.group(1)));
                 continue;
             }
             Matcher взгляд = ВЗГЛЯД_СТРОКА.matcher(строка.toLowerCase(Locale.ROOT));
             if (взгляд.matches()) {
                 Integer какой = Lines.взгляд(взгляд.group(1).trim());
                 if (какой != null) {
-                    ВЗГЛЯД.put(вид, какой);
+                    c.ВЗГЛЯД.put(вид, какой);
                     continue;
                 }
                 McFriend.LOGGER.warn("Реплики: у «{}» взгляд «{}» мод не знает — знает {}", new Object[]{вид, взгляд.group(1).trim(), ВЗГЛЯДЫ.keySet()});
@@ -756,9 +764,9 @@ public final class Lines {
                     какой = какой.substring(потом + ПОТОМ.length()).trim();
                 }
                 if (Sounds.знаю(какой) && (сначала == null || Sounds.знаю(сначала))) {
-                    ГОЛОС.put(вид, какой);
+                    c.ГОЛОС.put(вид, какой);
                     if (сначала == null) continue;
-                    ГОЛОС_СНАЧАЛА.put(вид, сначала);
+                    c.ГОЛОС_СНАЧАЛА.put(вид, сначала);
                     continue;
                 }
                 McFriend.LOGGER.warn("Реплики: у «{}» голос «{}» мод не знает", вид, голос.group(1).trim());
@@ -768,16 +776,16 @@ public final class Lines {
             if (!номер.matches()) continue;
             String текст = номер.group(1).trim();
             if (текст.contains("(")) {
-                ++отложено;
+                ++c.отложено;
                 continue;
             }
             Реплика реплика = Lines.реплика(текст);
             if (реплика == null) {
-                ++отложено;
+                ++c.отложено;
                 continue;
             }
             if (реплика.текст().isEmpty()) continue;
-            ПРО.computeIfAbsent(вид, любой -> new ArrayList<>()).add(реплика);
+            c.ПРО.computeIfAbsent(вид, любой -> new ArrayList<>()).add(реплика);
         }
     }
 
@@ -928,11 +936,11 @@ public final class Lines {
     }
 
     public static boolean знаем(Identifier вид) {
-        return !ПРО.getOrDefault(вид, List.of()).isEmpty();
+        return !catalog().ПРО.getOrDefault(вид, List.of()).isEmpty();
     }
 
     public static boolean сМетками(Identifier вид, Set<String> метки) {
-        for (Реплика р : ПРО.getOrDefault(вид, List.of())) {
+        for (Реплика р : catalog().ПРО.getOrDefault(вид, List.of())) {
             if (!р.условия().containsAll(метки)) continue;
             return true;
         }
@@ -940,7 +948,7 @@ public final class Lines {
     }
 
     public static boolean сМеткой(Identifier вид, String метка) {
-        for (Реплика р : ПРО.getOrDefault(вид, List.of())) {
+        for (Реплика р : catalog().ПРО.getOrDefault(вид, List.of())) {
             if (!р.условия().contains(метка)) continue;
             return true;
         }
@@ -962,7 +970,7 @@ public final class Lines {
     public static Фраза про(Identifier вид, Entity кто, Met встречи, Random жребий, Set<String> есть, Set<String> нужно) {
         BoryaEntity боря;
         ArrayList<Реплика> можно = new ArrayList<Реплика>();
-        for (Реплика р2 : ПРО.getOrDefault(вид, List.of())) {
+        for (Реплика р2 : catalog().ПРО.getOrDefault(вид, List.of())) {
             if (!р2.условия().containsAll(нужно) || !Lines.выполнено(р2, вид, кто, встречи, есть)) continue;
             можно.add(р2);
         }
@@ -1017,7 +1025,7 @@ public final class Lines {
 
     public static List<Фраза> все(Identifier вид) {
         ArrayList<Фраза> все = new ArrayList<Фраза>();
-        for (Реплика р : ПРО.getOrDefault(вид, List.of())) {
+        for (Реплика р : catalog().ПРО.getOrDefault(вид, List.of())) {
             все.add(Lines.собрать(р, вид));
         }
         return все;
@@ -1026,7 +1034,7 @@ public final class Lines {
     private static Фраза собрать(Реплика выбрана, Identifier вид) {
         int взглядЗверя = Lines.взгляд(вид);
         String голосЗверя = Lines.голос(вид);
-        String голосСначала = ГОЛОС_СНАЧАЛА.get(вид);
+        String голосСначала = catalog().ГОЛОС_СНАЧАЛА.get(вид);
         ArrayList<Кусок> куски = new ArrayList<Кусок>();
         for (Часть ч : выбрана.части()) {
             String голосКуска = ч.голос() != null ? ч.голос() : (куски.isEmpty() && голосСначала != null ? голосСначала : голосЗверя);
@@ -1034,7 +1042,7 @@ public final class Lines {
         }
         HashSet<String> повадки = new HashSet<String>(выбрана.условия());
         повадки.retainAll(ПОВАДКИ);
-        if (ВЕНОЙ.contains(вид)) {
+        if (catalog().ВЕНОЙ.contains(вид)) {
             повадки.add(ВЕНА);
         }
         return new Фраза(List.copyOf(куски), взглядЗверя, голосЗверя, Set.copyOf(повадки));
@@ -1042,7 +1050,7 @@ public final class Lines {
 
     public static Set<String> тексты(Identifier вид, String условие) {
         HashSet<String> все = new HashSet<String>();
-        for (Реплика р : ПРО.getOrDefault(вид, List.of())) {
+        for (Реплика р : catalog().ПРО.getOrDefault(вид, List.of())) {
             if (!р.условия().contains(условие)) continue;
             все.add(р.текст());
         }
@@ -1174,19 +1182,19 @@ public final class Lines {
     }
 
     public static boolean боится(Entity кто) {
-        return БОИТСЯ.contains(Lines.имя(кто));
+        return catalog().БОИТСЯ.contains(Lines.имя(кто));
     }
 
     public static boolean боится(Identifier вид) {
-        return БОИТСЯ.contains(вид);
+        return catalog().БОИТСЯ.contains(вид);
     }
 
     public static boolean издалека(Entity кто) {
-        return ИЗДАЛЕКА.containsKey(Lines.имя(кто));
+        return catalog().ИЗДАЛЕКА.containsKey(Lines.имя(кто));
     }
 
     public static double издалекаДаль(Entity кто) {
-        return ИЗДАЛЕКА.getOrDefault(Lines.имя(кто), 0.0);
+        return catalog().ИЗДАЛЕКА.getOrDefault(Lines.имя(кто), 0.0);
     }
 
     private static boolean летает(Entity кто) {
@@ -1199,15 +1207,15 @@ public final class Lines {
     }
 
     public static int приоритет(Entity кто) {
-        return ПРИОРИТЕТ.getOrDefault(Lines.имя(кто), 1);
+        return catalog().ПРИОРИТЕТ.getOrDefault(Lines.имя(кто), 1);
     }
 
     public static int взгляд(Identifier вид) {
-        return ВЗГЛЯД.getOrDefault(вид, 6);
+        return catalog().ВЗГЛЯД.getOrDefault(вид, 6);
     }
 
     private static String голос(Identifier вид) {
-        return ГОЛОС.getOrDefault(вид, "спокойно");
+        return catalog().ГОЛОС.getOrDefault(вид, "спокойно");
     }
 
     private static boolean вСнегу(Entity кто) {
@@ -1226,15 +1234,15 @@ public final class Lines {
 
     public static Identifier имя(Entity кто) {
         Identifier вид = Registries.ENTITY_TYPE.getId(кто.getType());
-        return ГРУППА.getOrDefault(вид, вид);
+        return catalog().ГРУППА.getOrDefault(вид, вид);
     }
 
     public static String зовут(Identifier вид) {
-        return ЗОВУТ.getOrDefault(вид, вид.getPath());
+        return catalog().ЗОВУТ.getOrDefault(вид, вид.getPath());
     }
 
     public static Map<Identifier, String> звери() {
-        return Collections.unmodifiableMap(ЗОВУТ);
+        return Collections.unmodifiableMap(catalog().ЗОВУТ);
     }
 
     public static boolean незверь(Identifier вид) {
@@ -1242,7 +1250,7 @@ public final class Lines {
     }
 
     public static int сколько(Identifier вид) {
-        return ПРО.getOrDefault(вид, List.of()).size();
+        return catalog().ПРО.getOrDefault(вид, List.of()).size();
     }
 
     public static EntityType<?> вид(Identifier имя) {
@@ -1255,14 +1263,7 @@ public final class Lines {
         ВЗГЛЯД_СТРОКА = Pattern.compile("^взгляд\\s+(.+)$");
         ГОЛОС_СТРОКА = Pattern.compile("^голос\\s+(.+)$");
         ВЗГЛЯДЫ = Map.ofEntries(Map.entry("удивление", 6), Map.entry("прищур", 3), Map.entry("испуг", 5), Map.entry("обычный", 0), Map.entry("сильный прищур", 7), Map.entry("вопрос", 8), Map.entry("радость", 9), Map.entry("не испугался", 10), Map.entry("злость", 11), Map.entry("грусть", 12), Map.entry("обида", 13), Map.entry("недовольный", 14), Map.entry("настороженный", 15), Map.entry("страх", 16));
-        ВЗГЛЯД = new LinkedHashMap<Identifier, Integer>();
-        ГОЛОС = new LinkedHashMap<Identifier, String>();
-        ГОЛОС_СНАЧАЛА = new LinkedHashMap<Identifier, String>();
-        ГРУППА = new LinkedHashMap<Identifier, Identifier>();
         ГРУППА_СТРОКА = Pattern.compile("^группа\\s+([a-z0-9_]+)$");
-        БОИТСЯ = new HashSet<Identifier>();
-        ВЕНОЙ = new HashSet<Identifier>();
-        ИЗДАЛЕКА = new LinkedHashMap<Identifier, Double>();
         ИЗДАЛЕКА_СТРОКА = Pattern.compile("^издалека(?:\\s+(\\d+))?$");
         ВЫСОКО = Math.sin(Math.toRadians(60.0));
     }
