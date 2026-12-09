@@ -501,9 +501,22 @@ public final class AcceptanceGameTests implements FabricGameTest {
         var who=companion(c,pos);
         var p=player(c,pos.north(2));
         float rain=world.getRainGradient(1);
+        long oldTime=world.getTimeOfDay();
+        net.donila.friend.skills.WorldSkills.под(p.getUuid());
         try {
             world.setRainGradient(0);
             who.хозяин(p.getUuid());
+            net.donila.friend.skills.OpenSkills.открыть("borya","и1");
+            world.setTimeOfDay(18000);
+            var head=pos.east(3);
+            var state=Blocks.RED_BED.getDefaultState().with(net.minecraft.block.BedBlock.FACING,net.minecraft.util.math.Direction.EAST);
+            world.setBlockState(head.west(),state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.FOOT));
+            world.setBlockState(head,state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.HEAD));
+            who.кровать().назначить(who,head);
+            who.meters().set(Meters.ЭНЕРГИЯ,2.5);
+            who.age=20;
+            who.tasks().tick(who);
+            c.assertTrue(who.tasks().current() instanceof Sleep,"sleep route was not started: "+who.tasks().now());
             var bed=pos.east().down();
             world.setBlockState(bed,Blocks.FARMLAND.getDefaultState(),18);
             world.setBlockState(bed.up(),Blocks.CARROTS.getDefaultState(),18);
@@ -521,16 +534,19 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.bag().setStack(0,new ItemStack(Items.WOODEN_HOE));
             who.bag().setStack(1,new ItemStack(Items.CARROT,2));
             c.assertTrue(repair.claims(who),"confirmed trample not claimed");
-            repair.begin(who);
-            for(int i=0;i<100 && !repair.done(who);i++){who.age++;repair.tick(who);}
+            who.age++;
+            who.tasks().tick(who);
+            c.assertTrue(who.tasks().current()==repair,"repair did not interrupt sleep route: "+who.tasks().now());
+            for(int i=0;i<100 && !repair.done(who);i++){who.age++;who.tasks().tick(who);}
             c.assertTrue(world.getBlockState(bed).isOf(Blocks.FARMLAND),"repair did not till");
             c.assertTrue(world.getBlockState(bed.up()).isOf(Blocks.CARROTS),"repair did not replant original crop");
             c.assertFalse(repair.pending(world,bed),"finished bed still pending");
             c.assertTrue(who.howMany(Items.CARROT)==1,"repair seed consumption");
-            repair.end(who);
             c.assertTrue(repair.rank(who)<sleep.rank(who),"sleep not released after repair");
+            for(int i=0;i<20 && who.tasks().current()!=sleep;i++){who.age++;who.tasks().tick(who);}
+            c.assertTrue(who.tasks().current()==sleep,"sleep route did not resume: "+who.tasks().now());
             c.complete();
-        } finally {world.setRainGradient(rain);who.discard();removePlayer(c,p);}
+        } finally {net.donila.friend.skills.WorldSkills.назад();world.setTimeOfDay(oldTime);world.setRainGradient(rain);who.discard();removePlayer(c,p);}
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterDetection")

@@ -84,7 +84,7 @@ public final class Земледелие implements Task {
             return true;
         }
         if (this.семена(who) >= 0 && this.найти(мир, who, центр, false) != null) return true;
-        nextSurvey = мир.getTime() + SESSION_REST_TICKS;
+        nextSurvey = мир.getTime() + (failed.isEmpty() ? SESSION_REST_TICKS : PARTIAL_REST_TICKS);
         return false;
     }
 

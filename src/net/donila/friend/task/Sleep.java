@@ -111,6 +111,7 @@ implements Task {
     private BlockPos кровать;
     private BlockPos найдена;
     private boolean лёг;
+    private boolean resumeAfterGardenRepair;
     private boolean кончил;
     private int trip = -1;
     private int шёл;
@@ -159,7 +160,7 @@ implements Task {
     public int rank(BoryaEntity who) {
         // Exhausted companions must be able to seek a bed before collapsing.
         // The existing claims predicate still decides whether sleep is possible.
-        return Tiredness.устал(who)
+        return resumeAfterGardenRepair || Tiredness.устал(who)
                 || who.getWorld() instanceof ServerWorld world && Sleep.тыЛёг(world, who)
                 ? Math.max(15, rank()) : rank();
     }
@@ -188,7 +189,7 @@ implements Task {
         if (who.isSleeping()) {
             return true;
         }
-        if (who.ordered() || who.age % 20 != 0 || !((world = who.getWorld()) instanceof ServerWorld)) {
+        if (who.ordered() || who.age % (resumeAfterGardenRepair ? 5 : 20) != 0 || !((world = who.getWorld()) instanceof ServerWorld)) {
             return false;
         }
         ServerWorld мир = (ServerWorld)world;
@@ -203,6 +204,7 @@ implements Task {
             who.ждётНочиУ(null);
         }
         if (!Sleep.пораПоВремени(мир, who)) {
+            resumeAfterGardenRepair = false;
             return false;
         }
         if (who.ждётНочиУ() != null && !Sleep.пораЛечь(мир, who) && (Sleep.ждётРядом(who) || who.tasks().current() instanceof Hide)) {
@@ -215,7 +217,7 @@ implements Task {
             return false;
         }
         Task сейчас = who.tasks().current();
-        if (!(сейчас == null || сейчас instanceof NothingToDo || сейчас instanceof HomeIdle || Tiredness.устал(who) || Sleep.тыЛёг(мир, who))) {
+        if (!(resumeAfterGardenRepair || сейчас == null || сейчас instanceof NothingToDo || сейчас instanceof HomeIdle || Tiredness.устал(who) || Sleep.тыЛёг(мир, who))) {
             return false;
         }
         who.кровать().проверить(who);
@@ -468,6 +470,7 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         BlockPos blockPos;
+        resumeAfterGardenRepair = false;
         this.кончил = false;
         this.немогуЛечь = false;
         this.шёл = 0;
@@ -1236,6 +1239,8 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        // A self-inflicted nearby repair is a short detour, not cancellation of sleep intent.
+        resumeAfterGardenRepair = !who.isSleeping() && who.tasks().вытесняет() instanceof GardenRepair;
         ServerWorld мир;
         if (who.isSleeping()) {
             who.wakeUp();
