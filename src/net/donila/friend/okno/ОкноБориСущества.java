@@ -46,7 +46,16 @@ public record ОкноБориСущества(List<Существо> кто) im
         return entity != who && entity.getWorld() == who.getWorld() && !entity.isRemoved()
                 && !entity.isSpectator() && entity.getType() != EntityType.MARKER
                 && entity.getType() != EntityType.INTERACTION && entity.getType() != EntityType.AREA_EFFECT_CLOUD
-                && МирВокругБори.видноБоре(who, entity.getX(), entity.getY() + 0.1, entity.getZ());
+                && visibleBody(who, entity);
+    }
+
+    private static boolean visibleBody(BoryaEntity who, Entity entity) {
+        double height = entity.getHeight();
+        // Feet alone can be embedded in stairs, ledges or stale masked terrain.
+        for (double fraction : new double[]{0.1, 0.5, 0.9}) {
+            if (МирВокругБори.видноБоре(who, entity.getX(), entity.getY() + height * fraction, entity.getZ())) return true;
+        }
+        return false;
     }
 
     static ОкноБориСущества snapshot(BoryaEntity who, List<Entity> selected) {
@@ -61,7 +70,7 @@ public record ОкноБориСущества(List<Существо> кто) im
     static List<Entity> select(BoryaEntity боря) {
         Box где = боря.getBoundingBox().expand(ВОКРУГ);
         List<Entity> рядом = боря.getWorld().getOtherEntities((Entity)боря, где, e -> eligible(боря, e));
-        Comparator<Entity> order = Comparator.comparingInt((Entity e) -> e instanceof LivingEntity ? 0 : 1)
+        Comparator<Entity> order = Comparator.comparingInt((Entity e) -> e == боря.getAttacker() || e == боря.getTarget() ? 0 : e instanceof LivingEntity ? 1 : 2)
                 .thenComparingDouble(боря::squaredDistanceTo).thenComparingInt(Entity::getId);
         java.util.PriorityQueue<Entity> nearest = new java.util.PriorityQueue<>(НЕ_БОЛЬШЕ, order.reversed());
         for (Entity entity : рядом) {

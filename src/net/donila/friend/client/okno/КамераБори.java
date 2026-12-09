@@ -502,13 +502,20 @@ public final class КамераБори {
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc((int)515);
         RenderSystem.depthMask((boolean)true);
-        GL11.glCullFace((int)1028);
-        КамераБори.нарисовать(игра, sh, слои, слои.indexOf(RenderLayer.getSolid()), 2.0f, маска.getColorAttachment(), проекция, вид, камера);
-        GL11.glCullFace((int)1029);
         RenderSystem.disableBlend();
         for (i = 0; i < слои.size(); ++i) {
             if (КамераБори.сквозь((RenderLayer)слои.get(i))) continue;
             КамераБори.нарисовать(игра, sh, слои, i, 0.0f, атлас, проекция, вид, камера);
+        }
+        // The decorative cut surface is not solid geometry. Keep real block depth,
+        // but do not let the artificial cap hide a tool or a nearby visible mob.
+        RenderSystem.depthMask(false);
+        GL11.glCullFace(GL11.GL_FRONT);
+        try {
+            КамераБори.нарисовать(игра, sh, слои, слои.indexOf(RenderLayer.getSolid()), 2.0f, маска.getColorAttachment(), проекция, вид, камера);
+        } finally {
+            GL11.glCullFace(GL11.GL_BACK);
+            RenderSystem.depthMask(true);
         }
         VertexBuffer.unbind();
         RenderSystem.disableBlend();
@@ -640,11 +647,21 @@ public final class КамераБори {
         RenderSystem.setShaderFogStart((float)-1.0f);
         RenderSystem.setShaderFogEnd((float)0.0f);
         RenderSystem.setShaderFogColor((float)фон[0], (float)фон[1], (float)фон[2], (float)доля);
-        что.run();
-        буфер.draw();
-        RenderSystem.setShaderFogStart((float)былоОт);
-        RenderSystem.setShaderFogEnd((float)былоДо);
-        RenderSystem.setShaderFogColor((float)былЦвет[0], (float)былЦвет[1], (float)былЦвет[2], (float)былЦвет[3]);
+        try {
+            что.run();
+            буфер.draw();
+        } finally {
+            RenderSystem.setShaderFogStart(былоОт);
+            RenderSystem.setShaderFogEnd(былоДо);
+            RenderSystem.setShaderFogColor(былЦвет[0], былЦвет[1], былЦвет[2], былЦвет[3]);
+        }
+    }
+
+    private static final java.util.Set<String> reportedRenderErrors = new java.util.HashSet<>();
+
+    private static void renderFailure(String kind, RuntimeException fault) {
+        if (reportedRenderErrors.size() < 32 && reportedRenderErrors.add(kind))
+            net.donila.friend.McFriend.LOGGER.warn("Borya preview could not render {}", kind, fault);
     }
 
     private static void вещиИБоря(MinecraftClient игра, LivingEntity кого, Matrix4f проекция, Matrix4f вид, Vec3d камера, Vec3d середина, Vec3d он, float доля, float поворот, float наклон, float[] фон) {
@@ -655,6 +672,9 @@ public final class КамераБори {
         стопка.pushMatrix();
         стопка.set((Matrix4fc)вид);
         RenderSystem.applyModelViewMatrix();
+        EntityRenderDispatcher рисуетСуществ = игра.getEntityRenderDispatcher();
+        Quaternionf oldRotation = new Quaternionf(рисуетСуществ.getRotation());
+        try {
         DiffuseLighting.disableForLevel();
         VertexConsumerProvider.Immediate буфер = игра.getBufferBuilders().getEntityVertexConsumers();
         MatrixStack поза = new MatrixStack();
@@ -675,40 +695,45 @@ public final class КамераБори {
                         р.render(вещь, доля, поза, (VertexConsumerProvider)буфер, КамераБори.свет(мир, p, 9), OverlayTexture.DEFAULT_UV);
                     }
                     catch (RuntimeException runtimeException) {
-                        // empty catch block
+                        renderFailure("block:" + вещь.getType(), runtimeException);
                     }
                 });
                 поза.pop();
             }
         }
-        EntityRenderDispatcher рисуетСуществ = игра.getEntityRenderDispatcher();
         рисуетСуществ.setRotation(new Quaternionf().rotationYXZ((float)Math.PI - поворот * ((float)Math.PI / 180), -наклон * ((float)Math.PI / 180), 0.0f));
         рисуетСуществ.setRenderShadows(false);
         for (Entity кто : СуществаВОкне.кого()) {
             Vec3d где = кто.getLerpedPos(доля);
             Vec3d серединаКто = где.add(0.0, (double)кто.getHeight() * 0.5, 0.0).subtract(камера);
             float туман = КамераБори.дымка(серединаКто, камера, он, середина);
-            BlockPos ногиКто = BlockPos.ofFloored((double)где.x, (double)(где.y + 0.1), (double)где.z);
-            if (туман >= 0.999f || КамераБори.вырезано(серединаКто, к, ноги) || мир.есть(ногиКто) && мир.getBlockState(ногиКто).isOpaqueFullCube((BlockView)мир, ногиКто)) continue;
+            // Only blocks are cut away; entities were already visibility-filtered by the server.
+            // Actual terrain depth still occludes their geometry, including partial blocks.
+            if (туман >= 0.999f) continue;
             int светКто = КамераБори.свет(мир, BlockPos.ofFloored((double)где.x, (double)(где.y + (double)кто.getStandingEyeHeight()), (double)где.z), 9);
             КамераБори.вДымке(буфер, туман, фон, () -> {
                 try {
                     RenderSystem.runAsFancy(() -> рисуетСуществ.render(кто, где.x - камера.x, где.y - камера.y, где.z - камера.z, MathHelper.lerp((float)доля, (float)кто.prevYaw, (float)кто.getYaw()), доля, поза, (VertexConsumerProvider)буфер, светКто));
                 }
                 catch (RuntimeException runtimeException) {
-                    // empty catch block
+                    renderFailure("entity:" + кто.getType(), runtimeException);
                 }
             });
         }
         int свет = КамераБори.свет(мир, BlockPos.ofFloored((double)он.x, (double)(он.y + (double)кого.getStandingEyeHeight()), (double)он.z), 11);
         RenderSystem.runAsFancy(() -> рисуетСуществ.render((Entity)кого, он.x - камера.x, он.y - камера.y, он.z - камера.z, MathHelper.lerp((float)доля, (float)кого.prevYaw, (float)кого.getYaw()), доля, поза, (VertexConsumerProvider)буфер, свет));
         буфер.draw();
-        рисуетСуществ.setRenderShadows(true);
         КамераБори.осадки(игра, мир, камера, доля);
-        DiffuseLighting.enableGuiDepthLighting();
-        стопка.popMatrix();
-        RenderSystem.applyModelViewMatrix();
-        RenderSystem.setProjectionMatrix((Matrix4f)былаПроекция, (VertexSorter)былаСортировка);
+        } finally {
+            рисуетСуществ.setRenderShadows(true);
+            рисуетСуществ.setRotation(oldRotation);
+            DiffuseLighting.enableGuiDepthLighting();
+            стопка.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setProjectionMatrix(былаПроекция, былаСортировка);
+            RenderSystem.depthMask(true);
+            RenderSystem.defaultBlendFunc();
+        }
     }
 
     private static void осадки(MinecraftClient игра, МирКопия мир, Vec3d камера, float доля) {

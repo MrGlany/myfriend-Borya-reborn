@@ -33,8 +33,10 @@ public final class МирВокругБори {
     static final long ЗАЛИВАТЬ_РАЗ_В = 20L;
     private static final Map<BoryaEntity, Видно> ВИДНО = new java.util.WeakHashMap<>();
 
-    public static void forget(BoryaEntity borya) { ВИДНО.remove(borya); }
-    public static void clear() { ВИДНО.clear(); }
+    private static final Map<BoryaEntity, Видно> LOCAL_VISIBLE = new java.util.WeakHashMap<>();
+
+    public static void forget(BoryaEntity borya) { ВИДНО.remove(borya); LOCAL_VISIBLE.remove(borya); }
+    public static void clear() { ВИДНО.clear(); LOCAL_VISIBLE.clear(); }
     static final int FLOOD_BUDGET = 16384;
     static final int SECTION_BUDGET = 25;
     private static final int LOCAL_RADIUS = 6;
@@ -44,8 +46,16 @@ public final class МирВокругБори {
     }
 
     public static boolean видноБоре(BoryaEntity боря, double x, double y, double z) {
-        Видно в = ВИДНО.get(боря);
-        return в != null && в.виден(MathHelper.floor((double)x), MathHelper.floor((double)y), MathHelper.floor((double)z), false);
+        if (!(боря.getWorld() instanceof ServerWorld world)) return false;
+        BlockPos pos = BlockPos.ofFloored(x, y, z);
+        if (!world.isChunkLoaded(pos) || world.isOutOfHeightLimit(pos)
+                || !открыт(world, world.getBlockState(pos), pos)) return false;
+        int bx = pos.getX(), by = pos.getY(), bz = pos.getZ();
+        Видно local = LOCAL_VISIBLE.get(боря);
+        // The freshly scanned local connected space is authoritative near the companion.
+        if (local != null && local.где(bx, by, bz) >= 0) return local.залит(bx, by, bz);
+        Видно wide = ВИДНО.get(боря);
+        return wide != null && wide.залит(bx, by, bz);
     }
 
     static boolean открыт(ServerWorld мир, BlockState что, BlockPos где) {
@@ -128,6 +138,7 @@ public final class МирВокругБори {
     private static void refreshLocalVisibility(Послано sent, ServerWorld world, BoryaEntity who) {
         Видно next = localVisibility(world, who);
         Видно previous = sent.local;
+        LOCAL_VISIBLE.put(who, next);
         if (previous != null && previous.sameMask(next)) return;
         // Only invalidate snapshots whose block visibility could depend on the local mask.
         sent.снимки.keySet().removeIf(key -> next.touchesSection(key)
@@ -196,7 +207,7 @@ public final class МирВокругБори {
             было.видно = null;
             было.local = null;
             было.pending = null;
-            ВИДНО.remove(боря);
+            forget(боря);
             было.cursor = 0;
             было.боря = боря.getId();
             было.мир = мир.getRegistryKey();

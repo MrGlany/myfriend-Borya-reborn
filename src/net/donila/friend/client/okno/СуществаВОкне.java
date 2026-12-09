@@ -57,7 +57,8 @@ public final class СуществаВОкне {
     }
 
     static void тик() {
-        ОкноБориСущества пакет = ЖДУТ.poll();
+        ОкноБориСущества пакет = ЖДУТ.pollLast();
+        ЖДУТ.clear();
         if (пакет != null) {
             СуществаВОкне.применитьПакет(пакет);
         }
@@ -175,13 +176,9 @@ public final class СуществаВОкне {
             return кого;
         }
         for (ОкноБориСущества.Существо с : последние) {
-            Entity само = игра.world.getEntityById(с.номер());
-            if (само != null && Registries.ENTITY_TYPE.getId(само.getType()).equals(с.вид())) {
-                кого.add(само);
-                continue;
-            }
-            if (КОПИИ.get(с.номер()) == null) continue;
-            кого.add((Entity)КОПИИ.get(с.номер()));
+            // Render a consistent server snapshot, not an independently interpolated live entity.
+            Entity copy = КОПИИ.get(с.номер());
+            if (copy != null && copy.getWorld() == игра.world) кого.add(copy);
         }
         return кого;
     }

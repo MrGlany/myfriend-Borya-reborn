@@ -78,6 +78,9 @@ extends BoryaEntity {
         this.плавает = ф.плавает();
         this.вВоде = ф.вВоде();
         this.itemUseTimeLeft = ф.тянет();
+        // The detached render entity is not ticked like a real mob. Refresh the
+        // active item after applying both equipment and tracked hand-use flags.
+        this.activeItemStack = this.isUsingItem() ? this.getEquippedStack(getSlotForHand(this.getActiveHand())) : ItemStack.EMPTY;
         this.кровать = ф.кровать() >= 0 ? Direction.fromHorizontal((int)ф.кровать()) : null;
         this.age = ф.тик();
         this.приняла = true;

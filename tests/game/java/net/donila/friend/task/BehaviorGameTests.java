@@ -2343,6 +2343,49 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "windowNearbyCombat")
+    public void previewShowsMobAfterLocalOpeningWithoutRevealingSealedMob(TestContext context) {
+        var world = context.getWorld();
+        BoryaEntity who = companion(context, 2, 2);
+        BlockPos at = who.getBlockPos().up(6);
+        who.refreshPositionAndAngles(at.getX()+0.5, at.getY(), at.getZ()+0.5, 0, 0);
+        for (int x=-3;x<=6;x++) for(int y=-2;y<=3;y++) for(int z=-3;z<=3;z++)
+            world.setBlockState(at.add(x,y,z), Math.abs(x)<=1 && Math.abs(y)<=1 && Math.abs(z)<=1
+                    ? Blocks.AIR.getDefaultState() : Blocks.STONE.getDefaultState());
+        BlockPos open = at.east(3), hidden = at.east(5);
+        for (var p : java.util.List.of(open, hidden)) {
+            world.setBlockState(p, Blocks.AIR.getDefaultState());
+            world.setBlockState(p.up(), Blocks.AIR.getDefaultState());
+        }
+        var nearby = net.minecraft.entity.EntityType.ZOMBIE.create(world);
+        var sealed = net.minecraft.entity.EntityType.ZOMBIE.create(world);
+        nearby.refreshPositionAndAngles(open.getX()+0.5,open.getY(),open.getZ()+0.5,0,0);
+        sealed.refreshPositionAndAngles(hidden.getX()+0.5,hidden.getY(),hidden.getZ()+0.5,0,0);
+        var window = new net.donila.friend.okno.МирВокругБори.Послано();
+        try {
+            context.assertTrue(world.spawnEntity(nearby) && world.spawnEntity(sealed),"mob fixture spawn");
+            for (int i=0;i<24;i++) net.donila.friend.okno.МирВокругБори.что(window,who);
+            var before = net.donila.friend.okno.ОкноБориСущества.из(who);
+            context.assertFalse(before.кто().stream().anyMatch(e -> e.номер()==nearby.getId() || e.номер()==sealed.getId()),"sealed mobs leaked");
+            world.setBlockState(at.east(2),Blocks.AIR.getDefaultState());
+            world.setBlockState(at.east(2).up(),Blocks.AIR.getDefaultState());
+            net.donila.friend.okno.МирВокругБори.что(window,who);
+            var after = net.donila.friend.okno.ОкноБориСущества.из(who);
+            context.assertTrue(after.кто().stream().anyMatch(e -> e.номер()==nearby.getId()),"newly visible mob omitted by old mask");
+            context.assertFalse(after.кто().stream().anyMatch(e -> e.номер()==sealed.getId()),"sealed mob leaked after opening");
+            who.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND,new ItemStack(Items.IRON_PICKAXE));
+            var frame = net.donila.friend.okno.ОкноБориФигура.из(who);
+            context.assertTrue(frame.вещи().get(0).isOf(Items.IRON_PICKAXE),"figure lost held pickaxe");
+            who.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND,new ItemStack(Items.IRON_SWORD));
+            context.assertTrue(frame.вещи().get(0).isOf(Items.IRON_PICKAXE),"snapshot mutated after switching tool");
+            context.assertTrue(net.donila.friend.okno.ОкноБориФигура.из(who).вещи().get(0).isOf(Items.IRON_SWORD),"figure lost switched weapon");
+            context.complete();
+        } finally {
+            net.donila.friend.okno.МирВокругБори.forget(who);
+            nearby.discard();sealed.discard();who.discard();
+        }
+    }
+
     private static void readWindowSections(net.minecraft.server.world.ServerWorld world,
             java.util.Map<Long, net.minecraft.world.chunk.ChunkSection> snapshots,
             net.donila.friend.okno.ОкноБориМир update) {

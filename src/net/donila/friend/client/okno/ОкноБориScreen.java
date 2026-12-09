@@ -151,6 +151,8 @@ implements ScreenHandlerProvider<ОкноБори> {
             ждутКукле.clear();
             кукла = new КуклаБори((World)игра.world);
             куклаЧья = ф.боря();
+            кукла.принять(ф);
+            return;
         }
         ждутКукле.add(ф);
         while (ждутКукле.size() > 3) {
@@ -406,7 +408,8 @@ implements ScreenHandlerProvider<ОкноБори> {
     public void tick() {
         super.tick();
         СуществаВОкне.тик();
-        ОкноБориФигура ф = ждутКукле.poll();
+        ОкноБориФигура ф = ждутКукле.pollLast();
+        ждутКукле.clear();
         if (ф != null && кукла != null && кукла.getWorld() == this.client.world) {
             кукла.принять(ф);
         }
@@ -540,7 +543,10 @@ implements ScreenHandlerProvider<ОкноБори> {
     }
 
     private static ItemStack вРукеДля(ОкноБориСостояние с, int ячейка) {
-        for (ItemStack что : new ItemStack[]{с.вРуке(), с.вЛевой()}) {
+        boolean current = кукла != null && куклаЧья == с.боря();
+        ItemStack main = current ? кукла.getEquippedStack(net.minecraft.entity.EquipmentSlot.MAINHAND) : с.вРуке();
+        ItemStack off = current ? кукла.getEquippedStack(net.minecraft.entity.EquipmentSlot.OFFHAND) : с.вЛевой();
+        for (ItemStack что : new ItemStack[]{main, off}) {
             int своя = МешокБори.своя(что);
             if (своя != ячейка || своя == 35) continue;
             return что;
@@ -670,8 +676,7 @@ implements ScreenHandlerProvider<ОкноБори> {
     private void боря(DrawContext g, ОкноБориСостояние с, int mouseX, int mouseY) {
         КуклаБори копия = кукла;
         int чей = с != null ? с.боря() : (копия != null ? куклаЧья : -1);
-        Entity найден = чей < 0 || this.client.world == null ? null : this.client.world.getEntityById(чей);
-        КуклаБори кого = найден instanceof КуклаБори ? (КуклаБори)найден : копия;
+        КуклаБори кого = копия != null && чей == куклаЧья && копия.getWorld() == this.client.world ? копия : null;
         if (this.вКрае()) {
             this.шум(g, Math.round(this.x0 + 54.0f * this.k), Math.round(this.y0 + 31.0f * this.k), Math.round(this.x0 + 196.0f * this.k), Math.round(this.y0 + 175.0f * this.k));
             return;
