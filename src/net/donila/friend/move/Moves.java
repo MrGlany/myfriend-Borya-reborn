@@ -114,6 +114,11 @@ public final class Moves {
         Moves.dryShaft(level, at, body, out);
         Moves.swept(level, at, out, was);
         Moves.подСтруёйБезРаботы(level, at, body, out, was);
+        if (body.digging().only() == Only.GUIDE_UP) {
+            // A guide may use existing downward passages, but cannot excavate down or sideways.
+            out.subList(was,out.size()).removeIf(move -> (move.kind()==Move.Kind.DIG || move.kind()==Move.Kind.DRY_SHAFT
+                    || !move.breaks().isEmpty()) && move.to().getY() <= at.getY());
+        }
         if (body.fearsWater()) {
             Moves.dry(level, at, out, was);
         }
@@ -1656,7 +1661,8 @@ public final class Moves {
         ANY,
         NATURE,
         МЯГКОЕ,
-        LEAVES;
+        LEAVES,
+        GUIDE_UP;
 
 
         public boolean lets(BlockState state) {
@@ -1666,6 +1672,7 @@ public final class Moves {
                 case 1 -> Terrain.natural(state);
                 case 2 -> state.isIn(BlockTags.DIRT) || state.isIn(BlockTags.SAND) || state.isOf(Blocks.GRAVEL) || state.isOf(Blocks.SUSPICIOUS_GRAVEL) || state.isOf(Blocks.CLAY);
                 case 3 -> state.isIn(BlockTags.LEAVES);
+                case 4 -> Terrain.natural(state);
             };
         }
     }

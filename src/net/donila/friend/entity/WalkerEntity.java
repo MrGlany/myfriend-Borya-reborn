@@ -1100,7 +1100,10 @@ extends PathAwareEntity {
         this.begin(run, why, trial, keep, from, this.выходНаверх != null ? this.выходНаверх : target);
     }
 
+    protected boolean taskOwnsSurfaceRoute() { return false; }
+
     private boolean сначалаНаружу(BlockPos from) {
+        if (taskOwnsSurfaceRoute()) return true;
         long dz;
         ServerWorld server;
         block12: {

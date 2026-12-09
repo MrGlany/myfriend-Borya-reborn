@@ -367,6 +367,7 @@ Speaks {
     private boolean уДома;
     private boolean домойПоКнопке;
     private boolean caveHomeGuide;
+    private boolean caveGuideDig;
     private boolean домойРазошлись;
     private boolean поздороваться;
     // Сказал ли уже первую фразу. Иначе Боря здоровался как в первый раз при
@@ -2423,9 +2424,16 @@ Speaks {
         this.шахта.выходПоПросьбе();
     }
 
-    public void завершитьПутьИзШахты() { caveHomeGuide = false; }
+    public void завершитьПутьИзШахты() { caveHomeGuide = false; caveGuideDig = false; }
+    public void guideDigging(boolean enabled) { caveGuideDig = enabled && caveHomeGuide; }
+
+    @Override protected boolean taskOwnsSurfaceRoute() {
+        return caveHomeGuide && tasks != null && tasks.current() instanceof HomeIdle
+                && !ordered() && !fleeing() && !выбирается();
+    }
 
     public void домой() {
+        this.caveGuideDig = false;
         this.caveHomeGuide = false;
         this.домойПоКнопке = true;
         this.домойРазошлись = false;
@@ -3073,6 +3081,10 @@ Speaks {
     public Moves.Body body() {
         Moves.Digging копать;
         Moves.Body body = super.body();
+        if (taskOwnsSurfaceRoute()) {
+            var digging = caveGuideDig ? body.digging().only(Moves.Only.GUIDE_UP).чужое(this.твоёРядом()) : Moves.Digging.NO;
+            return body.digging(digging).laying(Moves.Laying.NO).afraidOfWater().danger(this.злыеРядом());
+        }
         if (this.howMany(Items.OAK_DOOR) > 0 && this.howMany(Items.DIRT) > 0) body = body.digging(body.digging().withShaft());
         if (!this.craterExitCells.isEmpty() && !routeOwnership.ordered()) {
             return body.digging(Moves.Digging.NO).laying(body.laying().repairExit(this.craterExitCells)).afraidOfWater();
@@ -3158,12 +3170,19 @@ Speaks {
 
     @Override
     protected boolean routeMayBreak(BlockPos cell, BlockState state) {
+        if (taskOwnsSurfaceRoute()) {
+            if (!caveGuideDig || !Terrain.natural(state) || cell.getY() <= getBlockY()) return false;
+            var home = this.дом.дом();
+            if (home != null && cell.getY() >= home.низ()-3
+                    && Math.hypot(cell.getX()+0.5-home.x(),cell.getZ()+0.5-home.z()) < 12.0) return false;
+        }
         return pocketEscape == 0 || pocketEscape == 1 && pocketCells.contains(cell)
                 && state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES);
     }
 
     @Override
     protected ItemStack routeBrick(BlockPos cell) {
+        if (taskOwnsSurfaceRoute()) return ItemStack.EMPTY;
         if (pocketEscape != 0 && (pocketEscape != 2 || !pocketCells.contains(cell))) return ItemStack.EMPTY;
         if (!routeOwnership.ordered() && this.getWorld() instanceof ServerWorld world) {
             var repair=tasks.find(net.donila.friend.task.CraterRepair.class);
@@ -3346,6 +3365,7 @@ Speaks {
 
     @Override
     protected boolean tryHarder(String why) {
+        if (taskOwnsSurfaceRoute()) return false; // HomeIdle owns all escalation.
         ServerWorld мирПодЗемлёй;
         World world;
         // A short reachable pocket is not a successful escape from a blast crater.
@@ -3578,6 +3598,7 @@ Speaks {
         this.уДома = nbt.getBoolean("УДома");
         this.домойПоКнопке = nbt.getBoolean("ДомойПоКнопке");
         this.caveHomeGuide = this.домойПоКнопке && nbt.getBoolean("CaveHomeGuide");
+        this.caveGuideDig = false;
         this.домойРазошлись = nbt.getBoolean("ДомойРазошлись");
         this.поздороваться = nbt.getBoolean("Поздороваться");
         this.здоровался = nbt.getBoolean("Здоровался");

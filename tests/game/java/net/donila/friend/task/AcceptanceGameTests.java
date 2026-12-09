@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.Set;
 import net.donila.friend.McFriend;
 import net.donila.friend.debug.TickMeter;
 import net.donila.friend.entity.BoryaEntity;
@@ -234,6 +235,57 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertFalse(who.ведётДомойИзШахты() || who.вПутиДомой(),"recall did not cancel guide");
             c.complete();
         } finally { who.discard();removePlayer(c,owner); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "caveGuideFood")
+    public void caveGuideStopsForFoodAndResumes(TestContext c) {
+        var pos=base(c).up(6);
+        floor(c,pos,-3,6,-3,3);
+        var who=companion(c,pos);
+        var owner=player(c,pos.west());
+        var world=c.getWorld();
+        who.хозяин(owner.getUuid());
+        var home=new net.donila.friend.home.HomeMemory.Дом(pos.getX()+4.5,pos.getZ()+0.5,pos.getY()+12,pos.getY()+15,
+                new float[0],new float[0],net.donila.friend.home.HomeGuess.Ступень.ДОМ,1.0,true,world.getTime(),owner.getUuid());
+        who.дом().поставить(home); who.проводиДомойИзШахты();
+        var meal=who.tasks().find(Поесть.class);
+        var guide=who.tasks().find(HomeIdle.class);
+        who.meters().set(Meters.СЫТОСТЬ,1.0);
+        who.bag().setStack(0,new ItemStack(Items.BREAD,3));
+        c.assertTrue(meal.claims(who) && meal.rank(who)>guide.rank(who),"home guide blocked hunger");
+        c.assertTrue(world.spawnEntity(who),"guide spawn failed");
+        c.runAtTick(100,()->{
+            try {
+                c.assertTrue(who.meters().value(Meters.СЫТОСТЬ)>2.0,"guide did not eat carried bread");
+                c.assertTrue(who.ведётДомойИзШахты(),"meal cancelled guide request");
+                c.complete();
+            } finally { who.discard();removePlayer(c,owner); }
+        });
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "caveGuideConnectedExit")
+    public void caveSearchFindsConnectedExitWithoutMining(TestContext c) {
+        var pos=base(c).up(8);
+        var world=c.getWorld();
+        floor(c,pos,-2,7,-2,2);
+        // Roof and walls of a small corridor. The only reachable open air
+        // lies at the east end; sky over nearby solid walls is not an exit.
+        for(int x=-2;x<=4;x++) for(int z=-2;z<=2;z++) {
+            world.setBlockState(pos.add(x,2,z),Blocks.STONE.getDefaultState(),18);
+            if(z!=0 || x==-2) for(int y=0;y<2;y++)
+                world.setBlockState(pos.add(x,y,z),Blocks.STONE.getDefaultState(),18);
+        }
+        var scan=new net.donila.friend.move.CaveExitSearch(world,pos,WalkerEntity.defaultBody(),Set.of());
+        for(int i=0;i<200 && !scan.finished();i++) scan.advance();
+        c.assertTrue(scan.finished() && scan.exit()!=null && scan.exit().getX()>=pos.getX()+5,
+                "connected cave exit not found");
+        c.assertTrue(world.getBlockState(pos.up(2)).isOf(Blocks.STONE),"search modified the roof");
+        world.setBlockState(pos.east(4),Blocks.STONE.getDefaultState(),18);
+        world.setBlockState(pos.east(4).up(),Blocks.STONE.getDefaultState(),18);
+        var sealed=new net.donila.friend.move.CaveExitSearch(world,pos,WalkerEntity.defaultBody(),Set.of());
+        for(int i=0;i<200 && !sealed.finished();i++) sealed.advance();
+        c.assertTrue(sealed.finished() && sealed.exit()==null,"sealed cave reported a connected exit");
+        c.complete();
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRouteWall")

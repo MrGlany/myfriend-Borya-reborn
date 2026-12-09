@@ -38,6 +38,9 @@ implements Task {
     private boolean entranceDone;
     private BlockPos guideGoal;
     private int guideFailures;
+    private boolean triedEntrance, guideExcavating;
+    private net.donila.friend.move.CaveExitSearch exitSearch;
+    private final Set<BlockPos> failedExits = new HashSet<>();
     private Set<UUID> обходил;
     private long обходилВ;
     private static final double НОВЫЙ_ЗЛОЙ = 24.0;
@@ -115,6 +118,7 @@ implements Task {
         this.неВышло = 0;
         this.живёт = false;
         this.guiding = false;
+        who.guideDigging(false);
         who.домДошёл(false);
         McFriend.LOGGER.info("Боря: дома — тебя рядом нет, я у дома");
     }
@@ -200,43 +204,98 @@ implements Task {
     private void stopGuide(BoryaEntity who) {
         if (trip>=0 && who.trip()==trip) who.stop();
         trip=-1;
+        who.guideDigging(false);
+    }
+
+    private boolean walkGuide(BoryaEntity who, BlockPos goal, boolean dig) {
+        who.hurry(false); who.вплавь(false); who.строить(false); who.копатьЗаБлоками(false);
+        who.guideDigging(dig);
+        trip=who.WalkTo(goal)?who.trip():-1;
+        if (trip<0) who.guideDigging(false);
+        return trip>=0;
     }
 
     private void guide(BoryaEntity who, ServerWorld world, HomeMemory.Дом home) {
         if (!guiding) {
             броситьЖизнь(who); stopGuide(who);
-            guiding=true; entranceDone=false; guideGoal=null; guideFailures=0; идтиНеРаньше=0;
+            guiding=true; entranceDone=false; triedEntrance=false; guideExcavating=false;
+            guideGoal=null; guideFailures=0; exitSearch=null; failedExits.clear(); идтиНеРаньше=0;
         }
         if (reachedHome(who,home)) {
             stopGuide(who); who.домДошёл(true); who.завершитьПутьИзШахты();
             сперваДомой=false; неВышло=0; guiding=false; делает="дома";
             return;
         }
-        BlockPos entrance=who.шахта().вход();
-        if (entrance!=null && who.squaredDistanceTo(net.minecraft.util.math.Vec3d.ofBottomCenter(entrance))<=16.0
-                && Math.abs(who.getY()-entrance.getY())<=2) entranceDone=true;
+        if (!entranceDone && net.donila.friend.move.CaveExitSearch.openAir(world,who.getBlockPos(),who.getHeight())) {
+            stopGuide(who); entranceDone=true; guideGoal=null; exitSearch=null; guideExcavating=false; идтиНеРаньше=0;
+        }
         var owner=Threat.companionPlayer(who,-1.0);
         if (owner!=null && owner.squaredDistanceTo(who)>144.0) {
             stopGuide(who); делает="ждёт тебя по дороге домой"; return;
         }
-        BlockPos goal=guideTarget(who,world,home);
-        if (!goal.equals(guideGoal)) {
-            stopGuide(who); guideGoal=goal; guideFailures=0; идтиНеРаньше=0;
-        }
         if (trip>=0 && who.trip()==trip && who.цельХода()!=null) return;
+        if (trip>=0) { // Last route ended without reaching the surface.
+            stopGuide(who);
+            if (!entranceDone && guideGoal!=null) {
+                failedExits.add(guideGoal);
+                if (failedExits.size()>32) failedExits.clear();
+                guideGoal=null; exitSearch=null;
+            }
+        }
         if (world.getTime()<идтиНеРаньше) return;
-        if (trip>=0) guideFailures++;
-        who.hurry(false); who.вплавь(false); who.строить(false); who.копатьЗаБлоками(false);
-        trip=who.WalkTo(goal)?who.trip():-1;
-        if (trip<0) guideFailures++;
-        boolean exit=!entranceDone && goal.equals(entrance);
-        делает=guideFailures>=2?"ищет другую дорогу домой":exit?"идёт к выходу из шахты":"ведёт тебя домой";
-        идтиНеРаньше=world.getTime()+(guideFailures>=2?100:20);
-        if (exit && guideFailures>=2) { entranceDone=true; guideGoal=null; }
+        if (entranceDone) {
+            guideGoal=BlockPos.ofFloored(home.x(),home.низ(),home.z());
+            делает="ведёт тебя домой";
+            walkGuide(who,guideGoal,false);
+            идтиНеРаньше=world.getTime()+40;
+            return;
+        }
+        // First try a remembered real entrance, without allowing the route engine
+        // to escalate to arbitrary excavation. Never target the house from below.
+        BlockPos entrance=who.шахта().вход();
+        if (!triedEntrance) {
+            triedEntrance=true;
+            if (entrance!=null && entrance.getY()>who.getY()+2 && !failedExits.contains(entrance)
+                    && world.getWorldBorder().contains(entrance)
+                    && world.isChunkLoaded(entrance.getX()>>4,entrance.getZ()>>4)) {
+                guideGoal=entrance; делает="идёт к выходу из шахты";
+                if (walkGuide(who,entrance,false)) return;
+                failedExits.add(entrance); guideGoal=null;
+            }
+        }
+        if (guideGoal!=null) { // Resume the selected route after waiting for the owner.
+            if (walkGuide(who,guideGoal,guideExcavating)) return;
+            failedExits.add(guideGoal); guideGoal=null; exitSearch=null;
+        }
+        if (exitSearch==null) exitSearch=new net.donila.friend.move.CaveExitSearch(world,who.getBlockPos(),who.body(),failedExits);
+        exitSearch.advance();
+        if (!exitSearch.finished()) { делает="ищет естественный выход"; return; }
+        BlockPos open=exitSearch.exit();
+        if (open!=null) {
+            guideGoal=open; guideExcavating=false; делает="идёт к выходу из шахты";
+            if (walkGuide(who,open,false)) return;
+            failedExits.add(open); guideGoal=null; exitSearch=null;
+            идтиНеРаньше=world.getTime()+20; return;
+        }
+        // No connected exit found within the bounded loaded search. Only now
+        // try an upward staircase to an open surface away from the house.
+        guideGoal=net.donila.friend.move.CaveExitSearch.digTarget(world,who.getBlockPos(),
+                home.x(),home.z(),who.getHeight(),failedExits);
+        guideExcavating=true;
+        if (guideGoal!=null && who.естьКирка()) {
+            делает="прокладывает лестницу наверх";
+            if (walkGuide(who,guideGoal,true)) return;
+            failedExits.add(guideGoal); guideGoal=null;
+        }
+        делает="ищет другую дорогу домой";
+        exitSearch=null; guideGoal=null; guideExcavating=false;
+        идтиНеРаньше=world.getTime()+100;
     }
 
     @Override
     public void end(BoryaEntity who) {
+        who.guideDigging(false);
+        exitSearch=null;
         this.броситьЖизнь(who);
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();

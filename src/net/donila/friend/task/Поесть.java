@@ -257,6 +257,17 @@ implements Task {
         return 11;
     }
 
+    // A homeward journey is an order, not a reason to postpone essential food.
+    private boolean homeMeal(BoryaEntity who) {
+        return who.вПутиДомой() && (who.голод().кусочекДали() != null
+                || Поесть.сытость(who) < 4.0 && !Поесть.выбрать(who, Поесть.сытость(who)).isEmpty());
+    }
+
+    @Override public int rank(BoryaEntity who) {
+        return homeMeal(who) || who.вПутиДомой() && who.tasks().current()==this
+                && this.шаг==Шаг.ЕСТ && !this.кончил ? 25 : rank();
+    }
+
     @Override
     public String doing() {
         return switch (this.шаг.ordinal()) {
@@ -292,6 +303,9 @@ implements Task {
             return false;
         }
         double сыт = Поесть.сытость(who);
+        if (homeMeal(who)) return true;
+        // Do not start a competing hunt or a second tunnel while guiding home.
+        if (who.ведётДомойИзШахты()) return false;
         // An autonomous miner without provisions should return by its known
         // staircase, not start an unrelated surface-search route underground.
         if (returnViaOwnMine(who, мир, сыт)) return false;
