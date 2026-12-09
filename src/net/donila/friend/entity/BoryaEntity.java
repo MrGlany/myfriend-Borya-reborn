@@ -337,6 +337,7 @@ Speaks {
 
     private final net.donila.friend.task.MineThreatMemory mineThreatMemory = new net.donila.friend.task.MineThreatMemory();
     private final Watched watched = new Watched();
+    private final net.donila.friend.task.SneakGreeting sneakGreeting = new net.donila.friend.task.SneakGreeting();
     private final HomeMemory дом = new HomeMemory();
     private final BoryaBed кровать = new BoryaBed();
     private final HomeEvents событияДома = new HomeEvents();
@@ -560,6 +561,7 @@ Speaks {
             requests.clear();
             this.дом.invalidateObservation();
             this.событияДома.clearPending();
+            sneakGreeting.reset(this);
         }
         this.хозяин = кто;
     }
@@ -792,6 +794,7 @@ Speaks {
         super.tick();
         if (this.isRemoved()) return;
         if (!this.getWorld().isClient) {
+            sneakGreeting.tick(this);
             this.скукаТик();
             this.прогрессТик();
             if (this.age % 100 == 0) {
@@ -3432,6 +3435,7 @@ Speaks {
         foodRequest.read(nbt);
         pickups.clear();
         requests.clear();
+        sneakGreeting.reset(this);
         offhandPresentation.reset(this.dataTracker, SHOWN_OFFHAND, SHOWS);
         // Old saves may contain a display copy in actual equipment. Limit
         // legacy cleanup to the old zero-drop-chance convention.

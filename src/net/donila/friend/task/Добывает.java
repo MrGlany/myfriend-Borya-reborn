@@ -79,7 +79,7 @@ implements Task {
             return;
         }
         ItemStack что = switch (who.getRandom().nextInt(3)) {
-            case 0 -> new ItemStack((ItemConvertible)Items.ENCHANTED_BOOK);
+            case 0 -> MiningFinds.enchantedBook(мир, who.getRandom());
             case 1 -> new ItemStack((ItemConvertible)Items.GOLDEN_APPLE);
             default -> new ItemStack((ItemConvertible)Items.MUSIC_DISC_CAT);
         };

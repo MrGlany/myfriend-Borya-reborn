@@ -27,6 +27,7 @@ public final class Said {
     private boolean молчит;
 
     public static long срок(Identifier вид) {
+        if (Lines.SHIFT_HELLO.equals(вид)) return 120L;
         if ("mcfriend".equals(вид.getNamespace()) && вид.getPath().startsWith("idle_")) return 1200L;
         // Explicit repair requests must be answerable again, not once per 30 minutes.
         if ("mcfriend".equals(вид.getNamespace()) && (вид.getPath().startsWith("pit_") || вид.getPath().startsWith("home_repair_")

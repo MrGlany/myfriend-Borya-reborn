@@ -2476,6 +2476,62 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "miningFindBook")
+    public void miningFindBooksHaveRealStoredEnchantments(TestContext context) {
+        var world = context.getWorld();
+        var random = net.minecraft.util.math.random.Random.create(42L);
+        java.util.Set<Object> kinds = new java.util.HashSet<>();
+        for (int i = 0; i < 128; i++) {
+            ItemStack book = MiningFinds.enchantedBook(world, random);
+            context.assertTrue(book.isOf(Items.ENCHANTED_BOOK), "vanilla reward not a book");
+            var stored = book.get(net.minecraft.component.DataComponentTypes.STORED_ENCHANTMENTS);
+            context.assertTrue(stored != null && !stored.isEmpty(), "blank enchanted book");
+            for (var entry : stored.getEnchantmentEntries()) {
+                context.assertTrue(entry.getIntValue() >= 1 && entry.getIntValue() <= entry.getKey().value().getMaxLevel(), "invalid enchantment level");
+                kinds.add(entry.getKey());
+            }
+            var restored = ItemStack.fromNbt(world.getRegistryManager(), book.encode(world.getRegistryManager())).orElseThrow();
+            context.assertTrue(ItemStack.areItemsAndComponentsEqual(book, restored), "stored enchantment lost in serialization");
+        }
+        context.assertTrue(kinds.size() >= 2, "reward always uses the same enchantment");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "shiftGreeting")
+    public void greetingRequiresMutualSightAndOneGesture(TestContext context) {
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(0, 1, 0));
+        var player = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var who = net.donila.friend.entity.ModEntities.BORYA.create(world);
+        var greeting = new SneakGreeting();
+        try {
+            who.хозяин(player.getUuid());
+            who.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.setHeadYaw(0);
+            who.setOnGround(true);
+            player.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+3.5,0,0);
+            player.setSneaking(true);
+            for (int i=0;i<5;i++) greeting.tick(who);
+            context.assertFalse(who.isInSneakingPose(), "player looking away triggered greeting");
+            player.lookAt(net.minecraft.command.argument.EntityAnchorArgumentType.EntityAnchor.EYES, who.getEyePos());
+            who.lookAt(net.minecraft.command.argument.EntityAnchorArgumentType.EntityAnchor.EYES, player.getEyePos());
+            for (int i=0;i<3;i++) greeting.tick(who);
+            context.assertTrue(who.isInSneakingPose(), "mutual sneak greeting did not crouch");
+            context.assertTrue(who.bubble().говорит(), "greeting did not speak");
+            int crouched = 0;
+            for (int i=0;i<35;i++) { greeting.tick(who); if(who.isInSneakingPose()) crouched++; }
+            context.assertTrue(crouched > 0 && crouched < 35 && !who.isInSneakingPose(), "greeting pulses did not finish");
+            who.bubble().замолчать();
+            for (int i=0;i<150;i++) greeting.tick(who);
+            context.assertFalse(who.isInSneakingPose() || who.bubble().говорит(), "held sneak spammed greeting");
+            greeting.reset(who);
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(player);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditSleepNbt")
     public void corruptSleepTimestampsCannotInventAnInterruption(TestContext context) {
         BoryaEntity who = companion(context, 1, 1);
