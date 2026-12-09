@@ -1,5 +1,7 @@
 # McFriend (MyFriend Borya) — план совместимости с модами
 
+**Пауза 09.12.2026:** новые COMPAT-интеграции отложены до завершения и приёмки основного ядра. Существующие статусы и адаптеры сохранены; разработку новых интеграций не начинать.
+
 Актуализация: 09.12.2026. Minecraft 1.21.1 / Fabric / Java 21 / 1.5.18.
 Базовый код: [4af575c](https://github.com/MrGlany/myfriend-Borya-reborn/commit/4af575c1bfdae8ca4f0fdb33ea0e1ee5ec40d71b), [CI №184](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48260162994) SUCCESS: 184/184 Fabric GameTest, 33/33 JUnit. CI не устанавливает перечисленные сторонние моды; успешная ванильная регрессия не доказывает интеграцию.
 
