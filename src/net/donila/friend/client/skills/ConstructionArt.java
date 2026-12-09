@@ -5,7 +5,10 @@ import net.minecraft.util.Identifier;
 /** Draw existing vanilla block faces in the same pixel-art scale as skill items.
  * No baked illustration or external texture; honors the active resource pack. */
 final class ConstructionArt {
-    private static final int SIZE = 32;
+    // Match SkillArt's 128px animation texture at the source, not by enlarging
+    // a lossy 32px projection. Keep the same 32 GUI-unit footprint.
+    private static final int SIZE = 128;
+    private static final double GUI_SIZE = 32.0;
 
     private ConstructionArt() {}
 
@@ -28,7 +31,9 @@ final class ConstructionArt {
     static SkillArt.Картинка project(SkillArt.Картинка top, SkillArt.Картинка side) {
         int[] pixels = new int[SIZE * SIZE];
         for (int y=0;y<SIZE;y++) for (int x=0;x<SIZE;x++) {
-            double px=x+0.5, py=y+0.5;
+            // Work in the original 32-unit geometry at native raster resolution.
+            double px = (x + 0.5) * GUI_SIZE / SIZE;
+            double py = (y + 0.5) * GUI_SIZE / SIZE;
             double dx=(px-16)/14, dy=(py-2)/7;
             double u=(dy+dx)/2, v=(dy-dx)/2;
             if (inside(u,v)) {
