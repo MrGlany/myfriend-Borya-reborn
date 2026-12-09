@@ -26,7 +26,7 @@ import net.minecraft.world.World;
 public final class Земледелие implements Task {
     static final int RANK = 2;
     private static final int SESSION_TICKS = 1200;
-    private static final int SESSION_REST_TICKS = 15 * 60 * 20;
+    private static final int SESSION_REST_TICKS = (6 * 60 + 30) * 20; // 6m30s at 20 TPS
     private long nextSurvey;
     private long следующая;
     private int начал;

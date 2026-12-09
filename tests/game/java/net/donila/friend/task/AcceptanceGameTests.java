@@ -443,8 +443,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(task.done(who),"garden session did not end");
             task.end(who);
             c.assertFalse(task.claims(who),"garden immediately monopolized next session");
-            c.assertFalse(task.surveyAllowed(world.getTime()+17999),"session rest ended before 15 minutes");
-            c.assertTrue(task.surveyAllowed(world.getTime()+18000),"session rest did not expire after 15 minutes");
+            c.assertFalse(task.surveyAllowed(world.getTime()+7799),"session rest ended before 6m30s");
+            c.assertTrue(task.surveyAllowed(world.getTime()+7800),"session rest did not expire after 6m30s");
             c.waitAndRun(101,()->{
                 try {
                     world.setBlockState(crop.down(),Blocks.FARMLAND.getDefaultState(),18);
@@ -940,7 +940,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRest")
-    public void emptyGardenWaitsFifteenMinutesBeforeNextSurvey(TestContext c) {
+    public void emptyGardenWaitsSixAndHalfMinutesBeforeNextSurvey(TestContext c) {
         var world=c.getWorld();
         var pos=base(c).up(10);
         floor(c,pos,-12,12,-12,12);
@@ -956,8 +956,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
             world.setBlockState(bed.up(),Blocks.WHEAT.getDefaultState(),3);
             long now=world.getTime();
             c.assertFalse(garden.claims(who),"unripe garden claimed");
-            c.assertFalse(garden.surveyAllowed(now+17999),"garden rest ended early");
-            c.assertTrue(garden.surveyAllowed(now+18000),"garden rest never expired");
+            c.assertFalse(garden.surveyAllowed(now+7799),"garden rest ended early");
+            c.assertTrue(garden.surveyAllowed(now+7800),"garden rest never expired");
             world.setBlockState(bed.up(),Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7),3);
             c.assertFalse(garden.claims(who),"garden immediately revisited during rest");
             c.complete();
