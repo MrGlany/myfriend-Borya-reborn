@@ -2531,13 +2531,29 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.assertFalse(who.isInSneakingPose(), "player looking away triggered greeting");
             player.lookAt(net.minecraft.command.argument.EntityAnchorArgumentType.EntityAnchor.EYES, who.getEyePos());
             who.lookAt(net.minecraft.command.argument.EntityAnchorArgumentType.EntityAnchor.EYES, player.getEyePos());
-            for (int i=0;i<3;i++) greeting.tick(who);
-            context.assertTrue(who.isInSneakingPose(), "mutual sneak greeting did not crouch");
+            for (int i=0;i<25;i++) greeting.tick(who);
+            player.setSneaking(false); greeting.tick(who);
+            context.assertFalse(who.isInSneakingPose() || who.bubble().говорит(), "held sneak triggered greeting");
+            player.setSneaking(true); greeting.tick(who);
+            player.setSneaking(false); greeting.tick(who);
+            for(int i=0;i<45;i++) greeting.tick(who);
+            for (int tap=0;tap<3;tap++) {
+                player.setSneaking(true);
+                for(int i=0;i<3;i++) greeting.tick(who);
+                context.assertFalse(who.isInSneakingPose(), "greeting before completed tap");
+                player.setSneaking(false); greeting.tick(who);
+                if(tap<2) {
+                    context.assertFalse(who.isInSneakingPose() || who.bubble().говорит(), "greeting before third tap");
+                    for(int i=0;i<3;i++) greeting.tick(who);
+                }
+            }
+            context.assertTrue(who.isInSneakingPose(), "three mutual sneak taps did not greet");
             context.assertTrue(who.bubble().говорит(), "greeting did not speak");
             int crouched = 0;
             for (int i=0;i<35;i++) { greeting.tick(who); if(who.isInSneakingPose()) crouched++; }
             context.assertTrue(crouched > 0 && crouched < 35 && !who.isInSneakingPose(), "greeting pulses did not finish");
             who.bubble().замолчать();
+            player.setSneaking(true);
             for (int i=0;i<150;i++) greeting.tick(who);
             context.assertFalse(who.isInSneakingPose() || who.bubble().говорит(), "held sneak spammed greeting");
             greeting.reset(who);

@@ -10,10 +10,11 @@ import net.minecraft.entity.player.PlayerEntity;
 /** A short reciprocal greeting; no task, route, or movement-control ownership. */
 public final class SneakGreeting {
     private static final double RANGE = 6.0;
-    private static final int HOLD = 3, COOLDOWN = 120, PULSE = 5, DURATION = 3 * PULSE * 2;
+    private static final int TAPS = 3, WINDOW = 40, MAX_PRESS = 12;
+    private static final int COOLDOWN = 120, PULSE = 5, DURATION = 3 * PULSE * 2;
     private UUID player;
-    private int held, elapsed = DURATION, cooldown;
-    private boolean consumed, ownsPose;
+    private int taps, window, downTicks, elapsed = DURATION, cooldown;
+    private boolean previousSneak, ownsPose;
 
     public void tick(BoryaEntity who) {
         if (who.getWorld().isClient()) return;
@@ -23,14 +24,15 @@ public final class SneakGreeting {
         if (!java.util.Objects.equals(player, id)) {
             stop(who);
             player = id;
-            held = 0;
-            consumed = false;
+            clearGesture();
+            previousSneak = false;
         }
-        if (target == null || !target.isSneaking()) {
-            held = 0;
-            consumed = false;
-        }
+        boolean sneaking = target != null && target.isSneaking();
+        boolean wasSneaking = previousSneak;
+        previousSneak = sneaking;
+        if (window > 0 && --window == 0) clearGesture();
         if (elapsed < DURATION) {
+            clearGesture();
             if (target == null || !safe(who) || (who.getPose() != EntityPose.STANDING
                     && !(ownsPose && who.getPose() == EntityPose.CROUCHING))) {
                 stop(who);
@@ -41,24 +43,34 @@ public final class SneakGreeting {
             pose(who, elapsed / PULSE % 2 == 0);
             return;
         }
-        if (target == null || !target.isSneaking() || consumed || cooldown > 0
-                || !safe(who) || who.getPose() != EntityPose.STANDING || who.bubble().говорит()) {
-            held = 0;
+        if (target == null || cooldown > 0 || !safe(who)
+                || who.getPose() != EntityPose.STANDING || who.bubble().говорит()
+                || !Watched.смотритНа(target, who) || !seesPlayer(who, target)) {
+            clearGesture();
             return;
         }
-        // Both directions of sight are required, not just a nearby crouching player.
-        if (!Watched.смотритНа(target, who) || !seesPlayer(who, target)) {
-            held = 0;
+        // Three completed short down/up cycles, not a held sneak or a single press.
+        // Keep the raw edge state even when unsafe, so a held key cannot become a tap.
+        if (sneaking) {
+            if (!wasSneaking) {
+                if (window == 0) { window = WINDOW; taps = 0; }
+                downTicks = 1;
+            } else if (downTicks > 0 && ++downTicks > MAX_PRESS) {
+                clearGesture();
+            }
             return;
         }
-        if (++held < HOLD) return;
-        held = 0;
+        if (!wasSneaking || downTicks == 0 || window == 0) return;
+        downTicks = 0;
+        if (++taps < TAPS) return;
+        clearGesture();
         if (!Remark.сказать(who, Lines.SHIFT_HELLO, this)) { cooldown = 10; return; }
-        consumed = true;
         cooldown = COOLDOWN;
         elapsed = 0;
         pose(who, true);
     }
+
+    private void clearGesture() { taps = window = downTicks = 0; }
 
     private static boolean seesPlayer(BoryaEntity who, PlayerEntity target) {
         var direction = target.getEyePos().subtract(who.getEyePos()).normalize();
@@ -100,7 +112,8 @@ public final class SneakGreeting {
     public void reset(BoryaEntity who) {
         stop(who);
         player = null;
-        held = cooldown = 0;
-        consumed = false;
+        clearGesture();
+        cooldown = 0;
+        previousSneak = false;
     }
 }
