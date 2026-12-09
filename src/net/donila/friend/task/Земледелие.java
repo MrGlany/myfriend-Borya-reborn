@@ -25,11 +25,17 @@ import net.minecraft.world.World;
 /** Боря помогает на грядках: убирает спелые культуры и подсаживает семена. */
 public final class Земледелие implements Task {
     static final int RANK = 2;
-    private static final int SESSION_TICKS = 1200;
+    private static final int NO_PROGRESS_TICKS = 1200;
+    private static final int MAX_SESSION_TICKS = 6000;
+    private static final int PARTIAL_REST_TICKS = 600;
     private static final int SESSION_REST_TICKS = (6 * 60 + 30) * 20; // 6m30s at 20 TPS
     private long nextSurvey;
     private long следующая;
     private int начал;
+    private int lastProgress;
+    private BlockPos surveyCenter;
+    private BlockPos sessionCenter;
+    private final java.util.Set<BlockPos> harvestedThisSession = new java.util.HashSet<>();
     private boolean исчерпал;
     private boolean sessionExpired;
     private final FarmApproach approach = new FarmApproach();
@@ -69,6 +75,8 @@ public final class Земледелие implements Task {
         } else {
             return false;
         }
+        surveyCenter = центр.toImmutable();
+        harvestedThisSession.clear();
         if (garden.hasBeds() && drops.hasNearby(who, мир)) return true;
         // Раньше задача бралась только если уже была спелая культура —
         // посадить семена на пустую грядку Боря никогда не начинал.
@@ -93,6 +101,9 @@ public final class Земледелие implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.начал = who.age;
+        this.lastProgress = who.age;
+        sessionCenter = surveyCenter == null ? who.getBlockPos().toImmutable() : surveyCenter;
+        harvestedThisSession.clear();
         this.исчерпал = false;
         this.sessionExpired = false;
         target = null;
@@ -108,12 +119,13 @@ public final class Земледелие implements Task {
             this.исчерпал = true;
             return;
         }
-        BlockPos центр = ты != null && !ты.isSpectator() ? ты.getBlockPos() : who.getBlockPos();
+        // Keep the plot anchored throughout a session, even if the owner walks around it.
+        BlockPos центр = sessionCenter == null ? who.getBlockPos() : sessionCenter;
         // Pick up actual drops before the next crop action, even during its cooldown.
         if (drops.tick(who, мир, () -> approach.begin(who))) return;
         if (мир.getTime() < this.следующая) return;
         if (target == null) {
-            target = garden.nearestReplant(who, мир, центр, 5 + уровень(),
+            target = garden.nearestReplant(who, мир, центр, radius(),
                     bed -> !failed.containsKey(bed) && !who.tasks().find(GardenRepair.class).pending(мир, bed) && семена(who, garden.preferred(bed)) >= 0);
             harvesting = false;
             if (target == null) {
@@ -123,7 +135,8 @@ public final class Земледелие implements Task {
             if (target == null && семена(who) >= 0) target = найти(мир, who, центр, false);
             if (target == null) {
                 исчерпал = true;
-                nextSurvey = мир.getTime() + SESSION_REST_TICKS;
+                // An unreachable candidate is deferred, not proof the plot is finished.
+                nextSurvey = мир.getTime() + (failed.isEmpty() ? SESSION_REST_TICKS : PARTIAL_REST_TICKS);
                 return;
             }
             approach.begin(who);
@@ -149,6 +162,7 @@ public final class Земледелие implements Task {
             убрал = BehaviorMining.harvestCrop(who, мир, цель, state,
                     stack -> loot.merge(stack.getItem(), stack.getCount(), Integer::sum));
             if (убрал) {
+                harvestedThisSession.add(цель.toImmutable());
                 garden.harvested(мир, цель, state.getBlock(), loot.keySet());
                 drops.scanNow();
                 String amounts = loot.entrySet().stream()
@@ -168,6 +182,7 @@ public final class Земледелие implements Task {
             abandon(who, мир);
             return;
         }
+        lastProgress = who.age;
         who.swingHand(net.minecraft.util.Hand.MAIN_HAND);
         approach.stop(who);
         target = null;
@@ -201,12 +216,14 @@ public final class Земледелие implements Task {
         return target == null ? "ищет грядки" : (harvesting ? "идёт собирать урожай" : "идёт сажать семена");
     }
 
+    private static int radius() { return 8 + уровень(); }
+
     BlockPos найти(ServerWorld мир, BoryaEntity who, BlockPos ноги, boolean спелые) {
         BlockPos best = null;
         double nearest = Double.MAX_VALUE;
         long oldest = Long.MAX_VALUE;
         BlockPos.Mutable к = new BlockPos.Mutable();
-        int р = 5 + уровень();
+        int р = radius();
         for (int dx = -р; dx <= р; ++dx) {
             for (int dz = -р; dz <= р; ++dz) {
                 for (int dy = -3; dy <= 1; ++dy) {
@@ -223,7 +240,7 @@ public final class Земледелие implements Task {
                         // раньше tick() проверял CropBlock на FarmlandBlock и
                         // урожай не собирался никогда.
                         BlockPos candidate = спелые ? к.up() : к;
-                        if (failed.containsKey(candidate)) continue;
+                        if (failed.containsKey(candidate) || спелые && harvestedThisSession.contains(candidate)) continue;
                         if (!спелые && who.tasks().find(GardenRepair.class).pending(мир, candidate)) continue;
                         if (!спелые && garden.waitingForSeed(candidate)
                                 && семена(who, garden.preferred(candidate)) < 0) continue;
@@ -249,6 +266,9 @@ public final class Земледелие implements Task {
             drops.clear(who);
             target = null;
             failed.clear();
+            harvestedThisSession.clear();
+            surveyCenter = null;
+            sessionCenter = null;
             workWorld = world;
             следующая = world.getTime();
             nextSurvey = world.getTime();
@@ -313,16 +333,18 @@ public final class Земледелие implements Task {
         drops.suspend(who);
         target = null;
         if (sessionExpired && who.getWorld() == workWorld)
-            nextSurvey = Math.max(nextSurvey, workWorld.getTime() + SESSION_REST_TICKS);
+            nextSurvey = Math.max(nextSurvey, workWorld.getTime() + PARTIAL_REST_TICKS);
         sessionExpired = false;
+        sessionCenter = null;
+        harvestedThisSession.clear();
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        // Leave time for other autonomous tasks even on fast-growing modded farms.
-        // Complete an in-flight pickup before yielding, unless a higher priority
-        // task interrupts us. This never imposes a timer on crop growth itself.
-        sessionExpired = who.age - начал >= SESSION_TICKS && !drops.active();
+        // A productive session can finish its plot; yield on stalls or the hard cap.
+        // A partial session gets a short continuation pause, not the full rest.
+        sessionExpired = who.age - начал >= MAX_SESSION_TICKS
+                || who.age - lastProgress >= NO_PROGRESS_TICKS && !drops.active();
         return !who.isAlive() || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who) || исчерпал || sessionExpired;
     }
 }

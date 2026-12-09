@@ -425,7 +425,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200, batchId = "gardenSessionRest")
-    public void gardenYieldsAfterLongSessionEvenWhenCropsRemain(TestContext c) {
+    public void stalledGardenUsesShortContinuationInsteadOfFullRest(TestContext c) {
         var pos=base(c).up(8);
         floor(c,pos,-3,3,-3,3);
         var world=c.getWorld();
@@ -443,8 +443,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(task.done(who),"garden session did not end");
             task.end(who);
             c.assertFalse(task.claims(who),"garden immediately monopolized next session");
-            c.assertFalse(task.surveyAllowed(world.getTime()+7799),"session rest ended before 6m30s");
-            c.assertTrue(task.surveyAllowed(world.getTime()+7800),"session rest did not expire after 6m30s");
+            c.assertFalse(task.surveyAllowed(world.getTime()+599),"partial rest ended early");
+            c.assertTrue(task.surveyAllowed(world.getTime()+600),"partial plot must retry after 30 seconds");
             c.waitAndRun(101,()->{
                 try {
                     world.setBlockState(crop.down(),Blocks.FARMLAND.getDefaultState(),18);
@@ -456,6 +456,82 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } catch(RuntimeException | AssertionError failure){who.discard();removePlayer(c,p);throw failure;}
     }
 
+
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenProductiveSession")
+    public void productiveGardenContinuesBeyondOldMinute(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-3,3,-3,3);
+        var world=c.getWorld();
+        var p=player(c,pos);
+        var who=companion(c,pos);
+        float rain=world.getRainGradient(1);
+        try {
+            world.setRainGradient(0);
+            who.хозяин(p.getUuid());
+            var crop=pos.east();
+            var other=pos.west();
+            for(var cell:List.of(crop,other)) {
+                world.setBlockState(cell.down(),Blocks.FARMLAND.getDefaultState(),18);
+                world.setBlockState(cell,Blocks.CARROTS.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7),18);
+            }
+            var task=who.tasks().find(Земледелие.class);
+            c.assertTrue(task.claims(who),"mature field not found");
+            int start=who.age;
+            task.begin(who);
+            who.age+=1185;
+            for(int i=0;i<60 && world.getBlockState(crop).isOf(Blocks.CARROTS)
+                    && world.getBlockState(other).isOf(Blocks.CARROTS);i++){who.age++;task.tick(who);}
+            c.assertTrue(world.getBlockState(crop).isAir() || world.getBlockState(other).isAir(),"productive action missing");
+            who.age=Math.max(who.age,start+1200);
+            c.assertFalse(task.done(who),"productive garden stopped at old one minute");
+            who.age=start+6000;
+            c.assertTrue(task.done(who),"hard session cap missing");
+            task.end(who);
+            c.assertTrue(task.surveyAllowed(world.getTime()+600),"unfinished plot received full cooldown");
+            c.complete();
+        } finally {world.setRainGradient(rain);who.discard();removePlayer(c,p);}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRepairBeforeSleep")
+    public void trampledCropIsRestoredBeforeOrdinarySleep(TestContext c) {
+        var pos=base(c).up(8);
+        floor(c,pos,-3,3,-3,3);
+        var world=c.getWorld();
+        var who=companion(c,pos);
+        var p=player(c,pos.north(2));
+        float rain=world.getRainGradient(1);
+        try {
+            world.setRainGradient(0);
+            who.хозяин(p.getUuid());
+            var bed=pos.east().down();
+            world.setBlockState(bed,Blocks.FARMLAND.getDefaultState(),18);
+            world.setBlockState(bed.up(),Blocks.CARROTS.getDefaultState(),18);
+            var repair=who.tasks().find(GardenRepair.class);
+            var sleep=who.tasks().find(Sleep.class);
+            repair.beforeLanding(world,bed);
+            world.setBlockState(bed.up(),Blocks.AIR.getDefaultState(),18);
+            world.setBlockState(bed,Blocks.DIRT.getDefaultState(),18);
+            repair.afterLanding(world,bed);
+            who.meters().set(Meters.ЭНЕРГИЯ,2.5);
+            c.assertTrue(repair.rank(who)>sleep.rank(who),"ordinary sleep outranked local repair");
+            who.meters().set(Meters.ЭНЕРГИЯ,1);
+            c.assertTrue(repair.rank(who)<sleep.rank(who),"repair blocked critical rest");
+            who.meters().set(Meters.ЭНЕРГИЯ,2.5);
+            who.bag().setStack(0,new ItemStack(Items.WOODEN_HOE));
+            who.bag().setStack(1,new ItemStack(Items.CARROT,2));
+            c.assertTrue(repair.claims(who),"confirmed trample not claimed");
+            repair.begin(who);
+            for(int i=0;i<100 && !repair.done(who);i++){who.age++;repair.tick(who);}
+            c.assertTrue(world.getBlockState(bed).isOf(Blocks.FARMLAND),"repair did not till");
+            c.assertTrue(world.getBlockState(bed.up()).isOf(Blocks.CARROTS),"repair did not replant original crop");
+            c.assertFalse(repair.pending(world,bed),"finished bed still pending");
+            c.assertTrue(who.howMany(Items.CARROT)==1,"repair seed consumption");
+            repair.end(who);
+            c.assertTrue(repair.rank(who)<sleep.rank(who),"sleep not released after repair");
+            c.complete();
+        } finally {world.setRainGradient(rain);who.discard();removePlayer(c,p);}
+    }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterDetection")
     public void creeperExplosionRemembersOnlyLostNaturalTerrain(TestContext c) {

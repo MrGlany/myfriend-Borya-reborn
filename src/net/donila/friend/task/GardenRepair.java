@@ -24,6 +24,12 @@ import net.minecraft.util.math.Vec3d;
 public final class GardenRepair implements Task, Мастерит {
     private static final int MAX_BEDS = 64;
     private static final int RETRY = 200;
+    private static final int LOCAL_REPAIR_RANK = 16;
+    private static final int MAX_ATTEMPT_TICKS = 900;
+    private static final double LOCAL_REPAIR_DISTANCE_SQ = 144;
+    private int started;
+    private boolean localRepair;
+    private int wantedCount = 1;
     private static final ДеревянныеВещи.Вещь HOE = ДеревянныеВещи.Вещь.МОТЫГА;
     private record Bed(Block crop) {}
     private final LinkedHashMap<BlockPos, Bed> beds = new LinkedHashMap<>();
@@ -81,6 +87,17 @@ public final class GardenRepair implements Task, Мастерит {
 
     @Override public String name() { return "восстанавливает грядки"; }
     @Override public int rank() { return 3; }
+    private static boolean safeToDelaySleep(BoryaEntity who) {
+        return !who.isSleeping() && !who.вОбмороке() && !net.donila.friend.meter.Tiredness.безСил(who)
+                && who.meters().value(net.donila.friend.meter.Meters.СЫТОСТЬ) >= 2.0 && !Weather.rainInArea(who);
+    }
+    @Override public int rank(BoryaEntity who) {
+        if (world == null || who.getWorld() != world || beds.isEmpty() || world.getTime() < nextTry
+                || !safeToDelaySleep(who)) return rank();
+        if (who.tasks().current() == this && localRepair) return LOCAL_REPAIR_RANK;
+        return beds.keySet().stream().anyMatch(pos -> who.squaredDistanceTo(Vec3d.ofCenter(pos)) <= LOCAL_REPAIR_DISTANCE_SQ)
+                ? LOCAL_REPAIR_RANK : rank();
+    }
     @Override public ItemStack мастерит() { return workshop == null ? ItemStack.EMPTY : workshop.мастерит(); }
     @Override public String doing() {
         if (visiting) return "ищет нужное в домашнем сундуке";
@@ -109,6 +126,8 @@ public final class GardenRepair implements Task, Мастерит {
                 && who.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 4096)
                 .min(java.util.Comparator.comparingDouble(pos -> who.squaredDistanceTo(Vec3d.ofCenter(pos)))).orElse(null);
         finished = target == null;
+        started = who.age;
+        localRepair = target != null && who.squaredDistanceTo(Vec3d.ofCenter(target)) <= LOCAL_REPAIR_DISTANCE_SQ;
         triedChests.clear();
         approach.begin(who);
     }
@@ -122,17 +141,23 @@ public final class GardenRepair implements Task, Мастерит {
 
     @Override public void tick(BoryaEntity who) {
         if (Weather.rainInArea(who)) return;
+        if (world != null && who.getWorld() == world && who.age - started >= MAX_ATTEMPT_TICKS) { retry(); return; }
         if (finished || who.getWorld() != world || target == null || !world.isChunkLoaded(target)) { finished = true; return; }
         Bed bed = beds.get(target);
         if (bed == null || resolved(world, target, bed)) { beds.remove(target); finished = true; return; }
         if (visiting) {
+            int[] collected = {0};
             var result = chest.тик(world, who, inv -> {
-                for (int i = 0; i < inv.size(); i++) {
+                for (int i = 0; i < inv.size() && collected[0] < wantedCount; i++) {
                     ItemStack stack = inv.getStack(i);
-                    if (!wanted.test(stack)) continue;
-                    if (who.stow(stack.copyWithCount(1)).isEmpty()) { stack.decrement(1); break; }
+                    while (!stack.isEmpty() && wanted.test(stack) && collected[0] < wantedCount) {
+                        if (!who.stow(stack.copyWithCount(1)).isEmpty()) break;
+                        stack.decrement(1);
+                        collected[0]++;
+                    }
                 }
             });
+            if (collected[0] > 0) triedChests.clear();
             if (result == ДоСундука.Итог.ИДЁТ) return;
             chest.стоп(who);
             chest.закрыть(world);
@@ -190,13 +215,16 @@ public final class GardenRepair implements Task, Мастерит {
         return true;
     }
 
-    private boolean startChest(BoryaEntity who, Predicate<ItemStack> need) {
+    private boolean startChest(BoryaEntity who, Predicate<ItemStack> need) { return startChest(who, need, 1); }
+
+    private boolean startChest(BoryaEntity who, Predicate<ItemStack> need, int count) {
         for (BlockPos pos : ДеревянныеВещи.сундукиДома(who, world)) {
             if (triedChests.contains(pos) || triedChests.size() >= 8) continue;
             var inventory = net.donila.friend.box.Box.autonomousAt(who, world, pos);
             if (inventory == null || !net.donila.friend.box.Box.has(inventory, need)) continue;
             triedChests.add(pos);
             wanted = need;
+            wantedCount = Math.max(1, Math.min(8, count));
             chest.начать(who, pos);
             visiting = true;
             return true;
@@ -206,16 +234,35 @@ public final class GardenRepair implements Task, Мастерит {
 
     private boolean startCraft(BoryaEntity who) {
         if (!ДеревянныеВещи.добыча()) return false;
-        ДеревянныеВещи.Заказ order = null;
-        for (var tier : List.of(ДеревянныеВещи.Ступень.КАМЕНЬ, ДеревянныеВещи.Ступень.ДЕРЕВО)) {
-            var candidate = new ДеревянныеВещи.Заказ(HOE, tier);
-            if (ДеревянныеВещи.умеет(HOE, tier) && ДеревянныеВещи.хватит(ДеревянныеВещи.вМешке(who), List.of(candidate), false)
-                    && ДеревянныеВещи.камняУНего(who) >= candidate.камня()) { order = candidate; break; }
-        }
-        if (order == null) return false;
         var home = who.дом().дом();
         BlockPos center = home == null ? who.getBlockPos() : BlockPos.ofFloored(home.x(), home.низ(), home.z());
         BlockPos table = ДеревянныеВещи.верстакРядом(world, center);
+        boolean needsTable = table == null && !ДеревянныеВещи.верстакВМешке(who);
+        if (needsTable && startChest(who, stack -> stack.isOf(net.minecraft.item.Items.CRAFTING_TABLE))) return true;
+        ДеревянныеВещи.Заказ order = null;
+        var bag = ДеревянныеВещи.вМешке(who);
+        var available = ДеревянныеВещи.своё(who, world, 0);
+        int stone = ДеревянныеВещи.камняУНего(who);
+        int totalStone = stone + ДеревянныеВещи.камняВСундуках(who, world);
+        for (var tier : List.of(ДеревянныеВещи.Ступень.КАМЕНЬ, ДеревянныеВещи.Ступень.ДЕРЕВО)) {
+            var candidate = new ДеревянныеВещи.Заказ(HOE, tier);
+            if (ДеревянныеВещи.умеет(HOE, tier) && ДеревянныеВещи.хватит(bag, List.of(candidate), needsTable)
+                    && stone >= candidate.камня()) { order = candidate; break; }
+        }
+        if (order == null) {
+            for (var tier : List.of(ДеревянныеВещи.Ступень.КАМЕНЬ, ДеревянныеВещи.Ступень.ДЕРЕВО)) {
+                var candidate = new ДеревянныеВещи.Заказ(HOE, tier);
+                if (!ДеревянныеВещи.умеет(HOE, tier) || !ДеревянныеВещи.хватит(available, List.of(candidate), needsTable)
+                        || totalStone < candidate.камня()) continue;
+                if (stone < candidate.камня() && startChest(who, ДеревянныеВещи::камень, candidate.камня()-stone)) return true;
+                if (bag.палок() < candidate.палок() && startChest(who, ДеревянныеВещи::палка, candidate.палок()-bag.палок())) return true;
+                int deficit = ДеревянныеВещи.досокНа(List.of(candidate), needsTable, bag.палок()) - bag.вДосках();
+                if (deficit > 0 && (startChest(who, ДеревянныеВещи::доска, deficit)
+                        || startChest(who, ДеревянныеВещи::бревно, (deficit+3)/4))) return true;
+            }
+            return false;
+        }
+        if (needsTable && !ДеревянныеВещи.сделатьВерстак(who, world)) return false;
         if (table == null && ДеревянныеВещи.верстакВМешке(who)) {
             table = ДеревянныеВещи.гдеПоставить(world, who, who.getBlockPos());
             if (table == null || !ДеревянныеВещи.поставитьВерстак(who, world, table)) return false;
@@ -255,5 +302,6 @@ public final class GardenRepair implements Task, Мастерит {
         reclaimTable(who);
         who.clearOffhand(this);
         target = null;
+        localRepair = false;
     }
 }
