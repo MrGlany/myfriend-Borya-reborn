@@ -2718,7 +2718,11 @@ extends PathAwareEntity {
         boolean ducking;
         this.ногиВелиТик = this.age;
         boolean bl = ducking = this.isTouchingWater() && this.duck(move);
-        if (!ducking && this.isTouchingWater() && (this.getY() < (double)move.to().getY() - 0.3 || this.ledgeAhead(move))) {
+        // A farmland bank can be 15/16 higher even when both route cells have
+        // the same integer Y (WALK). Use the physical landing floor, not cell Y.
+        boolean dryBank = this.isTouchingWater() && !Terrain.wet(this.getWorld(), move.to())
+                && Terrain.footHeight(this.getWorld(), move.to()) > this.getY() + 0.10;
+        if (!ducking && this.isTouchingWater() && (dryBank || this.getY() < (double)move.to().getY() - 0.3 || this.ledgeAhead(move))) {
             this.getJumpControl().setActive();
         }
         if (this.isTouchingWater() && !ducking && move.to().getY() < move.from().getY() && this.getY() > (double)move.to().getY() + 0.05) {
@@ -3516,7 +3520,8 @@ extends PathAwareEntity {
             this.carryOn("сорвался в воду перед прыжком");
             return;
         }
-        if (move.kind() == Move.Kind.DROP) {
+        if (move.kind() == Move.Kind.DROP || this.isTouchingWater() && !Terrain.wet(this.getWorld(), move.to())
+                && Terrain.footHeight(this.getWorld(), move.to()) > this.getY() + 0.10) {
             this.drive(move);
             return;
         }

@@ -38,7 +38,7 @@ final class FarmApproach {
     }
 
     private static boolean reachable(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,double reachSq) {
-        return who.isAlive() && who.getWorld() == world
+        return who.isAlive() && who.getWorld() == world && !who.isTouchingWater()
                 && WorldAccess.available(world, BlockPos.ofFloored(target))
                 && visible(who, world, who.getEyePos(), target, allowedHit,reachSq);
     }
@@ -129,7 +129,7 @@ final class FarmApproach {
             for (int dy = -1; dy <= (reachSq>REACH_SQ ? 4 : 1); dy++) {
                 BlockPos feet = origin.add(dx, dy, dz);
                 if (!WorldAccess.available(world, feet) || !WorldAccess.available(world, feet.down())
-                        || !Terrain.standable(world, feet, who.getHeight())) continue;
+                        || !dryStanding(world, feet, who.getHeight())) continue;
                 if (attempted.contains(feet)) continue;
                 Vec3d standing = standingPosition(world, feet);
                 if (avoid != null && who.getBoundingBox().offset(standing.x-who.getX(),
@@ -171,6 +171,12 @@ final class FarmApproach {
 
     private static float turnToward(float current, float desired, float step) {
         return current + MathHelper.clamp(MathHelper.wrapDegrees(desired - current), -step, step);
+    }
+
+    static boolean dryStanding(ServerWorld world, BlockPos feet, double height) {
+        return WorldAccess.available(world, feet) && WorldAccess.available(world, feet.up())
+                && !Terrain.wet(world, feet) && !Terrain.wet(world, feet.up())
+                && !Terrain.burning(world, feet) && Terrain.standable(world, feet, height);
     }
 
     static Vec3d standingPosition(ServerWorld world, BlockPos feet) {

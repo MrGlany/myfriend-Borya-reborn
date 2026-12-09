@@ -64,7 +64,8 @@ public final class Земледелие implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         prepareWorld(who, мир);
-        if (world.getTime() < this.следующая || !surveyAllowed(world.getTime())) return false;
+        if (who.isTouchingWater() || Животноводство.yieldsTo(who.tasks().current())
+                || world.getTime() < this.следующая || !surveyAllowed(world.getTime())) return false;
         PlayerEntity ты = who.свойРядом(дальность());
         BlockPos центр;
         if (ты != null && !ты.isSpectator()) {
@@ -113,6 +114,7 @@ public final class Земледелие implements Task {
     @Override
     public void tick(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld мир) || Weather.rainInArea(who)) return;
+        if (who.isTouchingWater()) { approach.stop(who); drops.suspend(who); исчерпал = true; return; }
         prepareWorld(who, мир);
         PlayerEntity ты = who.свойРядом(дальность());
         if ((ты == null || ты.isSpectator()) && !(who.дружит() && who.уДома())) {

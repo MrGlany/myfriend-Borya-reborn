@@ -53,7 +53,7 @@ public final class Животноводство implements Task {
             workWorld = (ServerWorld)world;
             следующая = world.getTime();
         }
-        if (yieldsTo(who.tasks().current()) || world.getTime() < this.следующая) {
+        if (who.isTouchingWater() || yieldsTo(who.tasks().current()) || world.getTime() < this.следующая) {
             return false;
         }
         PlayerEntity ты = who.свойРядом(дальность());
@@ -86,6 +86,7 @@ public final class Животноводство implements Task {
     @Override
     public void tick(BoryaEntity who) {
         if (Weather.rainInArea(who)) return;
+        if (who.isTouchingWater()) { исчерпал = true; approach.stop(who); return; }
         if (!(who.getWorld() instanceof ServerWorld)) {
             return;
         }
