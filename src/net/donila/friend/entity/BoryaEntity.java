@@ -338,6 +338,7 @@ Speaks {
     private final net.donila.friend.task.MineThreatMemory mineThreatMemory = new net.donila.friend.task.MineThreatMemory();
     private final Watched watched = new Watched();
     private final net.donila.friend.task.SneakGreeting sneakGreeting = new net.donila.friend.task.SneakGreeting();
+    private ItemStack lastPublishedHand = ItemStack.EMPTY;
     private final HomeMemory дом = new HomeMemory();
     private final BoryaBed кровать = new BoryaBed();
     private final HomeEvents событияДома = new HomeEvents();
@@ -783,6 +784,7 @@ Speaks {
         }
         try (var language = net.donila.friend.talk.Язык.scope(this)) {
             this.tickSelf();
+            if (сервер && !this.isRemoved()) publishHandChange();
         }
         catch (RuntimeException fault) {
             this.сбойВТике(fault);
@@ -792,6 +794,31 @@ Speaks {
                 WorldSkills.назад();
             }
         }
+    }
+
+    /** Inventory slots and the world renderer share the real equipment slot.
+     * Publish its final server state after behavior changes the tool, even if a
+     * screen handler and vanilla equipment tracker updated at different phases. */
+    private void publishHandChange() {
+        ItemStack actual = this.getEquippedStack(EquipmentSlot.MAINHAND);
+        if (ItemStack.areEqual(lastPublishedHand,actual)) return;
+        lastPublishedHand=actual.copy();
+        var viewers=net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(this);
+        if (viewers.isEmpty()) return;
+        var packet=handVisualPacket();
+        for (ServerPlayerEntity player:viewers) player.networkHandler.sendPacket(packet);
+    }
+
+    private net.minecraft.network.packet.s2c.play.EntityEquipmentUpdateS2CPacket handVisualPacket() {
+        return new net.minecraft.network.packet.s2c.play.EntityEquipmentUpdateS2CPacket(getId(),
+                List.of(com.mojang.datafixers.util.Pair.of(EquipmentSlot.MAINHAND,
+                        getEquippedStack(EquipmentSlot.MAINHAND).copy())));
+    }
+
+    public void syncHandVisual(ServerPlayerEntity player) {
+        if (!this.getWorld().isClient && player.getWorld()==this.getWorld()
+                && net.donila.friend.net.BoryaAccess.near(player,this))
+            player.networkHandler.sendPacket(handVisualPacket());
     }
 
     private void tickSelf() {

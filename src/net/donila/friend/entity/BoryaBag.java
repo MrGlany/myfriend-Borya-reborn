@@ -70,6 +70,7 @@ extends ScreenHandler {
     public static void открыть(PlayerEntity игрок, BoryaEntity боря) {
         if (!net.donila.friend.net.BoryaAccess.near(игрок, боря)) return;
         игрок.openHandledScreen((NamedScreenHandlerFactory)new SimpleNamedScreenHandlerFactory((id, твой, кто) -> new BoryaBag(id, твой, боря), (Text)Text.literal((String)"Мешок Бори")));
+        if (игрок instanceof net.minecraft.server.network.ServerPlayerEntity server) боря.syncHandVisual(server);
     }
 
     public BoryaBag(int id, PlayerInventory твой) {
@@ -146,6 +147,8 @@ extends ScreenHandler {
     public void onClosed(PlayerEntity player) {
         super.onClosed(player);
         this.мешок.onClose(player);
+        if (this.чей != null && player instanceof net.minecraft.server.network.ServerPlayerEntity server)
+            this.чей.syncHandVisual(server);
     }
 
     private static final class Рука

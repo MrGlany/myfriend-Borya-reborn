@@ -21,8 +21,11 @@ class NearbyDropPickup {
     NearbyDropPickup(java.util.function.BiPredicate<BoryaEntity,ItemEntity> wanted, boolean inFront) {
         this.wanted = wanted; this.inFront = inFront;
     }
+    private static boolean clearToItem(BoryaEntity who, ItemEntity item) {
+        return Sights.видноТочку(who,who.getEyePos(),item.getBoundingBox().getCenter());
+    }
     private boolean visible(BoryaEntity who, ItemEntity item) {
-        return who.canSee(item) && (!inFront || Sights.видитЧастьСпереди(who, item));
+        return clearToItem(who,item) && (!inFront || Sights.видитЧастьСпереди(who, item));
     }
     static final int RADIUS = 8;
     private static final int SCAN_INTERVAL = 5;
@@ -55,7 +58,7 @@ class NearbyDropPickup {
         return world.getNonSpectatingEntities(ItemEntity.class, who.getBoundingBox().expand(RADIUS, 4, RADIUS))
                 .stream().anyMatch(item -> eligible(who, item) && !item.cannotPickup()
                         && item.squaredDistanceTo(who) <= RADIUS * RADIUS
-                        && (inFront ? visible(who,item) : Pickup.достаёт(who,item) || who.canSee(item)));
+                        && (inFront ? visible(who,item) : Pickup.достаёт(who,item) || clearToItem(who,item)));
     }
 
     /** True only while pursuing a real item. Empty space never stalls the wood task. */
@@ -68,7 +71,7 @@ class NearbyDropPickup {
         if (target != null) {
             if (!eligible(who, target) || target.squaredDistanceTo(who) > 144) {
                 finishTarget(who);
-            } else if (Pickup.достаёт(who, target) && !target.cannotPickup() && who.canSee(target)) {
+            } else if (Pickup.достаёт(who, target) && !target.cannotPickup() && clearToItem(who,target)) {
                 if (!who.притянуть(target)) defer(target, now);
                 finishTarget(who);
                 scanNow();
@@ -83,7 +86,7 @@ class NearbyDropPickup {
                     finishTarget(who);
                 } else if (now >= nextRoute) {
                     nextRoute = now + ROUTE_INTERVAL;
-                    if (Pickup.достаёт(who, target) && who.canSee(target)) {
+                    if (Pickup.достаёт(who, target) && clearToItem(who,target)) {
                         stopRoute(who);
                     } else if (trip < 0 || who.trip() != trip || who.цельХода() == null
                             || destination == null || destination.getSquaredDistance(target.getBlockPos()) > 4) {
@@ -104,7 +107,7 @@ class NearbyDropPickup {
                 .filter(item -> Pickup.лежит(item) && !item.cannotPickup())
                 .sorted(Comparator.comparingDouble(item -> item.squaredDistanceTo(who))).toList();
         for (ItemEntity item : items) {
-            if (Pickup.достаёт(who, item) && who.canSee(item) && (!inFront || visible(who,item))) {
+            if (Pickup.достаёт(who, item) && clearToItem(who,item) && (!inFront || visible(who,item))) {
                 if (!who.притянуть(item)) defer(item, now);
                 continue;
             }

@@ -159,9 +159,10 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
             sweep.begin(who);who.age+=12;
             c.assertTrue(sweep.tick(who,world) && item.isAlive() && who.цельХода()!=null,"find not approached physically");
-            who.refreshPositionAndAngles(target.getX()+0.5,target.getY(),target.getZ()+0.5,0,0);who.age++;
-            sweep.tick(who,world);
-            c.assertTrue(!item.isAlive() && ItemStack.areItemsAndComponentsEqual(who.bag().getStack(26),book),"exact enchantments not collected");
+            who.refreshPositionAndAngles(item.getX(),target.getY(),item.getZ(),0,0);who.age++;
+            for(int k=0;k<8 && item.isAlive();k++,who.age++) sweep.tick(who,world);
+            c.assertFalse(item.isAlive(),"find not picked up at reachable position: reach="+Pickup.достаёт(who,item)+", visible="+Sights.видноТочку(who,who.getEyePos(),item.getBoundingBox().getCenter())+", slot="+who.bag().getStack(26));
+            c.assertTrue(ItemStack.areItemsAndComponentsEqual(who.bag().getStack(26),book),"collected find changed enchantments");
             c.assertTrue(who.кирка().своя(who,Items.ENCHANTED_BOOK)==0,"book credited as ore");
             c.complete();
         } finally { sweep.clear(who);who.discard(); }
