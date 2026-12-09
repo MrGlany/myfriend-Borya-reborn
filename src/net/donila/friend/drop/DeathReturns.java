@@ -16,7 +16,7 @@ import net.minecraft.world.PersistentState;
  * Only actual stacks enter the queue; unload/reload never grants another copy. */
 public final class DeathReturns extends PersistentState {
     private static final Type<DeathReturns> TYPE = new Type<>(DeathReturns::new, DeathReturns::load, null);
-    private record Entry(BlockPos pos, ItemStack stack, UUID recipient) {}
+    private record Entry(BlockPos pos, ItemStack stack, UUID recipient, String miningTag) {}
     private final List<Entry> entries = new ArrayList<>();
     private int cursor;
 
@@ -26,36 +26,55 @@ public final class DeathReturns extends PersistentState {
 
     public void retain(BlockPos pos, ItemStack stack, UUID recipient) {
         if (stack.isEmpty()) return;
-        entries.add(new Entry(pos.toImmutable(), stack.copy(), recipient));
+        retain(pos, stack, recipient, null);
+    }
+
+    private void retain(BlockPos pos, ItemStack stack, UUID recipient, String miningTag) {
+        if (stack.isEmpty()) return;
+        entries.add(new Entry(pos.toImmutable(), stack.copy(), recipient, miningTag));
         markDirty();
     }
 
     public int size() { return entries.size(); }
 
     public static boolean spawn(ServerWorld world, BlockPos pos, ItemStack stack, UUID recipient) {
+        return spawn(world, pos, stack, recipient, null);
+    }
+
+    public static void mining(ServerWorld world, BlockPos pos, ItemStack stack, UUID companion, boolean ore) {
+        String tag = ore ? Drops.MINED_ORE : Drops.MINING_FIND;
+        if (!spawn(world, pos, stack, companion, tag)) of(world).retain(pos, stack, companion, tag);
+    }
+
+    private static boolean spawn(ServerWorld world, BlockPos pos, ItemStack stack, UUID recipient, String miningTag) {
         if (stack.isEmpty()) return true;
         if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return false;
         ItemEntity item = new ItemEntity(world, pos.getX() + 0.5, pos.getY() + 0.5,
                 pos.getZ() + 0.5, stack.copy());
         if (recipient != null) item.setOwner(recipient);
+        if (miningTag != null) item.addCommandTag(miningTag);
         item.setPickupDelay(10);
         return world.spawnEntity(item);
     }
 
     public static void tick(ServerWorld world) {
         if (world.getTime() % 20 != 0) return;
-        of(world).retry((pos, stack, recipient) -> spawn(world, pos, stack, recipient));
+        of(world).retryEntries(entry -> spawn(world, entry.pos, entry.stack, entry.recipient, entry.miningTag));
     }
 
     @FunctionalInterface
     public interface Sender { boolean send(BlockPos pos, ItemStack stack, UUID recipient); }
 
     public void retry(Sender sender) {
+        retryEntries(entry -> sender.send(entry.pos, entry.stack.copy(), entry.recipient));
+    }
+
+    private void retryEntries(java.util.function.Predicate<Entry> sender) {
         int limit = Math.min(16, entries.size());
         for (int i = 0; i < limit && !entries.isEmpty(); i++) {
             cursor %= entries.size();
             Entry entry = entries.get(cursor);
-            if (sender.send(entry.pos, entry.stack.copy(), entry.recipient)) {
+            if (sender.test(entry)) {
                 entries.remove(cursor);
                 markDirty();
             } else cursor++;
@@ -70,6 +89,7 @@ public final class DeathReturns extends PersistentState {
             data.putLong("pos", entry.pos.asLong());
             data.put("stack", entry.stack.encode(registries));
             if (entry.recipient != null) data.putUuid("recipient", entry.recipient);
+            if (entry.miningTag != null) data.putString("miningTag", entry.miningTag);
             list.add(data);
         }
         nbt.put("items", list);
@@ -84,7 +104,9 @@ public final class DeathReturns extends PersistentState {
             if (!entry.contains("pos", 4) || !entry.contains("stack", 10)) continue;
             ItemStack.fromNbt(registries, entry.getCompound("stack")).ifPresent(stack ->
                     result.retain(BlockPos.fromLong(entry.getLong("pos")), stack,
-                            entry.containsUuid("recipient") ? entry.getUuid("recipient") : null));
+                            entry.containsUuid("recipient") ? entry.getUuid("recipient") : null,
+                            Drops.MINED_ORE.equals(entry.getString("miningTag")) ? Drops.MINED_ORE :
+                            Drops.MINING_FIND.equals(entry.getString("miningTag")) ? Drops.MINING_FIND : null));
         }
         return result;
     }

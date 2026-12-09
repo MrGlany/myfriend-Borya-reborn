@@ -1836,6 +1836,11 @@ public final class BehaviorGameTests implements FabricGameTest {
         var foreign = new net.minecraft.entity.ItemEntity(world, pos.getX()+0.5, pos.getY()+0.5, pos.getZ()+0.5, new ItemStack(Items.RAW_IRON, 17));
         context.assertTrue(world.spawnEntity(foreign), "foreign item spawn failed");
         context.assertTrue(HarvestTransaction.collect(who, world, pos, Blocks.IRON_ORE.getDefaultState(), null, true, 1, false), "ore harvest failed");
+        context.assertTrue(who.кирка().своя(who, Items.RAW_IRON) == 0 && who.howMany(Items.RAW_IRON)==0, "ore teleported into bag");
+        var own=world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,new net.minecraft.util.math.Box(pos).expand(1)).stream()
+                .filter(item->net.donila.friend.drop.Drops.ownMiningDrop(who,item)).findFirst().orElseThrow();
+        own.setPickupDelay(0);
+        context.assertTrue(who.притянуть(own),"physical ore pickup failed");
         context.assertTrue(who.кирка().своя(who, Items.RAW_IRON) == 1, "foreign drops credited to harvest");
         context.assertTrue(foreign.isAlive() && foreign.getStack().getCount() == 17, "neighbor drop consumed");
         context.assertFalse(HarvestTransaction.collect(who, world, pos, Blocks.IRON_ORE.getDefaultState(), null, true, 1, false), "duplicate harvest");
@@ -2515,6 +2520,10 @@ public final class BehaviorGameTests implements FabricGameTest {
             who.setOnGround(true);
             player.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+3.5,0,0);
             player.setSneaking(true);
+            who.попроситьИдти(who.getBlockPos());
+            who.tasks().tick(who);
+            context.assertTrue(who.tasks().current() instanceof КБлоку,"fixture did not enter commanded arrival");
+            who.setVelocity(0,0,0);
             for (int i=0;i<5;i++) greeting.tick(who);
             context.assertFalse(who.isInSneakingPose(), "player looking away triggered greeting");
             player.lookAt(net.minecraft.command.argument.EntityAnchorArgumentType.EntityAnchor.EYES, who.getEyePos());

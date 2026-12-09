@@ -138,29 +138,58 @@ public final class AcceptanceGameTests implements FabricGameTest {
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "miningFindCustody")
     public void miningFindKeepsBookAndRetriesAfterBagFrees(TestContext c) {
-        var pos=base(c);
+        var pos=base(c).up(6);
+        floor(c,pos,-2,6,-2,2);
         var who=companion(c,pos);
+        var world=c.getWorld();
+        var sweep=new MiningDropSweep();
         try {
-            var world=c.getWorld();
             var book=MiningFinds.enchantedBook(world,who.getRandom());
-            c.assertTrue(MiningFinds.collect(who,world,pos,book),"find not collected");
-            c.assertTrue(ItemStack.areItemsAndComponentsEqual(who.bag().getStack(0),book),"exact enchantments not inserted");
-            c.assertTrue(who.кирка().своя(who,Items.ENCHANTED_BOOK)==0,"book credited as ore");
-            for(int i=0;i<27;i++) who.bag().setStack(i,new ItemStack(Items.COBBLESTONE,64));
-            var pending=who.снаряжение().returns();
-            c.assertTrue(MiningFinds.collect(who,world,pos,book),"full bag lost reward");
-            c.assertTrue(pending.snapshot().size()==1,"full bag did not reserve find");
-            var nbt=new net.minecraft.nbt.NbtCompound();
-            pending.save(nbt,world.getRegistryManager());
-            pending.load(nbt,world.getRegistryManager(),who.age);
-            pending.tick(who);
-            c.assertTrue(pending.snapshot().size()==1,"full bag prematurely dropped reward");
+            var target=pos.south(4);
+            c.assertTrue(MiningFinds.collect(who,world,target,book),"find not spawned");
+            c.assertTrue(who.howMany(Items.ENCHANTED_BOOK)==0,"find teleported into bag");
+            var item=world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,new net.minecraft.util.math.Box(target).expand(1)).stream()
+                    .filter(e->net.donila.friend.drop.Drops.ownMiningDrop(who,e)).findFirst().orElseThrow();
+            item.setVelocity(0,0,0);item.setPickupDelay(0);
+            for(int k=0;k<27;k++) who.bag().setStack(k,new ItemStack(Items.COBBLESTONE,64));
+            who.refreshPositionAndAngles(target.getX()+0.5,target.getY(),target.getZ()+0.5,0,0);
+            c.assertFalse(who.притянуть(item),"full bag consumed find");
+            c.assertTrue(item.isAlive() && ItemStack.areItemsAndComponentsEqual(item.getStack(),book),"full bag lost enchantments");
             who.bag().setStack(26,ItemStack.EMPTY);
-            who.age=20;
-            pending.tick(who);
-            c.assertTrue(pending.snapshot().isEmpty() && ItemStack.areItemsAndComponentsEqual(who.bag().getStack(26),book),"saved find failed to retry exactly");
+            who.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            sweep.begin(who);who.age+=12;
+            c.assertTrue(sweep.tick(who,world) && item.isAlive() && who.цельХода()!=null,"find not approached physically");
+            who.refreshPositionAndAngles(target.getX()+0.5,target.getY(),target.getZ()+0.5,0,0);who.age++;
+            sweep.tick(who,world);
+            c.assertTrue(!item.isAlive() && ItemStack.areItemsAndComponentsEqual(who.bag().getStack(26),book),"exact enchantments not collected");
+            c.assertTrue(who.кирка().своя(who,Items.ENCHANTED_BOOK)==0,"book credited as ore");
             c.complete();
-        } finally { who.discard(); }
+        } finally { sweep.clear(who);who.discard(); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "loosePickup")
+    public void loosePickupRoutesToVisibleUnownedItems(TestContext c) {
+        var pos=base(c).up(6);
+        floor(c,pos,-2,2,-2,6);
+        var who=companion(c,pos);
+        var target=pos.south(4);
+        var world=c.getWorld();
+        var drop=new net.minecraft.entity.ItemEntity(world,target.getX()+0.5,target.getY()+0.1,target.getZ()+0.5,new ItemStack(Items.APPLE,2));
+        var reserved=new net.minecraft.entity.ItemEntity(world,target.getX()+0.5,target.getY()+0.1,target.getZ()+0.5,new ItemStack(Items.DIAMOND));
+        try {
+            drop.setVelocity(0,0,0);drop.setPickupDelay(0);
+            reserved.setVelocity(0,0,0);reserved.setPickupDelay(0);reserved.setOwner(UUID.randomUUID());
+            c.assertTrue(world.spawnEntity(drop)&&world.spawnEntity(reserved),"drop fixture");
+            var task=who.tasks().find(Pickup.class);
+            c.assertTrue(task.claims(who),"visible loose item not selected");
+            task.begin(who);task.tick(who);
+            c.assertTrue(who.цельХода()!=null && drop.isAlive(),"loose pickup did not route");
+            who.refreshPositionAndAngles(target.getX()+0.5,target.getY(),target.getZ()+0.5,0,0);who.age++;
+            task.tick(who);
+            c.assertTrue(!drop.isAlive() && who.howMany(Items.APPLE)==2 && reserved.isAlive(),"loose pickup lost or stole stack");
+            task.end(who);
+            c.complete();
+        } finally { if(drop.isAlive())drop.discard();if(reserved.isAlive())reserved.discard();who.discard(); }
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRouteWall")

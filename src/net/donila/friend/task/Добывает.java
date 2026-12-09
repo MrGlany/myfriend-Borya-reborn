@@ -113,6 +113,8 @@ implements Task {
     private int взмах;
     private int бьюС;
     private Vec3d рука;
+    private final MiningDropSweep dropSweep = new MiningDropSweep();
+    private Map<Item,Integer> beforePickup = Map.of();
 
     static int вес(ПодЗемлёй.Руда какая) {
         return switch (какая) {
@@ -148,6 +150,7 @@ implements Task {
 
     @Override
     public String doing() {
+        if (dropSweep.active()) return "подбирает добычу";
         return switch (this.шаг.ordinal()) {
             default -> throw new MatchException(null, null);
             case 0 -> {
@@ -214,6 +217,8 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.кончил = false;
+        dropSweep.clear(who);
+        beforePickup = Map.of();
         this.шаг = Шаг.ИДЁТ;
         this.цель = null;
         this.место = null;
@@ -257,13 +262,24 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         Кирка к = who.кирка();
-        if (!к.сам() && FollowMovement.mustLeaveOre(who, striking(мир))) {
+        if (!к.сам() && FollowMovement.mustLeaveOre(who, striking(мир) || dropSweep.active())) {
             this.кончил = true;
             return;
         }
         if (this.шаг == Шаг.ГОВОРИТ) {
             this.говорит(who);
             return;
+        }
+        if (dropSweep.active()) {
+            if (dropSweep.tick(who,мир)) return;
+            if (!к.сам()) {
+                for (Первая p : ПЕРВЫЕ) {
+                    if (p.была().getAsBoolean() || к.своя(who,p.кусок()) <= beforePickup.getOrDefault(p.кусок(),0)) continue;
+                    p.сказана().run();
+                    this.показать(who,new ItemStack(p.кусок()),p.вид());
+                    return;
+                }
+            }
         }
         Кирка.Жила жила = к.жила;
         if (жила == null) {
@@ -618,7 +634,7 @@ implements Task {
         мир.setBlockBreakingInfo(who.getId(), б, -1);
         this.бью = null;
         boolean хозяйкина = КиркаХозяйки.она(кирка);
-        Map<Item, Integer> было = Кирка.рудноеУНего(who);
+        beforePickup = к.своя(who);
         BehaviorMining.OreResult result = BehaviorMining.breakOre(who, мир, б, s);
         if (result == BehaviorMining.OreResult.FAILED) {
             к.недостать(мир, б);
@@ -630,6 +646,9 @@ implements Task {
             McFriend.LOGGER.info("Боря: удача — двойная добыча в {}", б.toShortString());
         }
         Добывает.находка(who, мир, б);
+        if (trip >= 0 && who.trip() == trip) who.stop();
+        trip = -1;
+        dropSweep.begin(who);
         ++жила.добыто;
         if (к.сам() && who.свояШахта().пол(б)) {
             к.полВыбит.add(б.toImmutable());
@@ -637,13 +656,6 @@ implements Task {
         }
         if (кирка.isDamageable()) {
             кирка.damage(1, (LivingEntity)who, EquipmentSlot.MAINHAND);
-        }
-        Map<Item, Integer> стало = Кирка.рудноеУНего(who);
-        HashSet<Item> прибыло = new HashSet<Item>();
-        for (Map.Entry<Item, Integer> е : стало.entrySet()) {
-            int сколько = е.getValue() - было.getOrDefault(е.getKey(), 0);
-            if (сколько <= 0) continue;
-            прибыло.add(е.getKey());
         }
         int уровень = MineProgress.добавитьОпыт(Добывает.вес(жила.какая));
         Object[] objectArray = new Object[11];
@@ -664,12 +676,6 @@ implements Task {
         McFriend.LOGGER.info("Боря: добыча — выкопал {} в {} за {} тиков (как ты: {}), +{} опыта ({} из {}{}), кирка: {}, {}, стоял в {} бл", objectArray);
         if (к.сам()) {
             СамВШахту.вСчётПохода(who, б, жила.какая);
-            return;
-        }
-        for (Первая п : ПЕРВЫЕ) {
-            if (!прибыло.contains(п.кусок()) || п.была().getAsBoolean()) continue;
-            п.сказана().run();
-            this.показать(who, new ItemStack((ItemConvertible)п.кусок()), п.вид());
             return;
         }
         if (хозяйкина && !кирка.isEmpty() && КиркаХозяйки.осталось(кирка) <= 5 && !к.трещалаСказал) {
@@ -729,13 +735,14 @@ implements Task {
     public boolean done(BoryaEntity who) {
         return this.кончил || who.идтиК() != null || who.заказДобычи().активен()
                 || !who.кирка().сам() && who.getWorld() instanceof ServerWorld world
-                && FollowMovement.mustLeaveOre(who, striking(world));
+                && FollowMovement.mustLeaveOre(who, striking(world) || dropSweep.active());
     }
 
     @Override
     public void end(BoryaEntity who) {
         if (this.кончил || !who.кирка().сам() && who.getWorld() instanceof ServerWorld w
-                && FollowMovement.mustLeaveOre(who, striking(w))) who.закончитьРуду();
+                && FollowMovement.mustLeaveOre(who, striking(w) || dropSweep.active())) who.закончитьРуду();
+        dropSweep.clear(who);
         World world;
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();

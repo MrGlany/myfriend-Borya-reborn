@@ -27,6 +27,10 @@ implements Task {
     private boolean дотянулся;
     private BlockPos куда;
     private int trip = -1;
+    private final NearbyDropPickup loose = new NearbyDropPickup((who,item) -> Drops.ownMiningDrop(who,item)
+            || !who.подЗемлёй().playerOre(item), true);
+    private boolean looseMode, looseFinished;
+    private int nextLooseScan;
 
     @Override
     public String name() {
@@ -38,15 +42,35 @@ implements Task {
         return 3;
     }
 
+    @Override public int rank(BoryaEntity who) { return mayCollectLoose(who) ? 11 : RANK; }
+
+    private boolean mayCollectLoose(BoryaEntity who) {
+        Task current = who.tasks().current();
+        return (current == null || current == this || current instanceof Follow || current instanceof NothingToDo || current instanceof HomeIdle)
+                && who.идтиК() == null && !who.отозванКСебе() && !who.isSleeping() && !who.вОбмороке()
+                && !who.ordered() && !who.fleeing() && !who.выбирается() && !who.дерётсяСейчас()
+                && !who.враги().настороже() && !who.isTouchingWater() && !who.isOnFire() && !who.isInLava()
+                && !who.свояШахта().вПоходе() && who.стройки().первый() == null && !who.заказДобычи().активен()
+                && (!who.switched("ходить за мной") || FollowMovement.ownerDistanceSq(who) <= FollowMovement.MINE_NEAR_SQ);
+    }
+
     @Override
     public boolean claims(BoryaEntity who) {
         ItemEntity e = who.брошеноМне();
-        return Drops.availableTo(who, e) && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 && !who.isSleeping() && !who.задумался() && !who.цветокМусор(e);
+        if (Drops.availableTo(who, e) && Pickup.лежит(e) && !Pickup.достаёт(who, e) && e.distanceTo(who) <= 8.0
+                && !who.isSleeping() && !who.задумался() && !who.цветокМусор(e)) { looseMode=false; return true; }
+        if (!mayCollectLoose(who) || !(who.getWorld() instanceof net.minecraft.server.world.ServerWorld world)
+                || who.age < nextLooseScan) return false;
+        nextLooseScan=who.age+10;
+        looseMode=loose.hasNearby(who,world);
+        return looseMode;
     }
 
     @Override
     public void begin(BoryaEntity who) {
-        this.что = who.брошеноМне();
+        this.что = looseMode ? null : who.брошеноМне();
+        looseFinished=false;
+        if (looseMode) loose.scanNow();
         this.с = who.age;
         this.послалВ = -1073741824;
         this.дотянулся = false;
@@ -56,6 +80,11 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
+        if (looseMode) {
+            looseFinished = !(who.getWorld() instanceof net.minecraft.server.world.ServerWorld world)
+                    || !loose.tick(who,world,()->{});
+            return;
+        }
         if (!Drops.availableTo(who, this.что)) {
             return;
         }
@@ -80,6 +109,7 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        if (looseMode) { loose.suspend(who); looseMode=false; return; }
         if (trip >= 0 && who.trip() == trip) who.stop();
         trip = -1;
         Gaze.отпустить(who, this.что);
@@ -92,12 +122,13 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
+        if (looseMode) return looseFinished || !mayCollectLoose(who) || who.age-this.с > ДОЛЬШЕ;
         return !Drops.availableTo(who, this.что) || who.age - this.с > 200 || (double)this.что.distanceTo((Entity)who) > 12.0;
     }
 
     @Override
     public String doing() {
-        return "идёт за вещью";
+        return looseMode ? "подбирает вещи с земли" : "идёт за вещью";
     }
 
     static boolean лежит(ItemEntity e) {

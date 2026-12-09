@@ -19,6 +19,7 @@ import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Box;
 
 public final class Drops {
+    public static final String MINED_ORE = "mcfriend_mined_ore", MINING_FIND = "mcfriend_mining_find";
     public static final Predicate<ItemEntity> ЛЮБОЕ = dropped -> true;
     public static final Predicate<ItemEntity> ОТЛЕЖАВШЕЕСЯ = dropped -> !dropped.cannotPickup();
 
@@ -34,6 +35,7 @@ public final class Drops {
             ItemStack left = into.apply(original.copy());
             int taken = original.getCount() - left.getCount();
             if (taken <= 0) continue;
+            boolean ownOre = ownMiningDrop(who, dropped) && dropped.getCommandTags().contains(MINED_ORE);
             Entity owner = dropped.getOwner();
             int age = dropped.getItemAge();
             java.util.UUID entityId = dropped.getUuid();
@@ -41,7 +43,7 @@ public final class Drops {
             if (left.isEmpty()) dropped.discard();
             else dropped.setStack(left);
             pop(who);
-            took.add(new Taken(original.copyWithCount(taken), owner instanceof PlayerEntity player ? player : null, age, entityId));
+            took.add(new Taken(original.copyWithCount(taken), owner instanceof PlayerEntity player ? player : null, age, entityId, ownOre));
         }
         return took;
     }
@@ -58,13 +60,21 @@ public final class Drops {
         return recipient == null || recipient.equals(who.getUuid());
     }
 
+    public static boolean ownMiningDrop(Entity who, ItemEntity item) {
+        return availableTo(who, item) && who.getUuid().equals(((ItemAgeAccess)item).mcfriend$pickupRecipient())
+                && (item.getCommandTags().contains(MINED_ORE) || item.getCommandTags().contains(MINING_FIND));
+    }
+
     public static Predicate<ItemEntity> notFrom(Entity who) {
         return dropped -> dropped.getOwner() != who;
     }
 
-    public record Taken(ItemStack what, PlayerEntity from, int возраст, java.util.UUID entityId) {
+    public record Taken(ItemStack what, PlayerEntity from, int возраст, java.util.UUID entityId, boolean ownOre) {
+        public Taken(ItemStack what, PlayerEntity from, int возраст, java.util.UUID entityId) {
+            this(what, from, возраст, entityId, false);
+        }
         public Taken(ItemStack what, PlayerEntity from, int возраст) {
-            this(what, from, возраст, null);
+            this(what, from, возраст, null, false);
         }
     }
 }

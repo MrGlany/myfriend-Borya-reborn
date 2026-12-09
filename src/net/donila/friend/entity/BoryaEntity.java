@@ -2318,7 +2318,7 @@ Speaks {
         if (!pickups.due()) return;
         double reach = Settings.get().pickupReach();
         Box коробка = this.getBoundingBox().expand(reach, 0.5, reach);
-        Predicate<ItemEntity> берёт = Drops.ОТЛЕЖАВШЕЕСЯ.and(лежит -> Drops.availableTo(this, лежит)).and(лежит -> this.проситДело((ItemEntity)лежит) || Drops.notFrom((Entity)this).test((ItemEntity)лежит) && (BoryaEntity.брошеноТобой(лежит) && !this.цветокМусор((ItemEntity)лежит) && !this.броски.ждётСуда((ItemEntity)лежит) && !ПодЗемлёй.лишнийКамень(this, лежит) || this.хочетПоднять((ItemEntity)лежит)));
+        Predicate<ItemEntity> берёт = Drops.ОТЛЕЖАВШЕЕСЯ.and(лежит -> Drops.availableTo(this, лежит)).and(лежит -> this.проситДело((ItemEntity)лежит) || Drops.ownMiningDrop(this, лежит) && this.canSee(лежит) || Drops.notFrom((Entity)this).test((ItemEntity)лежит) && (BoryaEntity.брошеноТобой(лежит) && !this.цветокМусор((ItemEntity)лежит) && !this.броски.ждётСуда((ItemEntity)лежит) && !ПодЗемлёй.лишнийКамень(this, лежит) || this.хочетПоднять((ItemEntity)лежит)));
         for (Drops.Taken taken : Drops.gather((LivingEntity)this, коробка, this::stow, берёт)) {
             this.взял(taken);
         }
@@ -2327,6 +2327,7 @@ Speaks {
 
     private void взял(Drops.Taken taken) {
         long когда = this.getWorld().getTime();
+        if (taken.ownOre()) this.кирка().добыл(taken.what().getItem(), taken.what().getCount());
         this.noteGift(taken.what(), taken.from());
         pickups.record(taken, когда);
         this.цветы.подобрал(this, taken);

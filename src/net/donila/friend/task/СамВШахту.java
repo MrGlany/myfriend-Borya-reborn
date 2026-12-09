@@ -115,6 +115,7 @@ implements Task {
     private long голоденС = -1L;
     private static final long ГОЛОДЕН_ЖДАТЬ = 600L;
     private Добывает добыча;
+    private final MiningDropSweep stairDrops = new MiningDropSweep();
     private Кирка.Жила добычаЖила;
     private int добычаС;
     private int добычаБыло;
@@ -319,6 +320,7 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        stairDrops.clear(who);
         World world;
         this.прерванГде = who.getBlockPos().toImmutable();
         this.прерванЭтаж = this.наЭтаже >= 0 ? this.наЭтаже : who.свояШахта().этажГде(who);
@@ -393,6 +395,14 @@ implements Task {
             this.что = "хочет есть, в шахту пока не идёт";
             this.дело(who);
             return;
+        }
+        if (stairDrops.active()) {
+            if (п.шаг == СвояШахта.Шаг.ВНИЗ && stairDrops.tick(who,мир)) {
+                this.что = "подбирает добычу";
+                this.дело(who);
+                return;
+            }
+            stairDrops.clear(who);
         }
         switch (п.шаг) {
             case МЕСТО: {
@@ -1919,6 +1929,8 @@ implements Task {
         who.кирка().exposedOreFace();
         this.дело(who);
         Добывает.находка(who, мир, б);
+        this.стоять(who);
+        stairDrops.begin(who);
         if (кирка.isDamageable()) {
             кирка.damage(1, (LivingEntity)who, EquipmentSlot.MAINHAND);
         }

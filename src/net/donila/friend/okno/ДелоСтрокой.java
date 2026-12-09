@@ -58,6 +58,10 @@ public final class ДелоСтрокой {
 
     public static Дело из(BoryaEntity б) {
         Task дело = б.tasks().current();
+        if (!б.ordered() && дело instanceof net.donila.friend.task.Pickup && "подбирает вещи с земли".equals(дело.doing()))
+            return new Дело("Подбирает вещи с земли", new ItemStack(Items.CHEST), 0);
+        if (!б.ordered() && дело instanceof net.donila.friend.task.Добывает && "подбирает добычу".equals(дело.doing()))
+            return new Дело("Подбирает добычу", new ItemStack(Items.RAW_IRON), 0);
         if (!б.ordered() && дело instanceof net.donila.friend.task.КБлоку && !дело.doing().isBlank()) {
             return new Дело("Ждёт у указанного места", new ItemStack(Items.COMPASS), 0);
         }

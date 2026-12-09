@@ -47,23 +47,29 @@ public final class SneakGreeting {
             return;
         }
         // Both directions of sight are required, not just a nearby crouching player.
-        if (!Watched.смотритНа(target, who) || !Sights.видит(who, target)) {
+        if (!Watched.смотритНа(target, who) || !seesPlayer(who, target)) {
             held = 0;
             return;
         }
         if (++held < HOLD) return;
-        consumed = true;
         held = 0;
-        if (!Remark.сказать(who, Lines.SHIFT_HELLO, this)) return;
+        if (!Remark.сказать(who, Lines.SHIFT_HELLO, this)) { cooldown = 10; return; }
+        consumed = true;
         cooldown = COOLDOWN;
         elapsed = 0;
         pose(who, true);
     }
 
-    private static boolean safe(BoryaEntity who) {
+    private static boolean seesPlayer(BoryaEntity who, PlayerEntity target) {
+        var direction = target.getEyePos().subtract(who.getEyePos()).normalize();
+        var head = net.minecraft.util.math.Vec3d.fromPolar(who.getPitch(), who.getHeadYaw());
+        return head.dotProduct(direction) >= 0.5 && Sights.видно(who, target);
+    }
+
+    static boolean safe(BoryaEntity who) {
         Task current = who.tasks().current();
         boolean idle = current == null || current.getClass() == NothingToDo.class
-                || current instanceof HomeIdle || who.tasks().стоитЗаТобой(who);
+                || current instanceof HomeIdle || current instanceof КБлоку || who.tasks().стоитЗаТобой(who);
         return idle && who.isAlive() && !who.isRemoved() && who.isOnGround()
                 && who.getVelocity().horizontalLengthSquared() < 0.0025
                 && !who.isSleeping() && !who.вОбмороке() && !who.ordered()

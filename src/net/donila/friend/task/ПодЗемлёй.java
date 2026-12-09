@@ -561,6 +561,8 @@ public final class ПодЗемлёй {
         return this.обронил != null && this.обронил.isAlive() ? this.обронил : null;
     }
 
+    boolean playerOre(ItemEntity e) { return рудное(e.getStack()) && изВыкопанного(e) != null; }
+
     private UUID изВыкопанного(ItemEntity e) {
         UUID player = null;
         for (Выкопал в : this.выкопал) {
@@ -586,7 +588,7 @@ public final class ПодЗемлёй {
             return;
         }
         ItemEntity лучшая = null;
-        for (ItemEntity e2 : мир.getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(16.0), e -> Drops.availableTo(who, e) && e.getOwner() == null && ПодЗемлёй.рудное(e.getStack()))) {
+        for (ItemEntity e2 : мир.getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(16.0), e -> Drops.availableTo(who, e) && !Drops.ownMiningDrop(who,e) && e.getOwner() == null && ПодЗемлёй.рудное(e.getStack()))) {
             UUID recipient = this.изВыкопанного(e2);
             PlayerEntity ты = recipient == null ? null : мир.getPlayerByUuid(recipient);
             if (ты == null || !ты.isAlive() || ты.isSpectator() || !who.мой(ты)

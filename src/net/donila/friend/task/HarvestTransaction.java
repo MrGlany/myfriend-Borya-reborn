@@ -65,6 +65,18 @@ final class HarvestTransaction {
                 if (!stack.isEmpty()) loot.add(stack);
             }
         }
+        // Autonomous mining must create physical drops; exact owner/source metadata
+        // survives the world queue when a spawn is rejected. Explicit delivery orders
+        // still use their separate transaction and recipient accounting.
+        if (ownOre && recipient == null) {
+            if (!WorldAccess.breakExpected(who, world, pos, expected, false)) return false;
+            for (ItemStack stack : loot)
+                net.donila.friend.drop.DeathReturns.mining(world, pos, stack, who.getUuid(), true);
+            if (drops) expected.onStacksDropped(world, pos, tool, true);
+            if (chargeTool && tool.isDamageable() && expected.getHardness(world, pos) > 0)
+                tool.damage(tool.getItem() instanceof SwordItem ? 2 : 1, who, EquipmentSlot.MAINHAND);
+            return true;
+        }
         PendingReturns pending = who.снаряжение().returns();
         if (!pending.hasRoom(loot.size())) return false;
         List<PendingReturns.Entry> reserved = new ArrayList<>(loot.size());
