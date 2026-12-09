@@ -1492,6 +1492,24 @@ public final class AcceptanceGameTests implements FabricGameTest {
         }finally{who.discard();removePlayer(c,p);}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "shallowFarmWater")
+    public void irrigationCanalIsNotAFarmStandingPosition(TestContext c) {
+        var water = base(c).up(8);
+        var bank = water.east();
+        var world = c.getWorld();
+        world.setBlockState(water.down(), Blocks.STONE.getDefaultState(), 18);
+        world.setBlockState(water, Blocks.WATER.getDefaultState(), 18);
+        world.setBlockState(bank, Blocks.FARMLAND.getDefaultState(), 18);
+        var body = WalkerEntity.defaultBody();
+        c.assertFalse(FarmApproach.dryStanding(world, water, 1.8), "irrigation water selected as working footing");
+        c.assertTrue(FarmApproach.dryStanding(world, bank, 1.8), "dry farmland rejected");
+        double rise = FarmApproach.standingPosition(world, bank).y - water.getY();
+        c.assertTrue(rise > 0.9 && rise < 1.0, "same-cell-Y bank fixture lost its fractional rise");
+        var route = Router.find(world, water, bank, body);
+        c.assertTrue(route.reached() && !route.moves().isEmpty(), "no route out of shallow canal");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceWaterRoute")
     public void actualRouterSwimsUpWaterColumn(TestContext c) {
         var start=base(c).up(8);

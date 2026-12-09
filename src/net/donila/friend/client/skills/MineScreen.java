@@ -27,7 +27,6 @@ import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.SimpleFramebuffer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.TooltipBackgroundRenderer;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.BuiltBuffer;
@@ -1967,7 +1966,7 @@ extends Screen {
         pose.translate((float)ox, (float)ay, 700.0f);
         pose.scale((float)м, (float)м, 1.0f);
         pose.translate((float)(-ox), (float)(-ay), 0.0f);
-        TooltipBackgroundRenderer.render((DrawContext)g, (int)x, (int)y, (int)w, (int)n2, (int)0);
+        FightScreen.skillTooltipPanel(g, x, y, w, n2 + 2);
         int yy = y;
         for (int i = 0; i < строки.size(); ++i) {
             FightScreen.Строка s = строки.get(i);

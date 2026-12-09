@@ -26,7 +26,6 @@ import net.minecraft.client.gl.Framebuffer;
 import net.minecraft.client.gl.SimpleFramebuffer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.tooltip.TooltipBackgroundRenderer;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.BuiltBuffer;
@@ -51,6 +50,22 @@ import org.joml.Vector3f;
 @Environment(value=EnvType.CLIENT)
 public class FightScreen
 extends Screen {
+    // Draw directly, not through the vanilla tooltip atlas (resource packs can remove it).
+    static void skillTooltipPanel(DrawContext g, int x, int y, int w, int h) {
+        int l = x - 5, t = y - 5, r = x + w + 5, b = y + h + 5;
+        g.fill(l + 2, t + 2, r + 2, b + 2, 0x85000000);
+        g.fill(l, t, r, b, 0xFF17171A);
+        g.fill(l, t, r, t + 1, 0xFF77716A);
+        g.fill(l, t, l + 1, b, 0xFF77716A);
+        g.fill(l, b - 1, r, b, 0xFF373335);
+        g.fill(r - 1, t, r, b, 0xFF373335);
+        g.fill(l + 2, t + 2, r - 2, t + 3, 0xFF54483C);
+        g.fill(l + 2, b - 3, r - 2, b - 2, 0xFF54483C);
+        for (int cx : new int[]{l, r - 2}) for (int cy : new int[]{t, b - 2})
+            g.fill(cx, cy, cx + 2, cy + 2, 0xFFB49B66);
+        g.draw();
+    }
+
     static final int ОШ = 370;
     static final int ОВ = 244;
     static final int F = 9;
@@ -1557,7 +1572,7 @@ extends Screen {
         pose.translate((float)ox, (float)ay, 700.0f);
         pose.scale((float)м, (float)м, 1.0f);
         pose.translate((float)(-ox), (float)(-ay), 0.0f);
-        TooltipBackgroundRenderer.render((DrawContext)g, (int)x, (int)y, (int)w, (int)n2, (int)0);
+        skillTooltipPanel(g, x, y, w, n2 + 2);
         int yy = y;
         for (int i = 0; i < строки.size(); ++i) {
             Строка s = строки.get(i);
