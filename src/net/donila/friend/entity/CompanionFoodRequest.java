@@ -23,13 +23,11 @@ final class CompanionFoodRequest {
     void read(NbtCompound nbt) {
         set(nbt.containsUuid("НайдиЕды") ? nbt.getUuid("НайдиЕды") : null,
                 nbt.getLong("НайдиЕдыС"), nbt.getBoolean("НайдиЕдыЗаМной"));
-        called = owner != null && nbt.getBoolean("НайдиЕдыПозвал");
     }
     void write(NbtCompound nbt) {
         if (owner == null) return;
         nbt.putUuid("НайдиЕды", owner);
         nbt.putLong("НайдиЕдыС", since);
         nbt.putBoolean("НайдиЕдыЗаМной", follow);
-        nbt.putBoolean("НайдиЕдыПозвал", called);
     }
 }

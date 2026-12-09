@@ -3451,7 +3451,7 @@ Speaks {
         relationships.read(nbt);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
         this.ownerLanguage = this.хозяин == null ? "ru_ru" : net.donila.friend.talk.Язык.normalize(nbt.getString("OwnerLanguage"));
-        foodRequest.clearIfForeign(this.хозяин);
+        if (this.хозяин != null) foodRequest.clearIfForeign(this.хозяин);
         if (progress.healthLevel() > 0) {
             WorldSkills.под(this.хозяин);
             try {

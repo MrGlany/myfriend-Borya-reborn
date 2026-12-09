@@ -2910,7 +2910,7 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditFoodOwner")
-    public void foodRequestSurvivesCallButNotOwnerTransfer(TestContext context) {
+    public void foodRequestPreservesFollowButNotOwnerTransfer(TestContext context) {
         floor(context);
         var who = companion(context, 1, 1);
         var restored = companion(context, 1, 2);
@@ -2924,7 +2924,7 @@ public final class BehaviorGameTests implements FabricGameTest {
             var tag = new NbtCompound();
             who.writeCustomDataToNbt(tag);
             restored.readCustomDataFromNbt(tag);
-            context.assertTrue(first.equals(restored.найдиЕды()) && restored.найдиЕдыПозвал() && restored.найдиЕдыЗаМной(), "call flag lost on save");
+            context.assertTrue(first.equals(restored.найдиЕды()) && !restored.найдиЕдыПозвал() && restored.найдиЕдыЗаМной(), "persistent request or transient acknowledgement changed");
             restored.хозяин(second);
             context.assertTrue(restored.найдиЕды() == null && !restored.найдиЕдыПозвал(), "old owner request survived transfer");
             tag.putUuid("Хозяин", second);
