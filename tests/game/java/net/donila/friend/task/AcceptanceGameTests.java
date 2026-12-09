@@ -53,6 +53,45 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.getWorld().getServer().getPlayerManager().remove(p);
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "inventoryCapacityWarning")
+    public void inventoryWarningRequiresActuallyFullGeneralBag(TestContext c) {
+        var pos=base(c).up(6);
+        floor(c,pos,-2,2,-2,2);
+        var owner=player(c,pos.north());
+        var who=companion(c,pos);
+        try {
+            who.хозяин(owner.getUuid());
+            who.flip("ходить за мной",true);
+            var bag=who.bag();
+            bag.setStack(0,new ItemStack(Items.WHEAT,3));
+            bag.setStack(1,new ItemStack(Items.CARROT,7));
+            bag.setStack(2,new ItemStack(Items.COBBLESTONE));
+            bag.setStack(35,new ItemStack(Items.COBBLESTONE,64));
+            bag.setStack(36,new ItemStack(Items.COBBLESTONE,64));
+            var inv=who.инвентарь();
+            var box=new net.minecraft.util.math.Box(pos).expand(1);
+            inv.подбор(who,box,e->false);
+            c.assertFalse(inv.save().getBoolean("Предупредил"),"partially empty bag warned about capacity");
+            c.assertFalse(who.bubble().прозвучали().stream().anyMatch(line->"inv_follow_full".equals(line.место())),
+                    "false full-bag dialogue");
+            for(int i=0;i<27;i++) bag.setStack(i,new ItemStack(Items.COBBLESTONE,64));
+            c.assertTrue(Лишнее.забит(who),"fixture not full");
+            inv.подбор(who,box,e->false);
+            c.assertTrue(inv.save().getBoolean("Предупредил"),"actual full bag did not warn");
+            c.assertTrue(who.bubble().прозвучали().stream().anyMatch(line->"inv_follow_full".equals(line.место())),
+                    "missing genuine full-bag dialogue");
+            var item=new net.minecraft.entity.ItemEntity(c.getWorld(),who.getX(),who.getY(),who.getZ(),new ItemStack(Items.RAW_IRON));
+            var request=new Инвентарь.Запрос(item,c.getWorld().getTime(),32,true);
+            c.assertTrue(Инвентарь.актуален(who,request,c.getWorld().getTime()),"blocked item ignored");
+            bag.setStack(26,ItemStack.EMPTY);
+            c.assertFalse(Инвентарь.актуален(who,request,c.getWorld().getTime()),"stale request survived free slot");
+            inv.подбор(who,box,e->false);
+            c.assertFalse(inv.save().getBoolean("Предупредил"),"warning latch survived free slot");
+            item.discard();
+            c.complete();
+        } finally { who.discard();removePlayer(c,owner); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRouteWall")
     public void actualRouterFindsDetourAroundSolidWall(TestContext c) {
         var start=base(c).up(8);

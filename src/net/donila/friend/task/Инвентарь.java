@@ -75,13 +75,18 @@ public final class Инвентарь {
             return;
         }
         мешок = (SimpleInventory)bag;
-        if (Лишнее.забит(who)) {
+        // A free ordinary slot can accept any new item; reserved tool slots
+        // do not determine whether the general bag is full.
+        if (!Лишнее.забит(who)) {
+            this.предупредил = false;
+            this.запрос = null;
             return;
         }
         long сейчас = мир.getTime();
         this.предупредить(who, мир, сейчас);
-        if (this.запрос != null && сейчас - this.запрос.когда() <= 40L) {
-            return;
+        if (this.запрос != null) {
+            if (актуален(who, this.запрос, сейчас)) return;
+            this.запрос = null;
         }
         for (ItemEntity e2 : мир.getEntitiesByClass(ItemEntity.class, коробка, e -> e.isAlive() && берёт.test((ItemEntity)e) && !мешок.canInsert(e.getStack()))) {
             boolean подарок;
@@ -89,6 +94,12 @@ public final class Инвентарь {
             this.неВлезло(who, мир, e2, подарок, сейчас);
             return;
         }
+    }
+
+    static boolean актуален(BoryaEntity who, Запрос запрос, long сейчас) {
+        return запрос != null && сейчас >= запрос.когда() && сейчас - запрос.когда() <= 40L
+                && запрос.вещь().isAlive() && запрос.вещь().getWorld() == who.getWorld()
+                && who.bag() instanceof SimpleInventory мешок && !мешок.canInsert(запрос.вещь().getStack());
     }
 
     private void неВлезло(BoryaEntity who, ServerWorld мир, ItemEntity e, boolean подарок, long сейчас) {
@@ -122,7 +133,7 @@ public final class Инвентарь {
     }
 
     private void предупредить(BoryaEntity who, ServerWorld мир, long сейчас) {
-        if (this.предупредил || !who.switched("ходить за мной") || сейчас - this.смотрелВ < 40L || who.злится()) {
+        if (!Лишнее.забит(who) || this.предупредил || !who.switched("ходить за мной") || сейчас - this.смотрелВ < 40L || who.злится()) {
             return;
         }
         Task дело = who.tasks().current();
