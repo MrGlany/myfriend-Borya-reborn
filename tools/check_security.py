@@ -57,9 +57,19 @@ if descriptor.is_file():
             if shader.get(stage) != "mcfriend:okno_mir":
                 errors.append(f"Unexpected okno_mir {stage} shader reference")
         samplers = {entry["name"] for entry in shader["samplers"]}
-        if not {"Sampler0", "MaskSampler"} <= samplers:
-            errors.append("Missing okno_mir sampler")
         uniforms = {entry["name"] for entry in shader["uniforms"]}
+        # Validate both shader stages against the descriptor; the retired
+        # decorative cutaway mask is no longer an obligatory sampler.
+        declarations = set()
+        for source in required_shader_files[1:]:
+            if source.is_file():
+                declarations.update(re.findall(r"^\s*uniform\s+(\w+)\s+(\w+)\s*;", source.read_text(encoding="utf-8"), re.M))
+        declared_samplers = {name for kind, name in declarations if kind.startswith("sampler")}
+        declared_uniforms = {name for kind, name in declarations if not kind.startswith("sampler")}
+        if "Sampler0" not in samplers or samplers != declared_samplers:
+            errors.append("okno_mir sampler descriptor differs from GLSL declarations")
+        if uniforms != declared_uniforms:
+            errors.append("okno_mir uniform descriptor differs from GLSL declarations")
         camera = (src / "net/donila/friend/client/okno/КамераБори.java").read_text(encoding="utf-8")
         expected_uniforms = set(re.findall(r'getUniformOrDefault\("([^"]+)"\)', camera))
         if expected_uniforms - uniforms:
