@@ -1815,4 +1815,32 @@ public final class AcceptanceGameTests implements FabricGameTest {
             }finally{who.discard();removePlayer(c,p);}
         });
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditOwnerSeparation")
+    public void separationUsesActualOwnerNotCloserStranger(TestContext c) {
+        var pos = base(c).up(8);
+        var who = companion(c, pos);
+        var owner = player(c, pos.east(90));
+        var stranger = player(c, pos.east(1));
+        try {
+            who.хозяин(owner.getUuid());
+            who.age = 20;
+            var memory = new Разлука();
+            memory.врозь(100);
+            memory.tick(who);
+            c.assertTrue(memory.врозь() == 120, "nearby stranger erased separation from owner");
+            memory.врозь(Long.MAX_VALUE - 1);
+            memory.tick(who);
+            c.assertTrue(memory.врозь() == Long.MAX_VALUE, "separation overflow");
+            memory.врозь(100);
+            owner.refreshPositionAndAngles(who.getX()+1,who.getY(),who.getZ(),0,0);
+            memory.tick(who);
+            c.assertTrue(memory.врозь() == 0, "return of actual owner did not reset short separation");
+            var tag = new net.minecraft.nbt.NbtCompound();
+            tag.putLong("РазлукаВрозь", -1);
+            memory.load(tag);
+            c.assertTrue(memory.врозь() == 0, "negative legacy separation");
+            c.complete();
+        } finally { who.discard(); removePlayer(c,stranger); removePlayer(c,owner); }
+    }
 }

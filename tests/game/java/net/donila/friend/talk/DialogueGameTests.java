@@ -69,4 +69,15 @@ public final class DialogueGameTests implements FabricGameTest {
             c.getWorld().getServer().getPlayerManager().remove(ru);
         }
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "literalSubstitution")
+    public void dialogueValuesAreLiteralAndNeverRecursivelyExpanded(TestContext c) {
+        var phrase = new Lines.Фраза(java.util.List.of(new Lines.Кусок("{item}! {item} / {unknown} / {other}", 3, "спокойно", 5)), 3, "спокойно");
+        var replaced = phrase.подставить(java.util.Map.of("item", "{item}", "other", "{item}$"));
+        c.assertTrue(replaced.текст().equals("{item}! {item} / {unknown} / {item}$"), "replacement expanded inserted text or lost unknown token");
+        var normal = phrase.подставить(java.util.Map.of("item", "stone", "other", "wood"));
+        c.assertTrue(normal.текст().equals("Stone! Stone / {unknown} / wood"), "normal substitution or capitalization changed");
+        c.assertTrue(normal.куски().getFirst().пауза() == 5 && normal.куски().getFirst().взгляд() == 3, "presentation metadata lost");
+        c.complete();
+    }
 }

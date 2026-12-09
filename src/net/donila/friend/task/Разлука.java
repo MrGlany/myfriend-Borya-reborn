@@ -27,7 +27,7 @@ public final class Разлука {
     }
 
     public void врозь(long тиков) {
-        this.врозь = тиков;
+        this.врозь = Math.max(0L, тиков);
         this.рядомС = -1L;
     }
 
@@ -35,8 +35,9 @@ public final class Разлука {
         if (who.getWorld().isClient() || who.age % 20 != 0) {
             return;
         }
-        PlayerEntity ты = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        PlayerEntity ты = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive() && who.мой(кто));
         if (ты == null) {
+            this.рядомС = -1L;
             return;
         }
         double даль = who.distanceTo((Entity)ты);
@@ -44,7 +45,7 @@ public final class Разлука {
         if (даль > 60.0) {
             this.рядомС = -1L;
             if (!Разлука.ждёт(who)) {
-                this.врозь += 20L;
+                this.врозь = Math.min(this.врозь, Long.MAX_VALUE - 20L) + 20L;
             }
             return;
         }
@@ -53,7 +54,7 @@ public final class Разлука {
             this.рядомС = -1L;
             return;
         }
-        if (this.рядомС < 0L) {
+        if (this.рядомС < 0L || сейчас < this.рядомС) {
             this.рядомС = сейчас;
         }
         if (даль <= 8.0 && !who.isSleeping() && !who.вОбмороке() && Sights.видитТебя((Entity)who, (Entity)ты)) {
@@ -81,7 +82,7 @@ public final class Разлука {
     }
 
     public void load(NbtCompound tag) {
-        this.врозь = tag.getLong("РазлукаВрозь");
+        this.врозь = Math.max(0L, tag.getLong("РазлукаВрозь"));
         this.рядомС = -1L;
     }
 }
