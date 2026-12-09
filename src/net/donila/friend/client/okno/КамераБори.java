@@ -93,7 +93,6 @@ public final class КамераБори {
     static final float ВЫРЕЗ = 1.25f;
     static final float ВЫРЕЗ_НЕ_ДОХОДЯ = 0.45f;
     static final float ВЫРЕЗ_ВЫШЕ_НОГ = 1.05f;
-    static final float[] ЗЕМЛЯ;
     static final float ПОДСВЕТКА = 0.25f;
     static final int СВЕТ_БОРИ = 11;
     static final int СВЕТ_ВЕЩЕЙ = 9;
@@ -113,11 +112,8 @@ public final class КамераБори {
     private static final Long2ObjectOpenHashMap<Сетка> СЕТКИ;
     private static BufferAllocator[] буферы;
     private static SimpleFramebuffer картинка;
-    private static boolean emergencyCut;
-    private static float база;
-    private static float тянутоВбок;
-    private static float тянутоВверх;
-    private static boolean тянут;
+    private static final PreviewOrbit ORBIT = new PreviewOrbit();
+    private static float cutRadius;
     private static long было;
     private static float небо;
     private static float водаТиков;
@@ -135,16 +131,15 @@ public final class КамераБори {
     }
 
     static void взять() {
-        тянут = true;
+        ORBIT.grab();
     }
 
     static void тянуть(double поШирине, double поВысоте) {
-        тянутоВбок += (float)(поШирине * 240.0);
-        тянутоВверх = MathHelper.clamp((float)(тянутоВверх + (float)(поВысоте * 120.0)), (float)-25.0f, (float)65.0f);
+        ORBIT.drag(поШирине, поВысоте);
     }
 
     static void отпустить() {
-        тянут = false;
+        ORBIT.release();
     }
 
     static void закрыть() {
@@ -164,15 +159,11 @@ public final class КамераБори {
             картинка.delete();
             картинка = null;
         }
-        emergencyCut = false;
-        база = Float.NaN;
+        ORBIT.reset();
         небо = Float.NaN;
         водаТиков = 0.0f;
         водаДо = 0.0f;
         водаОт = 0.0f;
-        тянутоВбок = 0.0f;
-        тянутоВверх = 0.0f;
-        тянут = false;
         было = 0L;
         profileStart = profileFrames = profileFrameNanos = profileMeshNanos = profileMeshes = profileMaxFrameNanos = 0L;
     }
@@ -199,25 +190,16 @@ public final class КамераБори {
         было = сейчас;
         Vec3d он = кого.getLerpedPos(доля);
         float цель = MathHelper.lerpAngleDegrees(доля, кого.prevBodyYaw, кого.bodyYaw) - 35.0f;
-        if (кого.isSleeping()) цель += 90.0f;
-        float f = база = Float.isNaN(база) ? цель : база + MathHelper.wrapDegrees((float)(цель - база)) * (1.0f - (float)Math.exp(-dt / 0.5f));
-        if (!тянут) {
-            float тает = (float)Math.exp(-dt / 0.25f);
-            тянутоВбок *= тает;
-            тянутоВверх *= тает;
-        }
-        float поворот = база + тянутоВбок;
-        float наклон = MathHelper.clamp((кого.isSleeping() ? 55.0f : 30.0f) + тянутоВверх, -10.0f, 80.0f);
-        Vec3d середина = он.add(0.0, кого.isSleeping() ? 0.25 : кого.getHeight() * 0.55, 0.0);
-        CameraPlacement placement = chooseCamera(МирКопия.ОН, середина, поворот, наклон);
-        if (placement == null) {
-            // Snapshot not ready or no safe free position: use the screen's model fallback.
-            return false;
-        }
-        поворот = placement.yaw();
-        наклон = placement.pitch();
-        Vec3d камера = placement.position();
-        emergencyCut = placement.cut();
+        boolean sleeping = кого.isSleeping();
+        ORBIT.update(цель + (sleeping ? 90.0f : 0.0f), sleeping ? 55.0f : 30.0f, dt);
+        float поворот = ORBIT.yaw();
+        float наклон = ORBIT.pitch();
+        Vec3d середина = он.add(0.0, sleeping ? 0.25 : кого.getHeight() * 0.55, 0.0);
+        if (!МирКопия.ОН.есть(BlockPos.ofFloored(середина))) return false;
+        // A virtual orbit has no physical collisions. The preview shader hides
+        // foreground occluders instead of changing the user's chosen angle.
+        Vec3d камера = середина.subtract(Vec3d.fromPolar(наклон, поворот).multiply(ДАЛЬ));
+        cutRadius = sleeping ? 1.45f : 1.15f;
         КамераБори.строить(камера);
         ОкноБориСостояние с = ОкноБориScreen.состояние;
         float солнце = с == null ? 0.0f : с.солнце();
@@ -226,7 +208,8 @@ public final class КамераБори {
         МирКопия мир = МирКопия.ОН;
         int надГоловой = мир.getLightLevel(LightType.SKY, BlockPos.ofFloored((double)он.x, (double)(он.y + (double)кого.getStandingEyeHeight()), (double)он.z));
         небо = Float.isNaN(небо) ? (float)надГоловой : небо + ((float)надГоловой - небо) * (1.0f - (float)Math.exp(-dt / 0.6f));
-        float[] вода = КамераБори.вода(мир, камера, dt);
+        // Fog follows the observed subject, not a virtual camera passing through water.
+        float[] вода = КамераБори.вода(мир, середина, dt);
         float[] fArray = фон = вода != null ? вода : КамераБори.фон(мир, он, солнце, дождь, гроза, небо / 15.0f);
         if (картинка == null) {
             картинка = new SimpleFramebuffer(w, h, true, MinecraftClient.IS_SYSTEM_MAC);
@@ -239,7 +222,7 @@ public final class КамераБори {
         try {
         Matrix4f проекция = new Matrix4f().perspective(0.87266463f, (float)w / (float)h, 0.05f, 128.0f);
         Matrix4f вид = new Matrix4f().rotateX(наклон * ((float)Math.PI / 180)).rotateY((поворот + 180.0f) * ((float)Math.PI / 180));
-        КамераБори.мир(игра, проекция, вид, камера, середина, он, фон, солнце, дождь, гроза, w, h);
+        КамераБори.мир(игра, проекция, вид, камера, середина, он, фон, солнце, дождь, гроза);
         КамераБори.вещиИБоря(игра, кого, проекция, вид, камера, середина, он, доля, поворот, наклон, фон);
         КамераБори.портрет(игра, кого, проекция, вид, камера, он, доля, поворот, наклон);
         КамераБори.прозрачное(игра, проекция, вид, камера);
@@ -250,52 +233,6 @@ public final class КамераБори {
         КамераБори.вставить(g, игра, x1, y1, x2, y2);
         if (PROFILE) recordFrame(frameStart);
         return true;
-    }
-
-    private record CameraPlacement(Vec3d position, float yaw, float pitch, boolean cut) {}
-    private static final float[] CAMERA_YAW_OFFSETS = {0, 40, -40, 90, -90, 180};
-    private static final double[] CAMERA_DISTANCES = {4.2, 3.2, 2.4, 1.65};
-
-    // Work only with the server-authorized snapshot; unknown cells are not air.
-    private static boolean clearAt(МирКопия world, Vec3d point, double margin) {
-        var volume = new net.minecraft.util.math.Box(point.x-margin, point.y-margin, point.z-margin,
-                point.x+margin, point.y+margin, point.z+margin);
-        for (BlockPos pos : BlockPos.iterate(BlockPos.ofFloored(volume.minX, volume.minY, volume.minZ),
-                BlockPos.ofFloored(volume.maxX, volume.maxY, volume.maxZ))) {
-            if (!world.есть(pos)) return false;
-            var shape = world.getBlockState(pos).getCollisionShape(world, pos);
-            for (var box : shape.getBoundingBoxes())
-                if (volume.intersects(box.offset(pos.getX(), pos.getY(), pos.getZ()))) return false;
-        }
-        return true;
-    }
-
-    private static boolean visible(МирКопия world, Vec3d from, Vec3d focus) {
-        int steps = Math.max(1, (int)Math.ceil(from.distanceTo(focus) / 0.20));
-        for (int i = 1; i < steps; i++) {
-            Vec3d at = from.lerp(focus, (double)i / steps);
-            if (!clearAt(world, at, 0.10)) return false;
-        }
-        return true;
-    }
-
-    private static CameraPlacement chooseCamera(МирКопия world, Vec3d focus, float yaw, float pitch) {
-        CameraPlacement fallback = null;
-        // Prefer normal third-person distance, try side angles, then bring the camera closer.
-        // Look down more steeply in tight rooms and while sleeping.
-        for (double distance : CAMERA_DISTANCES) {
-            for (int level = 0; level < 2; level++) {
-                float tilt = level == 0 ? pitch : Math.min(75.0f, Math.max(pitch + 20.0f, 50.0f));
-                for (float offset : CAMERA_YAW_OFFSETS) {
-                    float angle = yaw + offset;
-                    Vec3d at = focus.subtract(Vec3d.fromPolar(tilt, angle).multiply(distance));
-                    if (!clearAt(world, at, 0.18)) continue;
-                    if (visible(world, at, focus)) return new CameraPlacement(at, angle, tilt, false);
-                    if (fallback == null) fallback = new CameraPlacement(at, angle, tilt, true);
-                }
-            }
-        }
-        return fallback;
     }
 
     private static void recordFrame(long start) {
@@ -514,7 +451,7 @@ public final class КамераБори {
         return i < 0 ? 0 : i;
     }
 
-    private static void мир(MinecraftClient игра, Matrix4f проекция, Matrix4f вид, Vec3d камера, Vec3d середина, Vec3d он, float[] фон, float солнце, float дождь, float гроза, int w, int h) {
+    private static void мир(MinecraftClient игра, Matrix4f проекция, Matrix4f вид, Vec3d камера, Vec3d середина, Vec3d он, float[] фон, float солнце, float дождь, float гроза) {
         int i;
         ShaderProgram sh = шейдер;
         List<RenderLayer> слои = RenderLayer.getBlockLayers();
@@ -528,11 +465,9 @@ public final class КамераБори {
         sh.getUniformOrDefault("Gamma").set(1.0f);
         sh.getUniformOrDefault("Lift").set(0.25f);
         sh.getUniformOrDefault("CutTo").set((float)к.x, (float)к.y, (float)к.z);
-        sh.getUniformOrDefault("CutRadius").set(emergencyCut ? 0.95f : 0.0f);
-        sh.getUniformOrDefault("CutEnd").set(1.0f - 0.45f / (float)к.length());
-        sh.getUniformOrDefault("CutFeet").set((float)(он.y - камера.y) + 1.05f);
-        sh.getUniformOrDefault("CapTint").setAndFlip(ЗЕМЛЯ[0], ЗЕМЛЯ[1], ЗЕМЛЯ[2], 1.0f);
-        sh.getUniformOrDefault("MaskSize").set((float)w, (float)h);
+        sh.getUniformOrDefault("CutRadius").set(cutRadius);
+        sh.getUniformOrDefault("CutEnd").set(1.0f - PreviewOrbit.CUT_MARGIN / (float)к.length());
+        sh.getUniformOrDefault("CutFeet").set((float)(он.y - камера.y) - PreviewOrbit.FLOOR_MARGIN);
         sh.getUniformOrDefault("FogCenter").set((float)(он.x - камера.x), (float)(середина.y - камера.y), (float)(он.z - камера.z));
         sh.getUniformOrDefault("FogFrom").set(22.0f);
         sh.getUniformOrDefault("FogTo").set(30.0f);
@@ -540,7 +475,6 @@ public final class КамераБори {
         sh.getUniformOrDefault("WaterFrom").set(водаОт);
         sh.getUniformOrDefault("WaterTo").set(водаДо);
         RenderSystem.setShaderTexture((int)0, (Identifier)PlayerScreenHandler.BLOCK_ATLAS_TEXTURE);
-        int атлас = игра.getTextureManager().getTexture(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE).getGlId();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
         картинка.beginWrite(true);
@@ -550,7 +484,7 @@ public final class КамераБори {
         RenderSystem.disableBlend();
         for (i = 0; i < слои.size(); ++i) {
             if (КамераБори.сквозь(слои.get(i))) continue;
-            КамераБори.нарисовать(игра, sh, слои, i, 0.0f, атлас, проекция, вид, камера);
+            КамераБори.нарисовать(игра, sh, слои, i, проекция, вид, камера);
         }
         VertexBuffer.unbind();
         RenderSystem.disableBlend();
@@ -605,19 +539,16 @@ public final class КамераБори {
         List<RenderLayer> слои = RenderLayer.getBlockLayers();
         картинка.beginWrite(true);
         RenderSystem.setShaderTexture((int)0, (Identifier)PlayerScreenHandler.BLOCK_ATLAS_TEXTURE);
-        int атлас = игра.getTextureManager().getTexture(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE).getGlId();
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc((int)515);
         RenderSystem.depthMask((boolean)true);
         RenderSystem.enableCull();
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate((int)770, (int)771, (int)1, (int)771);
-        sh.getUniformOrDefault("CutRadius").set(0.0f);
         for (int i = 0; i < слои.size(); ++i) {
             if (!КамераБори.сквозь((RenderLayer)слои.get(i))) continue;
-            КамераБори.нарисовать(игра, sh, слои, i, 0.0f, атлас, проекция, вид, камера);
+            КамераБори.нарисовать(игра, sh, слои, i, проекция, вид, камера);
         }
-        sh.getUniformOrDefault("CutRadius").set(emergencyCut ? 0.95f : 0.0f);
         VertexBuffer.unbind();
         RenderSystem.disableBlend();
         RenderSystem.defaultBlendFunc();
@@ -627,7 +558,7 @@ public final class КамераБори {
         return слой == RenderLayer.getTranslucent() || слой == RenderLayer.getTripwire();
     }
 
-    private static void нарисовать(MinecraftClient игра, ShaderProgram sh, List<RenderLayer> слои, int i, float режим, int вМаске, Matrix4f проекция, Matrix4f вид, Vec3d камера) {
+    private static void нарисовать(MinecraftClient игра, ShaderProgram sh, List<RenderLayer> слои, int i, Matrix4f проекция, Matrix4f вид, Vec3d камера) {
         if (i < 0 || Settings.get().lowGraphics) {
             return;
         }
@@ -636,8 +567,6 @@ public final class КамераБори {
         sh.initializeUniforms(VertexFormat.DrawMode.QUADS, вид, проекция, игра.getWindow());
         sh.getUniformOrDefault("ColorModulator").setAndFlip(1.0f, 1.0f, 1.0f, 1.0f);
         sh.getUniformOrDefault("AlphaCut").set(слой == RenderLayer.getCutoutMipped() ? 0.5f : (слой == RenderLayer.getCutout() || слой == RenderLayer.getTripwire() ? 0.1f : 0.0f));
-        sh.getUniformOrDefault("Mode").set(режим);
-        sh.addSampler("MaskSampler", вМаске);
         sh.bind();
         GlUniform сдвиг = sh.chunkOffset;
         for (Long2ObjectMap.Entry<Сетка> е : СЕТКИ.long2ObjectEntrySet()) {
@@ -722,7 +651,9 @@ public final class КамераБори {
                 BlockEntityRenderer<BlockEntity> р = рисуетВещи.get(вещь);
                 BlockPos p = вещь.getPos();
                 float туман = КамераБори.дымка(p.toCenterPos().subtract(камера), камера, он, середина);
-                if (р == null || туман >= 0.999f || КамераБори.вырезано(p.toCenterPos().subtract(камера), к, ноги)) continue;
+                boolean sleepingBed = кого.isSleeping() && вещь instanceof net.minecraft.block.entity.BedBlockEntity
+                        && p.getSquaredDistance(кого.getBlockPos()) <= 4.0;
+                if (р == null || туман >= 0.999f || !sleepingBed && КамераБори.вырезано(p.toCenterPos().subtract(камера), к, ноги, cutRadius)) continue;
                 поза.push();
                 поза.translate((double)p.getX() - камера.x, (double)p.getY() - камера.y, (double)p.getZ() - камера.z);
                 КамераБори.вДымке(буфер, туман, фон, () -> {
@@ -742,9 +673,10 @@ public final class КамераБори {
             Vec3d где = кто.getLerpedPos(доля);
             Vec3d серединаКто = где.add(0.0, (double)кто.getHeight() * 0.5, 0.0).subtract(камера);
             float туман = КамераБори.дымка(серединаКто, камера, он, середина);
-            // Only blocks are cut away; entities were already visibility-filtered by the server.
-            // Actual terrain depth still occludes their geometry, including partial blocks.
-            if (туман >= 0.999f) continue;
+            // Keep the action and nearby targets, but omit a foreground entity
+            // that would fill the camera. Server-side visibility remains unchanged.
+            if (туман >= 0.999f || серединаКто.squaredDistanceTo(к) > 1.44
+                    && КамераБори.вырезано(серединаКто, к, ноги, 0.8f)) continue;
             int светКто = КамераБори.свет(мир, BlockPos.ofFloored((double)где.x, (double)(где.y + (double)кто.getStandingEyeHeight()), (double)где.z), 9);
             КамераБори.вДымке(буфер, туман, фон, () -> {
                 try {
@@ -937,13 +869,8 @@ public final class КамераБори {
         return LightmapTextureManager.pack((int)Math.max(мир.getLightLevel(LightType.BLOCK, p), неТемнее), (int)мир.getLightLevel(LightType.SKY, p));
     }
 
-    private static boolean вырезано(Vec3d т, Vec3d к, float ноги) {
-        double l2 = к.lengthSquared();
-        if (!emergencyCut || l2 < 1.0E-4 || т.y <= (double)(ноги + 1.05f)) {
-            return false;
-        }
-        double t = т.dotProduct(к) / l2;
-        return t > 0.0 && t < 1.0 - (double)0.45f / Math.sqrt(l2) && т.distanceTo(к.multiply(t)) < 0.95;
+    private static boolean вырезано(Vec3d т, Vec3d к, float ноги, float radius) {
+        return PreviewOrbit.cuts(т.x, т.y, т.z, к.x, к.y, к.z, ноги, radius);
     }
 
     private static void вставить(DrawContext g, MinecraftClient игра, int x1, int y1, int x2, int y2) {
@@ -967,7 +894,6 @@ public final class КамераБори {
     }
 
     static {
-        ЗЕМЛЯ = new float[]{0.07f, 0.06f, 0.055f};
         ДОЖДЬ = Identifier.ofVanilla((String)"textures/environment/rain.png");
         СНЕГ = Identifier.ofVanilla((String)"textures/environment/snow.png");
         СТРУЙКА_X = new float[1024];
