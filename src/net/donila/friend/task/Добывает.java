@@ -272,6 +272,10 @@ implements Task {
         }
         if (dropSweep.active()) {
             if (dropSweep.tick(who,мир)) return;
+            if (!к.сам() && FollowMovement.mustLeaveOre(who,false)) {
+                this.кончил = true;
+                return;
+            }
             if (!к.сам()) {
                 for (Первая p : ПЕРВЫЕ) {
                     if (p.была().getAsBoolean() || к.своя(who,p.кусок()) <= beforePickup.getOrDefault(p.кусок(),0)) continue;

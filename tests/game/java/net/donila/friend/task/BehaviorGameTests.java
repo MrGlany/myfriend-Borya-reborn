@@ -2513,8 +2513,11 @@ public final class BehaviorGameTests implements FabricGameTest {
         var player = net.donila.friend.test.ConnectedTestPlayer.create(context);
         var who = net.donila.friend.entity.ModEntities.BORYA.create(world);
         var greeting = new SneakGreeting();
+        floor(context);
         try {
             who.хозяин(player.getUuid());
+            who.meters().set(Meters.ЭНЕРГИЯ,10);
+            who.meters().set(Meters.СЫТОСТЬ,10);
             who.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
             who.setHeadYaw(0);
             who.setOnGround(true);

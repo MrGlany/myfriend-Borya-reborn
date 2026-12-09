@@ -139,7 +139,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "miningFindCustody")
     public void miningFindKeepsBookAndRetriesAfterBagFrees(TestContext c) {
         var pos=base(c).up(6);
-        floor(c,pos,-2,6,-2,2);
+        floor(c,pos,-2,2,-2,6);
         var who=companion(c,pos);
         var world=c.getWorld();
         var sweep=new MiningDropSweep();
