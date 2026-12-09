@@ -528,7 +528,7 @@ public final class Teleport {
             double даль = 10.0 + жребий.nextDouble() * 6.0;
             int x = MathHelper.floor((double)(ты.getX() + Math.cos(угол) * даль));
             int z = MathHelper.floor((double)(ты.getZ() + Math.sin(угол) * даль));
-            if (!мир.isChunkLoaded(new BlockPos(x, ты.getBlockY(), z)) || Math.abs((поверх = мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z)) - ты.getBlockY()) > 4 || (ноги = Spots.ground((BlockView)мир, x, z, поверх, 0, 0, who.getHeight())) == null || !Teleport.безопасно(мир, ноги, жар) || Teleport.видишь(ты, new Vec3d((double)x + 0.5, Terrain.footHeight((BlockView)мир, ноги), (double)z + 0.5), who.getHeight())) continue;
+            if (!мир.isChunkLoaded(x >> 4, z >> 4) || Math.abs((поверх = мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z)) - ты.getBlockY()) > 4 || (ноги = Spots.ground((BlockView)мир, x, z, поверх, 0, 0, who.getHeight())) == null || !Teleport.безопасно(мир, ноги, жар) || Teleport.видишь(ты, new Vec3d((double)x + 0.5, Terrain.footHeight((BlockView)мир, ноги), (double)z + 0.5), who.getHeight())) continue;
             return ноги;
         }
         return null;
@@ -585,7 +585,7 @@ public final class Teleport {
     }
 
     private static boolean безопасно(ServerWorld мир, BlockPos ноги, Heat жар) {
-        if (!мир.isChunkLoaded(ноги) || !мир.getWorldBorder().contains(ноги) || !мир.isInBuildLimit(ноги)) return false;
+        if (!мир.isChunkLoaded(ноги.getX() >> 4, ноги.getZ() >> 4) || !мир.getWorldBorder().contains(ноги) || !мир.isInBuildLimit(ноги)) return false;
         BlockState под = мир.getBlockState(ноги.down());
         BlockState тут = мир.getBlockState(ноги);
         return !Terrain.burning((BlockView)мир, ноги) && !Terrain.burning((BlockView)мир, ноги.down()) && !под.isOf(Blocks.MAGMA_BLOCK) && !под.isOf(Blocks.CAMPFIRE) && !под.isOf(Blocks.SOUL_CAMPFIRE) && !под.isOf(Blocks.CACTUS) && !тут.isOf(Blocks.FIRE) && !тут.isOf(Blocks.SOUL_FIRE) && !тут.isOf(Blocks.POWDER_SNOW) && !тут.isOf(Blocks.SWEET_BERRY_BUSH) && !тут.isOf(Blocks.COBWEB) && жар.body(ноги) >= 3;

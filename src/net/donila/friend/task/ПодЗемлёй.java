@@ -201,7 +201,7 @@ public final class ПодЗемлёй {
             return false;
         }
         boolean много = п.нужно().contains("много");
-        if (!много && (!who.getWorld().isChunkLoaded(п.где()) || ПодЗемлёй.руда(who.getWorld().getBlockState(п.где())) == null)) {
+        if (!много && (!who.getWorld().isChunkLoaded(п.где().getX() >> 4, п.где().getZ() >> 4) || ПодЗемлёй.руда(who.getWorld().getBlockState(п.где())) == null)) {
             McFriend.LOGGER.info("Боря: под землёй — руды {} уже нет, молчу про неё", п.где().toShortString());
             this.ждёт = null;
             return false;
@@ -243,7 +243,7 @@ public final class ПодЗемлёй {
                 for (int dz = -r; dz <= r; ++dz) {
                     double д;
                     к.set(где.getX() + dx, где.getY() + dy, где.getZ() + dz);
-                    if (к.getSquaredDistance((Vec3i)где) > 9.0 || !мир.isChunkLoaded(к) || !sameOre(мир.getBlockState(где), мир.getBlockState(к)) || !((д = Vec3d.ofCenter((Vec3i)к).squaredDistanceTo(глаза)) < ближе) || !ПодЗемлёй.видит(мир, who, (BlockPos)к)) continue;
+                    if (к.getSquaredDistance((Vec3i)где) > 9.0 || !мир.isChunkLoaded(к.getX() >> 4, к.getZ() >> 4) || !sameOre(мир.getBlockState(где), мир.getBlockState(к)) || !((д = Vec3d.ofCenter((Vec3i)к).squaredDistanceTo(глаза)) < ближе) || !ПодЗемлёй.видит(мир, who, (BlockPos)к)) continue;
                     ближе = д;
                     лучшая = к.toImmutable();
                 }
@@ -326,7 +326,7 @@ public final class ПодЗемлёй {
     static Set<BlockPos> жила(World мир, BlockPos где, Руда какая) {
         HashSet<BlockPos> жила = new HashSet<BlockPos>();
         ArrayDeque<BlockPos> очередь = new ArrayDeque<BlockPos>();
-        if (!мир.isChunkLoaded(где) || какая == null) return жила;
+        if (!мир.isChunkLoaded(где.getX() >> 4, где.getZ() >> 4) || какая == null) return жила;
         BlockState sample = мир.getBlockState(где);
         if (руда(sample) != какая) return жила;
         жила.add(где.toImmutable());
@@ -338,7 +338,7 @@ public final class ПодЗемлёй {
                 for (int dy = -r; dy <= r; ++dy) {
                     for (int dz = -r; dz <= r; ++dz) {
                         BlockPos к = б.add(dx, dy, dz);
-                        if (к.getSquaredDistance((Vec3i)б) > 9.0 || к.getSquaredDistance((Vec3i)где) > 64.0 || жила.size() >= 64 || жила.contains(к) || !мир.isChunkLoaded(к) || !sameOre(sample, мир.getBlockState(к))) continue;
+                        if (к.getSquaredDistance((Vec3i)б) > 9.0 || к.getSquaredDistance((Vec3i)где) > 64.0 || жила.size() >= 64 || жила.contains(к) || !мир.isChunkLoaded(к.getX() >> 4, к.getZ() >> 4) || !sameOre(sample, мир.getBlockState(к))) continue;
                         жила.add(к);
                         очередь.add(к);
                     }

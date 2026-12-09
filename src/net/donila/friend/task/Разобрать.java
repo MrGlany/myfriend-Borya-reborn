@@ -252,7 +252,7 @@ implements Task {
             for (int dz = -4; dz <= 4; ++dz) {
                 for (int dy = -1; dy <= 1; ++dy) {
                     BlockPos к = BlockPos.ofFloored((double)(дом.x() + (double)dx), (double)(дом.низ() + dy), (double)(дом.z() + (double)dz));
-                    if (!(Math.hypot((double)к.getX() + 0.5 - дом.x(), (double)к.getZ() + 0.5 - дом.z()) <= 3.5) || !мир.isChunkLoaded(к) || Terrain.wet((BlockView)мир, к) || !Terrain.standable(вид, к, рост) || !были.add(к)) continue;
+                    if (!(Math.hypot((double)к.getX() + 0.5 - дом.x(), (double)к.getZ() + 0.5 - дом.z()) <= 3.5) || !мир.isChunkLoaded(к.getX() >> 4, к.getZ() >> 4) || Terrain.wet((BlockView)мир, к) || !Terrain.standable(вид, к, рост) || !были.add(к)) continue;
                     очередь.add(к);
                 }
             }
@@ -263,7 +263,7 @@ implements Task {
             for (Direction сторона : Direction.Type.HORIZONTAL) {
                 for (int dy : new int[]{0, -1, 1, 2, 3}) {
                     BlockPos оттуда = сюда.offset(сторона).up(dy);
-                    if (были.contains(оттуда) || !мир.isChunkLoaded(оттуда) || Terrain.wet((BlockView)мир, оттуда) || !Terrain.standable(вид, оттуда, рост)) continue;
+                    if (были.contains(оттуда) || !мир.isChunkLoaded(оттуда.getX() >> 4, оттуда.getZ() >> 4) || Terrain.wet((BlockView)мир, оттуда) || !Terrain.standable(вид, оттуда, рост)) continue;
                     boolean пусто = true;
                     for (int y = 2; y <= dy + 1 && пусто; ++y) {
                         BlockPos над = сюда.up(y);
@@ -306,7 +306,7 @@ implements Task {
         long сейчас = мир.getTime();
         ArrayList<BlockPos> есть = new ArrayList<BlockPos>();
         for (BlockPos б : new ArrayList<BlockPos>(постройка.блоки())) {
-            if (!мир.isChunkLoaded(б)) continue;
+            if (!мир.isChunkLoaded(б.getX() >> 4, б.getZ() >> 4)) continue;
             if (who.tasks().find(CraterRepair.class).adoptNavigationFill(who,мир,б)) continue;
             if (!постройка.matches(мир, б)) {
                 постройка.забыть(б);
@@ -436,7 +436,7 @@ implements Task {
                     double д;
                     Vec3d ноги;
                     BlockPos м = б.add(dx, dy, dz);
-                    if (this.неСтать.contains(м) || !мир.isChunkLoaded(м) || Terrain.wet((BlockView)мир, м) || !Terrain.standable((BlockView)мир, м, рост) || !Разобрать.можно(мир, ноги = Vec3d.ofBottomCenter((Vec3i)м), ноги.add(0.0, глаза, 0.0), б, дойдёт) || !((д = who.getPos().squaredDistanceTo(ноги)) < ближе)) continue;
+                    if (this.неСтать.contains(м) || !мир.isChunkLoaded(м.getX() >> 4, м.getZ() >> 4) || Terrain.wet((BlockView)мир, м) || !Terrain.standable((BlockView)мир, м, рост) || !Разобрать.можно(мир, ноги = Vec3d.ofBottomCenter((Vec3i)м), ноги.add(0.0, глаза, 0.0), б, дойдёт) || !((д = who.getPos().squaredDistanceTo(ноги)) < ближе)) continue;
                     ближе = д;
                     лучшее = м;
                 }

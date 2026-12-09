@@ -109,8 +109,8 @@ public final class GardenRepair implements Task, Мастерит {
         if (!(who.getWorld() instanceof ServerWorld current) || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who)) return false;
         prepare(current);
         if (current.getTime() < nextTry) return false;
-        beds.entrySet().removeIf(entry -> current.isChunkLoaded(entry.getKey()) && resolved(current, entry.getKey(), entry.getValue()));
-        return beds.keySet().stream().anyMatch(pos -> current.isChunkLoaded(pos)
+        beds.entrySet().removeIf(entry -> current.isChunkLoaded(entry.getKey().getX() >> 4, entry.getKey().getZ() >> 4) && resolved(current, entry.getKey(), entry.getValue()));
+        return beds.keySet().stream().anyMatch(pos -> current.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
                 && who.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 4096);
     }
 
@@ -122,7 +122,7 @@ public final class GardenRepair implements Task, Мастерит {
     }
 
     @Override public void begin(BoryaEntity who) {
-        target = beds.keySet().stream().filter(pos -> world.isChunkLoaded(pos)
+        target = beds.keySet().stream().filter(pos -> world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
                 && who.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 4096)
                 .min(java.util.Comparator.comparingDouble(pos -> who.squaredDistanceTo(Vec3d.ofCenter(pos)))).orElse(null);
         finished = target == null;
@@ -142,7 +142,7 @@ public final class GardenRepair implements Task, Мастерит {
     @Override public void tick(BoryaEntity who) {
         if (Weather.rainInArea(who)) return;
         if (world != null && who.getWorld() == world && who.age - started >= MAX_ATTEMPT_TICKS) { retry(); return; }
-        if (finished || who.getWorld() != world || target == null || !world.isChunkLoaded(target)) { finished = true; return; }
+        if (finished || who.getWorld() != world || target == null || !world.isChunkLoaded(target.getX() >> 4, target.getZ() >> 4)) { finished = true; return; }
         Bed bed = beds.get(target);
         if (bed == null || resolved(world, target, bed)) { beds.remove(target); finished = true; return; }
         if (visiting) {
@@ -276,7 +276,7 @@ public final class GardenRepair implements Task, Мастерит {
 
     private void reclaimTable(BoryaEntity who) {
         if (temporaryTable == null) return;
-        if (who.getWorld() == world && world.isChunkLoaded(temporaryTable)
+        if (who.getWorld() == world && world.isChunkLoaded(temporaryTable.getX() >> 4, temporaryTable.getZ() >> 4)
                 && world.getBlockState(temporaryTable).isOf(Blocks.CRAFTING_TABLE)) {
             if (who.squaredDistanceTo(Vec3d.ofCenter(temporaryTable)) <= 36)
                 ДеревянныеВещи.забратьВерстак(who, world, temporaryTable);

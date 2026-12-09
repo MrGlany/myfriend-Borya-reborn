@@ -640,7 +640,7 @@ implements Task {
                     double д;
                     Vec3d ноги;
                     BlockPos м = б.add(dx, dy, dz);
-                    if (this.неСтать.contains(м) || !мир.isChunkLoaded(м) || Terrain.wet((BlockView)мир, м) || !Terrain.standable((BlockView)мир, м, рост) || !Блоки.достать(мир, ноги = Vec3d.ofBottomCenter((Vec3i)м), ноги.add(0.0, глаза, 0.0), б) || !((д = who.getPos().squaredDistanceTo(ноги)) < ближе)) continue;
+                    if (this.неСтать.contains(м) || !мир.isChunkLoaded(м.getX() >> 4, м.getZ() >> 4) || Terrain.wet((BlockView)мир, м) || !Terrain.standable((BlockView)мир, м, рост) || !Блоки.достать(мир, ноги = Vec3d.ofBottomCenter((Vec3i)м), ноги.add(0.0, глаза, 0.0), б) || !((д = who.getPos().squaredDistanceTo(ноги)) < ближе)) continue;
                     ближе = д;
                     лучшее = м;
                 }

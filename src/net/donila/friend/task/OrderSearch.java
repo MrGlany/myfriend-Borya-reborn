@@ -41,7 +41,7 @@ final class OrderSearch {
             BlockPos pos = positions.next();
             visitedLastSlice++;
             if (pos.getSquaredDistance(center) > RADIUS * RADIUS || world.isOutOfHeightLimit(pos)
-                    || !world.isChunkLoaded(pos) || !world.getWorldBorder().contains(pos)) continue;
+                    || !world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4) || !world.getWorldBorder().contains(pos)) continue;
             BlockState state = world.getBlockState(pos);
             if (state.getBlock() != block || !HarvestTransaction.singleBlock(state) || !Breaking.breakable(world, pos, state)
                     || placed.есть(pos) || !BoryaAccess.canModify(world, owner, pos)) continue;

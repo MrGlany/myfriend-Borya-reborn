@@ -57,7 +57,7 @@ final class GardenMemory {
         for (var entry : beds.entrySet()) {
             BlockPos bed = entry.getKey();
             if (Math.abs(bed.getX()-center.getX()) > radius || Math.abs(bed.getZ()-center.getZ()) > radius
-                    || !world.isChunkLoaded(bed) || !(world.getBlockState(bed).getBlock() instanceof FarmlandBlock)
+                    || !world.isChunkLoaded(bed.getX() >> 4, bed.getZ() >> 4) || !(world.getBlockState(bed).getBlock() instanceof FarmlandBlock)
                     || !world.getBlockState(bed.up()).isAir() || !available.test(bed)) continue;
             double d = who.squaredDistanceTo(Vec3d.ofCenter(bed));
             if (d < distance) { distance = d; best = bed; }

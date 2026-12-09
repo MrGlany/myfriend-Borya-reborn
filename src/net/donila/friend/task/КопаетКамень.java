@@ -247,7 +247,7 @@ implements Task {
                 int x = cx + dx;
                 int z = cz + dz;
                 double от = ЗапасБлоков.отКраяДома(дом, (double)x + 0.5, (double)z + 0.5);
-                if (!(от > 35.0) || !(от <= 64.0) || !мир.isChunkLoaded(new BlockPos(x, 0, z))) continue;
+                if (!(от > 35.0) || !(от <= 64.0) || !мир.isChunkLoaded(x >> 4, z >> 4)) continue;
                 места.add(new BlockPos(x, 0, z));
             }
         }
@@ -296,7 +296,7 @@ implements Task {
     }
 
     private static BlockPos верх(ServerWorld мир, int x, int z) {
-        if (!мир.isChunkLoaded(new BlockPos(x, 0, z))) {
+        if (!мир.isChunkLoaded(x >> 4, z >> 4)) {
             return null;
         }
         int y = мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;

@@ -77,7 +77,7 @@ public final class Box {
     }
 
     private static boolean available(World level, BlockPos where) {
-        return where != null && !level.isOutOfHeightLimit(where) && level.isChunkLoaded(where);
+        return where != null && !level.isOutOfHeightLimit(where) && level.isChunkLoaded(where.getX() >> 4, where.getZ() >> 4);
     }
 
     /** Reject a broken or unloaded double chest instead of treating half as a new container. */

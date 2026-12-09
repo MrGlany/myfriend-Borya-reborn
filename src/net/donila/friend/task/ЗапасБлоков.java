@@ -737,7 +737,7 @@ public final class ЗапасБлоков {
                     int y;
                     int x = sx + dx;
                     int z = sz + dz;
-                    if (x < x0 || x > x1 || z < z0 || z > z1 || !мир.isChunkLoaded(new BlockPos(x, 0, z)) || Math.abs((y = мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z) - 1) - sy) > 1 || !был.add(ЗапасБлоков.столб(x, z))) continue;
+                    if (x < x0 || x > x1 || z < z0 || z > z1 || !мир.isChunkLoaded(x >> 4, z >> 4) || Math.abs((y = мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z) - 1) - sy) > 1 || !был.add(ЗапасБлоков.столб(x, z))) continue;
                     очередь.add(new int[]{x, z, y});
                 }
             }
@@ -751,7 +751,7 @@ public final class ЗапасБлоков {
                 BlockPos верх;
                 int nx = к[0] + с[0];
                 int nz = к[1] + с[1];
-                if (nx < x0 || nx > x1 || nz < z0 || nz > z1 || был.contains(ЗапасБлоков.столб(nx, nz)) || !мир.isChunkLoaded(new BlockPos(nx, 0, nz)) || мир.getFluidState(верх = new BlockPos(nx, ny = мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, nx, nz) - 1, nz)).isIn(FluidTags.LAVA) || дом != null && BoryaBed.вДоме(дом, new BlockPos(nx, дом.низ(), nz)) || (ny - к[2] > 1 || к[2] - ny > 3) && (!Terrain.natural(мир.getBlockState(верх)) || поставил.есть(верх))) continue;
+                if (nx < x0 || nx > x1 || nz < z0 || nz > z1 || был.contains(ЗапасБлоков.столб(nx, nz)) || !мир.isChunkLoaded(nx >> 4, nz >> 4) || мир.getFluidState(верх = new BlockPos(nx, ny = мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, nx, nz) - 1, nz)).isIn(FluidTags.LAVA) || дом != null && BoryaBed.вДоме(дом, new BlockPos(nx, дом.низ(), nz)) || (ny - к[2] > 1 || к[2] - ny > 3) && (!Terrain.natural(мир.getBlockState(верх)) || поставил.есть(верх))) continue;
                 был.add(ЗапасБлоков.столб(nx, nz));
                 очередь.add(new int[]{nx, nz, ny});
             }
@@ -810,7 +810,7 @@ public final class ЗапасБлоков {
                 for (int dz = -предел; dz <= предел; ++dz) {
                     int z;
                     int x = центр.getX() + dx;
-                    верх[(dx + предел) * n + dz + предел] = мир.isChunkLoaded(new BlockPos(x, 0, z = центр.getZ() + dz)) ? Яма.верхСтолба(мир, x, z) : Integer.MIN_VALUE;
+                    верх[(dx + предел) * n + dz + предел] = мир.isChunkLoaded(x >> 4, (z = центр.getZ() + dz) >> 4) ? Яма.верхСтолба(мир, x, z) : Integer.MIN_VALUE;
                 }
             }
             return new Яма(центр, предел, слоёв, верх, радиус);

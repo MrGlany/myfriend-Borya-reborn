@@ -58,7 +58,7 @@ final class TreeWorkBatch {
     /** Re-check exactly one candidate before use. A changed tree is not trusted;
      * a subsequent bounded scan can discover it again under its new shape. */
     static Trees.Дерево revalidate(ServerWorld world, Trees.Дерево old) {
-        if (old == null || !world.isChunkLoaded(old.низ())
+        if (old == null || !world.isChunkLoaded(old.низ().getX() >> 4, old.низ().getZ() >> 4)
                 || !world.getBlockState(old.низ()).isOf(old.порода())) return null;
         var fresh = Trees.разглядеть(world, old.низ(), null);
         return old.equals(fresh) ? fresh : null;

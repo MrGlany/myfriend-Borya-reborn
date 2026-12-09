@@ -1572,7 +1572,7 @@ implements Task {
 
     private static BlockPos наЗемле(ServerWorld мир, int x, int z) {
         BlockPos низ = new BlockPos(x, мир.getBottomY(), z);
-        if (!мир.isChunkLoaded(низ)) {
+        if (!мир.isChunkLoaded(низ.getX() >> 4, низ.getZ() >> 4)) {
             return null;
         }
         BlockPos ноги = new BlockPos(x, мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z), z);
