@@ -702,6 +702,7 @@ public final class Кирка {
         if (cached && this.нашёл != null && (!BehaviorMining.canChange(мир, this.нашёл)
                 || !Кирка.поНавыку(мир.getBlockState(this.нашёл))
                 || this.неТрогать.containsKey(this.нашёл)
+                || !FollowMovement.oreTargetAllowed(who, this.нашёл)
                 || this.сам() && this.нашёл.getSquaredDistance(this.самОт) > 256.0)) this.нашёл = null;
         if (cached) {
             if (this.сам() && (oreExposure || oreScanPosition == null || !here.equals(oreScanPosition))) {
@@ -737,6 +738,8 @@ public final class Кирка {
         this.снятьЗапретыПоМесту();
         this.тыСломал.removeIf(т -> сейчас < т.когда() || сейчас - т.когда() > 100L);
         Vec3d глаза = who.getEyePos();
+        double leashSq = FollowMovement.oreTargetLimitSq(who);
+        PlayerEntity escortOwner = Double.isInfinite(leashSq) ? null : FollowMovement.target(who);
         BlockPos центр = BlockPos.ofFloored((Position)глаза);
         ArrayList<BlockPos> годные = new ArrayList<BlockPos>();
         BlockPos.Mutable к = new BlockPos.Mutable();
@@ -747,7 +750,8 @@ public final class Кирка {
                     к.set(центр.getX() + dx, центр.getY() + dy, центр.getZ() + dz);
                     if (!BehaviorMining.canChange(мир, к)) continue;
                     BlockState s = мир.getBlockState((BlockPos)к);
-                    if (!Кирка.поНавыку(s) || this.неТрогать.containsKey(к) || (сам ? к.getSquaredDistance((Vec3i)this.самОт) > 256.0 : Vec3d.ofCenter((Vec3i)к).distanceTo(ты.getPos()) > 24.0)) continue;
+                    if (!Кирка.поНавыку(s) || this.неТрогать.containsKey(к) || (сам ? к.getSquaredDistance((Vec3i)this.самОт) > 256.0 : Vec3d.ofCenter((Vec3i)к).distanceTo(ты.getPos()) > 24.0)
+                            || !FollowMovement.oreTargetAllowed(escortOwner, к, leashSq)) continue;
                     годные.add(к.toImmutable());
                 }
             }
@@ -833,13 +837,14 @@ public final class Кирка {
         if (this.жила == null) {
             return null;
         }
-        PlayerEntity ты = Кирка.ты(мир, who, 64.0);
+        double leashSq = FollowMovement.oreTargetLimitSq(who);
+        PlayerEntity escortOwner = Double.isInfinite(leashSq) ? null : FollowMovement.target(who);
         Vec3d глаза = who.getEyePos();
         BlockPos лучшая = null;
         double ближе = Double.MAX_VALUE;
         for (BlockPos б : this.жила.блоки) {
             double д = Vec3d.ofCenter((Vec3i)б).squaredDistanceTo(глаза);
-            if (д >= ближе || !Кирка.matchesVein(мир, б, this.жила) || !Кирка.открыт(мир, б) || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б) || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
+            if (д >= ближе || !FollowMovement.oreTargetAllowed(escortOwner, б, leashSq) || !Кирка.matchesVein(мир, б, this.жила) || !Кирка.открыт(мир, б) || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б) || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
             лучшая = б;
             ближе = д;
         }

@@ -300,7 +300,8 @@ implements Task {
             this.кончил = true;
             return;
         }
-        if (this.цель == null || !Кирка.matchesVein(мир, this.цель, жила)) {
+        if (this.цель == null || !Кирка.matchesVein(мир, this.цель, жила)
+                || !striking(мир) && !FollowMovement.oreTargetAllowed(who, this.цель)) {
             this.цель = к.следующий(мир, who, this.цель);
             this.место = null;
             this.строя = false;

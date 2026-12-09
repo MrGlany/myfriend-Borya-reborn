@@ -31,6 +31,20 @@ final class FollowMovement {
                 || ownerDistanceSq(who) <= (who.рудуПросили() ? MINE_LIMIT_SQ : MINE_NEAR_SQ));
     }
 
+    static double oreTargetLimitSq(BoryaEntity who) {
+        return !escortMining(who) ? Double.POSITIVE_INFINITY
+                : who.рудуПросили() ? MINE_LIMIT_SQ : MINE_NEAR_SQ;
+    }
+
+    static boolean oreTargetAllowed(PlayerEntity owner, net.minecraft.util.math.BlockPos pos, double limitSq) {
+        return Double.isInfinite(limitSq) || owner != null
+                && net.minecraft.util.math.Vec3d.ofCenter(pos).squaredDistanceTo(owner.getPos()) <= limitSq;
+    }
+
+    static boolean oreTargetAllowed(BoryaEntity who, net.minecraft.util.math.BlockPos pos) {
+        return oreTargetAllowed(target(who), pos, oreTargetLimitSq(who));
+    }
+
     static boolean mustLeaveOre(BoryaEntity who, boolean striking) {
         if (who.отозванКСебе()) return true;
         if (!escortMining(who)) return false;

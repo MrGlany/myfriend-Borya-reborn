@@ -101,6 +101,11 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.хозяин(owner.getUuid());
             who.flip("ходить за мной",true);
             c.assertTrue(FollowMovement.mayStartOre(who),"nearby owner prevented mining");
+            c.assertTrue(FollowMovement.oreTargetAllowed(who,pos),"nearby ore excluded");
+            c.assertFalse(FollowMovement.oreTargetAllowed(who,pos.east(12)),"remote ore selected before leaving escort radius");
+            who.попроситьРуду();
+            c.assertTrue(FollowMovement.oreTargetAllowed(who,pos.east(12)),"explicit ore target excluded");
+            who.закончитьРуду();
             owner.refreshPositionAndAngles(pos.getX()+10.5,pos.getY(),pos.getZ()+0.5,0,0);
             c.assertFalse(FollowMovement.mayStartOre(who),"new ore started beyond 8 blocks");
             c.assertFalse(FollowMovement.mustLeaveOre(who,true),"safe current strike interrupted");
