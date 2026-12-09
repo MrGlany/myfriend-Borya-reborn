@@ -908,7 +908,6 @@ public final class КамераБори {
             }
         }
         СЕТКИ = new Long2ObjectOpenHashMap<>();
-        база = Float.NaN;
         небо = Float.NaN;
         КАМЕРА_ЧАСТИЦ = new КамераЧастиц();
     }
