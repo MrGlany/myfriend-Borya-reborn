@@ -754,6 +754,9 @@ public final class КамераБори {
         Quaternionf oldRotation = new Quaternionf(dispatcher.getRotation());
         var buffers = game.getBufferBuilders().getEntityVertexConsumers();
         buffers.draw();
+        // Particle and entity render layers may restore Minecraft's main target.
+        // Rebind both the private target and its viewport before clearing depth.
+        картинка.beginWrite(true);
         stack.pushMatrix();
         try {
             RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_DISTANCE);
@@ -767,10 +770,15 @@ public final class КамераБори {
             dispatcher.setRotation(new Quaternionf().rotationYXZ((float)Math.PI - yaw * ((float)Math.PI / 180), -pitch * ((float)Math.PI / 180), 0.0f));
             dispatcher.setRenderShadows(false);
             int light = свет(МирКопия.ОН, BlockPos.ofFloored(position.x, position.y + actor.getStandingEyeHeight(), position.z), 11);
-            renderAsFancy(() -> dispatcher.render(actor, position.x - camera.x, position.y - camera.y,
-                    position.z - camera.z, MathHelper.lerp(delta, actor.prevYaw, actor.getYaw()), delta,
-                    new MatrixStack(), buffers, light));
-            buffers.draw();
+            renderAsFancy(() -> {
+                картинка.beginWrite(true);
+                dispatcher.render(actor, position.x - camera.x, position.y - camera.y,
+                        position.z - camera.z, MathHelper.lerp(delta, actor.prevYaw, actor.getYaw()), delta,
+                        new MatrixStack(), buffers, light);
+                // Keep Fancy active through submission, not just vertex collection.
+                картинка.beginWrite(true);
+                buffers.draw();
+            });
         } finally {
             dispatcher.setRenderShadows(true);
             dispatcher.setRotation(oldRotation);
