@@ -2954,6 +2954,7 @@ public final class BehaviorGameTests implements FabricGameTest {
             who.age = 100;
             who.кирка().найти(world, who);
             world.setBlockState(ore, Blocks.DIAMOND_ORE.getDefaultState(), 3);
+            world.setBlockState(at.west(), Blocks.COAL_ORE.getDefaultState(), 3);
             world.setBlockState(cover, Blocks.AIR.getDefaultState(), 3);
             who.кирка().exposedOreFace();
             context.assertTrue(ore.equals(who.кирка().найти(world, who)), "fresh diamond ignored inside cached scan interval");
@@ -2978,6 +2979,34 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.assertTrue(first.вещи().get(0).isOf(Items.IRON_PICKAXE)
                     && stone.вещи().get(0).isOf(Items.COBBLESTONE) && empty.вещи().get(0).isEmpty()
                     && empty.вещи().get(1).isOf(Items.SHIELD), "equipment snapshots lost transitions or shield");
+            context.complete();
+        } finally { who.discard(); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "mineFoodReturn")
+    public void hungryMinerWithoutFoodUsesOwnStaircase(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var who = companion(context, 1, 1);
+        UUID owner = UUID.randomUUID();
+        who.хозяин(owner);
+        try {
+            var at = who.getBlockPos();
+            var mine = who.свояШахта();
+            mine.основать(at.add(-4, 4, 0));
+            for (int i = 3; i >= 0; --i) mine.добавить(at.add(-i, i, 0));
+            var trip = mine.начать(owner, world.getTime(), 12, false);
+            who.meters().set(Meters.СЫТОСТЬ, 1.0);
+            context.assertTrue(Поесть.returnViaOwnMine(who, world, 1.0), "hungry miner started independent food search");
+            context.assertFalse(who.tasks().find(Поесть.class).claims(who), "food search preempted the staircase");
+            who.bag().setStack(0, new ItemStack(Items.BREAD, 2));
+            context.assertFalse(Поесть.returnViaOwnMine(who, world, 1.0), "carried food not recognized");
+            context.assertTrue(who.tasks().find(Поесть.class).claims(who), "miner cannot eat carried food");
+            who.bag().setStack(0, ItemStack.EMPTY);
+            trip.шаг = СвояШахта.Шаг.НАВЕРХ;
+            context.assertTrue(Поесть.returnViaOwnMine(who, world, 1.0), "return was interrupted by food search");
+            mine.кончить(false);
+            context.assertFalse(Поесть.returnViaOwnMine(who, world, 1.0), "completed trip prevented food search");
             context.complete();
         } finally { who.discard(); }
     }

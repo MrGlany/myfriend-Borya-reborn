@@ -49,7 +49,6 @@ import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.FallingBlock;
-import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.FallingBlockEntity;
@@ -58,7 +57,6 @@ import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import net.minecraft.particle.BlockStateParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
@@ -684,12 +682,12 @@ implements Task {
             return "нет кирки";
         }
         if (who.meters().value("сытость") < 3.0) {
-            if (Where.подЗемлёй(мир, who.getBlockPos())) {
+            if (Поесть.belowOwnMineEntrance(who, мир)) {
                 if (!естьЕда(who)) return "голоден";
-                // The higher-priority eating task may eat carried food here.
-                return null;
-            }
-            if (this.ждётЕды(who, мир) && мир.getTime() - this.голоденС >= 600L) {
+                // Carried food may be eaten by the higher-priority task.
+                // Do not skip the independent low-health return check.
+                this.голоденС = -1L;
+            } else if (this.ждётЕды(who, мир) && мир.getTime() - this.голоденС >= 600L) {
                 McFriend.LOGGER.info("Боря: своя шахта — {} с голоден, еды с собой нет: в шахту не пойду", 30L);
                 return "голоден";
             }

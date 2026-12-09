@@ -633,7 +633,17 @@ implements Task {
         var trip = who.свояШахта().поход();
         return satiety < САМ_ЕСТ_НИЖЕ && trip != null && who.свояШахта().есть()
                 && (trip.шаг == СвояШахта.Шаг.ВНИЗ || trip.шаг == СвояШахта.Шаг.НАВЕРХ)
-                && Where.подЗемлёй(world, who.getBlockPos()) && выбрать(who, satiety).isEmpty();
+                && belowOwnMineEntrance(who, world) && выбрать(who, satiety).isEmpty();
+    }
+
+    static boolean belowOwnMineEntrance(BoryaEntity who, ServerWorld world) {
+        if (who.getWorld() != world) return false;
+        if (Where.подЗемлёй(world, who.getBlockPos())) return true;
+        var mine = who.свояШахта();
+        // Artificial staircases can be below the entrance even when a flat
+        // world's natural-height heuristic does not classify the cell as underground.
+        return mine.есть() && mine.гдеЯ(who) > 0
+                && who.getBlockY() <= mine.вход().getY() - 3;
     }
 
     private План спланировать(BoryaEntity who, ServerWorld мир, double сыт) {
