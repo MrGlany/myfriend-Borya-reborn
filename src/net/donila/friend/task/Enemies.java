@@ -319,8 +319,14 @@ public final class Enemies {
     }
 
     static boolean невраждебенСейчас(MobEntity м) {
-        return м instanceof SpiderEntity && Threat.наКого(м) == null && м.getWorld().isChunkLoaded(м.getBlockX() >> 4, м.getBlockZ() >> 4)
-                && м.getWorld().getBrightness(BlockPos.ofFloored(м.getX(), м.getEyeY(), м.getZ())) >= 0.5f;
+        if (!(м instanceof SpiderEntity) || Threat.наКого(м) != null
+                || !м.getWorld().isChunkLoaded(м.getBlockX() >> 4, м.getBlockZ() >> 4)) return false;
+        int light = м.getWorld().getLightLevel(BlockPos.ofFloored(м.getX(), м.getEyeY(), м.getZ()));
+        // Preserve the vanilla WorldView brightness curve, including dimension ambient light.
+        float normalized = light / 15.0f;
+        float brightness = normalized / (4.0f - 3.0f * normalized);
+        float ambient = м.getWorld().getDimension().ambientLight();
+        return brightness + ambient * (1.0f - brightness) >= 0.5f;
     }
 
     public boolean знает(MobEntity м) {
