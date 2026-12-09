@@ -686,8 +686,7 @@ implements ScreenHandlerProvider<ОкноБори> {
         }
         if (КамераБори.можно()) {
             double gs = this.client.getWindow().getScaleFactor();
-            КамераБори.рисовать(g, (LivingEntity)кого, (int)Math.round((double)(this.x0 + 54.0f * this.k) * gs), (int)Math.round((double)(this.y0 + 31.0f * this.k) * gs), (int)Math.round((double)(this.x0 + 196.0f * this.k) * gs), (int)Math.round((double)(this.y0 + 175.0f * this.k) * gs), this.client.getRenderTickCounter().getTickDelta(false));
-            return;
+            if (КамераБори.рисовать(g, (LivingEntity)кого, (int)Math.round((double)(this.x0 + 54.0f * this.k) * gs), (int)Math.round((double)(this.y0 + 31.0f * this.k) * gs), (int)Math.round((double)(this.x0 + 196.0f * this.k) * gs), (int)Math.round((double)(this.y0 + 175.0f * this.k) * gs), this.client.getRenderTickCounter().getTickDelta(false))) return;
         }
         int x1 = Math.round(this.x0 + 55.0f * this.k);
         int y1 = Math.round(this.y0 + 32.0f * this.k);
