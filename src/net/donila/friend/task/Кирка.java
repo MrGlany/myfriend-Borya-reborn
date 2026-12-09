@@ -99,6 +99,9 @@ public final class Кирка {
     private final List<ТыСломал> тыСломал = new ArrayList<ТыСломал>();
     private int искалВ = -1073741824;
     private BlockPos нашёл;
+    private BlockPos oreScanPosition;
+    private ServerWorld oreScanWorld;
+    private boolean oreScanAutonomous, oreExposure;
     public static boolean навыкНаСтенде;
     private static final boolean СТЕНД;
     boolean другойКиркой;
@@ -689,16 +692,37 @@ public final class Кирка {
         return null;
     }
 
+    /** A newly cut face must be inspected before the next stair/corridor block. */
+    void exposedOreFace() { oreExposure = true; }
+
     BlockPos найти(ServerWorld мир, BoryaEntity who) {
-        if (who.age - this.искалВ < 20 && who.age >= this.искалВ) {
+        BlockPos here = who.getBlockPos();
+        boolean sameContext = oreScanWorld == мир && oreScanAutonomous == this.сам();
+        boolean cached = sameContext && who.age >= this.искалВ && who.age - this.искалВ < 20;
+        if (cached && this.нашёл != null && (!BehaviorMining.canChange(мир, this.нашёл)
+                || !Кирка.поНавыку(мир.getBlockState(this.нашёл))
+                || this.неТрогать.containsKey(this.нашёл)
+                || this.сам() && this.нашёл.getSquaredDistance(this.самОт) > 256.0)) this.нашёл = null;
+        if (cached) {
+            if (this.сам() && (oreExposure || oreScanPosition == null || !here.equals(oreScanPosition))) {
+                oreExposure = false;
+                oreScanPosition = here.toImmutable();
+                // A small local scan is independent of the expensive 16-block scan cooldown.
+                BlockPos nearby = this.искать(мир, who, 4, false);
+                if (nearby != null) this.нашёл = nearby;
+            }
             return this.нашёл;
         }
+        oreScanWorld = мир;
+        oreScanAutonomous = this.сам();
+        oreScanPosition = here.toImmutable();
+        oreExposure = false;
         this.искалВ = who.age;
-        this.нашёл = this.искать(мир, who);
+        this.нашёл = this.искать(мир, who, 16, true);
         return this.нашёл;
     }
 
-    private BlockPos искать(ServerWorld мир, BoryaEntity who) {
+    private BlockPos искать(ServerWorld мир, BoryaEntity who, int r, boolean full) {
         String итог;
         boolean сам = this.сам();
         if (!Кирка.умеет() || Tiredness.устал(who) || !сам && !Теснота.подЗемлёй((World)мир, who.getBlockPos()) || who.getHealth() <= who.getMaxHealth() / 2.0f) {
@@ -714,7 +738,6 @@ public final class Кирка {
         this.тыСломал.removeIf(т -> сейчас < т.когда() || сейчас - т.когда() > 100L);
         Vec3d глаза = who.getEyePos();
         BlockPos центр = BlockPos.ofFloored((Position)глаза);
-        int r = 16;
         ArrayList<BlockPos> годные = new ArrayList<BlockPos>();
         BlockPos.Mutable к = new BlockPos.Mutable();
         for (int dx = -r; dx <= r; ++dx) {
@@ -722,13 +745,18 @@ public final class Кирка {
                 for (int dz = -r; dz <= r; ++dz) {
                     if (dx * dx + dy * dy + dz * dz > r * r) continue;
                     к.set(центр.getX() + dx, центр.getY() + dy, центр.getZ() + dz);
+                    if (!BehaviorMining.canChange(мир, к)) continue;
                     BlockState s = мир.getBlockState((BlockPos)к);
                     if (!Кирка.поНавыку(s) || this.неТрогать.containsKey(к) || (сам ? к.getSquaredDistance((Vec3i)this.самОт) > 256.0 : Vec3d.ofCenter((Vec3i)к).distanceTo(ты.getPos()) > 24.0)) continue;
                     годные.add(к.toImmutable());
                 }
             }
         }
-        годные.sort(Comparator.comparingDouble(б -> Vec3d.ofCenter((Vec3i)б).squaredDistanceTo(глаза)));
+        // In one's own mine, rare finds are worth a short detour rather than
+        // letting a nearby coal seam or continuous staircase hide diamonds.
+        Comparator<BlockPos> distance = Comparator.comparingDouble(б -> Vec3d.ofCenter(б).squaredDistanceTo(глаза));
+        if (сам) годные.sort(Comparator.<BlockPos>comparingInt(б -> rareOre(мир.getBlockState(б)) ? 0 : 1).thenComparing(distance));
+        else годные.sort(distance);
         HashSet<BlockPos> мимо = new HashSet<BlockPos>();
         int неВижу = 0;
         int неБерёт = 0;
@@ -757,12 +785,17 @@ public final class Кирка {
             }
             return б2;
         }
-        if (сам && !годные.isEmpty() && !(итог = годные.size() + " бл, не вижу " + неВижу + ", у лавы или воды " + лаваВода + ", кирка не берёт " + неБерёт).equals(this.самЛог) && who.age - this.самЛогВ >= 200) {
+        if (full && сам && !годные.isEmpty() && !(итог = годные.size() + " бл, не вижу " + неВижу + ", у лавы или воды " + лаваВода + ", кирка не берёт " + неБерёт).equals(this.самЛог) && who.age - this.самЛогВ >= 200) {
             this.самЛог = итог;
             this.самЛогВ = who.age;
             McFriend.LOGGER.info("Боря: добыча — руда не дальше {} бл от моего хода: {}; не беру; я в {}, смотрю от {}", new Object[]{16, итог, who.getBlockPos().toShortString(), this.самОт.toShortString()});
         }
         return null;
+    }
+
+    private static boolean rareOre(BlockState state) {
+        var kind = ПодЗемлёй.руда(state);
+        return kind == ПодЗемлёй.Руда.АЛМАЗ || kind == ПодЗемлёй.Руда.ИЗУМРУД;
     }
 
     private boolean тыВскрылНедавно(BlockPos б) {
@@ -854,6 +887,7 @@ public final class Кирка {
     }
 
     void недостать(ServerWorld мир, BlockPos б) {
+        if (б.equals(this.нашёл)) this.нашёл = null;
         this.неТрогать.put(б.toImmutable(), мир.getTime() + (this.сам() ? 24000L : 1200L));
         if (this.сам()) {
             int[] было = this.запретОт.get(б);
@@ -1161,6 +1195,10 @@ public final class Кирка {
         this.мои.clear();
         this.плохиеМеста.clear();
         this.нашёл = null;
+        this.искалВ = -1073741824;
+        this.oreScanPosition = null;
+        this.oreScanWorld = null;
+        this.oreExposure = false;
         for (NbtElement т : tag.getList("КиркаСвояРуда", 10)) {
             к = (NbtCompound)т;
             Identifier id = Identifier.tryParse((String)к.getString("id"));

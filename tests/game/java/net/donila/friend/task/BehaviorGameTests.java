@@ -2933,4 +2933,52 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.complete();
         } finally { who.discard(); restored.discard(); }
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "mineFreshOre")
+    public void ownMineChecksNewlyExposedDiamondBeforeScanCooldown(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var who = companion(context, 1, 1);
+        UUID owner = UUID.randomUUID();
+        who.хозяин(owner);
+        net.donila.friend.skills.WorldSkills.под(owner);
+        try {
+            for (String id : new String[]{"к1","к2","к3"}) net.donila.friend.skills.OpenSkills.открыть("mine", id);
+            who.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
+            BlockPos at = who.getBlockPos();
+            var ore = at.east(2);
+            var cover = at.east();
+            world.setBlockState(ore, Blocks.STONE.getDefaultState(), 3);
+            world.setBlockState(cover, Blocks.STONE.getDefaultState(), 3);
+            who.кирка().самОт = at;
+            who.age = 100;
+            who.кирка().найти(world, who);
+            world.setBlockState(ore, Blocks.DIAMOND_ORE.getDefaultState(), 3);
+            world.setBlockState(cover, Blocks.AIR.getDefaultState(), 3);
+            who.кирка().exposedOreFace();
+            context.assertTrue(ore.equals(who.кирка().найти(world, who)), "fresh diamond ignored inside cached scan interval");
+            world.setBlockState(ore, Blocks.AIR.getDefaultState(), 3);
+            context.assertFalse(ore.equals(who.кирка().найти(world, who)), "removed ore stayed cached");
+            context.complete();
+        } finally { net.donila.friend.skills.WorldSkills.назад(); who.discard(); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "mineFigureHands")
+    public void miningFigureReflectsActualHandTransitions(TestContext context) {
+        floor(context);
+        var who = companion(context, 1, 1);
+        try {
+            who.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
+            who.equipStack(net.minecraft.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            var first = net.donila.friend.okno.ОкноБориФигура.из(who);
+            who.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.COBBLESTONE));
+            var stone = net.donila.friend.okno.ОкноБориФигура.из(who);
+            who.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            var empty = net.donila.friend.okno.ОкноБориФигура.из(who);
+            context.assertTrue(first.вещи().get(0).isOf(Items.IRON_PICKAXE)
+                    && stone.вещи().get(0).isOf(Items.COBBLESTONE) && empty.вещи().get(0).isEmpty()
+                    && empty.вещи().get(1).isOf(Items.SHIELD), "equipment snapshots lost transitions or shield");
+            context.complete();
+        } finally { who.discard(); }
+    }
 }

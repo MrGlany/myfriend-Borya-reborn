@@ -238,6 +238,7 @@ public final class КамераБори {
         КамераБори.вещиИБоря(игра, кого, проекция, вид, камера, середина, он, доля, поворот, наклон, фон);
         КамераБори.прозрачное(игра, проекция, вид, камера);
         КамераБори.частицы(игра, проекция, вид, камера, поворот, наклон, доля, фон);
+        КамераБори.портрет(игра, кого, проекция, вид, камера, он, доля, поворот, наклон);
         } finally {
             игра.getFramebuffer().beginWrite(true);
         }
@@ -726,8 +727,6 @@ public final class КамераБори {
                 }
             });
         }
-        int свет = КамераБори.свет(мир, BlockPos.ofFloored((double)он.x, (double)(он.y + (double)кого.getStandingEyeHeight()), (double)он.z), 11);
-        RenderSystem.runAsFancy(() -> рисуетСуществ.render((Entity)кого, он.x - камера.x, он.y - камера.y, он.z - камера.z, MathHelper.lerp((float)доля, (float)кого.prevYaw, (float)кого.getYaw()), доля, поза, (VertexConsumerProvider)буфер, свет));
         буфер.draw();
         КамераБори.осадки(игра, мир, камера, доля);
         } finally {
@@ -737,6 +736,47 @@ public final class КамераБори {
             стопка.popMatrix();
             RenderSystem.applyModelViewMatrix();
             RenderSystem.setProjectionMatrix(былаПроекция, былаСортировка);
+            RenderSystem.depthMask(true);
+            RenderSystem.defaultBlendFunc();
+        }
+    }
+
+    /** The companion is the subject of this cutaway, not a hidden world entity.
+     * Render only its already-authorized snapshot in the foreground. Preserve
+     * terrain depth for all other entities, blocks, translucent layers and rain. */
+    private static void портрет(MinecraftClient game, LivingEntity actor, Matrix4f projection, Matrix4f view,
+                                  Vec3d camera, Vec3d position, float delta, float yaw, float pitch) {
+        Matrix4f oldProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
+        VertexSorter oldSorter = RenderSystem.getVertexSorting();
+        Matrix4fStack stack = RenderSystem.getModelViewStack();
+        EntityRenderDispatcher dispatcher = game.getEntityRenderDispatcher();
+        Quaternionf oldRotation = new Quaternionf(dispatcher.getRotation());
+        var buffers = game.getBufferBuilders().getEntityVertexConsumers();
+        buffers.draw();
+        stack.pushMatrix();
+        try {
+            RenderSystem.setProjectionMatrix(projection, VertexSorter.BY_DISTANCE);
+            stack.set(view);
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthMask(true);
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
+            DiffuseLighting.disableForLevel();
+            dispatcher.setRotation(new Quaternionf().rotationYXZ((float)Math.PI - yaw * ((float)Math.PI / 180), -pitch * ((float)Math.PI / 180), 0.0f));
+            dispatcher.setRenderShadows(false);
+            int light = свет(МирКопия.ОН, BlockPos.ofFloored(position.x, position.y + actor.getStandingEyeHeight(), position.z), 11);
+            RenderSystem.runAsFancy(() -> dispatcher.render(actor, position.x - camera.x, position.y - camera.y,
+                    position.z - camera.z, MathHelper.lerp(delta, actor.prevYaw, actor.getYaw()), delta,
+                    new MatrixStack(), buffers, light));
+            buffers.draw();
+        } finally {
+            dispatcher.setRenderShadows(true);
+            dispatcher.setRotation(oldRotation);
+            DiffuseLighting.enableGuiDepthLighting();
+            stack.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.setProjectionMatrix(oldProjection, oldSorter);
             RenderSystem.depthMask(true);
             RenderSystem.defaultBlendFunc();
         }

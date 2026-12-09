@@ -16,6 +16,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import net.donila.friend.McFriend;
+import net.donila.friend.diary.Where;
 import net.donila.friend.drop.Toss;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.WalkerEntity;
@@ -291,6 +292,9 @@ implements Task {
             return false;
         }
         double сыт = Поесть.сытость(who);
+        // An autonomous miner without provisions should return by its known
+        // staircase, not start an unrelated surface-search route underground.
+        if (returnViaOwnMine(who, мир, сыт)) return false;
         // «Ходи за мной» важнее будничной охоты: раньше голод ранга 11
         // перебивал Follow ранга 10, и Боря убегал есть вопреки команде.
         // Голодный до 2 квадратиков всё равно идёт есть.
@@ -623,6 +627,13 @@ implements Task {
         this.планДо = 0L;
         this.зверь = null;
         this.ты = null;
+    }
+
+    static boolean returnViaOwnMine(BoryaEntity who, ServerWorld world, double satiety) {
+        var trip = who.свояШахта().поход();
+        return satiety < САМ_ЕСТ_НИЖЕ && trip != null && who.свояШахта().есть()
+                && (trip.шаг == СвояШахта.Шаг.ВНИЗ || trip.шаг == СвояШахта.Шаг.НАВЕРХ)
+                && Where.подЗемлёй(world, who.getBlockPos()) && выбрать(who, satiety).isEmpty();
     }
 
     private План спланировать(BoryaEntity who, ServerWorld мир, double сыт) {

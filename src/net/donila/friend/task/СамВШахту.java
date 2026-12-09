@@ -685,7 +685,9 @@ implements Task {
         }
         if (who.meters().value("сытость") < 3.0) {
             if (Where.подЗемлёй(мир, who.getBlockPos())) {
-                return "голоден";
+                if (!естьЕда(who)) return "голоден";
+                // The higher-priority eating task may eat carried food here.
+                return null;
             }
             if (this.ждётЕды(who, мир) && мир.getTime() - this.голоденС >= 600L) {
                 McFriend.LOGGER.info("Боря: своя шахта — {} с голоден, еды с собой нет: в шахту не пойду", 30L);
@@ -713,12 +715,7 @@ implements Task {
     }
 
     private static boolean естьЕда(BoryaEntity who) {
-        for (int i = 0; i < who.bag().size(); ++i) {
-            ItemStack s = who.bag().getStack(i);
-            if (!s.contains(DataComponentTypes.FOOD) || s.isOf(Items.GOLDEN_APPLE) || s.isOf(Items.ENCHANTED_GOLDEN_APPLE)) continue;
-            return true;
-        }
-        return false;
+        return !Поесть.выбрать(who, Поесть.сытость(who)).isEmpty();
     }
 
     private void домой(BoryaEntity who, ServerWorld мир, СвояШахта ш, СвояШахта.Поход п, String почему) {
@@ -1677,6 +1674,9 @@ implements Task {
             BlockPos я = who.getBlockPos();
             if (ш.место(я) || this.вылазка != null && this.дошёл.contains(я)) {
                 к.самОт = я.toImmutable();
+            } else {
+                int step = ш.гдеЯ(who);
+                if (step >= 0) к.самОт = ш.ступени().get(step);
             }
             if (к.самОт == null) {
                 return false;
@@ -1722,6 +1722,11 @@ implements Task {
                 return false;
             }
             this.стоять(who);
+            if (this.бью != null) {
+                мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
+                this.бью = null;
+                this.сделано = 0.0;
+            }
             this.добыча = new Добывает();
             this.добыча.begin(who);
             this.добычаЖила = к.жила;
@@ -1913,6 +1918,7 @@ implements Task {
             return;
         }
         who.свояШахта().recordExcavated(мир, б);
+        who.кирка().exposedOreFace();
         this.дело(who);
         Добывает.находка(who, мир, б);
         if (кирка.isDamageable()) {
@@ -1944,6 +1950,7 @@ implements Task {
         boolean взять = СамВШахту.блокДляСтройки(s) && Burrow.блоков(who) < 128 && !Лишнее.забит(who);
         if (!BehaviorMining.digExpected(who, мир, где, s, взять)) return;
         who.свояШахта().recordExcavated(мир, где);
+        who.кирка().exposedOreFace();
         this.дело(who);
         if (this.наЭтаже >= 0) ++this.пустых;
         ItemStack чем = who.getMainHandStack();
