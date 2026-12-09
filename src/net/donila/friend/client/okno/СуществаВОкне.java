@@ -83,7 +83,12 @@ public final class СуществаВОкне {
                 }
                 КОПИИ.put(с.номер(), копия);
             }
-            СуществаВОкне.применить(копия, с, новая);
+            try {
+                СуществаВОкне.применить(копия, с, новая);
+            } catch (RuntimeException fault) {
+                КамераБори.renderFailure("snapshot:" + с.вид(), fault);
+                КОПИИ.remove(с.номер());
+            }
         }
         КОПИИ.keySet().retainAll((IntCollection)есть);
         последние = пакет.кто();
@@ -106,6 +111,7 @@ public final class СуществаВОкне {
             return копия;
         }
         catch (RuntimeException e) {
+            КамераБори.renderFailure("create:" + с.вид(), e);
             return null;
         }
     }

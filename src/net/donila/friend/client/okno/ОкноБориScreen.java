@@ -527,14 +527,14 @@ implements ScreenHandlerProvider<ОкноБори> {
             int y = 184;
             ItemStack что = this.menu.getSlot(i).getStack();
             this.ячейка(g, x, y, 22);
-            if (!что.isEmpty()) {
-                this.вещь(g, что, x + 3, y + 3, 1.0f);
-                continue;
-            }
-            ItemStack itemStack = вРуке = с == null ? ItemStack.EMPTY : ОкноБориScreen.вРукеДля(с, МешокБори.В_ОКНЕ[i]);
+            вРуке = с == null ? ItemStack.EMPTY : ОкноБориScreen.вРукеДля(с, МешокБори.В_ОКНЕ[i]);
             if (!вРуке.isEmpty()) {
                 g.drawBorder(x + 1, y + 1, 20, 20, -1522361);
                 this.вещь(g, вРуке, x + 3, y + 3, 1.0f);
+                continue;
+            }
+            if (!что.isEmpty()) {
+                this.вещь(g, что, x + 3, y + 3, 1.0f);
                 continue;
             }
             RenderSystem.enableBlend();
@@ -714,8 +714,9 @@ implements ScreenHandlerProvider<ОкноБори> {
             if (!(mx >= (float)x) || !(mx < (float)(x + 22)) || !(my >= 184.0f) || !(my < 206.0f)) continue;
             над = this.menu.getSlot(i).getStack();
             ОкноБориСостояние с = состояние;
-            if (!над.isEmpty() || с == null) continue;
-            над = ОкноБориScreen.вРукеДля(с, МешокБори.В_ОКНЕ[i]);
+            if (с == null) continue;
+            ItemStack held = ОкноБориScreen.вРукеДля(с, МешокБори.В_ОКНЕ[i]);
+            if (!held.isEmpty()) над = held;
         }
         if (!над.isEmpty()) {
             g.drawItemTooltip(this.textRenderer, над, mouseX, mouseY);

@@ -52,10 +52,10 @@ public record ОкноБориСущества(List<Существо> кто) im
     private static boolean visibleBody(BoryaEntity who, Entity entity) {
         double height = entity.getHeight();
         // Feet alone can be embedded in stairs, ledges or stale masked terrain.
-        for (double fraction : new double[]{0.1, 0.5, 0.9}) {
-            if (МирВокругБори.видноБоре(who, entity.getX(), entity.getY() + height * fraction, entity.getZ())) return true;
-        }
-        return false;
+        double x = entity.getX(), y = entity.getY(), z = entity.getZ();
+        return МирВокругБори.видноБоре(who, x, y + height * 0.1, z)
+                || МирВокругБори.видноБоре(who, x, y + height * 0.5, z)
+                || МирВокругБори.видноБоре(who, x, y + height * 0.9, z);
     }
 
     static ОкноБориСущества snapshot(BoryaEntity who, List<Entity> selected) {

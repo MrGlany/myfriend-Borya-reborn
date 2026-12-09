@@ -147,6 +147,7 @@ public final class КамераБори {
     }
 
     static void закрыть() {
+        reportedRenderErrors.clear();
         for (Сетка с : СЕТКИ.values()) {
             КамераБори.освободить(с);
         }
@@ -222,7 +223,7 @@ public final class КамераБори {
         float[] fArray = фон = вода != null ? вода : КамераБори.фон(мир, он, солнце, дождь, гроза, небо / 15.0f);
         if (картинка == null) {
             картинка = new SimpleFramebuffer(w, h, true, MinecraftClient.IS_SYSTEM_MAC);
-            маска = new SimpleFramebuffer(w, h, false, MinecraftClient.IS_SYSTEM_MAC);
+            маска = new SimpleFramebuffer(w, h, true, MinecraftClient.IS_SYSTEM_MAC);
         } else if (КамераБори.картинка.textureWidth != w || КамераБори.картинка.textureHeight != h) {
             картинка.resize(w, h, MinecraftClient.IS_SYSTEM_MAC);
             маска.resize(w, h, MinecraftClient.IS_SYSTEM_MAC);
@@ -507,14 +508,19 @@ public final class КамераБори {
             if (КамераБори.сквозь((RenderLayer)слои.get(i))) continue;
             КамераБори.нарисовать(игра, sh, слои, i, 0.0f, атлас, проекция, вид, камера);
         }
-        // The decorative cut surface is not solid geometry. Keep real block depth,
-        // but do not let the artificial cap hide a tool or a nearby visible mob.
-        RenderSystem.depthMask(false);
+        // Save actual terrain depth in the existing mask framebuffer. The cap
+        // still depth-sorts against itself, but is decorative and must not hide
+        // the companion's held items or server-authorized nearby entities.
+        маска.copyDepthFrom(картинка);
+        картинка.beginWrite(true);
+        RenderSystem.depthMask(true);
         GL11.glCullFace(GL11.GL_FRONT);
         try {
             КамераБори.нарисовать(игра, sh, слои, слои.indexOf(RenderLayer.getSolid()), 2.0f, маска.getColorAttachment(), проекция, вид, камера);
         } finally {
             GL11.glCullFace(GL11.GL_BACK);
+            картинка.copyDepthFrom(маска);
+            картинка.beginWrite(true);
             RenderSystem.depthMask(true);
         }
         VertexBuffer.unbind();
@@ -659,7 +665,7 @@ public final class КамераБори {
 
     private static final java.util.Set<String> reportedRenderErrors = new java.util.HashSet<>();
 
-    private static void renderFailure(String kind, RuntimeException fault) {
+    static void renderFailure(String kind, RuntimeException fault) {
         if (reportedRenderErrors.size() < 32 && reportedRenderErrors.add(kind))
             net.donila.friend.McFriend.LOGGER.warn("Borya preview could not render {}", kind, fault);
     }
