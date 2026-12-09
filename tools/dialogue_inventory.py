@@ -9,6 +9,7 @@ APPROVED_DIALOGUE_ADDITIONS = {
         "pit_accept", "pit_refuse", "pit_done",
         "pit_busy", "pit_changed", "pit_need_dirt", "pit_need_deep", "pit_need_both",
         "home_repair_start", "home_repair_done", "home_repair_missing",
+        "idle_thought", "idle_crop_ripe", "idle_crop_growing",
     )
 }
 EXPECTED_DIALOGUE_COUNT = ORIGINAL_DIALOGUE_COUNT + len(APPROVED_DIALOGUE_ADDITIONS)

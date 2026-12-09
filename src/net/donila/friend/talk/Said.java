@@ -27,6 +27,8 @@ public final class Said {
     private boolean молчит;
 
     public static long срок(Identifier вид) {
+        if ("mcfriend".equals(вид.getNamespace()) && вид.getPath().startsWith("idle_")) return 1200L;
+        if (Lines.звери().containsKey(вид) && !Lines.боится(вид) && !Lines.незверь(вид)) return 2400L;
         // Explicit repair requests must be answerable again, not once per 30 minutes.
         if ("mcfriend".equals(вид.getNamespace()) && (вид.getPath().startsWith("pit_") || вид.getPath().startsWith("home_repair_")
                 || вид.getPath().equals("crater_missing") || вид.getPath().equals("crater_done"))) {

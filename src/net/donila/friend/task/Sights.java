@@ -377,6 +377,7 @@ public final class Sights {
 
     static boolean curious(BlockState state) {
         Block block = state.getBlock();
+        if (block instanceof net.minecraft.block.CropBlock) return true;
         if (block instanceof AbstractChestBlock || block instanceof AbstractFurnaceBlock || block instanceof CraftingTableBlock || block instanceof AbstractTorchBlock) {
             return true;
         }

@@ -416,6 +416,11 @@ Speaks {
     private boolean строить;
     private boolean строитьЕслиНет;
     private Set<BlockPos> craterExitCells = Set.of();
+    private int pocketEscape;
+    private Set<BlockPos> pocketCells = Set.of();
+    private BlockPos pocketFailedFrom, pocketFailedGoal;
+    private World pocketFailedWorld;
+    private long pocketRetryAt;
     private boolean копатьЗаБлоками;
     private final Постройка постройка;
     private long вплавьДо;
@@ -913,6 +918,12 @@ Speaks {
     @Override
     protected void дорогиНет(BlockPos куда) {
         ActionLog.дорогиНет(this, куда);
+        if (pocketEscape != 0 && куда != null) {
+            pocketFailedFrom = getBlockPos().toImmutable();
+            pocketFailedGoal = куда.toImmutable();
+            pocketFailedWorld = getWorld();
+            pocketRetryAt = getWorld().getTime() + 40;
+        }
     }
 
     public void damageShield(float amount) {
@@ -2802,6 +2813,9 @@ Speaks {
         if (!validDestination(destination) || this.fleeing() || this.выбирается() || !this.mayChangeEndingRoute()) return false;
         if (owner != null && (owner.getWorld() != this.getWorld() || !owner.isAlive() || owner.isSpectator())) return false;
         Task requester = owner == null && tasks != null ? tasks.movementRequester() : null;
+        if (owner == null && !fleeing() && pocketFailedWorld == getWorld()
+                && getWorld().getTime() < pocketRetryAt && getBlockPos().equals(pocketFailedFrom)
+                && destination.equals(pocketFailedGoal)) return false;
         if (!routeOwnership.mayRequest(requester,tasks==null?null:tasks.current(),owner!=null,this.цельХода()!=null))return false;
         // Задачи зовут WalkTo чуть ли не каждый тик. Если цель та же и дорога
         // уже считается (или есть), новый поиск начинать нельзя: он сбрасывает
@@ -2819,6 +2833,8 @@ Speaks {
             return false;
         }
         this.craterExitCells = Set.of();
+        this.pocketEscape = 0;
+        this.pocketCells = Set.of();
         this.заказЦель = destination.toImmutable();
         routeOwnership.accept(requester,owner!=null,exactNavigationRequest());
         this.digging = false;
@@ -2854,6 +2870,8 @@ Speaks {
         if (!mayChangeEndingRoute()) return;
         super.stop();
         this.craterExitCells = Set.of();
+        this.pocketEscape = 0;
+        this.pocketCells = Set.of();
         routeOwnership.stop();
         this.digging = false;
         this.подСебя = false;
@@ -2960,6 +2978,13 @@ Speaks {
         if (!this.craterExitCells.isEmpty() && !routeOwnership.ordered()) {
             return body.digging(Moves.Digging.NO).laying(body.laying().repairExit(this.craterExitCells)).afraidOfWater();
         }
+        if (pocketEscape == 1) {
+            return body.digging(body.digging().only(Moves.Only.LEAVES).own(pocketCells))
+                    .laying(Moves.Laying.NO).afraidOfWater();
+        }
+        if (pocketEscape == 2) {
+            return body.digging(Moves.Digging.NO).laying(body.laying().repairExit(pocketCells)).afraidOfWater();
+        }
         if (this.подСебя) {
             Moves.Digging копать2;
             Moves.Digging digging = копать2 = routeOwnership.ordered() ? body.digging() : body.digging().only(Moves.Only.NATURE).own(this.постройка.блоки());
@@ -3033,7 +3058,14 @@ Speaks {
     }
 
     @Override
+    protected boolean routeMayBreak(BlockPos cell, BlockState state) {
+        return pocketEscape == 0 || pocketEscape == 1 && pocketCells.contains(cell)
+                && state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES);
+    }
+
+    @Override
     protected ItemStack routeBrick(BlockPos cell) {
+        if (pocketEscape != 0 && (pocketEscape != 2 || !pocketCells.contains(cell))) return ItemStack.EMPTY;
         if (!routeOwnership.ordered() && this.getWorld() instanceof ServerWorld world) {
             var repair=tasks.find(net.donila.friend.task.CraterRepair.class);
             if (!craterExitCells.isEmpty() && !craterExitCells.contains(cell)) return ItemStack.EMPTY;
@@ -3231,6 +3263,40 @@ Speaks {
                     return true;
                 }
             }
+        }
+        if (!routeOwnership.ordered() && !this.fleeing() && !this.выбирается()
+                && !this.пешком && !this.безЛопаты && !this.подСебя && !this.подЗемлёйКопает
+                && (pocketEscape != 0 || tinyRoutePocket()) && getWorld() instanceof ServerWorld pocketWorld) {
+            if (pocketEscape == 0) {
+                pocketEscape = 1;
+                HashSet<BlockPos> leaves = new HashSet<>();
+                BlockPos origin = getBlockPos();
+                for (BlockPos cell : BlockPos.iterate(origin.add(-3,-1,-3), origin.add(3,3,3))) {
+                    if (!net.donila.friend.net.WorldAccess.available(pocketWorld, cell)) continue;
+                    if (pocketWorld.getBlockState(cell).isIn(net.minecraft.registry.tag.BlockTags.LEAVES)
+                            && WalkerDigging.canAttempt(this, cell, pocketWorld.getBlockState(cell))) leaves.add(cell.toImmutable());
+                }
+                pocketCells = Set.copyOf(leaves);
+                if (!pocketCells.isEmpty()) {
+                    McFriend.LOGGER.info("Боря: {} — тесная ловушка, расчищаю только ближайшую листву", why);
+                    return true;
+                }
+            }
+            if (pocketEscape == 1 && this.естьЧемСтроить()) {
+                pocketEscape = 2;
+                HashSet<BlockPos> pillar = new HashSet<>();
+                for (BlockPos cell : List.of(getBlockPos(), getBlockPos().up())) {
+                    if (net.donila.friend.net.WorldAccess.autonomous(this, pocketWorld, cell, net.donila.friend.net.WorldAccess.Action.PLACE)
+                            && pocketWorld.getBlockState(cell).isAir() && !Placed.of(pocketWorld).есть(cell)) pillar.add(cell.toImmutable());
+                }
+                pocketCells = Set.copyOf(pillar);
+                if (!pocketCells.isEmpty()) {
+                    McFriend.LOGGER.info("Боря: {} — листва не помогла, пробую подняться на своих блоках", why);
+                    return true;
+                }
+            }
+            // No destructive broadening from a failed local escape.
+            return false;
         }
         if (this.пешком) {
             return false;

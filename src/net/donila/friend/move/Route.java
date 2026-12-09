@@ -37,6 +37,11 @@ public record Route(List<Move> moves, boolean reached, int visited, boolean exha
         return new Route(List.copyOf(together), tail.reached(), this.visited, this.exhausted, this.clipped);
     }
 
+    /** Exhaustive, unclipped search found only a tiny reachable pocket. */
+    public boolean tinyPocket() {
+        return !reached && exhausted && clipped == 0 && isEmpty() && visited > 0 && visited <= 8;
+    }
+
     public boolean isEmpty() {
         return this.moves.isEmpty();
     }

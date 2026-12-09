@@ -1615,6 +1615,7 @@ public final class Moves {
         }
 
         public boolean lets(BlockPos cell, BlockState state) {
+            if (this.only == Only.LEAVES) return this.own.contains(cell) && !this.чужое.contains(cell) && this.only.lets(state);
             return !this.чужое.contains(cell) && (this.only.lets(state) || this.own.contains(cell));
         }
     }
@@ -1654,7 +1655,8 @@ public final class Moves {
     public static enum Only {
         ANY,
         NATURE,
-        МЯГКОЕ;
+        МЯГКОЕ,
+        LEAVES;
 
 
         public boolean lets(BlockState state) {
@@ -1663,6 +1665,7 @@ public final class Moves {
                 case 0 -> true;
                 case 1 -> Terrain.natural(state);
                 case 2 -> state.isIn(BlockTags.DIRT) || state.isIn(BlockTags.SAND) || state.isOf(Blocks.GRAVEL) || state.isOf(Blocks.SUSPICIOUS_GRAVEL) || state.isOf(Blocks.CLAY);
+                case 3 -> state.isIn(BlockTags.LEAVES);
             };
         }
     }

@@ -966,6 +966,10 @@ extends PathAwareEntity {
         return WalkerEntity.runsFrom(this.away());
     }
 
+    protected boolean tinyRoutePocket() { return this.route.tinyPocket(); }
+
+    protected boolean routeMayBreak(BlockPos cell, BlockState state) { return true; }
+
     protected boolean tryHarder(String why) {
         return false;
     }
@@ -2485,7 +2489,7 @@ extends PathAwareEntity {
             return false;
         }
         BlockState state = this.getWorld().getBlockState(cell);
-        if (!WalkerDigging.canAttempt(this,cell,state)) {
+        if (!this.routeMayBreak(cell, state) || !WalkerDigging.canAttempt(this,cell,state)) {
             this.stopDigging();this.carryOn("блок защищён или изменился");return true;
         }
         if (diggingWork.select(this, cell, state)) {

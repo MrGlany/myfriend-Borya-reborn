@@ -901,9 +901,27 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,player); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "pocketEscapePolicy")
+    public void exhaustivePocketAndLeafWhitelist(TestContext c) {
+        var route = new net.donila.friend.move.Route(List.of(), false, 2, true, 0);
+        c.assertTrue(route.tinyPocket(), "two-cell exhausted pocket ignored");
+        c.assertFalse(new net.donila.friend.move.Route(List.of(), false, 2, false, 0).tinyPocket(), "timeout treated as confinement");
+        c.assertFalse(new net.donila.friend.move.Route(List.of(), false, 2, true, 1).tinyPocket(), "clipped search treated as confinement");
+        c.assertFalse(new net.donila.friend.move.Route(List.of(), false, 64, true, 0).tinyPocket(), "open area treated as confinement");
+        var cell = new BlockPos(0, 0, 0);
+        var dig = new net.donila.friend.move.Moves.Digging(true, ItemStack.EMPTY, 1, 1)
+                .only(net.donila.friend.move.Moves.Only.LEAVES).own(java.util.Set.of(cell));
+        c.assertTrue(dig.lets(cell, Blocks.OAK_LEAVES.getDefaultState()), "local leaves denied");
+        c.assertFalse(dig.lets(cell.east(), Blocks.OAK_LEAVES.getDefaultState()), "distant leaves allowed");
+        c.assertFalse(dig.lets(cell, Blocks.OAK_FENCE.getDefaultState()), "fence allowed");
+        c.assertFalse(dig.lets(cell, Blocks.OAK_PLANKS.getDefaultState()), "house allowed");
+        c.assertFalse(dig.чужое(java.util.Set.of(cell)).lets(cell, Blocks.OAK_LEAVES.getDefaultState()), "protected leaf allowed");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "repairSpeechAudio")
     public void repairDialoguesResolveToOriginalAudibleVoiceBanks(TestContext c) {
-        var ids=List.of("garden_repair_hoe","garden_repair_seed","crater_offer","crater_missing","crater_done","pit_accept","pit_refuse","pit_done","pit_busy","pit_changed","pit_need_dirt","pit_need_deep","pit_need_both","home_repair_start","home_repair_done","home_repair_missing");
+        var ids=List.of("idle_thought","idle_crop_ripe","idle_crop_growing","garden_repair_hoe","garden_repair_seed","crater_offer","crater_missing","crater_done","pit_accept","pit_refuse","pit_done","pit_busy","pit_changed","pit_need_dirt","pit_need_deep","pit_need_both","home_repair_start","home_repair_done","home_repair_missing");
         for(String id:ids) {
             var phrases=net.donila.friend.talk.Lines.все(net.donila.friend.McFriend.id(id));
             c.assertFalse(phrases.isEmpty(),"missing repair speech: "+id);

@@ -69,9 +69,9 @@ implements Task {
     static final int PAUSE_MOST = 600;
     static final int WANDER_LIMIT = 900;
     static final int LOOK_LIMIT = 600;
-    static final float INSPECT_CHANCE = 0.35f;
-    static final int INSPECT_GAP = 600;
-    static final int SEEN_FOR = 6000;
+    static final float INSPECT_CHANCE = 0.65f;
+    static final int INSPECT_GAP = 300;
+    static final int SEEN_FOR = 2400;
     static final int SIGHT_RADIUS = 12;
     static final int SIGHT_HEIGHT = 4;
     static final int SIGHT_TRIES = 4;
@@ -116,7 +116,7 @@ implements Task {
     static final int LOOK_OUTER = 2;
     static final int LOOK_DOWN = 2;
     static final int LOOK_UP = 1;
-    public static final long МЫСЛЬ_МОЛЧАТЬ = 3600L;
+    public static final long МЫСЛЬ_МОЛЧАТЬ = 900L;
     static final double МЫСЛЬ_ТЫ_БЛИЖЕ = 16.0;
     static final double МЫСЛЬ_ВДАЛЬ = 24.0;
     private int мысльНеРаньше;
@@ -441,9 +441,15 @@ implements Task {
         Visit зверь;
         this.неГлядеть(who);
         Vec3d якорь = this.якорь(who);
+        Visit crop = якорь == null ? null : this.cropVisit(who, якорь);
+        if (crop != null) {
+            this.nextInspect = who.age + INSPECT_GAP;
+            this.inspect(who, crop);
+            return;
+        }
         Visit visit = зверь = якорь == null ? null : this.зверьРядом(who, якорь);
         if (зверь != null) {
-            this.nextInspect = who.age + 600;
+            this.nextInspect = who.age + INSPECT_GAP;
             this.inspect(who, зверь);
             return;
         }
@@ -451,9 +457,9 @@ implements Task {
             this.inspect(who, молча);
             return;
         }
-        if (who.age >= this.nextInspect && who.getRandom().nextFloat() < 0.35f) {
+        if (who.age >= this.nextInspect && who.getRandom().nextFloat() < INSPECT_CHANCE) {
             Visit visit2;
-            this.nextInspect = who.age + 600;
+            this.nextInspect = who.age + INSPECT_GAP;
             Visit visit3 = visit2 = якорь == null ? null : this.visit(who, якорь);
             if (visit2 != null) {
                 this.inspect(who, visit2);
@@ -467,7 +473,7 @@ implements Task {
         this.неГлядеть(who);
         this.sight = visit.thing();
         this.велели = false;
-        this.seen.put(this.sight.key(), who.age + 6000);
+        this.seen.put(this.sight.key(), who.age + SEEN_FOR);
         if (visit.spot() == null) {
             this.lookAt(who);
             return;
@@ -497,6 +503,14 @@ implements Task {
         if (this.sight.animal() != null) {
             who.eyes().смотреть(this.sight.animal());
             who.присесть(true);
+        } else if (this.sight.cell() != null && this.sight.still(who, 4.5)
+                && Sights.видноТочку(who, who.getEyePos(), this.sight.point())) {
+            who.eyes().смотреть(this.sight.point(), false);
+            if (who.getWorld().getBlockState(this.sight.cell()).getBlock() instanceof net.minecraft.block.CropBlock crop
+                    && this.слышат(who) && !who.bubble().говорит() && who.bubble().молчит() >= 400) {
+                Identifier line = McFriend.id(crop.isMature(who.getWorld().getBlockState(this.sight.cell())) ? "idle_crop_ripe" : "idle_crop_growing");
+                net.donila.friend.talk.Remark.сказать(who, line, this.хозяин);
+            }
         }
     }
 
@@ -624,7 +638,7 @@ implements Task {
         double даль = вещь.point().distanceTo(who.getEyePos());
         Entity зверь = вещь.animal();
         if (даль <= 3.5) {
-            return зверь == null || this.visible(who, зверь);
+            return зверь == null ? Sights.видноТочку(who, who.getEyePos(), вещь.point()) : this.visible(who, зверь);
         }
         return зверь != null && даль <= 6.0 && this.throughGlass(who, зверь);
     }
@@ -633,7 +647,7 @@ implements Task {
         BlockPos вплотную;
         World world;
         Predicate<BlockPos> видно;
-        Predicate<BlockPos> predicate = видно = зверь == null ? клетка -> true : клетка -> this.visibleFrom(who, (BlockPos)клетка, зверь);
+        Predicate<BlockPos> predicate = видно = зверь == null ? клетка -> Sights.видноТочку(who, Vec3d.ofBottomCenter(клетка).add(0, who.getStandingEyeHeight(), 0), Vec3d.ofCenter(где)) : клетка -> this.visibleFrom(who, (BlockPos)клетка, зверь);
         if (who.погода().вСухомУДождя() && (world = who.getWorld()) instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)world;
             Predicate<BlockPos> откуда = видно;
@@ -1022,17 +1036,25 @@ implements Task {
         }
     }
 
+    private PlayerEntity thoughtListener(BoryaEntity who) {
+        return this.дома ? Threat.companionPlayer(who, 16.0) : this.player;
+    }
+
     private boolean пораДумать(BoryaEntity who) {
-        if (this.player == null || this.player.isSpectator() || !Lines.знаем(Lines.МЫСЛЬ) || who.isSleeping() || who.злится() || who.враги().настороже() || who.bubble().говорит()) {
+        PlayerEntity listener = thoughtListener(who);
+        if (listener == null || listener.isSpectator() || !this.слышат(who) || !Lines.знаем(Lines.МЫСЛЬ) || who.isSleeping() || who.злится() || who.враги().настороже() || who.bubble().говорит()) {
             return false;
         }
-        return who.age >= this.мысльНеРаньше && who.bubble().молчит() >= 3600L && (double)who.distanceTo((Entity)this.player) <= 16.0 && Sights.видитТебя((Entity)who, (Entity)this.player);
+        return who.age >= this.мысльНеРаньше && who.bubble().молчит() >= МЫСЛЬ_МОЛЧАТЬ && (double)who.distanceTo((Entity)listener) <= 16.0 && Sights.видитТебя((Entity)who, (Entity)listener);
     }
 
     private void думать(BoryaEntity who) {
         Vec3d вдаль;
-        this.мысльНеРаньше = who.age + 3600;
-        Lines.Фраза фраза = Lines.про(Lines.МЫСЛЬ, (Entity)who, who.met(), who.getRandom());
+        PlayerEntity listener = thoughtListener(who);
+        if (listener == null) return;
+        this.мысльНеРаньше = who.age + this.between(who, 900, 1800);
+        Identifier kind = who.getRandom().nextBoolean() ? McFriend.id("idle_thought") : Lines.МЫСЛЬ;
+        Lines.Фраза фраза = Lines.про(kind, (Entity)who, who.met(), who.getRandom());
         if (фраза == null || фраза.пусто()) {
             return;
         }
@@ -1043,7 +1065,7 @@ implements Task {
         who.присесть(false);
         this.phase = Phase.THINK;
         this.sight = null;
-        Vec3d кТебе = this.player.getPos().subtract(who.getPos()).multiply(1.0, 0.0, 1.0);
+        Vec3d кТебе = listener.getPos().subtract(who.getPos()).multiply(1.0, 0.0, 1.0);
         if (кТебе.lengthSquared() < 0.25) {
             float яв = who.bodyYaw * ((float)Math.PI / 180);
             вдаль = new Vec3d(-Math.sin(яв), 0.0, Math.cos(яв));
@@ -1052,10 +1074,10 @@ implements Task {
             вдаль = кТебе.normalize().rotateY((float)угол);
         }
         who.eyes().смотреть(who.getEyePos().add(вдаль.multiply(24.0)), false);
-        who.bubble().сказатьСЛицом(фраза, this.хозяин, Lines.МЫСЛЬ.getPath());
+        who.bubble().сказатьСЛицом(фраза, this.хозяин, kind.getPath());
         this.началоФразы(who, фраза);
-        who.said().сказал(Lines.МЫСЛЬ, who.getWorld().getTime());
-        who.met().встретил(Lines.МЫСЛЬ);
+        who.said().сказал(kind, who.getWorld().getTime());
+        who.met().встретил(kind);
         this.left = Math.round(фраза.длится() * 20.0f) + 60;
         McFriend.LOGGER.info("Боря: мысль вслух — «{}»", фраза.текст());
     }
@@ -1484,14 +1506,34 @@ implements Task {
         return Spots.wander((BlockView)who.getWorld(), this.columns(who), (Entity)who, якорь, least, most, this.room(), 16, 6);
     }
 
+    private Visit cropVisit(BoryaEntity who, Vec3d anchor) {
+        if (who.age < nextInspect || !слышат(who) || who.bubble().говорит()
+                || who.bubble().молчит() < 400 || who.getRandom().nextFloat() >= 0.5f) return null;
+        long now = who.getWorld().getTime();
+        for (Sights.Thing thing : things(who)) {
+            if (thing.animal() != null || thing.cell() == null || seen.getOrDefault(thing.key(), 0) > who.age
+                    || thing.where().getSquaredDistance((Position)anchor) > room() * room()
+                    || !thing.still(who, 12.0)) continue;
+            var state = who.getWorld().getBlockState(thing.cell());
+            if (!(state.getBlock() instanceof net.minecraft.block.CropBlock crop)) continue;
+            Identifier line = McFriend.id(crop.isMature(state) ? "idle_crop_ripe" : "idle_crop_growing");
+            if (!who.said().можно(line, now)) continue;
+            if (отсюда(who, thing)) return new Visit(thing, null);
+            BlockPos spot = гдеВстать(who, thing.cell(), null);
+            if (spot != null) return new Visit(thing, spot);
+        }
+        return null;
+    }
+
     private Visit зверьРядом(BoryaEntity who, Vec3d якорь) {
+        if (!слышат(who) || who.bubble().говорит() || who.bubble().молчит() < 300) return null;
         long сейчас = who.getWorld().getTime();
         Sights.Thing лучший = null;
         int важность = Integer.MIN_VALUE;
         double ближе = Double.MAX_VALUE;
         for (Sights.Thing вещь : this.things(who)) {
             Entity зверь = вещь.animal();
-            if (зверь == null || !Lines.знаем(зверь) || ПодЗемлёй.первуюОставить(who, зверь) || !who.said().можно(Lines.имя(зверь), сейчас) || вещь.where().getSquaredDistance((Position)якорь) > this.room() * this.room()) continue;
+            if (зверь == null || seen.getOrDefault(вещь.key(), 0) > who.age || !Lines.знаем(зверь) || ПодЗемлёй.первуюОставить(who, зверь) || !who.said().можно(Lines.имя(зверь), сейчас) || вещь.where().getSquaredDistance((Position)якорь) > this.room() * this.room()) continue;
             int его = Lines.приоритет(зверь);
             double даль = who.squaredDistanceTo(зверь);
             if (его <= важность && (его != важность || !(даль < ближе))) continue;
