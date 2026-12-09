@@ -162,7 +162,17 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.refreshPositionAndAngles(item.getX(),target.getY(),item.getZ(),0,0);who.age++;
             for(int k=0;k<8 && item.isAlive();k++,who.age++) sweep.tick(who,world);
             c.assertFalse(item.isAlive(),"find not picked up at reachable position: reach="+Pickup.достаёт(who,item)+", visible="+Sights.видноТочку(who,who.getEyePos(),item.getBoundingBox().getCenter())+", slot="+who.bag().getStack(26));
-            c.assertTrue(ItemStack.areItemsAndComponentsEqual(who.bag().getStack(26),book),"collected find changed enchantments");
+            // The inventory is allowed to reorganize while routing; verify the entire
+            // bag and exact stored components/count, rather than a particular slot.
+            int exact=0, books=0;
+            for(int k=0;k<who.bag().size();k++) {
+                var stored=who.bag().getStack(k);
+                if(stored.isOf(book.getItem())) books+=stored.getCount();
+                if(ItemStack.areItemsAndComponentsEqual(stored,book)) exact+=stored.getCount();
+            }
+            c.assertTrue(exact==book.getCount() && books==book.getCount(),
+                    "collected find changed or duplicated: expected="+book.encode(world.getRegistryManager())
+                    +", matching="+exact+", same item="+books+", slot26="+who.bag().getStack(26));
             c.assertTrue(who.кирка().своя(who,Items.ENCHANTED_BOOK)==0,"book credited as ore");
             c.complete();
         } finally { sweep.clear(who);who.discard(); }
