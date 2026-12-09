@@ -460,7 +460,7 @@ implements Task {
      */
     @Override
     public boolean done(BoryaEntity who) {
-        if (!validPlayer(who) || who.стройки().первый() != null || who.заказДобычи().активен()) return true;
+        if (who.ведётДомойИзШахты() || !validPlayer(who) || who.стройки().первый() != null || who.заказДобычи().активен()) return true;
         if (who.шахта().нельзяЗаТобой()) {
             return true;
         }

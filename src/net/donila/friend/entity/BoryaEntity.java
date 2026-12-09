@@ -365,6 +365,7 @@ Speaks {
     private final CompanionFoodRequest foodRequest = new CompanionFoodRequest();
     private boolean уДома;
     private boolean домойПоКнопке;
+    private boolean caveHomeGuide;
     private boolean домойРазошлись;
     private boolean поздороваться;
     // Сказал ли уже первую фразу. Иначе Боря здоровался как в первый раз при
@@ -2386,7 +2387,19 @@ Speaks {
         return this.домойПоКнопке;
     }
 
+    public boolean ведётДомойИзШахты() { return caveHomeGuide; }
+
+    public void проводиДомойИзШахты() {
+        if (this.дом.дом() == null) return;
+        this.домой();
+        this.caveHomeGuide = true;
+        this.шахта.выходПоПросьбе();
+    }
+
+    public void завершитьПутьИзШахты() { caveHomeGuide = false; }
+
     public void домой() {
+        this.caveHomeGuide = false;
         this.домойПоКнопке = true;
         this.домойРазошлись = false;
         this.домДошёл = false;
@@ -2487,6 +2500,14 @@ Speaks {
         boolean домЕсть = this.дом.дом() != null;
         boolean наблюдаешь = ты == null && this.getWorld().getPlayers().stream().anyMatch(PlayerEntity::isSpectator);
         boolean умер = ты == null && this.getWorld().getPlayers().stream().anyMatch(п -> !п.isAlive() && !п.isSpectator());
+        if (this.caveHomeGuide) {
+            if (домЕсть && !this.switched("ходить за мной")) {
+                this.уДома = true;
+                this.былЗанят = занят;
+                return;
+            }
+            this.caveHomeGuide = false;
+        }
         if (this.домойПоКнопке) {
             double до = ты == null ? Double.MAX_VALUE : (double)this.distanceTo((Entity)ты);
             if (до > 60.0) {
@@ -2762,6 +2783,13 @@ Speaks {
     }
 
     public void flip(String name, boolean on) {
+        if (ЗА_МНОЙ.equals(name) && on && this.caveHomeGuide) {
+            this.caveHomeGuide = false;
+            this.домойПоКнопке = false;
+            this.домойРазошлись = false;
+            this.уДома = false;
+            this.шахта.сноваВместе(this);
+        }
         if (this.switches.containsKey(name)) {
             this.switches.put(name, on);
         }
@@ -3221,7 +3249,7 @@ Speaks {
     @Override
     protected boolean наверхБезКирки(BlockPos from) {
         World world;
-        if (this.естьКирка() || !((world = this.getWorld()) instanceof ServerWorld)) {
+        if (this.caveHomeGuide || this.естьКирка() || !((world = this.getWorld()) instanceof ServerWorld)) {
             return false;
         }
         ServerWorld мир = (ServerWorld)world;
@@ -3522,6 +3550,7 @@ Speaks {
         this.инвентарь.load(nbt.getCompound("Инвентарь"));
         this.уДома = nbt.getBoolean("УДома");
         this.домойПоКнопке = nbt.getBoolean("ДомойПоКнопке");
+        this.caveHomeGuide = this.домойПоКнопке && nbt.getBoolean("CaveHomeGuide");
         this.домойРазошлись = nbt.getBoolean("ДомойРазошлись");
         this.поздороваться = nbt.getBoolean("Поздороваться");
         this.здоровался = nbt.getBoolean("Здоровался");
@@ -3611,6 +3640,7 @@ Speaks {
         nbt.put("Инвентарь", (NbtElement)this.инвентарь.save());
         nbt.putBoolean("УДома", this.уДома);
         nbt.putBoolean("ДомойПоКнопке", this.домойПоКнопке);
+        nbt.putBoolean("CaveHomeGuide", this.caveHomeGuide);
         nbt.putBoolean("ДомойРазошлись", this.домойРазошлись);
         nbt.putBoolean("Поздороваться", this.поздороваться);
         nbt.putBoolean("Здоровался", this.здоровался);

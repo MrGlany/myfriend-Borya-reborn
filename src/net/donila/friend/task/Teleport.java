@@ -76,6 +76,7 @@ public final class Teleport {
     }
 
     public static void tick(BoryaEntity who) {
+        if (who.ведётДомойИзШахты()) return;
         BlockPos куда;
         boolean наБегу;
         Follow следом;
@@ -422,6 +423,7 @@ public final class Teleport {
     }
 
     public static boolean выбраться(BoryaEntity who, HomeMemory.Дом дом) {
+        if (who.ведётДомойИзШахты()) return false;
         ServerWorld мир;
         block9: {
             block8: {

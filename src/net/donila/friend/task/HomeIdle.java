@@ -34,6 +34,10 @@ implements Task {
     private final NothingToDo жизнь = new NothingToDo(true);
     private boolean живёт;
     private boolean сперваДомой;
+    private boolean guiding;
+    private boolean entranceDone;
+    private BlockPos guideGoal;
+    private int guideFailures;
     private Set<UUID> обходил;
     private long обходилВ;
     private static final double НОВЫЙ_ЗЛОЙ = 24.0;
@@ -87,6 +91,8 @@ implements Task {
         return 0;
     }
 
+    @Override public int rank(BoryaEntity who) { return who.ведётДомойИзШахты() ? 18 : RANK; }
+
     @Override
     public String doing() {
         return this.живёт ? this.жизнь.doing() : this.делает;
@@ -108,6 +114,7 @@ implements Task {
         this.сперваДомой = true;
         this.неВышло = 0;
         this.живёт = false;
+        this.guiding = false;
         who.домДошёл(false);
         McFriend.LOGGER.info("Боря: дома — тебя рядом нет, я у дома");
     }
@@ -121,6 +128,8 @@ implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        if (who.ведётДомойИзШахты()) { guide(who,мир,дом); return; }
+        if (guiding) { stopGuide(who); guiding=false; }
         boolean идёт = this.trip >= 0 && who.trip() == this.trip;
         int способ = WalkerEntity.СПОСОБ_ЗЛЫЕ;
         if (способ >= 1 && who.ищетДорогу()) {
@@ -174,6 +183,56 @@ implements Task {
             this.жизнь.begin(who);
         }
         this.жизнь.tick(who);
+    }
+
+    static boolean reachedHome(BoryaEntity who, HomeMemory.Дом home) {
+        return Math.hypot(who.getX()-home.x(),who.getZ()-home.z()) <= 6.0
+                && who.getY() >= home.низ()-2 && who.getY() <= home.верх()+2;
+    }
+
+    BlockPos guideTarget(BoryaEntity who, ServerWorld world, HomeMemory.Дом home) {
+        BlockPos entrance=who.шахта().вход();
+        if (!entranceDone && entrance!=null && world.getWorldBorder().contains(entrance)
+                && world.isInBuildLimit(entrance) && entrance.getY()>who.getY()+2) return entrance;
+        return BlockPos.ofFloored(home.x(),home.низ(),home.z());
+    }
+
+    private void stopGuide(BoryaEntity who) {
+        if (trip>=0 && who.trip()==trip) who.stop();
+        trip=-1;
+    }
+
+    private void guide(BoryaEntity who, ServerWorld world, HomeMemory.Дом home) {
+        if (!guiding) {
+            броситьЖизнь(who); stopGuide(who);
+            guiding=true; entranceDone=false; guideGoal=null; guideFailures=0; идтиНеРаньше=0;
+        }
+        if (reachedHome(who,home)) {
+            stopGuide(who); who.домДошёл(true); who.завершитьПутьИзШахты();
+            сперваДомой=false; неВышло=0; guiding=false; делает="дома";
+            return;
+        }
+        BlockPos entrance=who.шахта().вход();
+        if (entrance!=null && who.squaredDistanceTo(net.minecraft.util.math.Vec3d.ofBottomCenter(entrance))<=16.0
+                && Math.abs(who.getY()-entrance.getY())<=2) entranceDone=true;
+        var owner=Threat.companionPlayer(who,-1.0);
+        if (owner!=null && owner.squaredDistanceTo(who)>144.0) {
+            stopGuide(who); делает="ждёт тебя по дороге домой"; return;
+        }
+        BlockPos goal=guideTarget(who,world,home);
+        if (!goal.equals(guideGoal)) {
+            stopGuide(who); guideGoal=goal; guideFailures=0; идтиНеРаньше=0;
+        }
+        if (trip>=0 && who.trip()==trip && who.цельХода()!=null) return;
+        if (world.getTime()<идтиНеРаньше) return;
+        if (trip>=0) guideFailures++;
+        who.hurry(false); who.вплавь(false); who.строить(false); who.копатьЗаБлоками(false);
+        trip=who.WalkTo(goal)?who.trip():-1;
+        if (trip<0) guideFailures++;
+        boolean exit=!entranceDone && goal.equals(entrance);
+        делает=guideFailures>=2?"ищет другую дорогу домой":exit?"идёт к выходу из шахты":"ведёт тебя домой";
+        идтиНеРаньше=world.getTime()+(guideFailures>=2?100:20);
+        if (exit && guideFailures>=2) { entranceDone=true; guideGoal=null; }
     }
 
     @Override

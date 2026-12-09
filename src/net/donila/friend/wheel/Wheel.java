@@ -153,15 +153,22 @@ public final class Wheel {
                 || current instanceof net.donila.friend.task.ПодбираетРуду
                 || current instanceof net.donila.friend.task.КБлоку
                 || current instanceof net.donila.friend.task.ЛутаетДанж;
-        if (боря.switched("ходить за мной") && !recall) {
+        boolean caveHome = боря.шахта().заперта() || вДанже || боря.ведётДомойИзШахты();
+        if (caveHome && !боря.ведётДомойИзШахты()) {
+            String reason = боря.дом().дом() == null ? "Дома нет" : боря.isSleeping() ? "Боря спит" :
+                    боря.вОбмороке() ? "Боря в обмороке" : боря.замуровал() != null ? "Боря замурован" :
+                    боря.свояШахта().вПоходе() ? В_ШАХТУ_УЖЕ : ждёшь;
+            ответы.add(new WheelShow.Ответ(ДОМОЙ, "Иди домой", reason.isEmpty(), reason));
+        }
+        if (боря.switched("ходить за мной") && !recall && !боря.ведётДомойИзШахты()) {
             boolean заперта = боря.шахта().заперта();
             boolean далеко = боря.заМнойДалеко();
-            if (далеко) {
+            if (далеко && !caveHome) {
                 boolean спит = боря.isSleeping();
                 boolean обморок = боря.вОбмороке();
                 boolean замурован = боря.замуровал() != null;
                 ответы.add(new WheelShow.Ответ(ДОМОЙ, "Иди домой", !заперта && !спит && !обморок && !замурован && ждёшь.isEmpty(), заперта ? ШАХТА_ЗАПЕРТА : (замурован ? "Боря замурован" : (обморок ? "Боря в обмороке" : (спит ? "Боря спит" : ждёшь)))));
-            } else {
+            } else if (!caveHome) {
                 ответы.add(new WheelShow.Ответ(НЕ_ХОДИ, "Можешь не ходить за мной", !заперта && ждёшь.isEmpty(), заперта ? ШАХТА_ЗАПЕРТА : ждёшь));
             }
         } else {
@@ -646,11 +653,16 @@ public final class Wheel {
                 break;
             }
             case "домой": {
+                boolean изШахты = боря.шахта().заперта()
+                        || net.donila.friend.diary.Where.вШахте(игрок.getServerWorld(), игрок.getBlockPos())
+                        || net.donila.friend.home.Structures.какая(игрок.getServerWorld(), игрок.getBlockPos()) != null;
                 боря.закончитьИдти();
                 боря.закончитьРуду();
+                боря.закончитьЛутать();
                 боря.flip("ходить за мной", false);
                 боря.запасБлоков().отпустил();
-                боря.домой();
+                if (изШахты) боря.проводиДомойИзШахты();
+                else боря.домой();
                 if (боря.злится()) {
                     боря.said().забыть(Lines.ДОМОЙ_ЗЛОЙ);
                     боря.ворчать(Lines.ДОМОЙ_ЗЛОЙ, Set.of(), (PlayerEntity)игрок);

@@ -192,6 +192,39 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { if(drop.isAlive())drop.discard();if(reserved.isAlive())reserved.discard();who.discard(); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "caveHomeGuide")
+    public void caveHomeCommandReleasesFollowAndUsesRealExit(TestContext c) {
+        var pos=base(c).up(6);
+        floor(c,pos,-3,6,-3,3);
+        var who=companion(c,pos);
+        var owner=player(c,pos.west());
+        var world=c.getWorld();
+        try {
+            who.хозяин(owner.getUuid());
+            who.flip("ходить за мной",true);
+            var exit=pos.east(4).up(5);
+            var shaft=new net.minecraft.nbt.NbtCompound();
+            shaft.putBoolean("ШахтаВместе",true);
+            shaft.putLong("ШахтаВход",exit.asLong());
+            who.шахта().load(shaft);
+            var home=new net.donila.friend.home.HomeMemory.Дом(pos.getX()+0.5,pos.getZ()+0.5,pos.getY()+12,pos.getY()+15,
+                    new float[0],new float[0],net.donila.friend.home.HomeGuess.Ступень.ДОМ,1.0,true,world.getTime(),owner.getUuid());
+            who.дом().поставить(home);
+            who.попроситьРуду();
+            var menu=net.donila.friend.wheel.Wheel.ответы(owner,who,null,null);
+            c.assertTrue(menu.stream().anyMatch(a->a.id().equals(net.donila.friend.wheel.Wheel.ДОМОЙ)&&a.можно()),"home command locked in cave");
+            who.flip("ходить за мной",false);who.закончитьРуду();who.проводиДомойИзШахты();
+            var task=who.tasks().find(HomeIdle.class);
+            c.assertTrue(!who.шахта().заперта() && who.ведётДомойИзШахты() && task.claims(who) && task.rank(who)>11,"guide cannot override mining/follow");
+            c.assertFalse(HomeIdle.reachedHome(who,home),"horizontal-only arrival below home");
+            c.assertTrue(exit.equals(task.guideTarget(who,world,home)),"remembered entrance ignored");
+            c.assertFalse(Teleport.выбраться(who,home),"guide teleported away");
+            who.flip("ходить за мной",true);
+            c.assertFalse(who.ведётДомойИзШахты() || who.вПутиДомой(),"recall did not cancel guide");
+            c.complete();
+        } finally { who.discard();removePlayer(c,owner); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRouteWall")
     public void actualRouterFindsDetourAroundSolidWall(TestContext c) {
         var start=base(c).up(8);

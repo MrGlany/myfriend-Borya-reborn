@@ -175,7 +175,7 @@ implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
-        if (who.идтиК() != null || !FollowMovement.mayStartOre(who)) return false;
+        if (who.ведётДомойИзШахты() || who.идтиК() != null || !FollowMovement.mayStartOre(who)) return false;
         ServerWorld мир;
         block10: {
             block9: {
@@ -737,7 +737,7 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || who.идтиК() != null || who.заказДобычи().активен()
+        return this.кончил || who.ведётДомойИзШахты() || who.идтиК() != null || who.заказДобычи().активен()
                 || !who.кирка().сам() && who.getWorld() instanceof ServerWorld world
                 && FollowMovement.mustLeaveOre(who, striking(world) || dropSweep.active());
     }

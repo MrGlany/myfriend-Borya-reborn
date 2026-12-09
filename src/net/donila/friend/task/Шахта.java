@@ -68,6 +68,22 @@ public final class Шахта {
         return this.сам;
     }
 
+    /** An explicit request to leave is different from abandoning a companion underground. */
+    public void выходПоПросьбе() {
+        this.вместе = false;
+        this.внизу = false;
+        this.просится = false;
+        this.ждётОтвета = false;
+        this.подряд = 0;
+        this.ждатьДо = this.встретитьДо = this.прыгнутьДо = -1L;
+    }
+
+    public void сноваВместе(BoryaEntity who) {
+        var owner = Threat.companionPlayer(who, -1.0);
+        if (owner != null && who.getWorld() instanceof ServerWorld world && OpenSkills.шахта()
+                && Where.вШахте(world, owner.getBlockPos())) спустилсяВместе(owner);
+    }
+
     public boolean заперта() {
         return this.вместе;
     }
@@ -269,6 +285,7 @@ public final class Шахта {
         BlockPos я = who.getBlockPos();
         this.онПодЗемлёй = Where.вШахте(мир, я);
         boolean bl = this.онГлубоко = this.онПодЗемлёй && this.ниже(я);
+        if (who.ведётДомойИзШахты()) return; // keep the remembered entrance, do not re-lock following
         if (!подЗемлёй && Шахта.наЗемле(мир, ты, ноги)) {
             this.вход = ноги;
         }
