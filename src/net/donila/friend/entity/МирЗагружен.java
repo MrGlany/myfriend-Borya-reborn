@@ -10,7 +10,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record МирЗагружен() implements CustomPayload
 {
-    public static final CustomPayload.Id<МирЗагружен> TYPE = new CustomPayload.Id(McFriend.id("world_loaded"));
+    public static final CustomPayload.Id<МирЗагружен> TYPE = new CustomPayload.Id<>(McFriend.id("world_loaded"));
     public static final PacketCodec<PacketByteBuf, МирЗагружен> CODEC = CustomPayload.codecOf(МирЗагружен::write, МирЗагружен::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

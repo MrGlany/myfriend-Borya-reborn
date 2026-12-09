@@ -349,7 +349,7 @@ public final class ПроверкаПостройки {
         if (был.isOf(Blocks.SCULK_SHRIEKER)) {
             return;
         }
-        мир.setBlockState(КРИКУН, (BlockState)Blocks.SCULK_SHRIEKER.getDefaultState().with((Property)SculkShriekerBlock.CAN_SUMMON, (Comparable)Boolean.valueOf(true)), 3);
+        мир.setBlockState(КРИКУН, (BlockState)Blocks.SCULK_SHRIEKER.getDefaultState().with(SculkShriekerBlock.CAN_SUMMON, Boolean.valueOf(true)), 3);
         McFriend.LOGGER.info("ПРОВЕРКА | постройки: крикун {} на месте снова (был {})", КРИКУН.toShortString(), был);
     }
 
@@ -365,8 +365,8 @@ public final class ПроверкаПостройки {
         for (int[] р : РАМКИ) {
             BlockPos к = ПроверкаПостройки.б(р[0], р[1], р[2]);
             BlockState s = мир.getBlockState(к);
-            if (!s.isOf(Blocks.END_PORTAL_FRAME) || !((Boolean)s.get((Property)EndPortalFrameBlock.EYE)).booleanValue()) continue;
-            мир.setBlockState(к, (BlockState)s.with((Property)EndPortalFrameBlock.EYE, (Comparable)Boolean.valueOf(false)), 3);
+            if (!s.isOf(Blocks.END_PORTAL_FRAME) || !((Boolean)s.get(EndPortalFrameBlock.EYE)).booleanValue()) continue;
+            мир.setBlockState(к, (BlockState)s.with(EndPortalFrameBlock.EYE, Boolean.valueOf(false)), 3);
         }
         Iterator<BlockPos> iterator = BlockPos.iterate(5380, -19, -884, 5382, -19, -882).iterator();
         while (iterator.hasNext()) {
@@ -397,7 +397,7 @@ public final class ПроверкаПостройки {
                 мир.setBlockState(низ.offset(вдоль, i).up(h), рамка ? Blocks.OBSIDIAN.getDefaultState() : Blocks.AIR.getDefaultState(), 2);
             }
         }
-        BlockState огонь = (BlockState)Blocks.NETHER_PORTAL.getDefaultState().with((Property)NetherPortalBlock.AXIS, (Comparable)ось);
+        BlockState огонь = (BlockState)Blocks.NETHER_PORTAL.getDefaultState().with(NetherPortalBlock.AXIS, ось);
         for (int i = 0; i <= 1; ++i) {
             for (int h = 0; h <= 2; ++h) {
                 мир.setBlockState(низ.offset(вдоль, i).up(h), огонь, 18);
@@ -447,7 +447,7 @@ public final class ПроверкаПостройки {
 
     private static void струя(ServerWorld мир, int x, int y, BlockState руда, BlockState жидкость) {
         мир.setBlockState(new BlockPos(x, y + 1, -3297), руда, 2);
-        BlockState падает = (BlockState)жидкость.with((Property)FluidBlock.LEVEL, (Comparable)Integer.valueOf(8));
+        BlockState падает = (BlockState)жидкость.with(FluidBlock.LEVEL, Integer.valueOf(8));
         for (int yy = y - 1; yy <= y + 2; ++yy) {
             мир.setBlockState(new BlockPos(x, yy, -3298), падает, 2);
         }

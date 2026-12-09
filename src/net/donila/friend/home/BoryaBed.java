@@ -357,7 +357,7 @@ public final class BoryaBed {
 
     public static boolean изголовье(ServerWorld мир, BlockPos где) {
         BlockState s = мир.getBlockState(где);
-        return s.getBlock() instanceof BedBlock && s.get((Property)BedBlock.PART) == BedPart.HEAD;
+        return s.getBlock() instanceof BedBlock && s.get(BedBlock.PART) == BedPart.HEAD;
     }
 
     public static boolean вДоме(HomeMemory.Дом дом, BlockPos p) {
@@ -385,7 +385,7 @@ public final class BoryaBed {
         if (!(s.getBlock() instanceof BedBlock)) {
             return false;
         }
-        BlockPos ноги = голова.offset(((Direction)s.get((Property)BedBlock.FACING)).getOpposite());
+        BlockPos ноги = голова.offset(((Direction)s.get(BedBlock.FACING)).getOpposite());
         return Weather.падает((World)мир, голова.up()) == Biome.Precipitation.RAIN || Weather.падает((World)мир, ноги.up()) == Biome.Precipitation.RAIN;
     }
 
@@ -466,7 +466,7 @@ public final class BoryaBed {
         BlockState s = мир.getBlockState(голова);
         BlockSoundGroup звук = s.getSoundGroup();
         мир.playSound(null, голова, звук.getPlaceSound(), SoundCategory.BLOCKS, (звук.getVolume() + 1.0f) / 2.0f, звук.getPitch() * 0.8f);
-        мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, голова, GameEvent.Emitter.of((Entity)who, (BlockState)s));
+        мир.emitGameEvent(GameEvent.BLOCK_PLACE, голова, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         return true;
     }
 

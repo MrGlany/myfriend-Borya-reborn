@@ -311,9 +311,9 @@ final class ПроверкаРоща {
             мир.setBlockState(new BlockPos(x, y, z + 3), Blocks.OAK_PLANKS.getDefaultState(), 2);
             мир.setBlockState(new BlockPos(x + 3, y + 1, z), Blocks.AIR.getDefaultState(), 2);
             мир.setBlockState(new BlockPos(x + 3, y, z), Blocks.AIR.getDefaultState(), 2);
-            BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with((Property)BedBlock.FACING, (Comparable)Direction.NORTH);
-            мир.setBlockState(new BlockPos(x - 2, y, z - 1), (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.FOOT), 2);
-            мир.setBlockState(new BlockPos(x - 2, y, z - 2), (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.HEAD), 2);
+            BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with(BedBlock.FACING, Direction.NORTH);
+            мир.setBlockState(new BlockPos(x - 2, y, z - 1), (BlockState)кровать.with(BedBlock.PART, BedPart.FOOT), 2);
+            мир.setBlockState(new BlockPos(x - 2, y, z - 2), (BlockState)кровать.with(BedBlock.PART, BedPart.HEAD), 2);
             if (сундук) {
                 мир.setBlockState(ящик, Blocks.CHEST.getDefaultState(), 2);
             }

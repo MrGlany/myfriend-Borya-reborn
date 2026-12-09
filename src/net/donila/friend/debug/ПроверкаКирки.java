@@ -455,9 +455,9 @@ public final class ПроверкаКирки {
         int x = БЕГ_КРОВАТЬ.getX();
         int z = БЕГ_КРОВАТЬ.getZ();
         int y = ПроверкаКирки.земля(мир, x, z);
-        BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with((Property)BedBlock.FACING, (Comparable)Direction.NORTH);
-        мир.setBlockState(new BlockPos(x, y, z), (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.FOOT), 2);
-        мир.setBlockState(new BlockPos(x, y, z - 1), (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.HEAD), 2);
+        BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with(BedBlock.FACING, Direction.NORTH);
+        мир.setBlockState(new BlockPos(x, y, z), (BlockState)кровать.with(BedBlock.PART, BedPart.FOOT), 2);
+        мир.setBlockState(new BlockPos(x, y, z - 1), (BlockState)кровать.with(BedBlock.PART, BedPart.HEAD), 2);
     }
 
     static void долгийБег(Проверка.Сцена с, int вперёд, double позади, int секундБега, int секундНеВСчёт, boolean второй, boolean уДома) {
@@ -853,9 +853,9 @@ public final class ПроверкаКирки {
     }
 
     static void кровать(ServerWorld мир, BlockPos ноги, Direction куда) {
-        BlockState к = (BlockState)Blocks.RED_BED.getDefaultState().with((Property)BedBlock.FACING, (Comparable)куда);
-        мир.setBlockState(ноги, (BlockState)к.with((Property)BedBlock.PART, (Comparable)BedPart.FOOT), 3);
-        мир.setBlockState(ноги.offset(куда), (BlockState)к.with((Property)BedBlock.PART, (Comparable)BedPart.HEAD), 3);
+        BlockState к = (BlockState)Blocks.RED_BED.getDefaultState().with(BedBlock.FACING, куда);
+        мир.setBlockState(ноги, (BlockState)к.with(BedBlock.PART, BedPart.FOOT), 3);
+        мир.setBlockState(ноги.offset(куда), (BlockState)к.with(BedBlock.PART, BedPart.HEAD), 3);
     }
 
     static BlockPos подКровать(ServerWorld мир, BlockPos ты, Direction куда) {

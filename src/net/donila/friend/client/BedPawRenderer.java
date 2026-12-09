@@ -80,7 +80,7 @@ public final class BedPawRenderer {
         for (long к : кровати) {
             BlockState s;
             BlockPos где = BlockPos.fromLong((long)к);
-            if (где.getSquaredDistance((Position)камера) > 2304.0 || !((s = мир.getBlockState(где)).getBlock() instanceof BedBlock) || s.get((Property)BedBlock.PART) != BedPart.HEAD) continue;
+            if (где.getSquaredDistance((Position)камера) > 2304.0 || !((s = мир.getBlockState(где)).getBlock() instanceof BedBlock) || s.get(BedBlock.PART) != BedPart.HEAD) continue;
             if (кисть == null) {
                 кисть = буферы.getBuffer(RenderLayer.getEntityCutoutNoCull((Identifier)ЛАПКА));
             }
@@ -88,7 +88,7 @@ public final class BedPawRenderer {
             стопка.push();
             стопка.translate((double)где.getX() - камера.x, (double)где.getY() - камера.y, (double)где.getZ() - камера.z);
             MatrixStack.Entry поза = стопка.peek();
-            for (float[] у : BedPawRenderer.углы((Direction)s.get((Property)BedBlock.FACING))) {
+            for (float[] у : BedPawRenderer.углы((Direction)s.get(BedBlock.FACING))) {
                 кисть.vertex(поза, у[0], 0.5665f, у[1]).color(255, 255, 255, 255).texture(у[2], у[3]).overlay(OverlayTexture.DEFAULT_UV).light(свет).normal(поза, 0.0f, 1.0f, 0.0f);
             }
             стопка.pop();

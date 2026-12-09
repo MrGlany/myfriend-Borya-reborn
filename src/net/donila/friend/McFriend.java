@@ -211,7 +211,7 @@ implements ModInitializer {
             if (!(s.getBlock() instanceof BedBlock)) {
                 return ActionResult.PASS;
             }
-            BlockPos голова = s.get((Property)BedBlock.PART) == BedPart.HEAD ? где : где.offset((Direction)s.get((Property)BedBlock.FACING));
+            BlockPos голова = s.get(BedBlock.PART) == BedPart.HEAD ? где : где.offset((Direction)s.get(BedBlock.FACING));
             for (BoryaEntity боря : сервер.getNonSpectatingEntities(BoryaEntity.class, new Box(голова).expand(2.0))) {
                 if (!Sleep.уступить(боря, голова, игрок)) continue;
                 return ActionResult.SUCCESS;

@@ -93,7 +93,7 @@ public final class Sounds {
         ArrayList<SoundEvent> голоса = new ArrayList<SoundEvent>();
         for (int номер = 1; номер <= сколько; ++номер) {
             Identifier имя = McFriend.id(файл + номер);
-            голоса.add((SoundEvent)Registry.register((Registry)Registries.SOUND_EVENT, (Identifier)имя, SoundEvent.of((Identifier)имя)));
+            голоса.add((SoundEvent)Registry.register(Registries.SOUND_EVENT, (Identifier)имя, SoundEvent.of((Identifier)имя)));
         }
         ГОЛОСА.put(настроение, голоса);
     }

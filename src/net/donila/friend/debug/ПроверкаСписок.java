@@ -182,9 +182,9 @@ public final class ПроверкаСписок {
             }
         }
         BlockPos проём = new BlockPos(cx + 3 * куда.getOffsetX(), y, cz + 3 * куда.getOffsetZ());
-        BlockState дверь = (BlockState)Blocks.OAK_DOOR.getDefaultState().with((Property)DoorBlock.FACING, (Comparable)куда);
-        с.мир.setBlockState(проём, (BlockState)дверь.with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.LOWER), 2);
-        с.мир.setBlockState(проём.up(), (BlockState)дверь.with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.UPPER), 2);
+        BlockState дверь = (BlockState)Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING, куда);
+        с.мир.setBlockState(проём, (BlockState)дверь.with(DoorBlock.HALF, DoubleBlockHalf.LOWER), 2);
+        с.мир.setBlockState(проём.up(), (BlockState)дверь.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 2);
         с.мир.setBlockState(проём.offset(куда).offset(куда.rotateYClockwise()), Blocks.TORCH.getDefaultState(), 2);
         с.мир.setBlockState(new BlockPos(cx - 2, y, cz - 2), Blocks.FURNACE.getDefaultState(), 2);
         с.мир.setBlockState(new BlockPos(cx + 2, y, cz - 2), Blocks.CHEST.getDefaultState(), 2);
@@ -206,12 +206,12 @@ public final class ПроверкаСписок {
      * WARNING - Removed try catching itself - possible behaviour change.
      */
     private static BlockPos кровать(Проверка.Сцена с, int x, int y, int z) {
-        BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with((Property)BedBlock.FACING, (Comparable)Direction.NORTH);
+        BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with(BedBlock.FACING, Direction.NORTH);
         BlockPos голова = new BlockPos(x, y, z);
         Placed.ставитНачал();
         try {
-            с.мир.setBlockState(голова.south(), (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.FOOT), 2);
-            с.мир.setBlockState(голова, (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.HEAD), 2);
+            с.мир.setBlockState(голова.south(), (BlockState)кровать.with(BedBlock.PART, BedPart.FOOT), 2);
+            с.мир.setBlockState(голова, (BlockState)кровать.with(BedBlock.PART, BedPart.HEAD), 2);
         }
         finally {
             Placed.ставитКончил();

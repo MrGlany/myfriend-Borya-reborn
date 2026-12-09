@@ -85,7 +85,7 @@ public final class Terrain {
     }
 
     public static boolean litCampfire(BlockState state) {
-        return state.getBlock() instanceof CampfireBlock && (Boolean)state.get((Property)CampfireBlock.LIT) != false;
+        return state.getBlock() instanceof CampfireBlock && (Boolean)state.get(CampfireBlock.LIT) != false;
     }
 
     public static boolean enters(BlockView level, BlockPos feet, double head) {
@@ -488,7 +488,7 @@ public final class Terrain {
 
     public static boolean shutGate(BlockView level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        return Terrain.openableGate(state) && (Boolean)state.get((Property)FenceGateBlock.OPEN) == false;
+        return Terrain.openableGate(state) && (Boolean)state.get(FenceGateBlock.OPEN) == false;
     }
 
     public static BlockPos mechPos(BlockView level, BlockPos door, BlockPos from) {
@@ -569,11 +569,11 @@ public final class Terrain {
         if (!(state.getBlock() instanceof DoorBlock)) {
             return null;
         }
-        return state.get((Property)DoorBlock.HALF) == DoubleBlockHalf.LOWER ? pos.up() : pos.down();
+        return state.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? pos.up() : pos.down();
     }
 
     public static boolean shut(BlockState state) {
-        return state.getBlock() instanceof DoorBlock && (Boolean)state.get((Property)DoorBlock.OPEN) == false;
+        return state.getBlock() instanceof DoorBlock && (Boolean)state.get(DoorBlock.OPEN) == false;
     }
 
     public static boolean doorBars(BlockView level, BlockPos cell, Direction side, boolean entering, double width) {

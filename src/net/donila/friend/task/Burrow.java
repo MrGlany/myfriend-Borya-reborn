@@ -634,7 +634,7 @@ public final class Burrow {
                 || мир.getBlockState(где).equals(s) || !s.canPlaceAt(мир, где)
                 || !net.donila.friend.net.WorldAccess.placeExpected(who, мир, где, мир.getBlockState(где), s, 3) || !мир.getBlockState(где).equals(s)) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
-        мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
+        мир.emitGameEvent(GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
         Gaze.глазами(who, Vec3d.ofCenter((Vec3i)где));
         чем.decrement(1);

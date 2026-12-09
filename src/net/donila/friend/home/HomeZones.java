@@ -15,7 +15,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record HomeZones(List<Зона> зоны) implements CustomPayload
 {
-    public static final CustomPayload.Id<HomeZones> TYPE = new CustomPayload.Id(McFriend.id("home_zones"));
+    public static final CustomPayload.Id<HomeZones> TYPE = new CustomPayload.Id<>(McFriend.id("home_zones"));
     public static final PacketCodec<PacketByteBuf, HomeZones> CODEC = CustomPayload.codecOf(HomeZones::write, HomeZones::read);
 
     public static HomeZones из(List<HomeGuess.Оценка> оценки) {

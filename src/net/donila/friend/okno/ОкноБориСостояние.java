@@ -14,7 +14,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record ОкноБориСостояние(int боря, int x, int y, int z, float здоровье, float здоровьеИз, float сытость, float сытостьИз, float силы, float силыИз, String дело, ItemStack значок, int значокОсобый, ItemStack вРуке, ItemStack вЛевой, float солнце, float дождь, float гроза, float блоки, int вещи) implements CustomPayload
 {
-    public static final CustomPayload.Id<ОкноБориСостояние> TYPE = new CustomPayload.Id(McFriend.id("borya_window_state"));
+    public static final CustomPayload.Id<ОкноБориСостояние> TYPE = new CustomPayload.Id<>(McFriend.id("borya_window_state"));
     public static final PacketCodec<RegistryByteBuf, ОкноБориСостояние> CODEC = PacketCodec.ofStatic(ОкноБориСостояние::записать, ОкноБориСостояние::прочитать);
 
     public static ОкноБориСостояние из(BoryaEntity б) {

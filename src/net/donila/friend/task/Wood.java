@@ -1844,7 +1844,7 @@ implements Task {
         Block порода = null;
         LongListIterator longListIterator = р.брёвнаДерева.iterator();
         while (longListIterator.hasNext()) {
-            long к = (Long)longListIterator.next();
+            long к = longListIterator.nextLong();
             BlockPos б2 = BlockPos.fromLong((long)к);
             BlockState s = мир.getBlockState(б2);
             if (!Trees.бревно(s) || порода != null && !s.isOf(порода)) continue;
@@ -1955,7 +1955,7 @@ implements Task {
         р.нельзя.add(this.дерево.низ().asLong());
         LongListIterator longListIterator = р.брёвнаДерева.iterator();
         while (longListIterator.hasNext()) {
-            long к = (Long)longListIterator.next();
+            long к = longListIterator.nextLong();
             р.нельзя.add(к);
         }
         р.брёвнаДерева.clear();
@@ -2220,7 +2220,7 @@ implements Task {
                 || мир.getBlockState(где).equals(s) || !s.canPlaceAt(мир, где)
                 || !net.donila.friend.net.WorldAccess.placeExpected(who, мир, где, мир.getBlockState(где), s, 3) || !мир.getBlockState(где).equals(s)) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
-        мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
+        мир.emitGameEvent(GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
         чем.decrement(1);
         if (!куда.contains(где)) куда.add(где.toImmutable());

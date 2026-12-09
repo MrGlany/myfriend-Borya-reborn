@@ -10,7 +10,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record HoldKeys(boolean forward, boolean sprint, boolean jump) implements CustomPayload
 {
-    public static final CustomPayload.Id<HoldKeys> TYPE = new CustomPayload.Id(McFriend.id("hold_keys"));
+    public static final CustomPayload.Id<HoldKeys> TYPE = new CustomPayload.Id<>(McFriend.id("hold_keys"));
     public static final PacketCodec<PacketByteBuf, HoldKeys> CODEC = CustomPayload.codecOf(HoldKeys::write, HoldKeys::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

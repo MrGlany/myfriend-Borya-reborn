@@ -859,7 +859,7 @@ public final class КамераБори {
                 КамераБори.СТРУЙКА_Z[i << 5 | j] = f / h;
             }
         }
-        СЕТКИ = new Long2ObjectOpenHashMap();
+        СЕТКИ = new Long2ObjectOpenHashMap<>();
         база = Float.NaN;
         небо = Float.NaN;
         КАМЕРА_ЧАСТИЦ = new КамераЧастиц();

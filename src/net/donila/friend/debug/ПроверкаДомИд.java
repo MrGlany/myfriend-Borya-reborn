@@ -166,9 +166,9 @@ final class ПроверкаДомИд {
     }
 
     private static void кровать(ServerWorld мир, int x, int y, int z) {
-        BlockState к = (BlockState)Blocks.RED_BED.getDefaultState().with((Property)BedBlock.FACING, (Comparable)Direction.NORTH);
-        мир.setBlockState(new BlockPos(x, y, z), (BlockState)к.with((Property)BedBlock.PART, (Comparable)BedPart.FOOT), 2);
-        мир.setBlockState(new BlockPos(x, y, z - 1), (BlockState)к.with((Property)BedBlock.PART, (Comparable)BedPart.HEAD), 2);
+        BlockState к = (BlockState)Blocks.RED_BED.getDefaultState().with(BedBlock.FACING, Direction.NORTH);
+        мир.setBlockState(new BlockPos(x, y, z), (BlockState)к.with(BedBlock.PART, BedPart.FOOT), 2);
+        мир.setBlockState(new BlockPos(x, y, z - 1), (BlockState)к.with(BedBlock.PART, BedPart.HEAD), 2);
         Placed.of(мир).отметить(new BlockPos(x, y, z));
         Placed.of(мир).отметить(new BlockPos(x, y, z - 1));
     }

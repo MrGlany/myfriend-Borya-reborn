@@ -11,7 +11,7 @@ import net.minecraft.network.packet.CustomPayload;
 public record WheelAsk(long смотрю) implements CustomPayload
 {
     public static final long НИКУДА = Long.MIN_VALUE;
-    public static final CustomPayload.Id<WheelAsk> TYPE = new CustomPayload.Id(McFriend.id("wheel_ask"));
+    public static final CustomPayload.Id<WheelAsk> TYPE = new CustomPayload.Id<>(McFriend.id("wheel_ask"));
     public static final PacketCodec<PacketByteBuf, WheelAsk> CODEC = CustomPayload.codecOf(WheelAsk::write, WheelAsk::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

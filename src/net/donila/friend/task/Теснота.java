@@ -44,7 +44,7 @@ public final class Теснота {
         for (int h = 2; h <= 12; ++h) {
             BlockState что = мир.getBlockState(ноги.up(h));
             if (что.isAir()) continue;
-            return что.isOf(Blocks.POINTED_DRIPSTONE) && что.get((Property)PointedDripstoneBlock.VERTICAL_DIRECTION) == Direction.DOWN;
+            return что.isOf(Blocks.POINTED_DRIPSTONE) && что.get(PointedDripstoneBlock.VERTICAL_DIRECTION) == Direction.DOWN;
         }
         return false;
     }

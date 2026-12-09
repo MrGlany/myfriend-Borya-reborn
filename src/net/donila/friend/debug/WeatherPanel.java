@@ -311,7 +311,7 @@ public final class WeatherPanel {
     static {
         код = "";
         сети = List.of();
-        КНОПКА = new AtomicReference();
+        КНОПКА = new AtomicReference<>();
         мир = "{}";
         БОРИ = new ConcurrentHashMap<Integer, Object[]>();
     }

@@ -476,7 +476,7 @@ public final class RainTalk {
         if ((печка = Shelter.печкаДома(who)) != null) {
             есть.add("есть печка");
             BlockState блок = мир.getBlockState(печка);
-            if (блок.contains((Property)Properties.LIT) && ((Boolean)блок.get((Property)Properties.LIT)).booleanValue()) {
+            if (блок.contains(Properties.LIT) && ((Boolean)блок.get(Properties.LIT)).booleanValue()) {
                 есть.add("печка горит");
             }
         }

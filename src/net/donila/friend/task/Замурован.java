@@ -524,7 +524,7 @@ implements Task {
         ArrayList<BlockPos> твои = new ArrayList<BlockPos>();
         LongIterator longIterator = клетки.iterator();
         while (longIterator.hasNext()) {
-            long к = (Long)longIterator.next();
+            long к = longIterator.nextLong();
             BlockPos клетка = BlockPos.fromLong((long)к);
             List<BlockPos> вокруг = Замурован.стены(клетка);
             вокруг.add(клетка.down());
@@ -562,7 +562,7 @@ implements Task {
         Placed отметки = Placed.of(мир);
         LongIterator longIterator = клетки.iterator();
         while (longIterator.hasNext()) {
-            long к = (Long)longIterator.next();
+            long к = longIterator.nextLong();
             for (BlockPos с : Замурован.стены(BlockPos.fromLong((long)к))) {
                 if (Замурован.пусто(мир, с, null) || отметки.есть(с) || !Замурован.можноСломать(мир, с)) continue;
                 return true;
@@ -595,7 +595,7 @@ implements Task {
             double даль = Double.MAX_VALUE;
             LongIterator longIterator = клетки.iterator();
             while (longIterator.hasNext()) {
-                long к = (Long)longIterator.next();
+                long к = longIterator.nextLong();
                 BlockPos клетка = BlockPos.fromLong((long)к);
                 if (!(клетка.getSquaredDistance((Vec3i)блок) < даль)) continue;
                 даль = клетка.getSquaredDistance((Vec3i)блок);
@@ -850,7 +850,7 @@ implements Task {
         boolean над = false;
         LongIterator longIterator = клетки.iterator();
         while (longIterator.hasNext()) {
-            long к = (Long)longIterator.next();
+            long к = longIterator.nextLong();
             BlockPos крыша = Замурован.крыша(мир, BlockPos.fromLong((long)к));
             if (крыша == null) {
                 return false;

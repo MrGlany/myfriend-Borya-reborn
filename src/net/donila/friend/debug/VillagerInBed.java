@@ -62,7 +62,7 @@ public final class VillagerInBed {
                 return 0;
             }
         }
-        if (!((s = мир.getBlockState(кровать)).getBlock() instanceof BedBlock) || ((Boolean)s.get((Property)BedBlock.OCCUPIED)).booleanValue()) {
+        if (!((s = мир.getBlockState(кровать)).getBlock() instanceof BedBlock) || ((Boolean)s.get(BedBlock.OCCUPIED)).booleanValue()) {
             откуда.sendError((Text)Text.literal((String)(смотришь ? "Эта кровать занята" : "Кровать Бори занята или её нет")));
             return 0;
         }
@@ -92,7 +92,7 @@ public final class VillagerInBed {
         if (!(s.getBlock() instanceof BedBlock)) {
             return null;
         }
-        return s.get((Property)BedBlock.PART) == BedPart.HEAD ? где : где.offset((Direction)s.get((Property)BedBlock.FACING));
+        return s.get(BedBlock.PART) == BedPart.HEAD ? где : где.offset((Direction)s.get(BedBlock.FACING));
     }
 }
 

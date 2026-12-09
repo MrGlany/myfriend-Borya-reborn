@@ -514,7 +514,7 @@ extends Screen {
                 if (this.заперто()) {
                     return true;
                 }
-                this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master((RegistryEntry)SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
+                this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
                 this.close();
                 return true;
             }
@@ -539,7 +539,7 @@ extends Screen {
                     }
                 }
                 if (окно != null) {
-                    this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master((RegistryEntry)SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
+                    this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
                     this.client.setScreen((Screen)new BranchScreen(this, окно));
                     return true;
                 }

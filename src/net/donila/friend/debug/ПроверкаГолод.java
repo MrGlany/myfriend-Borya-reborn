@@ -339,7 +339,7 @@ public final class ПроверкаГолод {
         int dz;
         int x = 4654;
         int y = Where.рельеф(мир, x, -3100, Heightmap.Type.OCEAN_FLOOR_WG);
-        BlockState огонь = (BlockState)Blocks.NETHER_PORTAL.getDefaultState().with((Property)NetherPortalBlock.AXIS, (Comparable)Direction.Axis.Z);
+        BlockState огонь = (BlockState)Blocks.NETHER_PORTAL.getDefaultState().with(NetherPortalBlock.AXIS, Direction.Axis.Z);
         for (dz = -1; dz <= 2; ++dz) {
             for (h = -1; h <= 3; ++h) {
                 if (dz != -1 && dz != 2 && h != -1 && h != 3) continue;

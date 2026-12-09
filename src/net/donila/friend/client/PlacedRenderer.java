@@ -139,7 +139,7 @@ public final class PlacedRenderer {
         LongOpenHashSet[] видел = new LongOpenHashSet[]{new LongOpenHashSet(), new LongOpenHashSet(), new LongOpenHashSet()};
         LongIterator longIterator = s.iterator();
         while (longIterator.hasNext()) {
-            long к = (Long)longIterator.next();
+            long к = longIterator.nextLong();
             int x = BlockPos.unpackLongX((long)к);
             int y = BlockPos.unpackLongY((long)к);
             int z = BlockPos.unpackLongZ((long)к);

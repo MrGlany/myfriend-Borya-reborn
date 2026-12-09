@@ -179,7 +179,7 @@ public final class Роща {
             Box р = с.рамка();
             for (BlockPos p : BlockPos.iterate((int)MathHelper.floor((double)р.minX), (int)MathHelper.floor((double)р.minY), (int)MathHelper.floor((double)р.minZ), (int)(MathHelper.ceil((double)р.maxX) - 1), (int)(MathHelper.ceil((double)р.maxY) - 1), (int)(MathHelper.ceil((double)р.maxZ) - 1))) {
                 BlockState s = мир.getBlockState(p);
-                if (!(s.getBlock() instanceof LeavesBlock) || ((Boolean)s.get((Property)LeavesBlock.PERSISTENT)).booleanValue() || (Integer)s.get((Property)LeavesBlock.DISTANCE) < 7) continue;
+                if (!(s.getBlock() instanceof LeavesBlock) || ((Boolean)s.get(LeavesBlock.PERSISTENT)).booleanValue() || (Integer)s.get(LeavesBlock.DISTANCE) < 7) continue;
                 return true;
             }
         }
@@ -261,7 +261,7 @@ public final class Роща {
         int cz = MathHelper.floor((double)дом.z());
         for (BlockPos p : BlockPos.iterate((int)(cx - 24), (int)(дом.низ() - 1), (int)(cz - 24), (int)(cx + 24), (int)(дом.верх() + 1), (int)(cz + 24))) {
             BlockState s;
-            if (!мир.canSetBlock(p) || !((s = мир.getBlockState(p)).getBlock() instanceof ChestBlock) || net.donila.friend.box.Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p) || s.contains((Property)ChestBlock.CHEST_TYPE) && s.get((Property)ChestBlock.CHEST_TYPE) == ChestType.LEFT || net.donila.friend.box.Box.at((World)мир, p) == null) continue;
+            if (!мир.canSetBlock(p) || !((s = мир.getBlockState(p)).getBlock() instanceof ChestBlock) || net.donila.friend.box.Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p) || s.contains(ChestBlock.CHEST_TYPE) && s.get(ChestBlock.CHEST_TYPE) == ChestType.LEFT || net.donila.friend.box.Box.at((World)мир, p) == null) continue;
             все.add(p.toImmutable());
         }
         return все;

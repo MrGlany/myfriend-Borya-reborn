@@ -840,7 +840,7 @@ public final class Постройки {
             if (мир.getChunkManager().getWorldChunk(где.getX() >> 4, где.getZ() >> 4) == null) continue;
             s = мир.getBlockState(где);
             if (!s.isOf(Blocks.TRIAL_SPAWNER)) continue;
-            стало = (TrialSpawnerState)s.get((Property)TrialSpawnerBlock.TRIAL_SPAWNER_STATE);
+            стало = (TrialSpawnerState)s.get(TrialSpawnerBlock.TRIAL_SPAWNER_STATE);
             было = this.испытания.put(где.asLong(), стало);
             if (было == стало || стало != TrialSpawnerState.ACTIVE) continue;
             who.смотретьПокаГоворит(Vec3d.ofCenter((Vec3i)где), this);
@@ -1031,7 +1031,7 @@ public final class Постройки {
             ItemStack вРуке = ты.getStackInHand(рука);
             BlockPos где = удар.getBlockPos();
             BlockState s = мир.getBlockState(где);
-            if (s.isOf(Blocks.END_PORTAL_FRAME) && вРуке.isOf(Items.ENDER_EYE) && !((Boolean)s.get((Property)EndPortalFrameBlock.EYE)).booleanValue()) {
+            if (s.isOf(Blocks.END_PORTAL_FRAME) && вРуке.isOf(Items.ENDER_EYE) && !((Boolean)s.get(EndPortalFrameBlock.EYE)).booleanValue()) {
                 ЖДЁМ.add(new Ждём(сервер, где, true, сервер.getTime() + 5L));
             } else if (вРуке.isOf(Items.FLINT_AND_STEEL) || вРуке.isOf(Items.FIRE_CHARGE)) {
                 ЖДЁМ.add(new Ждём(сервер, где.offset(удар.getSide()), false, сервер.getTime() + 5L));

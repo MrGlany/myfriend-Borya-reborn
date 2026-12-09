@@ -10,7 +10,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record ChiselMode(boolean on) implements CustomPayload
 {
-    public static final CustomPayload.Id<ChiselMode> TYPE = new CustomPayload.Id(McFriend.id("chisel_mode"));
+    public static final CustomPayload.Id<ChiselMode> TYPE = new CustomPayload.Id<>(McFriend.id("chisel_mode"));
     public static final PacketCodec<PacketByteBuf, ChiselMode> CODEC = CustomPayload.codecOf(ChiselMode::write, ChiselMode::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

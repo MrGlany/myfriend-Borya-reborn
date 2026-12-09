@@ -10,7 +10,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record PlacedAsk(int radius) implements CustomPayload
 {
-    public static final CustomPayload.Id<PlacedAsk> TYPE = new CustomPayload.Id(McFriend.id("placed_ask"));
+    public static final CustomPayload.Id<PlacedAsk> TYPE = new CustomPayload.Id<>(McFriend.id("placed_ask"));
     public static final PacketCodec<PacketByteBuf, PlacedAsk> CODEC = CustomPayload.codecOf(PlacedAsk::write, PlacedAsk::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

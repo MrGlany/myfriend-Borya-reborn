@@ -762,9 +762,9 @@ public final class ПроверкаСам {
         Placed.ставитНачал();
         try {
             с.домик(дом, 2, false);
-            BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with((Property)BedBlock.FACING, (Comparable)Direction.NORTH);
-            мир.setBlockState(изголовье.south(), (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.FOOT), 2);
-            мир.setBlockState(изголовье, (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.HEAD), 2);
+            BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with(BedBlock.FACING, Direction.NORTH);
+            мир.setBlockState(изголовье.south(), (BlockState)кровать.with(BedBlock.PART, BedPart.FOOT), 2);
+            мир.setBlockState(изголовье, (BlockState)кровать.with(BedBlock.PART, BedPart.HEAD), 2);
             мир.setBlockState(сундук, Blocks.CHEST.getDefaultState(), 2);
         }
         finally {

@@ -118,7 +118,7 @@ public final class Breach {
     }
 
     private static BlockPos изнутри(ServerWorld мир, BlockPos дверь, Set<BlockPos> дом, Long2IntOpenHashMap цены) {
-        Direction вдоль = (Direction)мир.getBlockState(дверь).get((Property)DoorBlock.FACING);
+        Direction вдоль = (Direction)мир.getBlockState(дверь).get(DoorBlock.FACING);
         int своя = цены.get(дверь.asLong());
         BlockPos лучшая = null;
         int дешевле = своя;
@@ -151,7 +151,7 @@ public final class Breach {
 
     private static double ноги(ServerWorld мир, BlockPos где) {
         BlockState s = мир.getBlockState(где);
-        if (Breach.закрытаяКалитка(s) || Breach.закрытаяКалитка(мир.getBlockState(где.up())) || s.getBlock() instanceof DoorBlock && s.get((Property)DoorBlock.HALF) == DoubleBlockHalf.UPPER || мир.getBlockState(где.down()).getBlock() instanceof DoorBlock) {
+        if (Breach.закрытаяКалитка(s) || Breach.закрытаяКалитка(мир.getBlockState(где.up())) || s.getBlock() instanceof DoorBlock && s.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER || мир.getBlockState(где.down()).getBlock() instanceof DoorBlock) {
             return Double.NaN;
         }
         boolean можно = Terrain.wet(s) ? !Terrain.wet((BlockView)мир, где.up()) && Terrain.fits((BlockView)мир, где, 1.95, s) : Terrain.fits((BlockView)мир, где, 1.95, s) && Terrain.supported((BlockView)мир, где, s);
@@ -159,7 +159,7 @@ public final class Breach {
     }
 
     private static boolean закрытаяКалитка(BlockState s) {
-        return s.getBlock() instanceof FenceGateBlock && (Boolean)s.get((Property)FenceGateBlock.OPEN) == false;
+        return s.getBlock() instanceof FenceGateBlock && (Boolean)s.get(FenceGateBlock.OPEN) == false;
     }
 
     private static boolean дверьМешает(ServerWorld мир, BlockPos клетка, Direction ход, boolean входит) {
@@ -168,10 +168,10 @@ public final class Breach {
 
     static boolean дверьДома(ServerWorld мир, BlockPos где, Set<BlockPos> дом) {
         BlockState s = мир.getBlockState(где);
-        if (!Terrain.openableDoor(s) || s.get((Property)DoorBlock.HALF) != DoubleBlockHalf.LOWER || !((Boolean)s.get((Property)DoorBlock.OPEN)).booleanValue()) {
+        if (!Terrain.openableDoor(s) || s.get(DoorBlock.HALF) != DoubleBlockHalf.LOWER || !((Boolean)s.get(DoorBlock.OPEN)).booleanValue()) {
             return false;
         }
-        Direction вдоль = (Direction)s.get((Property)DoorBlock.FACING);
+        Direction вдоль = (Direction)s.get(DoorBlock.FACING);
         return дом.contains(где.offset(вдоль)) || дом.contains(где.offset(вдоль.getOpposite()));
     }
 

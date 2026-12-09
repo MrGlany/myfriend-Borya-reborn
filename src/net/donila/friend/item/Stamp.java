@@ -139,7 +139,7 @@ extends Item {
     private static BlockState state(JsonObject block) {
         if (block.has("состояние")) {
             try {
-                return BlockArgumentParser.block((RegistryWrapper)Registries.BLOCK.getReadOnlyWrapper(), (String)block.get("состояние").getAsString(), (boolean)false).blockState();
+                return BlockArgumentParser.block(Registries.BLOCK.getReadOnlyWrapper(), (String)block.get("состояние").getAsString(), (boolean)false).blockState();
             }
             catch (Exception e) {
                 return null;

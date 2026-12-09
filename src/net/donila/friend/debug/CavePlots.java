@@ -170,7 +170,7 @@ public final class CavePlots {
                 int y;
                 CavePlots.вырыть(мир, с.угол, x0, x0, в, 4, z0, z0);
                 for (y = 0; y <= 4; ++y) {
-                    с.блок(x0, y, z0, (BlockState)Blocks.LADDER.getDefaultState().with((Property)LadderBlock.FACING, (Comparable)Direction.SOUTH));
+                    с.блок(x0, y, z0, (BlockState)Blocks.LADDER.getDefaultState().with(LadderBlock.FACING, Direction.SOUTH));
                 }
                 с.блок(x0, 5, z0, Blocks.OAK_TRAPDOOR.getDefaultState());
                 с.занять(x0, z0);
@@ -198,7 +198,7 @@ public final class CavePlots {
     private static String шахта(ServerWorld мир, HomePlots.Стройка с, HomePlots.Проект п, String порода) {
         CavePlots.вырыть(мир, с.угол, 10, 10, 0, 1, 2, 11);
         for (int z = 3; z <= 9; z += 3) {
-            с.блок(10, 1, z, (BlockState)Blocks.WALL_TORCH.getDefaultState().with((Property)WallTorchBlock.FACING, (Comparable)Direction.EAST));
+            с.блок(10, 1, z, (BlockState)Blocks.WALL_TORCH.getDefaultState().with(WallTorchBlock.FACING, Direction.EAST));
         }
         if (п.сундук >= 0) {
             HomePlots.сундук(с, 10, 2, п.сундук > 0);

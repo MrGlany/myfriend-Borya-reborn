@@ -33,7 +33,7 @@ import net.minecraft.util.Identifier;
 
 public final class BoryaBag
 extends ScreenHandler {
-    public static final ScreenHandlerType<BoryaBag> ТИП = (ScreenHandlerType)Registry.register((Registry)Registries.SCREEN_HANDLER, (Identifier)McFriend.id("borya_bag"), new ScreenHandlerType(BoryaBag::new, FeatureFlags.VANILLA_FEATURES));
+    public static final ScreenHandlerType<BoryaBag> ТИП = Registry.register(Registries.SCREEN_HANDLER, (Identifier)McFriend.id("borya_bag"), new ScreenHandlerType<BoryaBag>(BoryaBag::new, FeatureFlags.VANILLA_FEATURES));
     static final int МЕШОК = 27;
     public static final int РУКА = 27;
     public static final int БРОНЯ = 28;

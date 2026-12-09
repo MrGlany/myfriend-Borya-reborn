@@ -12,7 +12,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record ОкноБориМир(int боря, List<Кусок> куски, long[] убрать) implements CustomPayload
 {
-    public static final CustomPayload.Id<ОкноБориМир> TYPE = new CustomPayload.Id(McFriend.id("borya_window_world"));
+    public static final CustomPayload.Id<ОкноБориМир> TYPE = new CustomPayload.Id<>(McFriend.id("borya_window_world"));
     public static final PacketCodec<RegistryByteBuf, ОкноБориМир> CODEC = PacketCodec.ofStatic(ОкноБориМир::записать, ОкноБориМир::прочитать);
 
     private static void записать(RegistryByteBuf buf, ОкноБориМир м) {

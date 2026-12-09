@@ -15,7 +15,7 @@ import net.minecraft.util.math.BlockPos;
 
 public record PathReport(int entityId, List<BlockPos> route, int nextNode, List<BlockPos> attempt, BlockPos target, List<BlockPos> rejected, List<BlockPos> queued) implements CustomPayload
 {
-    public static final CustomPayload.Id<PathReport> TYPE = new CustomPayload.Id(McFriend.id("paths"));
+    public static final CustomPayload.Id<PathReport> TYPE = new CustomPayload.Id<>(McFriend.id("paths"));
     public static final PacketCodec<PacketByteBuf, PathReport> CODEC = CustomPayload.codecOf(PathReport::write, PathReport::read);
 
     public static List<BlockPos> pointsOf(Path path) {

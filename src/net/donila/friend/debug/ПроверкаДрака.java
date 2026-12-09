@@ -308,7 +308,7 @@ final class ПроверкаДрака {
 
     private static ItemStack защита(BoryaEntity б, Item что) {
         ItemStack вещь = new ItemStack((ItemConvertible)что);
-        вещь.addEnchantment((RegistryEntry)б.getWorld().getRegistryManager().get(RegistryKeys.ENCHANTMENT).entryOf(Enchantments.PROTECTION), 4);
+        вещь.addEnchantment(б.getWorld().getRegistryManager().get(RegistryKeys.ENCHANTMENT).entryOf(Enchantments.PROTECTION), 4);
         return вещь;
     }
 
@@ -360,7 +360,7 @@ final class ПроверкаДрака {
     }
 
     private static ItemStack чары(ServerWorld мир, ItemStack вещь, RegistryKey<Enchantment> ключ, int уровень) {
-        вещь.addEnchantment((RegistryEntry)мир.getRegistryManager().get(RegistryKeys.ENCHANTMENT).entryOf(ключ), уровень);
+        вещь.addEnchantment(мир.getRegistryManager().get(RegistryKeys.ENCHANTMENT).entryOf(ключ), уровень);
         return вещь;
     }
 

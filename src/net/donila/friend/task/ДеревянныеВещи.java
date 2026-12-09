@@ -575,7 +575,7 @@ public final class ДеревянныеВещи {
         if (!BehaviorMining.placeFromBag(who, мир, где, s, new ItemStack(Items.CRAFTING_TABLE))) return false;
         who.workshopBlocks().record(мир, где);
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
-        мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
+        мир.emitGameEvent(GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
         return true;
     }

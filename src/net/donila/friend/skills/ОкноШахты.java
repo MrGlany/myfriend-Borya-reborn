@@ -10,7 +10,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record ОкноШахты() implements CustomPayload
 {
-    public static final CustomPayload.Id<ОкноШахты> TYPE = new CustomPayload.Id(McFriend.id("mine_window_open"));
+    public static final CustomPayload.Id<ОкноШахты> TYPE = new CustomPayload.Id<>(McFriend.id("mine_window_open"));
     public static final PacketCodec<PacketByteBuf, ОкноШахты> CODEC = CustomPayload.codecOf(ОкноШахты::write, ОкноШахты::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

@@ -44,7 +44,7 @@ final class ПроверкаПодарки {
 
     private static ItemStack эффективность(Проверка.Сцена с, Item что) {
         ItemStack вещь = new ItemStack((ItemConvertible)что);
-        вещь.addEnchantment((RegistryEntry)с.мир.getRegistryManager().get(RegistryKeys.ENCHANTMENT).entryOf(Enchantments.EFFICIENCY), 5);
+        вещь.addEnchantment(с.мир.getRegistryManager().get(RegistryKeys.ENCHANTMENT).entryOf(Enchantments.EFFICIENCY), 5);
         return вещь;
     }
 

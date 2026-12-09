@@ -14,7 +14,7 @@ import net.minecraft.network.packet.CustomPayload;
 public record WheelShow(String вопрос, List<Ответ> ответы, long кровать, java.util.UUID session) implements CustomPayload
 {
     public static final String ПАПКА = "папка:";
-    public static final CustomPayload.Id<WheelShow> TYPE = new CustomPayload.Id(McFriend.id("wheel_show"));
+    public static final CustomPayload.Id<WheelShow> TYPE = new CustomPayload.Id<>(McFriend.id("wheel_show"));
     public static final PacketCodec<PacketByteBuf, WheelShow> CODEC = CustomPayload.codecOf(WheelShow::write, WheelShow::read);
 
     public static List<Ответ> вПапке(List<Ответ> все, String папка) {

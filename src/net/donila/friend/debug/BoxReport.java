@@ -11,7 +11,7 @@ import net.minecraft.util.math.BlockPos;
 
 public record BoxReport(boolean hasA, BlockPos a, boolean hasB, BlockPos b) implements CustomPayload
 {
-    public static final CustomPayload.Id<BoxReport> TYPE = new CustomPayload.Id(McFriend.id("box"));
+    public static final CustomPayload.Id<BoxReport> TYPE = new CustomPayload.Id<>(McFriend.id("box"));
     public static final PacketCodec<PacketByteBuf, BoxReport> CODEC = CustomPayload.codecOf(BoxReport::write, BoxReport::read);
 
     public static BoxReport none() {

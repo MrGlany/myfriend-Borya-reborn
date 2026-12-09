@@ -19,7 +19,7 @@ import net.minecraft.util.math.Direction;
 
 public record ОкноБориФигура(int боря, double x, double y, double z, int тик, List<DataTracker.SerializedEntry<?>> числа, List<ItemStack> вещи, float замах, boolean правой, int боль, int смерть, float плавает, boolean вВоде, int тянет, int кровать, float поворот, float наклон, float тело, float голова) implements CustomPayload
 {
-    public static final CustomPayload.Id<ОкноБориФигура> TYPE = new CustomPayload.Id(McFriend.id("borya_window_figure"));
+    public static final CustomPayload.Id<ОкноБориФигура> TYPE = new CustomPayload.Id<>(McFriend.id("borya_window_figure"));
     public static final PacketCodec<RegistryByteBuf, ОкноБориФигура> CODEC = PacketCodec.ofStatic(ОкноБориФигура::записать, ОкноБориФигура::прочитать);
     public static final List<EquipmentSlot> МЕСТА = List.of(EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.FEET, EquipmentSlot.LEGS, EquipmentSlot.CHEST, EquipmentSlot.HEAD);
     private static final int КОНЕЦ = 255;

@@ -549,14 +549,14 @@ public final class ПроверкаШахта {
         ПроверкаШахта.прогрузить(с.мир, ПЫШНАЯ);
         BlockState лоза = с.мир.getBlockState(ПЫШНАЯ_ЛОЗА);
         if (лоза.getBlock() instanceof CaveVines) {
-            с.мир.setBlockState(ПЫШНАЯ_ЛОЗА, (BlockState)лоза.with((Property)CaveVines.BERRIES, (Comparable)Boolean.valueOf(true)), 2);
+            с.мир.setBlockState(ПЫШНАЯ_ЛОЗА, (BlockState)лоза.with(CaveVines.BERRIES, Boolean.valueOf(true)), 2);
         } else {
             McFriend.LOGGER.warn("ПРОВЕРКА | шахта: у {} нет лозы ({}), ягод не будет", ПЫШНАЯ_ЛОЗА.toShortString(), лоза);
         }
         for (BlockPos к : BlockPos.iterate((BlockPos)ПЫШНАЯ_ЛОЗА.add(-6, -3, -6), (BlockPos)ПЫШНАЯ_ЛОЗА.add(6, 6, 6))) {
             BlockState что = с.мир.getBlockState(к);
-            if (!(что.getBlock() instanceof CaveVines) || !что.contains((Property)CaveVines.BERRIES) || ((Boolean)что.get((Property)CaveVines.BERRIES)).booleanValue()) continue;
-            с.мир.setBlockState(к, (BlockState)что.with((Property)CaveVines.BERRIES, (Comparable)Boolean.valueOf(true)), 2);
+            if (!(что.getBlock() instanceof CaveVines) || !что.contains(CaveVines.BERRIES) || ((Boolean)что.get(CaveVines.BERRIES)).booleanValue()) continue;
+            с.мир.setBlockState(к, (BlockState)что.with(CaveVines.BERRIES, Boolean.valueOf(true)), 2);
         }
         ПроверкаШахта.безМобов(с, ПЫШНАЯ, 32.0);
         ПроверкаШахта.встать(с, ПЫШНАЯ, 180.0f).потом(б -> {
@@ -571,7 +571,7 @@ public final class ПроверкаШахта {
 
     private static void сталактиты(Проверка.Сцена с) {
         ПроверкаШахта.прогрузить(с.мир, КАРСТ);
-        BlockState сталактит = (BlockState)((BlockState)Blocks.POINTED_DRIPSTONE.getDefaultState().with((Property)PointedDripstoneBlock.VERTICAL_DIRECTION, (Comparable)Direction.DOWN)).with((Property)PointedDripstoneBlock.THICKNESS, (Comparable)Thickness.TIP);
+        BlockState сталактит = (BlockState)((BlockState)Blocks.POINTED_DRIPSTONE.getDefaultState().with(PointedDripstoneBlock.VERTICAL_DIRECTION, Direction.DOWN)).with(PointedDripstoneBlock.THICKNESS, Thickness.TIP);
         for (BlockPos к : КАРСТ_СТАЛАКТИТЫ) {
             с.мир.setBlockState(к, сталактит, 2);
         }
@@ -647,7 +647,7 @@ public final class ПроверкаШахта {
     private static void ягодыВысоко(Проверка.Сцена с) {
         ПроверкаШахта.зал(с, true);
         с.мир.setBlockState(ЗАЛ_ЛОЗА.up(), Blocks.STONE.getDefaultState(), 2);
-        с.мир.setBlockState(ЗАЛ_ЛОЗА, (BlockState)Blocks.CAVE_VINES.getDefaultState().with((Property)CaveVines.BERRIES, (Comparable)Boolean.valueOf(true)), 2);
+        с.мир.setBlockState(ЗАЛ_ЛОЗА, (BlockState)Blocks.CAVE_VINES.getDefaultState().with(CaveVines.BERRIES, Boolean.valueOf(true)), 2);
         ПроверкаШахта.встать(с, ЗАЛ, -90.0f).потом(б -> {
             ПроверкаШахта.боря(б, ЗАЛ_БОРЯ, -90.0f);
             б.met().встретил(Lines.ШАХТА_ЯГОДЫ_ЧТО);

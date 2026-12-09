@@ -84,7 +84,7 @@ extends Screen {
         if (button == 0 && this.под != null && this.вид(this.под) == Branches.Вид.МОЖНО && this.можно(this.под)) {
             ClientSkillSync.purchase(this.ветка.id(), this.под.id(), взято -> {
             if (взято) {
-                this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master((RegistryEntry)SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
+                this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
                 SkillSounds.звук(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.22, 1.1);
                 SkillSounds.звук(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 0.5, 1.0);
             } else {

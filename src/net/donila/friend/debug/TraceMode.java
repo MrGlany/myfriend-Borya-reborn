@@ -10,7 +10,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record TraceMode(boolean on) implements CustomPayload
 {
-    public static final CustomPayload.Id<TraceMode> TYPE = new CustomPayload.Id(McFriend.id("trace_mode"));
+    public static final CustomPayload.Id<TraceMode> TYPE = new CustomPayload.Id<>(McFriend.id("trace_mode"));
     public static final PacketCodec<PacketByteBuf, TraceMode> CODEC = CustomPayload.codecOf(TraceMode::write, TraceMode::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

@@ -23,9 +23,9 @@ import net.minecraft.registry.RegistryKeys;
 import net.minecraft.util.Identifier;
 
 public final class Peepers {
-    public static final EntityType<Peeper> PEEPER = (EntityType)Registry.register((Registry)Registries.ENTITY_TYPE, (Identifier)McFriend.id("lupoglazych"), EntityType.Builder.create(Peeper::new, (SpawnGroup)SpawnGroup.CREATURE).dimensions(0.6f, 1.8f).build("lupoglazych"));
-    public static final Item GAZE = (Item)Registry.register((Registry)Registries.ITEM, (Identifier)McFriend.id("gaze"), (new EyeWand(new Item.Settings().maxCount(1))));
-    private static final RegistryKey<ItemGroup> TOOLS = RegistryKey.of((RegistryKey)RegistryKeys.ITEM_GROUP, (Identifier)Identifier.ofVanilla((String)"tools_and_utilities"));
+    public static final EntityType<Peeper> PEEPER = Registry.register(Registries.ENTITY_TYPE, (Identifier)McFriend.id("lupoglazych"), EntityType.Builder.<Peeper>create(Peeper::new, (SpawnGroup)SpawnGroup.CREATURE).dimensions(0.6f, 1.8f).build("lupoglazych"));
+    public static final Item GAZE = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("gaze"), (new EyeWand(new Item.Settings().maxCount(1))));
+    private static final RegistryKey<ItemGroup> TOOLS = RegistryKey.of(RegistryKeys.ITEM_GROUP, (Identifier)Identifier.ofVanilla((String)"tools_and_utilities"));
 
     private Peepers() {
     }

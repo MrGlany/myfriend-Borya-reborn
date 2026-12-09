@@ -132,7 +132,7 @@ implements Task {
     }
 
     static BlockPos изголовье(BlockPos где, BlockState s) {
-        return s.get((Property)BedBlock.PART) == BedPart.HEAD ? где.toImmutable() : где.offset((Direction)s.get((Property)BedBlock.FACING)).toImmutable();
+        return s.get(BedBlock.PART) == BedPart.HEAD ? где.toImmutable() : где.offset((Direction)s.get(BedBlock.FACING)).toImmutable();
     }
 
     private boolean снять(BoryaEntity who, ServerWorld мир, BlockPos где) {

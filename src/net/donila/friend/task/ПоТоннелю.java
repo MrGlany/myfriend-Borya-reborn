@@ -102,7 +102,7 @@ final class ПоТоннелю {
         Vec3d куда = ход.lengthSquared() < 1.0E-6 ? Vec3d.ZERO : ход.normalize();
         LongIterator longIterator = this.черезНего.iterator();
         while (longIterator.hasNext()) {
-            long кл = (Long)longIterator.next();
+            long кл = longIterator.nextLong();
             int сколько = this.шагов.get(кл);
             BlockPos к = BlockPos.fromLong((long)кл);
             double х = (double)(к.getX() - this.ты.getX()) * куда.x + (double)(к.getZ() - this.ты.getZ()) * куда.z;

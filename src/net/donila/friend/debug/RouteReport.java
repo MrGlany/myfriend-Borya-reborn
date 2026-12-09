@@ -15,7 +15,7 @@ import net.minecraft.util.math.BlockPos;
 
 public record RouteReport(int entityId, List<BlockPos> steps, List<Integer> kinds, int step, BlockPos goal, int channel, float millis, int cells) implements CustomPayload
 {
-    public static final CustomPayload.Id<RouteReport> TYPE = new CustomPayload.Id(McFriend.id("route"));
+    public static final CustomPayload.Id<RouteReport> TYPE = new CustomPayload.Id<>(McFriend.id("route"));
     public static final PacketCodec<PacketByteBuf, RouteReport> CODEC = CustomPayload.codecOf(RouteReport::write, RouteReport::read);
 
     public RouteReport(int entityId, List<BlockPos> steps, List<Integer> kinds, int step, BlockPos goal, int channel) {

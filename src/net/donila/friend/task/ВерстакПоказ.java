@@ -10,7 +10,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record ВерстакПоказ(boolean on, boolean печка) implements CustomPayload
 {
-    public static final CustomPayload.Id<ВерстакПоказ> TYPE = new CustomPayload.Id(McFriend.id("table_show"));
+    public static final CustomPayload.Id<ВерстакПоказ> TYPE = new CustomPayload.Id<>(McFriend.id("table_show"));
     public static final PacketCodec<PacketByteBuf, ВерстакПоказ> CODEC = CustomPayload.codecOf(ВерстакПоказ::write, ВерстакПоказ::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

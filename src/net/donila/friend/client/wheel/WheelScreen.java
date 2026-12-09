@@ -514,7 +514,7 @@ extends Screen {
 
     private void открытьПапку(String путь) {
         long сейчас = Util.getMeasuringTimeMs();
-        this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master((RegistryEntry)SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
+        this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
         for (Кнопка к : this.кнопки) {
             к.тело.повести(this.cx, this.cy, 0.0f, 0.55f, 140, 0, 1, сейчас);
             this.уходят.add(к);
@@ -556,7 +556,7 @@ extends Screen {
             this.close();
             return;
         }
-        this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master((RegistryEntry)SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
+        this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
         к.нажата = true;
         this.выбранВ = Util.getMeasuringTimeMs();
         ClientPlayNetworking.send((CustomPayload)new WheelPick(к.ответ.id(), this.колесо.кровать(), this.колесо.session()));

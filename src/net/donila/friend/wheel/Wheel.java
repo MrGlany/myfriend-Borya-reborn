@@ -122,7 +122,7 @@ public final class Wheel {
         if (!(s.getBlock() instanceof BedBlock)) {
             return null;
         }
-        BlockPos head = s.get((Property)BedBlock.PART) == BedPart.HEAD ? где : где.offset((Direction)s.get((Property)BedBlock.FACING));
+        BlockPos head = s.get(BedBlock.PART) == BedPart.HEAD ? где : где.offset((Direction)s.get(BedBlock.FACING));
         return мир.isChunkLoaded(head.getX() >> 4, head.getZ() >> 4) && мир.canSetBlock(head)
                 && мир.getWorldBorder().contains(head) && мир.canPlayerModifyAt(игрок, head) ? head : null;
     }

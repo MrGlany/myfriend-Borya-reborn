@@ -25,7 +25,7 @@ import net.minecraft.world.World;
 public class Peeper
 extends PathAwareEntity
 implements Faced {
-    private static final TrackedData<NbtCompound> FACE = DataTracker.registerData(Peeper.class, (TrackedDataHandler)TrackedDataHandlerRegistry.NBT_COMPOUND);
+    private static final TrackedData<NbtCompound> FACE = DataTracker.registerData(Peeper.class, TrackedDataHandlerRegistry.NBT_COMPOUND);
     private final Eyes eyes = new Eyes((MobEntity)this, FACE);
 
     public Peeper(EntityType<? extends PathAwareEntity> type, World level) {

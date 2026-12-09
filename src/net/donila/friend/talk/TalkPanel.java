@@ -271,11 +271,11 @@ public final class TalkPanel {
     }
 
     static {
-        СКАЗАТЬ = new AtomicReference();
-        ЗА_МНОЙ = new AtomicReference();
-        ВНИМАНИЕ = new AtomicReference();
-        ЗАБЫТЬ = new AtomicReference();
-        СБРОСИТЬ = new AtomicReference();
+        СКАЗАТЬ = new AtomicReference<>();
+        ЗА_МНОЙ = new AtomicReference<>();
+        ВНИМАНИЕ = new AtomicReference<>();
+        ЗАБЫТЬ = new AtomicReference<>();
+        СБРОСИТЬ = new AtomicReference<>();
         ВСТРЕЧИ = Map.of();
         МОЛЧИТ = Map.of();
     }

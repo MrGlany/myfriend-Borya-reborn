@@ -32,7 +32,7 @@ import net.minecraft.util.math.Box;
 
 public record ОкноБориСущества(List<Существо> кто) implements CustomPayload
 {
-    public static final CustomPayload.Id<ОкноБориСущества> TYPE = new CustomPayload.Id(McFriend.id("borya_window_beings"));
+    public static final CustomPayload.Id<ОкноБориСущества> TYPE = new CustomPayload.Id<>(McFriend.id("borya_window_beings"));
     public static final PacketCodec<RegistryByteBuf, ОкноБориСущества> CODEC = PacketCodec.ofStatic(ОкноБориСущества::записать, ОкноБориСущества::прочитать);
     public static final double ВОКРУГ = 30.0;
     public static final int НЕ_БОЛЬШЕ = 48;

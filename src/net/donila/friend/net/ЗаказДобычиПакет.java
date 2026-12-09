@@ -11,7 +11,7 @@ import net.minecraft.server.world.ServerWorld;
 
 /** Игрок → сервер: «добыть N блоков», «отменить» или «закрыть окно» без заказа. */
 public record ЗаказДобычиПакет(String блок, int надо, boolean отмена, int syncId) implements CustomPayload {
-    public static final CustomPayload.Id<ЗаказДобычиПакет> TYPE = new CustomPayload.Id(McFriend.id("mine_order"));
+    public static final CustomPayload.Id<ЗаказДобычиПакет> TYPE = new CustomPayload.Id<>(McFriend.id("mine_order"));
     public static final PacketCodec<PacketByteBuf, ЗаказДобычиПакет> CODEC = CustomPayload.codecOf(ЗаказДобычиПакет::write, ЗаказДобычиПакет::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

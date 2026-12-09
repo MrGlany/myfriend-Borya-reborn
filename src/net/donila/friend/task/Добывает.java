@@ -135,7 +135,7 @@ implements Task {
     }
 
     static BlockState зажечь(BoryaEntity who, ServerWorld мир, BlockPos б, BlockState s) {
-        if (s.getBlock() instanceof RedstoneOreBlock && !((Boolean)s.get((Property)RedstoneOreBlock.LIT)).booleanValue()) {
+        if (s.getBlock() instanceof RedstoneOreBlock && !((Boolean)s.get(RedstoneOreBlock.LIT)).booleanValue()) {
             BlockState lit = s.with(RedstoneOreBlock.LIT, true);
             if (net.donila.friend.net.WorldAccess.changeExpected(who, мир, б, s, lit, 3,
                     net.donila.friend.net.WorldAccess.Action.BREAK)) return мир.getBlockState(б);

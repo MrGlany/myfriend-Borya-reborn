@@ -212,11 +212,11 @@ public final class Печка {
     static boolean поставить(BoryaEntity who, ServerWorld мир, BlockPos где) {
         if (!ДеревянныеВещи.можноПоставить(мир, who, где)) return false;
         Direction к = Direction.getFacing((double)(who.getX() - ((double)где.getX() + 0.5)), (double)0.0, (double)(who.getZ() - ((double)где.getZ() + 0.5)));
-        BlockState s = (BlockState)Blocks.FURNACE.getDefaultState().with((Property)AbstractFurnaceBlock.FACING, (Comparable)(к.getAxis().isHorizontal() ? к : Direction.NORTH));
+        BlockState s = (BlockState)Blocks.FURNACE.getDefaultState().with(AbstractFurnaceBlock.FACING, (к.getAxis().isHorizontal() ? к : Direction.NORTH));
         if (!BehaviorMining.placeFromBag(who, мир, где, s, new ItemStack(Items.FURNACE))) return false;
         who.workshopBlocks().record(мир, где);
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
-        мир.emitGameEvent((RegistryEntry)GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
+        мир.emitGameEvent(GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
         return true;
     }

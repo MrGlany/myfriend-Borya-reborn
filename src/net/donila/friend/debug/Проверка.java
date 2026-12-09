@@ -525,9 +525,9 @@ public final class Проверка {
         }
 
         private void поставитьКровать(int x, int y, int z) {
-            BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with((Property)BedBlock.FACING, (Comparable)Direction.NORTH);
-            this.мир.setBlockState(new BlockPos(x, y, z), (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.FOOT), 2);
-            this.мир.setBlockState(new BlockPos(x, y, z - 1), (BlockState)кровать.with((Property)BedBlock.PART, (Comparable)BedPart.HEAD), 2);
+            BlockState кровать = (BlockState)Blocks.RED_BED.getDefaultState().with(BedBlock.FACING, Direction.NORTH);
+            this.мир.setBlockState(new BlockPos(x, y, z), (BlockState)кровать.with(BedBlock.PART, BedPart.FOOT), 2);
+            this.мир.setBlockState(new BlockPos(x, y, z - 1), (BlockState)кровать.with(BedBlock.PART, BedPart.HEAD), 2);
         }
 
         public Сцена заТобой() {
@@ -763,9 +763,9 @@ public final class Проверка {
                     }
                 }
             }
-            BlockState дверь = (BlockState)Blocks.OAK_DOOR.getDefaultState().with((Property)DoorBlock.FACING, (Comparable)Direction.SOUTH);
-            this.мир.setBlockState(new BlockPos(x, y, z + r), (BlockState)дверь.with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.LOWER), 2);
-            this.мир.setBlockState(new BlockPos(x, y + 1, z + r), (BlockState)дверь.with((Property)DoorBlock.HALF, (Comparable)DoubleBlockHalf.UPPER), 2);
+            BlockState дверь = (BlockState)Blocks.OAK_DOOR.getDefaultState().with(DoorBlock.FACING, Direction.SOUTH);
+            this.мир.setBlockState(new BlockPos(x, y, z + r), (BlockState)дверь.with(DoorBlock.HALF, DoubleBlockHalf.LOWER), 2);
+            this.мир.setBlockState(new BlockPos(x, y + 1, z + r), (BlockState)дверь.with(DoorBlock.HALF, DoubleBlockHalf.UPPER), 2);
             this.домБори = new HomeMemory.Дом((double)x + 0.5, (double)z + 0.5, y, y + 4, new float[]{x - r, x + r + 1, x + r + 1, x - r}, new float[]{z - r, z - r, z + r + 1, z + r + 1}, HomeGuess.Ступень.ДОМ, 0.9, false, 0L, this.ты.getUuid());
             this.домикВ = new BlockPos(x, y, z);
             return this;

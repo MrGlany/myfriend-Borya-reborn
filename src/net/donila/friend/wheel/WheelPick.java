@@ -10,7 +10,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record WheelPick(String id, long кровать, java.util.UUID session) implements CustomPayload
 {
-    public static final CustomPayload.Id<WheelPick> TYPE = new CustomPayload.Id(McFriend.id("wheel_pick"));
+    public static final CustomPayload.Id<WheelPick> TYPE = new CustomPayload.Id<>(McFriend.id("wheel_pick"));
     public static final PacketCodec<PacketByteBuf, WheelPick> CODEC = CustomPayload.codecOf(WheelPick::write, WheelPick::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

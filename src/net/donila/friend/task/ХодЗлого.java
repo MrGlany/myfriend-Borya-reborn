@@ -92,14 +92,14 @@ public final class ХодЗлого {
             this.столбцы = new LongOpenHashSet();
             LongIterator longIterator = this.шаги.keySet().iterator();
             while (longIterator.hasNext()) {
-                long к = (Long)longIterator.next();
+                long к = longIterator.nextLong();
                 this.столбцы.add((long)BlockPos.unpackLongX((long)к) << 32 | (long)BlockPos.unpackLongZ((long)к) & 0xFFFFFFFFL);
             }
         }
         double ближе = Double.MAX_VALUE;
         LongIterator longIterator = this.столбцы.iterator();
         while (longIterator.hasNext()) {
-            long с = (Long)longIterator.next();
+            long с = longIterator.nextLong();
             double dx = (int)(с >> 32) - x;
             double dz = (int)с - z;
             ближе = Math.min(ближе, dx * dx + dz * dz);
@@ -131,7 +131,7 @@ public final class ХодЗлого {
         BlockPos.Mutable к = new BlockPos.Mutable();
         LongIterator longIterator = this.шаги.keySet().iterator();
         while (longIterator.hasNext()) {
-            long клетка = (Long)longIterator.next();
+            long клетка = longIterator.nextLong();
             очередь.enqueue(клетка);
             слой.put(клетка, 0);
         }

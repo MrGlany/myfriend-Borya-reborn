@@ -669,8 +669,8 @@ public final class ЗапасБлоков {
                 for (int z = z0 - 1; z <= z1 + 1; ++z) {
                     BlockPos п = new BlockPos(x, y, z);
                     BlockState s = мир.getBlockState(п);
-                    if (s.getBlock() instanceof DoorBlock && s.get((Property)DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
-                        Direction к = (Direction)s.get((Property)DoorBlock.FACING);
+                    if (s.getBlock() instanceof DoorBlock && s.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER) {
+                        Direction к = (Direction)s.get(DoorBlock.FACING);
                         for (BlockPos у : new BlockPos[]{п.offset(к), п.offset(к.getOpposite())}) {
                             double д;
                             BlockPos ноги = ЗапасБлоков.снаружиВстать(мир, дом, у);

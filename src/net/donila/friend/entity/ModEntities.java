@@ -16,9 +16,9 @@ import net.minecraft.registry.Registry;
 import net.minecraft.util.Identifier;
 
 public class ModEntities {
-    public static final EntityType<FriendEntity> FRIEND = (EntityType)Registry.register((Registry)Registries.ENTITY_TYPE, (Identifier)McFriend.id("friend"), EntityType.Builder.create(FriendEntity::new, (SpawnGroup)SpawnGroup.CREATURE).dimensions(0.6f, 1.8f).build("friend"));
-    public static final EntityType<WalkerEntity> WALKER = (EntityType)Registry.register((Registry)Registries.ENTITY_TYPE, (Identifier)McFriend.id("walker"), EntityType.Builder.create(WalkerEntity::new, (SpawnGroup)SpawnGroup.CREATURE).dimensions(0.6f, 1.8f).build("walker"));
-    public static final EntityType<BoryaEntity> BORYA = (EntityType)Registry.register((Registry)Registries.ENTITY_TYPE, (Identifier)McFriend.id("borya"), EntityType.Builder.create(BoryaEntity::new, (SpawnGroup)SpawnGroup.CREATURE).dimensions(0.6f, 1.8f).maxTrackingRange(10).build("borya"));
+    public static final EntityType<FriendEntity> FRIEND = Registry.register(Registries.ENTITY_TYPE, (Identifier)McFriend.id("friend"), EntityType.Builder.<FriendEntity>create(FriendEntity::new, (SpawnGroup)SpawnGroup.CREATURE).dimensions(0.6f, 1.8f).build("friend"));
+    public static final EntityType<WalkerEntity> WALKER = Registry.register(Registries.ENTITY_TYPE, (Identifier)McFriend.id("walker"), EntityType.Builder.<WalkerEntity>create(WalkerEntity::new, (SpawnGroup)SpawnGroup.CREATURE).dimensions(0.6f, 1.8f).build("walker"));
+    public static final EntityType<BoryaEntity> BORYA = Registry.register(Registries.ENTITY_TYPE, (Identifier)McFriend.id("borya"), EntityType.Builder.<BoryaEntity>create(BoryaEntity::new, (SpawnGroup)SpawnGroup.CREATURE).dimensions(0.6f, 1.8f).maxTrackingRange(10).build("borya"));
 
     public static void register() {
         Атрибуты.зарегистрировать(FRIEND, () -> (DefaultAttributeContainer.Builder)FriendEntity.createAttributes());

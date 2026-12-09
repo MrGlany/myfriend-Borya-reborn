@@ -11,7 +11,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record PlacedMarks(long[] cells) implements CustomPayload
 {
-    public static final CustomPayload.Id<PlacedMarks> TYPE = new CustomPayload.Id(McFriend.id("placed_marks"));
+    public static final CustomPayload.Id<PlacedMarks> TYPE = new CustomPayload.Id<>(McFriend.id("placed_marks"));
     public static final PacketCodec<PacketByteBuf, PlacedMarks> CODEC = CustomPayload.codecOf(PlacedMarks::write, PlacedMarks::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {

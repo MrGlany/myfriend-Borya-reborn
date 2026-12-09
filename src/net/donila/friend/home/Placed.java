@@ -33,7 +33,7 @@ extends PersistentState {
     private static final String ИМЯ = "mcfriend_placed";
     public static final PersistentState.Type<Placed> FACTORY = new PersistentState.Type<>(Placed::new, Placed::load, null);
     private static final int ПРЕДЕЛ = 16384;
-    private final Long2ObjectOpenHashMap<LongOpenHashSet> куски = new Long2ObjectOpenHashMap();
+    private final Long2ObjectOpenHashMap<LongOpenHashSet> куски = new Long2ObjectOpenHashMap<>();
     private record PlacementScope(ServerWorld world, UUID player) {}
     private record Placement(UUID player, long tick) {}
     private static final ThreadLocal<ArrayDeque<PlacementScope>> SCOPES =

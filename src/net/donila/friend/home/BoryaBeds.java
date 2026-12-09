@@ -11,7 +11,7 @@ import net.minecraft.network.packet.CustomPayload;
 
 public record BoryaBeds(long[] heads) implements CustomPayload
 {
-    public static final CustomPayload.Id<BoryaBeds> TYPE = new CustomPayload.Id(McFriend.id("borya_beds"));
+    public static final CustomPayload.Id<BoryaBeds> TYPE = new CustomPayload.Id<>(McFriend.id("borya_beds"));
     public static final PacketCodec<PacketByteBuf, BoryaBeds> CODEC = CustomPayload.codecOf(BoryaBeds::write, BoryaBeds::read);
 
     public CustomPayload.Id<? extends CustomPayload> getId() {
