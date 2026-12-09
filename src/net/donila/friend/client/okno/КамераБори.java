@@ -51,7 +51,8 @@ import net.minecraft.client.render.block.BlockRenderManager;
 import net.minecraft.client.render.block.entity.BlockEntityRenderDispatcher;
 import net.minecraft.client.render.block.entity.BlockEntityRenderer;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
-import net.minecraft.client.texture.SpriteAtlasTexture;
+import net.minecraft.screen.PlayerScreenHandler;
+import net.minecraft.client.option.GraphicsMode;
 import net.minecraft.client.util.BufferAllocator;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
@@ -487,8 +488,8 @@ public final class КамераБори {
         sh.getUniformOrDefault("FogTint").setAndFlip(фон[0], фон[1], фон[2], 1.0f);
         sh.getUniformOrDefault("WaterFrom").set(водаОт);
         sh.getUniformOrDefault("WaterTo").set(водаДо);
-        RenderSystem.setShaderTexture((int)0, (Identifier)SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
-        int атлас = игра.getTextureManager().getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE).getGlId();
+        RenderSystem.setShaderTexture((int)0, (Identifier)PlayerScreenHandler.BLOCK_ATLAS_TEXTURE);
+        int атлас = игра.getTextureManager().getTexture(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE).getGlId();
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
         маска.setClearColor(0.0f, 0.0f, 0.0f, 0.0f);
@@ -576,8 +577,8 @@ public final class КамераБори {
         ShaderProgram sh = шейдер;
         List<RenderLayer> слои = RenderLayer.getBlockLayers();
         картинка.beginWrite(true);
-        RenderSystem.setShaderTexture((int)0, (Identifier)SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
-        int атлас = игра.getTextureManager().getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE).getGlId();
+        RenderSystem.setShaderTexture((int)0, (Identifier)PlayerScreenHandler.BLOCK_ATLAS_TEXTURE);
+        int атлас = игра.getTextureManager().getTexture(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE).getGlId();
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc((int)515);
         RenderSystem.depthMask((boolean)true);
@@ -604,7 +605,7 @@ public final class КамераБори {
             return;
         }
         RenderLayer слой = слои.get(i);
-        игра.getTextureManager().getTexture(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE).setFilter(false, слой != RenderLayer.getCutout());
+        игра.getTextureManager().getTexture(PlayerScreenHandler.BLOCK_ATLAS_TEXTURE).setFilter(false, слой != RenderLayer.getCutout());
         sh.initializeUniforms(VertexFormat.DrawMode.QUADS, вид, проекция, игра.getWindow());
         sh.getUniformOrDefault("ColorModulator").setAndFlip(1.0f, 1.0f, 1.0f, 1.0f);
         sh.getUniformOrDefault("AlphaCut").set(слой == RenderLayer.getCutoutMipped() ? 0.5f : (слой == RenderLayer.getCutout() || слой == RenderLayer.getTripwire() ? 0.1f : 0.0f));
@@ -691,7 +692,7 @@ public final class КамераБори {
         BlockEntityRenderDispatcher рисуетВещи = игра.getBlockEntityRenderDispatcher();
         for (Object с : СЕТКИ.values()) {
             for (BlockEntity вещь : ((Сетка)с).вещи()) {
-                BlockEntityRenderer р = рисуетВещи.get(вещь);
+                BlockEntityRenderer<BlockEntity> р = рисуетВещи.get(вещь);
                 BlockPos p = вещь.getPos();
                 float туман = КамераБори.дымка(p.toCenterPos().subtract(камера), камера, он, середина);
                 if (р == null || туман >= 0.999f || КамераБори.вырезано(p.toCenterPos().subtract(камера), к, ноги)) continue;
@@ -720,7 +721,7 @@ public final class КамераБори {
             int светКто = КамераБори.свет(мир, BlockPos.ofFloored((double)где.x, (double)(где.y + (double)кто.getStandingEyeHeight()), (double)где.z), 9);
             КамераБори.вДымке(буфер, туман, фон, () -> {
                 try {
-                    RenderSystem.runAsFancy(() -> рисуетСуществ.render(кто, где.x - камера.x, где.y - камера.y, где.z - камера.z, MathHelper.lerp((float)доля, (float)кто.prevYaw, (float)кто.getYaw()), доля, поза, (VertexConsumerProvider)буфер, светКто));
+                    renderAsFancy(() -> рисуетСуществ.render(кто, где.x - камера.x, где.y - камера.y, где.z - камера.z, MathHelper.lerp((float)доля, (float)кто.prevYaw, (float)кто.getYaw()), доля, поза, (VertexConsumerProvider)буфер, светКто));
                 }
                 catch (RuntimeException runtimeException) {
                     renderFailure("entity:" + кто.getType(), runtimeException);
@@ -766,7 +767,7 @@ public final class КамераБори {
             dispatcher.setRotation(new Quaternionf().rotationYXZ((float)Math.PI - yaw * ((float)Math.PI / 180), -pitch * ((float)Math.PI / 180), 0.0f));
             dispatcher.setRenderShadows(false);
             int light = свет(МирКопия.ОН, BlockPos.ofFloored(position.x, position.y + actor.getStandingEyeHeight(), position.z), 11);
-            RenderSystem.runAsFancy(() -> dispatcher.render(actor, position.x - camera.x, position.y - camera.y,
+            renderAsFancy(() -> dispatcher.render(actor, position.x - camera.x, position.y - camera.y,
                     position.z - camera.z, MathHelper.lerp(delta, actor.prevYaw, actor.getYaw()), delta,
                     new MatrixStack(), buffers, light));
             buffers.draw();
@@ -779,6 +780,23 @@ public final class КамераБори {
             RenderSystem.setProjectionMatrix(oldProjection, oldSorter);
             RenderSystem.depthMask(true);
             RenderSystem.defaultBlendFunc();
+        }
+    }
+
+    // Fabulous renders some layers into a separate target. Our private
+    // framebuffer needs the same temporary Fancy mode as vanilla runAsFancy.
+    private static void renderAsFancy(Runnable render) {
+        if (!MinecraftClient.isFabulousGraphicsOrBetter()) {
+            render.run();
+            return;
+        }
+        var option = MinecraftClient.getInstance().options.getGraphicsMode();
+        GraphicsMode previous = option.getValue();
+        option.setValue(GraphicsMode.FANCY);
+        try {
+            render.run();
+        } finally {
+            option.setValue(previous);
         }
     }
 

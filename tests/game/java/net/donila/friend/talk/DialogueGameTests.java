@@ -29,8 +29,8 @@ public final class DialogueGameTests implements FabricGameTest {
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "ownerLocale")
     public void twoOwnersKeepIndependentCatalogsAndRestoreScope(TestContext c) {
-        var ru = c.createMockCreativeServerPlayerInWorld();
-        var en = c.createMockCreativeServerPlayerInWorld();
+        var ru = net.donila.friend.test.ConnectedTestPlayer.create(c);
+        var en = net.donila.friend.test.ConnectedTestPlayer.create(c);
         var a = net.donila.friend.entity.ModEntities.BORYA.create(c.getWorld());
         var b = net.donila.friend.entity.ModEntities.BORYA.create(c.getWorld());
         try {

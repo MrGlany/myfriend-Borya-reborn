@@ -29,8 +29,8 @@ public final class SkillGameTests implements FabricGameTest {
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditServerSkillPurchase")
     public void serverSkillPurchasesValidatePrerequisitesAndOnlyExposeOwnProfile(TestContext c) {
-        var player=c.createMockCreativeServerPlayerInWorld();
-        var other=c.createMockCreativeServerPlayerInWorld();
+        var player=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        var other=net.donila.friend.test.ConnectedTestPlayer.create(c);
         try {
             WorldSkills.под(player.getUuid());
             try {

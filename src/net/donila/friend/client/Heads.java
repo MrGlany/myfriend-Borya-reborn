@@ -35,12 +35,11 @@ public final class Heads {
         if (!(кто instanceof LivingEntity) || (живой = (LivingEntity)кто).isBaby()) {
             return null;
         }
-        EntityRenderer рисует = MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(кто);
-        if (!(рисует instanceof LivingEntityRenderer)) {
+        EntityRenderer<? super LivingEntity> рисует = MinecraftClient.getInstance().getEntityRenderDispatcher().getRenderer(живой);
+        if (!(рисует instanceof LivingEntityRenderer<? super LivingEntity, ?> живойРисует)) {
             return null;
         }
-        LivingEntityRenderer живойРисует = (LivingEntityRenderer)рисует;
-        EntityModel модель = живойРисует.getModel();
+        EntityModel<? super LivingEntity> модель = живойРисует.getModel();
         float тело = MathHelper.lerpAngleDegrees((float)доля, (float)живой.prevBodyYaw, (float)живой.bodyYaw);
         float голова = MathHelper.lerpAngleDegrees((float)доля, (float)живой.prevHeadYaw, (float)живой.headYaw);
         float наклон = MathHelper.lerp((float)доля, (float)живой.prevPitch, (float)живой.getPitch());
@@ -86,12 +85,12 @@ public final class Heads {
         });
     }
 
-    private static void поставить(EntityModel модель, LivingEntity живой, float доля, float головаВбок, float наклон) {
+    private static void поставить(EntityModel<? super LivingEntity> модель, LivingEntity живой, float доля, float головаВбок, float наклон) {
         float шаг = живой.limbAnimator.getPos(доля);
         float размах = Math.min(1.0f, живой.limbAnimator.getSpeed(доля));
         float возраст = (float)живой.age + доля;
-        модель.animateModel((Entity)живой, шаг, размах, доля);
-        модель.setAngles((Entity)живой, шаг, размах, возраст, головаВбок, наклон);
+        модель.animateModel(живой, шаг, размах, доля);
+        модель.setAngles(живой, шаг, размах, возраст, головаВбок, наклон);
     }
 
     @Environment(value=EnvType.CLIENT)

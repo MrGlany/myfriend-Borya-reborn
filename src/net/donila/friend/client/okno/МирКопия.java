@@ -3,6 +3,7 @@
  */
 package net.donila.friend.client.okno;
 
+import net.minecraft.world.Heightmap;
 import io.netty.buffer.Unpooled;
 import java.util.Iterator;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
@@ -159,7 +160,7 @@ implements BlockRenderView {
             if (highest != Integer.MIN_VALUE && (sy << 4) + 16 <= highest) continue;
             for (int ly = 15; ly >= 0; --ly) {
                 BlockState блок = entry.getValue().блоки.getBlockState(x & 0xF, ly, z & 0xF);
-                if (!блок.blocksMovement() && блок.getFluidState().isEmpty()) continue;
+                if (!Heightmap.Type.MOTION_BLOCKING.getBlockPredicate().test(блок)) continue;
                 highest = Math.max(highest, (sy << 4) + ly + 1);
                 break;
             }

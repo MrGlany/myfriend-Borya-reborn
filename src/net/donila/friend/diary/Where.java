@@ -244,7 +244,7 @@ public final class Where {
         BlockPos.Mutable клетка = new BlockPos.Mutable();
         for (int y = ноги.getY() + 2; y < верх; ++y) {
             BlockState блок = мир.getBlockState((BlockPos)клетка.set(ноги.getX(), y, ноги.getZ()));
-            if (!блок.blocksMovement() || блок.getBlock() instanceof LeavesBlock) continue;
+            if (!Heightmap.Type.OCEAN_FLOOR.getBlockPredicate().test(блок) || блок.getBlock() instanceof LeavesBlock) continue;
             ++твёрдых;
         }
         return твёрдых;

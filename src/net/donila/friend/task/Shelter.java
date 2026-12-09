@@ -434,7 +434,7 @@ public final class Shelter {
             if (блок.getBlock() instanceof LeavesBlock) {
                 return true;
             }
-            if (!блок.blocksMovement() && блок.getFluidState().isEmpty()) continue;
+            if (!Heightmap.Type.MOTION_BLOCKING.getBlockPredicate().test(блок)) continue;
             return false;
         }
         return false;

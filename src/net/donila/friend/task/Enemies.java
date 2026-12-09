@@ -319,7 +319,8 @@ public final class Enemies {
     }
 
     static boolean невраждебенСейчас(MobEntity м) {
-        return м instanceof SpiderEntity && Threat.наКого(м) == null && м.getBrightnessAtEyes() >= 0.5f;
+        return м instanceof SpiderEntity && Threat.наКого(м) == null && м.getWorld().isChunkLoaded(м.getBlockX() >> 4, м.getBlockZ() >> 4)
+                && м.getWorld().getBrightness(BlockPos.ofFloored(м.getX(), м.getEyeY(), м.getZ())) >= 0.5f;
     }
 
     public boolean знает(MobEntity м) {

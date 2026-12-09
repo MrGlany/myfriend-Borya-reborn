@@ -123,7 +123,7 @@ public final class Weather {
             if (!блок.getFluidState().isEmpty()) {
                 return Крыша.ВОДА;
             }
-            if (!блок.blocksMovement()) continue;
+            if (!Heightmap.Type.OCEAN_FLOOR.getBlockPredicate().test(блок)) continue;
             return Крыша.КРЫША;
         }
         return Крыша.КРЫША;

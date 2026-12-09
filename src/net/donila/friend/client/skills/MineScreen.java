@@ -1265,12 +1265,12 @@ extends Screen {
             }
             сколько[i] = (int)Math.ceil((double)с.точки().size() * доля);
         }
-        g.draw(() -> {
+        SkillLinkBatch.draw(g, batch -> {
             int i;
             for (i = 0; i < все.size(); ++i) {
                 for (int j = 0; j < сколько[i]; ++j) {
                     int[] p = ((Связь)все.get(i)).точки().get(j);
-                    g.fill(p[0] - 1, p[1] - 1, p[0] + 2, p[1] + 2, -956301312);
+                    batch.fill(p[0] - 1, p[1] - 1, p[0] + 2, p[1] + 2, -956301312);
                 }
             }
             for (i = 0; i < все.size(); ++i) {
@@ -1278,7 +1278,7 @@ extends Screen {
                 int c = this.открыт(с.a()) && this.открыт(с.b()) ? -1 : -8224120;
                 for (int j = 0; j < сколько[i]; ++j) {
                     int[] p = с.точки().get(j);
-                    g.fill(p[0], p[1], p[0] + 1, p[1] + 1, c);
+                    batch.fill(p[0], p[1], p[0] + 1, p[1] + 1, c);
                 }
             }
         });

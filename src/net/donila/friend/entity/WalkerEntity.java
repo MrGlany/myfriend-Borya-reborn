@@ -1198,7 +1198,7 @@ extends PathAwareEntity {
 
     private static boolean пусто(World level, BlockPos клетка) {
         BlockState блок = level.getBlockState(клетка);
-        return блок.isIn(BlockTags.LEAVES) || !блок.blocksMovement() && блок.getFluidState().isEmpty();
+        return блок.isIn(BlockTags.LEAVES) || !Heightmap.Type.MOTION_BLOCKING.getBlockPredicate().test(блок);
     }
 
     public static boolean подЗемлёй(World level, BlockPos feet) {
