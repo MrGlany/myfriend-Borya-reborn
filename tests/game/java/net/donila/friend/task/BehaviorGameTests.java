@@ -1265,6 +1265,14 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "herdChestArbitration")
+    public void herdDoesNotInterruptRoutineUnloading(TestContext context) {
+        context.assertTrue(Животноводство.yieldsTo(new Разгрузка()), "herd interrupts routine unloading");
+        context.assertFalse(Животноводство.yieldsTo(new Блоки()), "idle block task prevents animal work");
+        context.assertFalse(Животноводство.yieldsTo(null), "idle companion cannot feed animals");
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditRegistryRuntime")
     public void originalTasksRegisteredIndependentlyForEveryCompanion(TestContext context) {
         var original = java.util.Set.of("Fallen", "Faint", "Тушится", "Fight", "Foe", "Замурован", "Разгрузиться", "ДомойПешком", "УчитсяКопать", "ГрустьОКирке", "НоваяКирка", "РудуТебе", "ПослеСна", "Уступает", "Цветок", "ПоказываетРуду", "ПодбираетРуду", "Добывает", "Прислушивается", "ОтдаётРуду", "Разглядывает", "ИграетСКристаллами", "Ягоды", "ДержитРыбу", "ЗаПодарком", "Получил", "Вернуть", "Инструмент", "ДержитЦенное", "Поесть", "ПроситКусочек", "ПроситсяВШахту", "ПроситсяДнём", "ПроситсяНочью", "Follow", "Boom", "Ashore", "Fear", "Sleep", "Pickup", "BedCarry", "Grumble", "Tell", "Hide", "Wood", "СамВШахту", "Afar", "Разобрать", "Разгрузка", "РудаВСундук", "ЗаСаженцами", "СажаетРощу", "СаженцыВСундук", "КопаетКамень", "Блоки", "ДелаетВещи", "HomeIdle", "УВхода", "NothingToDo");

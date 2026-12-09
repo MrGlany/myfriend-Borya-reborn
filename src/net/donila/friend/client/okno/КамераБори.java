@@ -237,9 +237,9 @@ public final class КамераБори {
         Matrix4f вид = new Matrix4f().rotateX(наклон * ((float)Math.PI / 180)).rotateY((поворот + 180.0f) * ((float)Math.PI / 180));
         КамераБори.мир(игра, проекция, вид, камера, середина, он, фон, солнце, дождь, гроза, w, h);
         КамераБори.вещиИБоря(игра, кого, проекция, вид, камера, середина, он, доля, поворот, наклон, фон);
+        КамераБори.портрет(игра, кого, проекция, вид, камера, он, доля, поворот, наклон);
         КамераБори.прозрачное(игра, проекция, вид, камера);
         КамераБори.частицы(игра, проекция, вид, камера, поворот, наклон, доля, фон);
-        КамераБори.портрет(игра, кого, проекция, вид, камера, он, доля, поворот, наклон);
         } finally {
             игра.getFramebuffer().beginWrite(true);
         }
@@ -742,9 +742,8 @@ public final class КамераБори {
         }
     }
 
-    /** The companion is the subject of this cutaway, not a hidden world entity.
-     * Render only its already-authorized snapshot in the foreground. Preserve
-     * terrain depth for all other entities, blocks, translucent layers and rain. */
+    /** Render the authorized companion snapshot into the same depth-tested scene.
+     * The cutaway cap is decorative; actual terrain and entities still occlude the model. */
     private static void портрет(MinecraftClient game, LivingEntity actor, Matrix4f projection, Matrix4f view,
                                   Vec3d camera, Vec3d position, float delta, float yaw, float pitch) {
         Matrix4f oldProjection = new Matrix4f(RenderSystem.getProjectionMatrix());
@@ -754,8 +753,8 @@ public final class КамераБори {
         Quaternionf oldRotation = new Quaternionf(dispatcher.getRotation());
         var buffers = game.getBufferBuilders().getEntityVertexConsumers();
         buffers.draw();
-        // Particle and entity render layers may restore Minecraft's main target.
-        // Rebind both the private target and its viewport before clearing depth.
+        // Render layers may restore Minecraft's main target. Rebind the private
+        // target and viewport without discarding the scene's existing depth.
         картинка.beginWrite(true);
         stack.pushMatrix();
         try {
@@ -765,7 +764,6 @@ public final class КамераБори {
             RenderSystem.enableDepthTest();
             RenderSystem.depthMask(true);
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
-            RenderSystem.clear(GL11.GL_DEPTH_BUFFER_BIT, MinecraftClient.IS_SYSTEM_MAC);
             DiffuseLighting.disableForLevel();
             dispatcher.setRotation(new Quaternionf().rotationYXZ((float)Math.PI - yaw * ((float)Math.PI / 180), -pitch * ((float)Math.PI / 180), 0.0f));
             dispatcher.setRenderShadows(false);

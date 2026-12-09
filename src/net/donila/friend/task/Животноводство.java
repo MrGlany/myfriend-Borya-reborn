@@ -20,6 +20,11 @@ import net.minecraft.world.World;
 /** Боря помогает разводить животных: подкармливает пару из своего мешка. */
 public final class Животноводство implements Task {
     static final int RANK = 2;
+    private static final long FAILED_RETRY = 200L;
+
+    static boolean yieldsTo(Task running) {
+        return running instanceof Разгрузка || running instanceof Блоки blocks && blocks.chestTrip();
+    }
     private long следующая;
     private ServerWorld workWorld;
     private int начал;
@@ -48,7 +53,7 @@ public final class Животноводство implements Task {
             workWorld = (ServerWorld)world;
             следующая = world.getTime();
         }
-        if (world.getTime() < this.следующая) {
+        if (yieldsTo(who.tasks().current()) || world.getTime() < this.следующая) {
             return false;
         }
         PlayerEntity ты = who.свойРядом(дальность());
@@ -106,7 +111,7 @@ public final class Животноводство implements Task {
         }
         if (!AnimalPairFeeding.valid(who, pair) || approach.expired(who)) {
             исчерпал = true;
-            следующая = мир.getTime() + 100L;
+            следующая = мир.getTime() + FAILED_RETRY;
             approach.stop(who);
             return;
         }
@@ -114,7 +119,7 @@ public final class Животноводство implements Task {
                 AnimalPairFeeding.point(pair.second()), null)) return;
         if (!AnimalPairFeeding.feed(who, pair, ты)) {
             исчерпал = true;
-            следующая = мир.getTime() + 100L;
+            следующая = мир.getTime() + FAILED_RETRY;
             approach.stop(who);
             return;
         }
@@ -140,6 +145,10 @@ public final class Животноводство implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        // A failed/interrupted approach must not immediately take over the next task.
+        if (who.getWorld() == workWorld && сделано == 0) {
+            следующая = Math.max(следующая, workWorld.getTime() + FAILED_RETRY);
+        }
         approach.stop(who);
         pair = null;
     }

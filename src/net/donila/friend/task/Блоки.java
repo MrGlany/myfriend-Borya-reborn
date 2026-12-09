@@ -94,6 +94,10 @@ implements Task {
         return 1;
     }
 
+    boolean chestTrip() {
+        return !кончил && (шаг == Шаг.ВЗЯТЬ || шаг == Шаг.ПОЛОЖИТЬ);
+    }
+
     @Override
     public String doing() {
         if (this.шаг == Шаг.КОПАТЬ && !this.пришёл) {
