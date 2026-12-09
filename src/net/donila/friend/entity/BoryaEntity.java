@@ -611,6 +611,8 @@ Speaks {
     public void попроситьРуду() { requests.ore(age); }
     public boolean рудуПросили() { return requests.mining(age); }
     public void закончитьРуду() { requests.clearOre(); }
+    public void отозватьКСебе() { requests.recall(age); }
+    public boolean отозванКСебе() { return requests.recalled(age); }
 
     public int уровеньХп() { return progress.healthLevel(); }
     public int уровеньВыносливости() { return progress.enduranceLevel(); }

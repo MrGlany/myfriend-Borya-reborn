@@ -14,6 +14,30 @@ final class FollowMovement {
                 && player.getWorld() == who.getWorld() ? player : null;
     }
 
+    static final double MINE_NEAR_SQ = 8.0 * 8.0;
+    static final double MINE_LIMIT_SQ = 16.0 * 16.0;
+
+    static boolean escortMining(BoryaEntity who) {
+        return who.switched("ходить за мной") && !who.свояШахта().вПоходе() && !who.кирка().сам();
+    }
+
+    static double ownerDistanceSq(BoryaEntity who) {
+        PlayerEntity player = target(who);
+        return player == null ? Double.POSITIVE_INFINITY : who.squaredDistanceTo(player);
+    }
+
+    static boolean mayStartOre(BoryaEntity who) {
+        return !who.отозванКСебе() && (!escortMining(who)
+                || ownerDistanceSq(who) <= (who.рудуПросили() ? MINE_LIMIT_SQ : MINE_NEAR_SQ));
+    }
+
+    static boolean mustLeaveOre(BoryaEntity who, boolean striking) {
+        if (who.отозванКСебе()) return true;
+        if (!escortMining(who)) return false;
+        double distance = ownerDistanceSq(who);
+        return distance > MINE_LIMIT_SQ || (!who.рудуПросили() && !striking && distance > MINE_NEAR_SQ);
+    }
+
     static boolean followTask(BoryaEntity who) {
         Task current = who.tasks().current();
         return current == null || current instanceof Follow || current instanceof Маршрут

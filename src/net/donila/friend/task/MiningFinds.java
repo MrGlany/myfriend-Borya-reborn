@@ -21,6 +21,24 @@ final class MiningFinds {
 
     private MiningFinds() {}
 
+    /** Same exact-stack custody as mined loot, but finds are not ore quota. */
+    static boolean collect(net.donila.friend.entity.BoryaEntity who, ServerWorld world,
+                           net.minecraft.util.math.BlockPos pos, ItemStack stack) {
+        if (who.getWorld() != world || stack.isEmpty()) return false;
+        PendingReturns pending = who.снаряжение().returns();
+        var entry = pending.acceptMiningFind(stack, who.age);
+        if (entry != null) {
+            pending.stowReserved(who, entry);
+            return true;
+        }
+        // Only when the bounded persistent queue is exhausted: insert what fits,
+        // then keep the exact remainder through the durable world drop path.
+        ItemStack remainder = who.stow(stack.copy());
+        if (!remainder.isEmpty() && !net.donila.friend.drop.DeathReturns.spawn(world,pos,remainder,null))
+            net.donila.friend.drop.DeathReturns.of(world).retain(pos,remainder,null);
+        return true;
+    }
+
     static ItemStack enchantedBook(ServerWorld world, Random random) {
         var registry = world.getRegistryManager().get(RegistryKeys.ENCHANTMENT);
         int start = random.nextInt(USEFUL.size());

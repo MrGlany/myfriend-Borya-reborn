@@ -43,6 +43,7 @@ implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
+        if (who.идтиК() != null || !FollowMovement.mayStartOre(who)) return false;
         if (who.tasks().current() == this) {
             return Drops.availableTo(who, this.что);
         }
@@ -79,7 +80,8 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return !Drops.availableTo(who, this.что) || who.age - this.с > 300;
+        return who.идтиК() != null || FollowMovement.mustLeaveOre(who, false)
+                || !Drops.availableTo(who, this.что) || who.age - this.с > 300;
     }
 
     @Override

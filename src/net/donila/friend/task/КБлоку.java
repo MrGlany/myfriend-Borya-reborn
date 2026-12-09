@@ -15,6 +15,7 @@ public final class КБлоку implements Task {
     private int начал;
     private static final int HOLD_TICKS = 400;
     private int arrived;
+    private Vec3d ownerAtArrival;
     private final Посылка route = new Посылка();
 
     @Override
@@ -37,6 +38,7 @@ public final class КБлоку implements Task {
         this.цель = who.идтиК();
         this.начал = who.age;
         this.arrived = -1;
+        this.ownerAtArrival = null;
         route.сброс();
     }
 
@@ -53,10 +55,13 @@ public final class КБлоку implements Task {
                 if (route.идёт(who)) who.stop();
                 route.сброс();
                 arrived = who.age;
+                var owner = FollowMovement.target(who);
+                ownerAtArrival = owner == null ? null : owner.getPos();
             }
             return;
         }
         arrived = -1;
+        ownerAtArrival = null;
         route.к(who, цель, Vec3d.ofCenter(цель), 1.0);
     }
 
@@ -70,18 +75,28 @@ public final class КБлоку implements Task {
         return пришёл;
     }
 
+    private boolean ownerLeft(BoryaEntity who) {
+        if (arrived < 0 || !who.switched("ходить за мной")) return false;
+        var owner = FollowMovement.target(who);
+        return owner == null || ownerAtArrival != null && owner.squaredDistanceTo(who) > FollowMovement.MINE_NEAR_SQ
+                && owner.getPos().squaredDistanceTo(ownerAtArrival) > 16.0;
+    }
+
     @Override public String doing() { return arrived >= 0 ? "ждёт у указанного места" : ""; }
 
     @Override public boolean done(BoryaEntity who) {
         return who.идтиК() == null || (цель != null && цель.equals(who.идтиК())
-                && (arrived >= 0 && who.age - arrived >= HOLD_TICKS || who.age - начал > 1000));
+                && (ownerLeft(who) || arrived >= 0 && who.age - arrived >= HOLD_TICKS || who.age - начал > 1000));
     }
 
     @Override
     public void end(BoryaEntity who) {
         if (route.идёт(who)) who.stop();
         route.сброс();
-        if (done(who) && цель != null && цель.equals(who.идтиК())) who.закончитьИдти();
+        if (done(who) && цель != null && цель.equals(who.идтиК())) {
+            if (ownerLeft(who)) who.отозватьКСебе();
+            else who.закончитьИдти();
+        }
         McFriend.LOGGER.debug("Боря: задача перехода к блоку {} завершена за {} с", this.цель, (who.age - this.начал) / 20L);
     }
 }

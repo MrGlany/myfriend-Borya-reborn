@@ -58,6 +58,9 @@ public final class ДелоСтрокой {
 
     public static Дело из(BoryaEntity б) {
         Task дело = б.tasks().current();
+        if (!б.ordered() && дело instanceof net.donila.friend.task.КБлоку && !дело.doing().isBlank()) {
+            return new Дело("Ждёт у указанного места", new ItemStack(Items.COMPASS), 0);
+        }
         Как как = б.ordered() ? ПРИКАЗ : (дело == null ? НИЧЕГО : ДЕЛА.get(дело.name()));
         if (как == null) {
             String имя = дело == null ? "" : дело.name();

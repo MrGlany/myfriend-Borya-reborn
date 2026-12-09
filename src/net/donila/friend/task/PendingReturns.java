@@ -30,6 +30,7 @@ final class PendingReturns {
         private boolean directOrder;
         private boolean ownOre;
         private boolean gardenLoot;
+        private boolean miningFind;
         private Entry(ItemStack stack, UUID recipient, int readyAt) {
             this.stack = stack.copy();
             this.recipient = recipient;
@@ -66,6 +67,12 @@ final class PendingReturns {
     Entry acceptGardenLoot(ItemStack stack, int readyAt) {
         Entry entry = accept(stack, null, readyAt);
         if (entry != null) entry.gardenLoot = true;
+        return entry;
+    }
+
+    Entry acceptMiningFind(ItemStack stack, int readyAt) {
+        Entry entry = accept(stack, null, readyAt);
+        if (entry != null) entry.miningFind = true;
         return entry;
     }
 
@@ -128,7 +135,7 @@ final class PendingReturns {
         boolean nearby = player != null && player.isAlive() && !player.isSpectator()
                 && player.squaredDistanceTo(who) <= 64;
         if (!force && entry.recipient != null && !nearby) return false;
-        if ((entry.ownOre || entry.gardenLoot) && !force) {
+        if ((entry.ownOre || entry.gardenLoot || entry.miningFind) && !force) {
             stowReserved(who, entry);
             return !contains(entry);
         }
@@ -182,6 +189,7 @@ final class PendingReturns {
             if (entry.directOrder) tag.putBoolean("directOrder", true);
             if (entry.ownOre) tag.putBoolean("ownOre", true);
             if (entry.gardenLoot) tag.putBoolean("gardenLoot", true);
+            if (entry.miningFind) tag.putBoolean("miningFind", true);
             list.add(tag);
         }
         root.put(NBT_FIELD, list);
@@ -197,6 +205,7 @@ final class PendingReturns {
             ItemStack.fromNbt(registries, tag.getCompound("stack")).ifPresent(stack -> {
                 if (tag.getBoolean("ownOre") && recipient == null) acceptOreLoot(stack, age);
                 else if (tag.getBoolean("gardenLoot") && recipient == null) acceptGardenLoot(stack, age);
+                else if (tag.getBoolean("miningFind") && recipient == null) acceptMiningFind(stack, age);
                 else if (tag.getBoolean("directOrder")) acceptOrderLoot(stack, recipient, age);
                 else accept(stack, recipient, age);
             });

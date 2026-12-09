@@ -29,7 +29,6 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.RedstoneOreBlock;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
@@ -83,8 +82,7 @@ implements Task {
             case 1 -> new ItemStack((ItemConvertible)Items.GOLDEN_APPLE);
             default -> new ItemStack((ItemConvertible)Items.MUSIC_DISC_CAT);
         };
-        ItemEntity подарок = new ItemEntity((World)мир, (double)б.getX() + 0.5, (double)б.getY() + 0.5, (double)б.getZ() + 0.5, что);
-        if (!мир.spawnEntity(подарок)) return;
+        if (!MiningFinds.collect(who, мир, б, что)) return;
         Remark.сказать(who, Lines.НАХОДКА, "находки");
         McFriend.LOGGER.info("Боря: находка — {} в {}", что.getName().getString(), б.toShortString());
     }
@@ -174,7 +172,7 @@ implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
-        if (who.идтиК() != null) return false;
+        if (who.идтиК() != null || !FollowMovement.mayStartOre(who)) return false;
         ServerWorld мир;
         block10: {
             block9: {
@@ -259,6 +257,10 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         Кирка к = who.кирка();
+        if (!к.сам() && FollowMovement.mustLeaveOre(who, striking(мир))) {
+            this.кончил = true;
+            return;
+        }
         if (this.шаг == Шаг.ГОВОРИТ) {
             this.говорит(who);
             return;
@@ -717,14 +719,22 @@ implements Task {
         this.шаг = Шаг.ИДЁТ;
     }
 
+    private boolean striking(ServerWorld world) {
+        return this.бью != null && this.бью.equals(this.цель) && BehaviorMining.canChange(world, this.бью)
+                && world.getBlockState(this.бью).equals(strikingState);
+    }
+
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || who.идтиК() != null || who.заказДобычи().активен();
+        return this.кончил || who.идтиК() != null || who.заказДобычи().активен()
+                || !who.кирка().сам() && who.getWorld() instanceof ServerWorld world
+                && FollowMovement.mustLeaveOre(who, striking(world));
     }
 
     @Override
     public void end(BoryaEntity who) {
-        if (this.кончил) who.закончитьРуду();
+        if (this.кончил || !who.кирка().сам() && who.getWorld() instanceof ServerWorld w
+                && FollowMovement.mustLeaveOre(who, striking(w))) who.закончитьРуду();
         World world;
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();

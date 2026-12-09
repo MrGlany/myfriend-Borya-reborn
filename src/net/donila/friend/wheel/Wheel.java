@@ -147,7 +147,13 @@ public final class Wheel {
         if (цель != null && !боря.isSleeping() && !боря.вОбмороке() && боря.замуровал() == null && ждёшь.isEmpty()) {
             ответы.add(new WheelShow.Ответ(ИДИ_К_БЛОКУ, "Иди к этому блоку", true, ""));
         }
-        if (боря.switched("ходить за мной")) {
+        var current = боря.tasks().current();
+        boolean recall = боря.идтиК() != null || боря.рудуПросили() || боря.лутатьДанж()
+                || current instanceof net.donila.friend.task.Добывает
+                || current instanceof net.donila.friend.task.ПодбираетРуду
+                || current instanceof net.donila.friend.task.КБлоку
+                || current instanceof net.donila.friend.task.ЛутаетДанж;
+        if (боря.switched("ходить за мной") && !recall) {
             boolean заперта = боря.шахта().заперта();
             boolean далеко = боря.заМнойДалеко();
             if (далеко) {
@@ -633,8 +639,7 @@ public final class Wheel {
                     McFriend.LOGGER.info("Боря: колесо — «Иди за мной» посреди «Найди еды»: отдам, что добыл, и пойду");
                     return true;
                 }
-                боря.закончитьИдти();
-                боря.закончитьРуду();
+                боря.отозватьКСебе();
                 боря.flip("ходить за мной", true);
                 боря.шахта().позвал(боря);
                 Remark.сказать(боря, боря.кровать().несёт() ? Lines.НЕСУ_А_ТЫ_ЗОВЁШЬ : Lines.ИДУ_ЗА_ТОБОЙ, null);

@@ -92,6 +92,72 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,owner); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "escortOreRecall")
+    public void escortOreRecallAndArrivalFollowOwner(TestContext c) {
+        var pos=base(c).up(6);
+        var owner=player(c,pos.north(3));
+        var who=companion(c,pos);
+        try {
+            who.хозяин(owner.getUuid());
+            who.flip("ходить за мной",true);
+            c.assertTrue(FollowMovement.mayStartOre(who),"nearby owner prevented mining");
+            owner.refreshPositionAndAngles(pos.getX()+10.5,pos.getY(),pos.getZ()+0.5,0,0);
+            c.assertFalse(FollowMovement.mayStartOre(who),"new ore started beyond 8 blocks");
+            c.assertFalse(FollowMovement.mustLeaveOre(who,true),"safe current strike interrupted");
+            c.assertTrue(FollowMovement.mustLeaveOre(who,false),"new strike allowed after owner left");
+            who.попроситьРуду();
+            c.assertTrue(FollowMovement.mayStartOre(who),"explicit nearby ore request ignored");
+            owner.refreshPositionAndAngles(pos.getX()+17.5,pos.getY(),pos.getZ()+0.5,0,0);
+            c.assertTrue(FollowMovement.mustLeaveOre(who,true),"explicit request exceeded escort leash");
+            owner.refreshPositionAndAngles(pos.getX()+3.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.попроситьИдти(pos);
+            var walk=who.tasks().find(КБлоку.class);
+            walk.begin(who);walk.tick(who);
+            c.assertFalse(walk.done(who),"arrival ended immediately");
+            c.assertTrue(walk.doing().contains("ждёт"),"arrival status missing");
+            var menu=net.donila.friend.wheel.Wheel.ответы(owner,who,null,null);
+            c.assertTrue(menu.stream().anyMatch(a->a.id().equals(net.donila.friend.wheel.Wheel.ИДИ)&&a.можно()),"recall absent during arrival");
+            owner.refreshPositionAndAngles(pos.getX()+12.5,pos.getY(),pos.getZ()+0.5,0,0);
+            c.assertTrue(walk.done(who),"arrival held after owner left");
+            walk.end(who);
+            c.assertTrue(who.идтиК()==null && who.отозванКСебе(),"arrival did not release for following");
+            owner.refreshPositionAndAngles(pos.getX()+3.5,pos.getY(),pos.getZ()+0.5,0,0);
+            c.assertFalse(FollowMovement.mayStartOre(who),"recall immediately restarted mining");
+            who.попроситьРуду();
+            c.assertTrue(FollowMovement.mayStartOre(who),"new explicit ore request did not override recall");
+            who.отозватьКСебе();
+            c.assertTrue(!who.рудуПросили() && FollowMovement.mustLeaveOre(who,true),"manual recall did not interrupt");
+            c.complete();
+        } finally { who.discard();removePlayer(c,owner); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "miningFindCustody")
+    public void miningFindKeepsBookAndRetriesAfterBagFrees(TestContext c) {
+        var pos=base(c);
+        var who=companion(c,pos);
+        try {
+            var world=c.getWorld();
+            var book=MiningFinds.enchantedBook(world,who.getRandom());
+            c.assertTrue(MiningFinds.collect(who,world,pos,book),"find not collected");
+            c.assertTrue(ItemStack.areItemsAndComponentsEqual(who.bag().getStack(0),book),"exact enchantments not inserted");
+            c.assertTrue(who.кирка().своя(who,Items.ENCHANTED_BOOK)==0,"book credited as ore");
+            for(int i=0;i<27;i++) who.bag().setStack(i,new ItemStack(Items.COBBLESTONE,64));
+            var pending=who.снаряжение().returns();
+            c.assertTrue(MiningFinds.collect(who,world,pos,book),"full bag lost reward");
+            c.assertTrue(pending.snapshot().size()==1,"full bag did not reserve find");
+            var nbt=new net.minecraft.nbt.NbtCompound();
+            pending.save(nbt,world.getRegistryManager());
+            pending.load(nbt,world.getRegistryManager(),who.age);
+            pending.tick(who);
+            c.assertTrue(pending.snapshot().size()==1,"full bag prematurely dropped reward");
+            who.bag().setStack(26,ItemStack.EMPTY);
+            who.age=20;
+            pending.tick(who);
+            c.assertTrue(pending.snapshot().isEmpty() && ItemStack.areItemsAndComponentsEqual(who.bag().getStack(26),book),"saved find failed to retry exactly");
+            c.complete();
+        } finally { who.discard(); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRouteWall")
     public void actualRouterFindsDetourAroundSolidWall(TestContext c) {
         var start=base(c).up(8);
