@@ -163,4 +163,30 @@ public final class SkillGameTests implements FabricGameTest {
         } finally { WorldSkills.назад(); }
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditDamageOwner")
+    public void damageOutsideTickUsesVictimsSkillProfile(TestContext c) {
+        var protectedOne = net.donila.friend.entity.ModEntities.BORYA.create(c.getWorld());
+        var ordinary = net.donila.friend.entity.ModEntities.BORYA.create(c.getWorld());
+        c.assertTrue(protectedOne != null && ordinary != null, "companions not created");
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        protectedOne.хозяин(first);
+        ordinary.хозяин(second);
+        protectedOne.setHealth(20.0f);
+        ordinary.setHealth(20.0f);
+        WorldSkills.под(first);
+        try {
+            OpenSkills.открыть("borya", BoryaSkills.ЗАЩИТА);
+            c.assertTrue(ordinary.damage(c.getWorld().getDamageSources().generic(), 4.0f), "ordinary damage rejected");
+            c.assertTrue(first.equals(WorldSkills.чей()), "victim scope not restored");
+            WorldSkills.под(second);
+            try {
+                c.assertTrue(protectedOne.damage(c.getWorld().getDamageSources().generic(), 4.0f), "protected damage rejected");
+                c.assertTrue(second.equals(WorldSkills.чей()), "outer profile changed");
+                c.assertTrue(Math.abs(ordinary.getHealth()-16.0f)<0.001f, "ordinary companion inherited protection");
+                c.assertTrue(Math.abs(protectedOne.getHealth()-17.0f)<0.001f, "protected companion lost skill outside own tick");
+            } finally { WorldSkills.назад(); }
+            c.complete();
+        } finally { WorldSkills.назад(); protectedOne.discard(); ordinary.discard(); }
+    }
 }

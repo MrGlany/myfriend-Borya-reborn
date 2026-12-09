@@ -1010,6 +1010,18 @@ Speaks {
      */
     @Override
     public boolean damage(DamageSource source, float amount) {
+        if (this.getWorld().isClient) return damageForOwner(source, amount);
+        // Damage can occur outside our tick or during a different companion's tick.
+        // Never consult or mutate the attacker's/outer owner's progression profile.
+        WorldSkills.под(this.хозяин);
+        try (var language = net.donila.friend.talk.Язык.scope(this)) {
+            return damageForOwner(source, amount);
+        } finally {
+            WorldSkills.назад();
+        }
+    }
+
+    private boolean damageForOwner(DamageSource source, float amount) {
         if (BoryaSkills.есть(BoryaSkills.ЗАЩИТА)) {
             amount *= 0.75f;
         }
@@ -3428,7 +3440,7 @@ Speaks {
         this.усталость.load(nbt);
         this.обморокСохранён = nbt.getBoolean("Обморок");
         this.погиб = nbt.getBoolean("Погиб");
-        attention.read(nbt);
+        attention.read(nbt, age);
         progress.read(nbt);
         relationships.read(nbt);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
@@ -3528,7 +3540,7 @@ Speaks {
         this.усталость.save(nbt);
         nbt.putBoolean("Обморок", this.вОбмороке() || this.обморокСохранён);
         nbt.putBoolean("Погиб", this.погиб);
-        attention.write(nbt);
+        attention.write(nbt, age);
         progress.write(nbt);
         relationships.write(nbt);
         if (this.хозяин != null) {

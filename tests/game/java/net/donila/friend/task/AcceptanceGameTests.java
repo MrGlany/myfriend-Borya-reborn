@@ -1843,4 +1843,30 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.complete();
         } finally { who.discard(); removePlayer(c,stranger); removePlayer(c,owner); }
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditAttentionReload")
+    public void thoughtPauseSavesRemainingDurationNotEntityAge(TestContext c) {
+        var original = companion(c, base(c).up(8));
+        var reloaded = companion(c, base(c).up(8));
+        try {
+            original.age = 100000;
+            original.задуматься(100);
+            original.age += 40;
+            var saved = new net.minecraft.nbt.NbtCompound();
+            original.writeCustomDataToNbt(saved);
+            c.assertTrue(saved.getInt("ЗадумалсяОсталось") == 60, "remaining pause not saved");
+            reloaded.age = 0;
+            reloaded.readCustomDataFromNbt(saved);
+            reloaded.age = 59;
+            c.assertTrue(reloaded.задумался(), "pause ended early after load");
+            reloaded.age = 60;
+            c.assertFalse(reloaded.задумался(), "absolute entity age leaked into new session");
+            saved.remove("ЗадумалсяОсталось");
+            saved.putInt("ЗадумалсяДо", 100100);
+            reloaded.age = 0;
+            reloaded.readCustomDataFromNbt(saved);
+            c.assertFalse(reloaded.задумался(), "legacy deadline prolonged idle state");
+            c.complete();
+        } finally { original.discard(); reloaded.discard(); }
+    }
 }
