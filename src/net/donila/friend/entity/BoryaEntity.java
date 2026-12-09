@@ -554,7 +554,10 @@ Speaks {
     private String ownerLanguage = "ru_ru";
 
     public void хозяин(UUID кто) {
-        if (!java.util.Objects.equals(this.хозяин, кто)) ownerLanguage = "ru_ru";
+        if (!java.util.Objects.equals(this.хозяин, кто)) {
+            ownerLanguage = "ru_ru";
+            foodRequest.clearIfForeign(кто);
+        }
         this.хозяин = кто;
     }
 
@@ -2340,7 +2343,10 @@ Speaks {
     public UUID найдиЕды() { return foodRequest.owner(); }
     public long найдиЕдыС() { return foodRequest.since(); }
     public boolean найдиЕдыЗаМной() { return foodRequest.follow(); }
-    public void найдиЕды(UUID кому, long с, boolean заМной) { foodRequest.set(кому, с, заМной); }
+    public void найдиЕды(UUID кому, long с, boolean заМной) {
+        if (кому != null && this.хозяин != null && !this.хозяин.equals(кому)) return;
+        foodRequest.set(кому, с, заМной);
+    }
     public boolean найдиЕдыПозвал() { return foodRequest.called(); }
     public void найдиЕдыПозвать() { foodRequest.call(); }
 
@@ -3445,6 +3451,7 @@ Speaks {
         relationships.read(nbt);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
         this.ownerLanguage = this.хозяин == null ? "ru_ru" : net.donila.friend.talk.Язык.normalize(nbt.getString("OwnerLanguage"));
+        foodRequest.clearIfForeign(this.хозяин);
         if (progress.healthLevel() > 0) {
             WorldSkills.под(this.хозяин);
             try {

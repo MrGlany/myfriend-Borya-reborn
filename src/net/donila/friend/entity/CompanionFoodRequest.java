@@ -14,17 +14,22 @@ final class CompanionFoodRequest {
     boolean called() { return called; }
     boolean followingRequest() { return owner != null && follow; }
     void set(UUID who, long time, boolean followOwner) {
-        owner = who; since = time; follow = followOwner; called = false;
+        owner = who; since = who == null ? 0L : time; follow = who != null && followOwner; called = false;
     }
-    void call() { called = true; follow = true; }
+    void call() { if (owner != null) { called = true; follow = true; } }
+    void clearIfForeign(UUID currentOwner) {
+        if (owner != null && !owner.equals(currentOwner)) set(null, 0L, false);
+    }
     void read(NbtCompound nbt) {
         set(nbt.containsUuid("НайдиЕды") ? nbt.getUuid("НайдиЕды") : null,
                 nbt.getLong("НайдиЕдыС"), nbt.getBoolean("НайдиЕдыЗаМной"));
+        called = owner != null && nbt.getBoolean("НайдиЕдыПозвал");
     }
     void write(NbtCompound nbt) {
         if (owner == null) return;
         nbt.putUuid("НайдиЕды", owner);
         nbt.putLong("НайдиЕдыС", since);
         nbt.putBoolean("НайдиЕдыЗаМной", follow);
+        nbt.putBoolean("НайдиЕдыПозвал", called);
     }
 }

@@ -2884,4 +2884,53 @@ public final class BehaviorGameTests implements FabricGameTest {
         }
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditShelterGeneration")
+    public void shelterRejectsIdenticalReplacementAndUnverifiedOldRecords(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var pos = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(pos, Blocks.COBBLESTONE.getDefaultState(), 3);
+        var memory = new ShelterMemory();
+        memory.record(world, pos);
+        NbtCompound saved = new NbtCompound();
+        memory.save(saved, world);
+        var restored = new ShelterMemory();
+        restored.load(saved, world, true);
+        context.assertTrue(restored.matches(world, pos), "confirmed shelter generation lost");
+        var old = saved.copy();
+        old.getCompound("ShelterBlocksV2").getList("blocks", 10).getCompound(0).remove("identity");
+        var unverified = new ShelterMemory();
+        unverified.load(old, world, true);
+        context.assertFalse(unverified.matches(world, pos) || unverified.mayOpen(world, pos), "old unverified record treated as confirmed");
+        world.setBlockState(pos, Blocks.AIR.getDefaultState(), 3);
+        world.setBlockState(pos, Blocks.COBBLESTONE.getDefaultState(), 3);
+        context.assertFalse(restored.matches(world, pos) || restored.mayOpen(world, pos), "identical replacement still treated as own");
+        context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditFoodOwner")
+    public void foodRequestSurvivesCallButNotOwnerTransfer(TestContext context) {
+        floor(context);
+        var who = companion(context, 1, 1);
+        var restored = companion(context, 1, 2);
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        try {
+            who.хозяин(first);
+            who.найдиЕды(first, 123L, false);
+            who.найдиЕдыПозвать();
+            who.найдиЕды(second, 456L, false);
+            context.assertTrue(first.equals(who.найдиЕды()) && who.найдиЕдыПозвал(), "foreign request replaced owner request");
+            var tag = new NbtCompound();
+            who.writeCustomDataToNbt(tag);
+            restored.readCustomDataFromNbt(tag);
+            context.assertTrue(first.equals(restored.найдиЕды()) && restored.найдиЕдыПозвал() && restored.найдиЕдыЗаМной(), "call flag lost on save");
+            restored.хозяин(second);
+            context.assertTrue(restored.найдиЕды() == null && !restored.найдиЕдыПозвал(), "old owner request survived transfer");
+            tag.putUuid("Хозяин", second);
+            restored.readCustomDataFromNbt(tag);
+            context.assertTrue(restored.найдиЕды() == null, "foreign food request loaded from old save");
+            context.complete();
+        } finally { who.discard(); restored.discard(); }
+    }
 }

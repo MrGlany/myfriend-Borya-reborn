@@ -3,6 +3,7 @@ package net.donila.friend.task;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import net.donila.friend.home.Placed;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
@@ -16,7 +17,8 @@ import net.minecraft.world.World;
 public final class ShelterMemory {
     private static final String NBT_FIELD = "ShelterBlocksV2";
     private static final int LIMIT = 64;
-    private final Map<BlockPos, NbtCompound> states = new LinkedHashMap<>();
+    private record Entry(NbtCompound state, UUID identity) {}
+    private final Map<BlockPos, Entry> states = new LinkedHashMap<>();
     private String dimension;
     private boolean legacyExit;
     private static final int EXIT_ATTEMPTS = 400;
@@ -57,7 +59,8 @@ public final class ShelterMemory {
         if (!key.equals(dimension)) clear();
         dimension = key;
         if (!states.containsKey(pos) && states.size() >= LIMIT) return;
-        states.put(pos.toImmutable(), NbtHelper.fromBlockState(world.getBlockState(pos)));
+        if (!BehaviorMining.canChange(world, pos) || world.getBlockState(pos).isAir()) return;
+        states.put(pos.toImmutable(), new Entry(NbtHelper.fromBlockState(world.getBlockState(pos)), Placed.of(world).trackIdentity(pos)));
     }
 
     public void forget(BlockPos pos) { states.remove(pos); }
@@ -68,9 +71,10 @@ public final class ShelterMemory {
 
     public boolean matches(ServerWorld world, BlockPos pos) {
         if (!dimension(world).equals(dimension) || !BehaviorMining.canChange(world, pos)) return false;
-        NbtCompound expected = states.get(pos);
+        Entry expected = states.get(pos);
         return expected != null && !Placed.of(world).есть(pos)
-                && expected.equals(NbtHelper.fromBlockState(world.getBlockState(pos)));
+                && Placed.of(world).matchesIdentity(pos, expected.identity())
+                && expected.state().equals(NbtHelper.fromBlockState(world.getBlockState(pos)));
     }
 
     // Old saves had only an exit plan. Preserve deliberate escape for those saves,
@@ -89,7 +93,8 @@ public final class ShelterMemory {
             for (var entry : states.entrySet()) {
                 NbtCompound block = new NbtCompound();
                 block.putLong("pos", entry.getKey().asLong());
-                block.put("state", entry.getValue().copy());
+                block.put("state", entry.getValue().state().copy());
+                if (entry.getValue().identity() != null) block.putUuid("identity", entry.getValue().identity());
                 blocks.add(block);
             }
         }
@@ -115,7 +120,11 @@ public final class ShelterMemory {
                     || !block.contains("state", NbtElement.COMPOUND_TYPE)) continue;
             NbtCompound state = block.getCompound("state");
             if (!state.contains("Name", NbtElement.STRING_TYPE)) continue;
-            states.put(BlockPos.fromLong(block.getLong("pos")), state.copy());
+            // Older V2 entries lack proof that the original block still exists.
+            // Retain the cell to prevent legacyExit from treating it as unrecorded,
+            // but never promote it to a confirmed destructive cleanup target.
+            states.put(BlockPos.fromLong(block.getLong("pos")), new Entry(state.copy(),
+                    block.containsUuid("identity") ? block.getUuid("identity") : null));
         }
     }
 }
