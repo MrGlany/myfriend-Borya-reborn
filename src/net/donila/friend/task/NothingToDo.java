@@ -437,6 +437,7 @@ implements Task {
     }
 
     private void afterRest(BoryaEntity who) {
+        this.seen.values().removeIf(until -> until <= who.age);
         Visit молча;
         Visit зверь;
         this.неГлядеть(who);
@@ -638,7 +639,9 @@ implements Task {
         double даль = вещь.point().distanceTo(who.getEyePos());
         Entity зверь = вещь.animal();
         if (даль <= 3.5) {
-            return зверь == null ? Sights.видноТочку(who, who.getEyePos(), вещь.point()) : this.visible(who, зверь);
+            if (зверь != null) return this.visible(who, зверь);
+            return !(who.getWorld().getBlockState(вещь.cell()).getBlock() instanceof net.minecraft.block.CropBlock)
+                    || Sights.видноТочку(who, who.getEyePos(), вещь.point());
         }
         return зверь != null && даль <= 6.0 && this.throughGlass(who, зверь);
     }
@@ -647,7 +650,8 @@ implements Task {
         BlockPos вплотную;
         World world;
         Predicate<BlockPos> видно;
-        Predicate<BlockPos> predicate = видно = зверь == null ? клетка -> Sights.видноТочку(who, Vec3d.ofBottomCenter(клетка).add(0, who.getStandingEyeHeight(), 0), Vec3d.ofCenter(где)) : клетка -> this.visibleFrom(who, (BlockPos)клетка, зверь);
+        boolean crop = зверь == null && who.getWorld().getBlockState(где).getBlock() instanceof net.minecraft.block.CropBlock;
+        Predicate<BlockPos> predicate = видно = зверь == null ? клетка -> !crop || Sights.видноТочку(who, Vec3d.ofBottomCenter(клетка).add(0, who.getStandingEyeHeight(), 0), Vec3d.ofCenter(где)) : клетка -> this.visibleFrom(who, (BlockPos)клетка, зверь);
         if (who.погода().вСухомУДождя() && (world = who.getWorld()) instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)world;
             Predicate<BlockPos> откуда = видно;
@@ -1510,6 +1514,7 @@ implements Task {
         if (who.age < nextInspect || !слышат(who) || who.bubble().говорит()
                 || who.bubble().молчит() < 400 || who.getRandom().nextFloat() >= 0.5f) return null;
         long now = who.getWorld().getTime();
+        int attempts = 0;
         for (Sights.Thing thing : things(who)) {
             if (thing.animal() != null || thing.cell() == null || seen.getOrDefault(thing.key(), 0) > who.age
                     || thing.where().getSquaredDistance((Position)anchor) > room() * room()
@@ -1519,6 +1524,7 @@ implements Task {
             Identifier line = McFriend.id(crop.isMature(state) ? "idle_crop_ripe" : "idle_crop_growing");
             if (!who.said().можно(line, now)) continue;
             if (отсюда(who, thing)) return new Visit(thing, null);
+            if (++attempts > SIGHT_TRIES) break;
             BlockPos spot = гдеВстать(who, thing.cell(), null);
             if (spot != null) return new Visit(thing, spot);
         }

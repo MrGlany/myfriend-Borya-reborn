@@ -16,6 +16,9 @@ import net.minecraft.world.chunk.ChunkSection;
 final class NearbySurvey {
     static final int RADIUS=12, HEIGHT=6, CELL_BUDGET=1024, REFRESH=40;
     private final List<Sights.Thing> blocks = new ArrayList<>();
+    // A dense farm must not crowd every other point of interest out of the scan.
+    private final List<Sights.Thing> crops = new ArrayList<>();
+    private int cropCount;
     private final List<List<Sights.Приметное>> high = samples(), low = samples();
     private final int[] highCount = new int[Sights.Примета.values().length], lowCount=highCount.clone();
     private BlockPos center;
@@ -38,7 +41,7 @@ final class NearbySurvey {
     }
 
     private void resetWorking() {
-        blocks.clear(); high.forEach(List::clear);low.forEach(List::clear);
+        blocks.clear(); crops.clear(); cropCount=0; high.forEach(List::clear);low.forEach(List::clear);
         java.util.Arrays.fill(highCount,0);java.util.Arrays.fill(lowCount,0);
     }
 
@@ -77,7 +80,16 @@ final class NearbySurvey {
             int i=offset++,x=x0+(i/d)%w,y=y0+i/(w*d),z=z0+i%d;
             BlockState state=section.getBlockState(x&15,y&15,z&15);
             Sights.Примета kind=Sights.примета(state);
-            if(kind!=null) {
+            if(state.getBlock() instanceof net.minecraft.block.CropBlock) {
+                if(Math.abs(y-center.getY())<=4) {
+                    ++cropCount;
+                    int slot=crops.size()<32?crops.size():random.nextInt(cropCount);
+                    if(slot<32) {
+                        var crop=new Sights.Thing(state.getBlock().getName().getString(),new BlockPos(x,y,z),null);
+                        if(slot==crops.size()) crops.add(crop); else crops.set(slot,crop);
+                    }
+                }
+            } else if(kind!=null) {
                 int k=kind.ordinal();
                 sample(high.get(k),++highCount[k],kind,x,y,z,random);
                 if(Math.abs(y-center.getY())<=3) sample(low.get(k),++lowCount[k],kind,x,y,z,random);
@@ -88,7 +100,9 @@ final class NearbySurvey {
             if((work&63)==0&&System.nanoTime()-start>=2_000_000L) break;
         }
         if(cx>maxX>>4) {
-            readyHigh=flatten(high);readyLow=flatten(low);readyBlocks=List.copyOf(blocks);
+            readyHigh=flatten(high);readyLow=flatten(low);
+            var observations=new ArrayList<Sights.Thing>(crops);
+            observations.addAll(blocks);readyBlocks=List.copyOf(observations);
             active=false;nextRefresh=age+REFRESH;
         }
     }
