@@ -86,6 +86,7 @@ public final class Wheel {
     public static final String НЕ_НАДО = "дрова_не_надо";
     public static final String ИДИ_К_БЛОКУ = "иди_к_блоку";
     public static final String ЛУТАЙ_ДАНЖ = "лутай_данж";
+    public static final String СОБЕРИ_РУДУ = "collect_nearby_ore";
     static final String В_ШАХТУ_УЖЕ = "Боря и так уже это делает";
     static final String В_ШАХТУ_ПОСЛЕ_ДОЖДЯ = "Пойдёт после дождя";
     static final String В_ШАХТУ_РАНЕН = "Боря ранен";
@@ -135,6 +136,13 @@ public final class Wheel {
             || net.donila.friend.home.Structures.какая(игрок.getServerWorld(), игрок.getBlockPos()) != null;
         if (вДанже && !боря.плохоОтносится()) {
             ответы.add(new WheelShow.Ответ(ЛУТАЙ_ДАНЖ, "Лутай данж и неси лут", true, ""));
+        }
+        if (вДанже && !боря.плохоОтносится()) {
+            String reason = боря.isSleeping() ? "Боря спит" : боря.вОбмороке() ? "Боря в обмороке" :
+                    боря.замуровал() != null ? "Боря замурован" : боря.свояШахта().вПоходе() ? В_ШАХТУ_УЖЕ :
+                    !Кирка.умеет() ? "Боря ещё не научился добывать руду" :
+                    !боря.естьКирка() ? "Нужна кирка" : ждёшь;
+            ответы.add(new WheelShow.Ответ(СОБЕРИ_РУДУ, "Добудь руду рядом", reason.isEmpty(), reason, ПОПРОСИТЬ));
         }
         if (цель != null && !боря.isSleeping() && !боря.вОбмороке() && боря.замуровал() == null && ждёшь.isEmpty()) {
             ответы.add(new WheelShow.Ответ(ИДИ_К_БЛОКУ, "Иди к этому блоку", true, ""));
@@ -555,6 +563,11 @@ public final class Wheel {
                 McFriend.LOGGER.info("Боря: колесо — «Лутай данж»");
                 return true;
             }
+            case СОБЕРИ_РУДУ: {
+                боря.попроситьРуду();
+                McFriend.LOGGER.info("Боря: колесо — «Добудь руду рядом»");
+                return true;
+            }
             case ИДИ_К_БЛОКУ: {
                 if (цель == null) {
                     return false;
@@ -620,12 +633,16 @@ public final class Wheel {
                     McFriend.LOGGER.info("Боря: колесо — «Иди за мной» посреди «Найди еды»: отдам, что добыл, и пойду");
                     return true;
                 }
+                боря.закончитьИдти();
+                боря.закончитьРуду();
                 боря.flip("ходить за мной", true);
                 боря.шахта().позвал(боря);
                 Remark.сказать(боря, боря.кровать().несёт() ? Lines.НЕСУ_А_ТЫ_ЗОВЁШЬ : Lines.ИДУ_ЗА_ТОБОЙ, null);
                 break;
             }
             case "домой": {
+                боря.закончитьИдти();
+                боря.закончитьРуду();
                 боря.flip("ходить за мной", false);
                 боря.запасБлоков().отпустил();
                 боря.домой();

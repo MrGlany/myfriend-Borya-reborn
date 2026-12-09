@@ -2473,6 +2473,10 @@ public final class BehaviorGameTests implements FabricGameTest {
         first.попроситьЛутать();
         first.хозяин(sameOwner);
         context.assertTrue(target.equals(first.идтиК()) && first.лутатьДанж(), "same owner assignment discarded orders");
+        first.попроситьРуду();
+        context.assertTrue(first.рудуПросили() && first.идтиК() == null && !second.рудуПросили(), "ore request did not replace walk or leaked");
+        first.попроситьИдти(target);
+        context.assertTrue(!first.рудуПросили() && target.equals(first.идтиК()), "walk did not supersede ore order");
         context.complete();
     }
 

@@ -608,6 +608,9 @@ Speaks {
     public void попроситьИдти(BlockPos куда) { requests.walk(куда, age); }
     public BlockPos идтиК() { return requests.destination(age); }
     public void закончитьИдти() { requests.clearWalk(); }
+    public void попроситьРуду() { requests.ore(age); }
+    public boolean рудуПросили() { return requests.mining(age); }
+    public void закончитьРуду() { requests.clearOre(); }
 
     public int уровеньХп() { return progress.healthLevel(); }
     public int уровеньВыносливости() { return progress.enduranceLevel(); }

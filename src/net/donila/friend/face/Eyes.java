@@ -461,9 +461,10 @@ public final class Eyes {
             }
         }
         this.вздрогнулСейчас = false;
+        Vec3d работа = this.ногиСейчас(true);
         if (this.вздрогнулТиков > 0) {
             --this.вздрогнулТиков;
-            if (цель == null && this.вздрогнулКуда != null) {
+            if (цель == null && this.вздрогнулКуда != null && (работа == null || this.вздрогнулСрочно)) {
                 цель = this.вздрогнулКуда;
                 живая = false;
                 this.срочно = this.вздрогнулСрочно;
@@ -471,7 +472,6 @@ public final class Eyes {
             }
         }
         boolean отНог = false;
-        Vec3d работа = this.ногиСейчас(true);
         if (цель == null && работа != null) {
             цель = работа;
             живая = false;

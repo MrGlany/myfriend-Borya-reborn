@@ -44,6 +44,7 @@ public final class CraterSite {
     boolean offered;
     boolean accepted;
     boolean manual;
+    boolean inspected;
     boolean homeRepair;
     int placed;
 
@@ -173,6 +174,7 @@ public final class CraterSite {
         nbt.putBoolean("offered", offered);
         nbt.putBoolean("accepted", accepted);
         nbt.putBoolean("manual", manual);
+        nbt.putBoolean("inspected", inspected);
         nbt.putBoolean("homeRepair",homeRepair);
         var exact=new net.minecraft.nbt.NbtList();
         for(Cell cell:cells) if(cell.structure()) {
@@ -224,6 +226,7 @@ public final class CraterSite {
         site.offered = nbt.getBoolean("offered");
         site.accepted = nbt.getBoolean("accepted") && site.offered;
         site.manual = nbt.getBoolean("manual") && site.accepted;
+        site.inspected = site.manual && nbt.getBoolean("inspected");
         site.homeRepair=homeRepair && site.accepted;
         site.placed = Math.max(0, Math.min(cells.size(), nbt.getInt("placed")));
         return site;

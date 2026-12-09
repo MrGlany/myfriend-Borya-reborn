@@ -180,8 +180,6 @@ public final class CraterRepair implements Task {
         site.accepted=true;
         if (who.ordered()) who.stop();
         McFriend.LOGGER.info("Боря: принял просьбу засыпать яму {}, {} клеток",floor.toShortString(),plan.size());
-        Remark.сказать(who,McFriend.id("pit_accept"),null,Set.of(),Set.of(),
-                java.util.Map.of("blocks",Integer.toString(plan.size())));
         return true;
     }
 
@@ -270,7 +268,7 @@ public final class CraterRepair implements Task {
         stockItem=null;
         drops.scanNow();
         approach.begin(who);
-        phase = site != null && site.accepted ? (site.manual ? Phase.INSPECT : Phase.COLLECT) : Phase.OFFER;
+        phase = site != null && site.accepted ? (site.manual && !site.inspected ? Phase.INSPECT : Phase.COLLECT) : Phase.OFFER;
     }
 
     @Override public void tick(BoryaEntity who) {
@@ -329,13 +327,27 @@ public final class CraterRepair implements Task {
         Needs n=needs();
         if(n.blocked) { pause(); return; }
         if(n.total==0) { terrainDone(who); return; }
-        // The player already pointed at the floor. Individual placements still
-        // require physical access; don't demand a separate view through a bed.
+        // First approach an actual opening (not the invisible floor under an overhang).
+        if (target == null) {
+            BlockPos opening = CraterSite.inspectionTarget(who,workWorld,site.cells);
+            if (opening == null) opening = site.cells.stream().filter(CraterSite.Cell::surface)
+                    .map(CraterSite.Cell::pos).filter(pos -> WorldAccess.available(workWorld,pos)
+                            && workWorld.getBlockState(pos).isAir())
+                    .min(java.util.Comparator.comparingDouble(pos -> who.squaredDistanceTo(Vec3d.ofCenter(pos)))).orElse(null);
+            if (opening == null) { pause(); return; }
+            setTarget(who,opening);
+        }
+        if (approach.expired(who)) { pause(); return; }
+        if (!approach.ready(who,workWorld,Vec3d.ofCenter(target).add(0,0.49,0),target,null,null)) return;
         if(site.placed==0 && !new HashSet<>(PitSurvey.plan(who,workWorld,site.center)).equals(new HashSet<>(site.cells))) {
             McFriend.LOGGER.info("Боря: отменил засыпку {} — контур изменился до начала работы",site.center.toShortString());
             Remark.сказать(who,McFriend.id("pit_changed"),null);
             site=null;finished=true;return;
         }
+        if (who.bubble().говорит()) return;
+        Remark.сказать(who,McFriend.id("pit_accept"),this,Set.of(),Set.of(),
+                java.util.Map.of("blocks",Integer.toString(n.total)));
+        site.inspected=true;
         transition(who,Phase.COLLECT);
     }
 

@@ -780,6 +780,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.bag().setStack(1,new ItemStack(Items.COBBLESTONE));
             c.assertTrue(net.donila.friend.wheel.Wheel.selectForScenario(player,net.donila.friend.wheel.Wheel.ЗАСЫПЬ_ЯМУ,bottom),"manual order not accepted");
             c.assertTrue(repair.activeFor(who,player),"order not recorded");
+            c.assertFalse(who.bubble().прозвучали().stream().anyMatch(line->"pit_accept".equals(line.место())),
+                    "pit reported inspection before approach");
             var nbt=new net.minecraft.nbt.NbtCompound();
             repair.save(nbt);repair.load(nbt);
             c.assertTrue(repair.activeFor(who,player),"manual order lost after reload");
@@ -893,8 +895,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(net.donila.friend.build.BuildSkills.completedRepair(who),"fixture unlock");
             var repair=who.tasks().find(CraterRepair.class);
             c.assertTrue(repair.request(who,player,bottom) && repair.activeFor(who,player),"manual request rejected beside house");
-            c.assertTrue(who.bubble().прозвучали().stream().anyMatch(line->"pit_accept".equals(line.место())),
-                    "pit acceptance did not start native speech");
+            c.assertFalse(who.bubble().прозвучали().stream().anyMatch(line->"pit_accept".equals(line.место())),
+                    "pit acceptance spoke before physical inspection");
             // Fully roofed and open-side basins must not be accepted.
             world.setBlockState(top.up(),Blocks.OAK_PLANKS.getDefaultState(),3);
             c.assertTrue(PitSurvey.plan(who,world,bottom).isEmpty(),"fully roofed pit accepted");

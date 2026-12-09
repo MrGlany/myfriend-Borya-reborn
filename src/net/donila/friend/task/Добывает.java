@@ -170,8 +170,11 @@ implements Task {
         return 11;
     }
 
+    @Override public int rank(BoryaEntity who) { return who.рудуПросили() ? 14 : rank(); }
+
     @Override
     public boolean claims(BoryaEntity who) {
+        if (who.идтиК() != null) return false;
         ServerWorld мир;
         block10: {
             block9: {
@@ -181,7 +184,9 @@ implements Task {
                 World world = who.getWorld();
                 if (!(world instanceof ServerWorld)) break block9;
                 мир = (ServerWorld)world;
-                if (ПодЗемлёй.свободен(who) && !who.isTouchingWater() && !who.hasVehicle()) break block10;
+                if ((ПодЗемлёй.свободен(who) || who.рудуПросили() && !who.isSleeping()
+                        && !who.вОбмороке() && !who.ordered() && !who.неДоРазговоров())
+                        && !who.isTouchingWater() && !who.hasVehicle()) break block10;
             }
             return false;
         }
@@ -589,6 +594,8 @@ implements Task {
         }
         Vec3d середина = Vec3d.ofCenter((Vec3i)б);
         Gaze.глазами(who, середина);
+        Gaze.at(who, середина);
+        who.eyes().ноги(середина, true);
         who.копаетДелом();
         if (this.взмах++ % 6 == 0) {
             who.swingHand(Hand.MAIN_HAND);
@@ -712,11 +719,12 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || who.заказДобычи().активен();
+        return this.кончил || who.идтиК() != null || who.заказДобычи().активен();
     }
 
     @Override
     public void end(BoryaEntity who) {
+        if (this.кончил) who.закончитьРуду();
         World world;
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();
