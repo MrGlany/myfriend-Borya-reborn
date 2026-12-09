@@ -496,7 +496,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenRepairBeforeSleep")
     public void trampledCropIsRestoredBeforeOrdinarySleep(TestContext c) {
         var pos=base(c).up(8);
-        floor(c,pos,-3,3,-3,3);
+        floor(c,pos,-3,8,-3,3);
         var world=c.getWorld();
         var who=companion(c,pos);
         var p=player(c,pos.north(2));
@@ -508,7 +508,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.хозяин(p.getUuid());
             net.donila.friend.skills.OpenSkills.открыть("borya","и1");
             world.setTimeOfDay(18000);
-            var head=pos.east(3);
+            var head=pos.east(7);
             var state=Blocks.RED_BED.getDefaultState().with(net.minecraft.block.BedBlock.FACING,net.minecraft.util.math.Direction.EAST);
             world.setBlockState(head.west(),state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.FOOT));
             world.setBlockState(head,state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.HEAD));
@@ -516,7 +516,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.meters().set(Meters.ЭНЕРГИЯ,2.5);
             who.age=20;
             who.tasks().tick(who);
-            c.assertTrue(who.tasks().current() instanceof Sleep,"sleep route was not started: "+who.tasks().now());
+            c.assertTrue(who.tasks().current() instanceof Sleep && !who.tasks().find(Sleep.class).done(who) && !who.isSleeping(),"active sleep route was not started: "+who.tasks().now());
             var bed=pos.east().down();
             world.setBlockState(bed,Blocks.FARMLAND.getDefaultState(),18);
             world.setBlockState(bed.up(),Blocks.CARROTS.getDefaultState(),18);
