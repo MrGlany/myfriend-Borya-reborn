@@ -72,8 +72,12 @@ public final class Diary {
     }
 
     public void мелочь(long now, String что, String про, String глава) {
-        if (this.мелочи.начало() >= 0L && now - this.мелочи.начало() >= 6000L) {
+        if (this.мелочи.начало() >= 0L && (now < this.мелочи.начало()
+                || now - this.мелочи.начало() >= Trifles.ПОТОЛОК)) {
             this.сводка();
+            // Continuous routine activity must age out the journal even when no
+            // ordinary write()/all() call occurs for many in-game days.
+            this.forget(now);
         }
         if (this.мелочи.начало() < 0L) {
             this.обстановкаМелочей = this.сейчас();
@@ -124,6 +128,7 @@ public final class Diary {
         int sum = 0;
         for (Entry entry : this.entries) {
             if (entry.when() > now || entry.when() < since || !entry.what().equals(what)) continue;
+            if (entry.count() >= Integer.MAX_VALUE - sum) return Integer.MAX_VALUE;
             sum += entry.count();
         }
         return sum;
