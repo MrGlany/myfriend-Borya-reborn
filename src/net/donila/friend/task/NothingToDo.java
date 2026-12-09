@@ -134,6 +134,7 @@ implements Task {
     private Vec3d зверьБыл;
     private int догоняем;
     private Lines.Фраза реплика;
+    private Identifier animalSpeech;
     private int left;
     private final Idle idle = new Idle(false);
     private final NearbySurvey nearby = new NearbySurvey();
@@ -692,7 +693,11 @@ implements Task {
     private void выждатьИСказать(BoryaEntity who) {
         if (who.eyes().наЦели()) {
             if (!this.удивился) {
-                this.реплика = Lines.про(this.sight.animal(), who.met(), who.getRandom());
+                if (animalSpeech == null || !this.visible(who, this.sight.animal())) {
+                    this.хочуСказать = false;
+                    return;
+                }
+                this.реплика = Lines.про(animalSpeech, this.sight.animal(), who.met(), who.getRandom());
                 this.взгляд = this.реплика.взглядНачала();
                 float держать = 0.5f + this.реплика.прогон(0);
                 who.eyes().выходка(this.взгляд, держать);
@@ -710,9 +715,20 @@ implements Task {
         }
     }
 
+    private Identifier animalSpeechKind(BoryaEntity who, Entity animal) {
+        if (animal == null || !Sights.живое(animal) || !слышат(who)) return null;
+        long now = who.getWorld().getTime();
+        Identifier original = Lines.имя(animal);
+        if (Lines.знаем(animal) && who.said().можно(original, now)) return original;
+        if (!(animal instanceof net.minecraft.entity.passive.AnimalEntity pet)) return null;
+        Identifier kind = McFriend.id(pet.isBaby() ? "idle_animal_baby"
+                : Lines.ручной(animal) ? "idle_animal_tame" : "idle_animal_near");
+        return Lines.знаем(kind) && who.said().можно(kind, now) ? kind : null;
+    }
+
     private boolean сказатьМожно(BoryaEntity who) {
-        Entity зверь = this.sight.animal();
-        return зверь != null && this.слышат(who) && Lines.знаем(зверь) && who.said().можно(Lines.имя(зверь), who.getWorld().getTime());
+        animalSpeech = animalSpeechKind(who, this.sight.animal());
+        return animalSpeech != null && !who.bubble().говорит();
     }
 
     private void сказатьПро(BoryaEntity who, Entity зверь, Lines.Фраза реплика) {
@@ -720,8 +736,9 @@ implements Task {
             return;
         }
         boolean впервые = who.met().встреч(Lines.имя(зверь)) == 0;
-        who.said().сказал(Lines.имя(зверь), who.getWorld().getTime());
-        who.met().встретил(Lines.имя(зверь));
+        if (animalSpeech == null || !this.visible(who, зверь) || who.bubble().говорит()) return;
+        who.said().сказал(animalSpeech, who.getWorld().getTime());
+        who.met().встретил(animalSpeech);
         who.bubble().сказать(реплика, this.хозяин);
         this.началоФразы(who, реплика);
         this.вЖурнал(who, зверь, реплика, впервые);
@@ -1533,13 +1550,12 @@ implements Task {
 
     private Visit зверьРядом(BoryaEntity who, Vec3d якорь) {
         if (!слышат(who) || who.bubble().говорит() || who.bubble().молчит() < 300) return null;
-        long сейчас = who.getWorld().getTime();
         Sights.Thing лучший = null;
         int важность = Integer.MIN_VALUE;
         double ближе = Double.MAX_VALUE;
         for (Sights.Thing вещь : this.things(who)) {
             Entity зверь = вещь.animal();
-            if (зверь == null || seen.getOrDefault(вещь.key(), 0) > who.age || !Lines.знаем(зверь) || ПодЗемлёй.первуюОставить(who, зверь) || !who.said().можно(Lines.имя(зверь), сейчас) || вещь.where().getSquaredDistance((Position)якорь) > this.room() * this.room()) continue;
+            if (зверь == null || seen.getOrDefault(вещь.key(), 0) > who.age || animalSpeechKind(who, зверь) == null || ПодЗемлёй.первуюОставить(who, зверь) || вещь.where().getSquaredDistance((Position)якорь) > this.room() * this.room()) continue;
             int его = Lines.приоритет(зверь);
             double даль = who.squaredDistanceTo(зверь);
             if (его <= важность && (его != важность || !(даль < ближе))) continue;

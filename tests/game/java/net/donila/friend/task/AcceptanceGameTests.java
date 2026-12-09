@@ -921,7 +921,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "repairSpeechAudio")
     public void repairDialoguesResolveToOriginalAudibleVoiceBanks(TestContext c) {
-        var ids=List.of("idle_thought","idle_crop_ripe","idle_crop_growing","garden_repair_hoe","garden_repair_seed","crater_offer","crater_missing","crater_done","pit_accept","pit_refuse","pit_done","pit_busy","pit_changed","pit_need_dirt","pit_need_deep","pit_need_both","home_repair_start","home_repair_done","home_repair_missing");
+        var ids=List.of("idle_animal_baby","idle_animal_tame","idle_animal_near","idle_thought","idle_crop_ripe","idle_crop_growing","garden_repair_hoe","garden_repair_seed","crater_offer","crater_missing","crater_done","pit_accept","pit_refuse","pit_done","pit_busy","pit_changed","pit_need_dirt","pit_need_deep","pit_need_both","home_repair_start","home_repair_done","home_repair_missing");
         for(String id:ids) {
             var phrases=net.donila.friend.talk.Lines.все(net.donila.friend.McFriend.id(id));
             c.assertFalse(phrases.isEmpty(),"missing repair speech: "+id);

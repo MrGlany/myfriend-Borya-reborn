@@ -3282,21 +3282,26 @@ Speaks {
                     return true;
                 }
             }
-            if (pocketEscape == 1 && this.естьЧемСтроить()) {
-                pocketEscape = 2;
-                HashSet<BlockPos> pillar = new HashSet<>();
-                for (BlockPos cell : List.of(getBlockPos(), getBlockPos().up())) {
-                    if (net.donila.friend.net.WorldAccess.autonomous(this, pocketWorld, cell, net.donila.friend.net.WorldAccess.Action.PLACE)
-                            && pocketWorld.getBlockState(cell).isAir() && !Placed.of(pocketWorld).есть(cell)) pillar.add(cell.toImmutable());
+            // A sealed underground tunnel without nearby foliage still needs the old mining escape.
+            if (pocketEscape == 1 && pocketCells.isEmpty() && Where.подЗемлёй(pocketWorld, getBlockPos())) {
+                pocketEscape = 0;
+            } else {
+                if (pocketEscape == 1 && this.естьЧемСтроить()) {
+                    pocketEscape = 2;
+                    HashSet<BlockPos> pillar = new HashSet<>();
+                    for (BlockPos cell : List.of(getBlockPos(), getBlockPos().up())) {
+                        if (net.donila.friend.net.WorldAccess.autonomous(this, pocketWorld, cell, net.donila.friend.net.WorldAccess.Action.PLACE)
+                                && pocketWorld.getBlockState(cell).isAir() && !Placed.of(pocketWorld).есть(cell)) pillar.add(cell.toImmutable());
+                    }
+                    pocketCells = Set.copyOf(pillar);
+                    if (!pocketCells.isEmpty()) {
+                        McFriend.LOGGER.info("Боря: {} — листва не помогла, пробую подняться на своих блоках", why);
+                        return true;
+                    }
                 }
-                pocketCells = Set.copyOf(pillar);
-                if (!pocketCells.isEmpty()) {
-                    McFriend.LOGGER.info("Боря: {} — листва не помогла, пробую подняться на своих блоках", why);
-                    return true;
-                }
+                // No destructive broadening from a failed local escape.
+                return false;
             }
-            // No destructive broadening from a failed local escape.
-            return false;
         }
         if (this.пешком) {
             return false;
