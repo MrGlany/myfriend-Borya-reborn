@@ -781,6 +781,17 @@ public final class Lines {
         }
     }
 
+    // Shared resource parser, also used by server-side regression tests.
+    static Фраза parseDialogue(String text) {
+        Реплика parsed = реплика(text);
+        return parsed == null ? new Фраза(List.of(), 0, "спокойно") : собрать(parsed, McFriend.id("validation"));
+    }
+
+    private static int pauseTicks(Matcher pause) {
+        double seconds = Double.parseDouble(pause.group(1).replace(',', '.'));
+        return (int)Math.round(Math.min(60.0, seconds) * 20.0);
+    }
+
     private static Реплика реплика(String строка) {
         ArrayList<String> условия = new ArrayList<String>();
         ArrayList<Часть> части = new ArrayList<Часть>();
@@ -799,8 +810,20 @@ public final class Lines {
             конец = ХВОСТ.matcher(тело);
         }
         boolean мурчитВКонце = false;
+        int finalPause = 0;
+        boolean finalBlink = false;
         for (String сырая : хвост) {
-            if (МУРЧИТ.equals(сырая.trim().toLowerCase(Locale.ROOT))) {
+            String tag = сырая.trim().toLowerCase(Locale.ROOT);
+            Matcher tailPause = ПАУЗА.matcher(tag);
+            if (tailPause.matches()) {
+                finalPause = pauseTicks(tailPause);
+                continue;
+            }
+            if (МОРГНУТЬ.equals(tag)) {
+                finalBlink = true;
+                continue;
+            }
+            if (МУРЧИТ.equals(tag)) {
                 мурчитВКонце = true;
                 continue;
             }
@@ -818,7 +841,7 @@ public final class Lines {
             while (м.find()) {
                 Matcher какПауза = ПАУЗА.matcher(м.group(1).trim().toLowerCase(Locale.ROOT));
                 if (какПауза.matches()) {
-                    пауза = Math.round(Float.parseFloat(какПауза.group(1).replace(',', '.')) * 20.0f);
+                    пауза = pauseTicks(какПауза);
                     continue;
                 }
                 if (МОРГНУТЬ.equals(м.group(1).trim().toLowerCase(Locale.ROOT))) {
@@ -847,7 +870,14 @@ public final class Lines {
             моргнуть = false;
         }
         if (мурчитВКонце) {
-            части.add(new Часть("", взгляд, МУРЧИТ, пауза, моргнуть));
+            части.add(new Часть("", взгляд, МУРЧИТ, Math.max(пауза, finalPause), моргнуть || finalBlink));
+        } else if (!части.isEmpty()) {
+            if (finalBlink) {
+                int last = части.size()-1;
+                Часть part = части.get(last);
+                части.set(last, new Часть(part.текст(), part.взгляд(), part.голос(), part.пауза(), true));
+            }
+            if (finalPause > 0) части.add(new Часть("", взгляд, "спокойно", finalPause, false));
         }
         if (взглядВсей != null || голосВсей != null) {
             for (int i = 0; i < части.size(); ++i) {
@@ -857,7 +887,8 @@ public final class Lines {
         }
         StringBuilder текст = new StringBuilder();
         for (Часть ч : части) {
-            текст.append(текст.isEmpty() ? "" : " ").append(ч.текст().isEmpty() && МУРЧИТ.equals(ч.голос()) ? МУРЧИТ_СЛОВО : ч.текст());
+            String word = ч.текст().isEmpty() && МУРЧИТ.equals(ч.голос()) ? МУРЧИТ_СЛОВО : ч.текст();
+            if (!word.isEmpty()) текст.append(текст.isEmpty() ? "" : " ").append(word);
         }
         return new Реплика(текст.toString(), List.copyOf(условия), List.copyOf(части));
     }
@@ -1335,7 +1366,7 @@ public final class Lines {
         public String текст() {
             StringBuilder всё = new StringBuilder();
             for (Кусок к : this.куски) {
-                всё.append(всё.isEmpty() ? "" : " ").append(к.слово());
+                if (!к.слово().isEmpty()) всё.append(всё.isEmpty() ? "" : " ").append(к.слово());
             }
             return всё.toString();
         }

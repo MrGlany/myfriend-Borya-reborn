@@ -439,7 +439,10 @@ public final class Bubble {
         }
         Lines.Кусок часть = this.очередь.poll();
         if (часть != null && часть.пауза() > 0) {
-            this.очередь.addFirst(new Lines.Кусок(часть.текст(), часть.взгляд(), часть.голос(), 0, часть.моргнуть()));
+            // Pure pause chunks must not emit a blank subtitle or another meow.
+            if (!часть.текст().isEmpty() || часть.мурчит()) {
+                this.очередь.addFirst(new Lines.Кусок(часть.текст(), часть.взгляд(), часть.голос(), 0, часть.моргнуть()));
+            }
             this.осталось = часть.пауза();
             return;
         }
@@ -522,7 +525,7 @@ public final class Bubble {
     }
 
     static int висеть(Lines.Кусок кусок) {
-        return кусок.мурчит() ? 70 : Bubble.висеть(кусок.текст());
+        return кусок.мурчит() ? 70 : кусок.текст().isEmpty() ? 0 : Bubble.висеть(кусок.текст());
     }
 
     static List<String> нарезать(String фраза) {
@@ -531,9 +534,13 @@ public final class Bubble {
             return куски;
         }
         StringBuilder кусок = new StringBuilder();
+        boolean inTag = false;
         for (int i = 0; i < фраза.length(); ++i) {
             char з = фраза.charAt(i);
             кусок.append(з);
+            if (з == '[') inTag = true;
+            if (з == ']') { inTag = false; continue; }
+            if (inTag) continue;
             if (з != '.' && з != '!' && з != '?' && з != '…') continue;
             while (i + 1 < фраза.length() && ".!?…".indexOf(фраза.charAt(i + 1)) >= 0) {
                 кусок.append(фраза.charAt(++i));

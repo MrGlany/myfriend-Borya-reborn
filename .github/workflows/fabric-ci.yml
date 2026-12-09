@@ -35,7 +35,7 @@ jobs:
       - name: Build Fabric
         env:
           JAVA_TOOL_OPTIONS: -Xss8m
-        run: bash gradlew build --no-daemon --console=plain --stacktrace
+        run: bash gradlew build --no-daemon --console=plain --stacktrace --warning-mode all
       - name: Verify packaged offline dialogue
         run: python3 tools/check_security.py --jar
       - name: Compare original release archive
@@ -45,7 +45,7 @@ jobs:
           python3 tools/test_classfile_audit.py
           python3 tools/check_behavior_semantics.py
       - name: Real server behavior GameTests
-        run: bash gradlew runGametest --no-daemon --console=plain
+        run: bash gradlew runGametest --no-daemon --console=plain --warning-mode all
       - name: Verify executed test reports
         run: python3 tools/check_test_reports.py
       - name: Inventory source audit boundaries

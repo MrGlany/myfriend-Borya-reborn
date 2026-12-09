@@ -81,11 +81,11 @@ tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     options.release = 21
     // Декомпилированные исходники: показывать сразу все ошибки типизации.
-    options.compilerArgs += ['-Xmaxerrs', '1000']
+    options.compilerArgs += ['-Xmaxerrs', '1000', '-Xlint:deprecation,unchecked', '-Xmaxwarns', '1000']
 }
 
 // Dependency-free regression scenarios for security and migration.
-sourceSets.test.java.srcDirs 'tests/security', 'tests/navigation', 'tests/junit'
+sourceSets.test.java.srcDirs('tests/security', 'tests/navigation', 'tests/junit')
 
 tasks.named('test', Test) {
     useJUnitPlatform()
@@ -109,7 +109,7 @@ tasks.matching { it.name == 'checkstyleGametest' }.configureEach { enabled = fal
 tasks.register('securityRegression', JavaExec) {
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'net.donila.friend.mind.SecurityRegression'
+    mainClass.set('net.donila.friend.mind.SecurityRegression')
 }
 tasks.named('check') { dependsOn tasks.named('securityRegression') }
 
