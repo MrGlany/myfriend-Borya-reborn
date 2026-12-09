@@ -155,7 +155,7 @@ public final class Chops {
         }
 
         void срубил(UUID кто, Block порода) {
-            Deque мои;
+            Deque<Identifier> мои;
             Identifier имя = Registries.BLOCK.getId(порода);
             if (имя.equals((мои = this.породы.computeIfAbsent(кто, к -> new ArrayDeque<>())).peekFirst())) {
                 return;

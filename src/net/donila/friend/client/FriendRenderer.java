@@ -19,7 +19,7 @@ extends BipedEntityRenderer<FriendEntity, PlayerEntityModel<FriendEntity>> {
     private static final Identifier TEXTURE = Identifier.ofVanilla((String)"textures/entity/player/wide/steve.png");
 
     public FriendRenderer(EntityRendererFactory.Context context) {
-        super(context, new PlayerEntityModel(context.getPart(EntityModelLayers.PLAYER), false), 0.5f);
+        super(context, new PlayerEntityModel<>(context.getPart(EntityModelLayers.PLAYER), false), 0.5f);
     }
 
     public Identifier getTexture(FriendEntity entity) {

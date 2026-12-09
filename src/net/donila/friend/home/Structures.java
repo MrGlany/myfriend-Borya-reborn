@@ -42,7 +42,7 @@ public final class Structures {
     }
 
     public static StructureStart поставить(ServerWorld мир, Identifier имя, BlockPos где) {
-        Registry реестр = мир.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> реестр = мир.getRegistryManager().get(RegistryKeys.STRUCTURE);
         Structure постройка = (Structure)реестр.get(имя);
         if (постройка == null) {
             return null;
@@ -86,7 +86,7 @@ public final class Structures {
     }
 
     public static Постройка какая(ServerWorld мир, BlockPos где) {
-        Registry реестр = мир.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> реестр = мир.getRegistryManager().get(RegistryKeys.STRUCTURE);
         for (Structure постройка : мир.getStructureAccessor().getStructureReferences(где).keySet()) {
             StructureStart начало = мир.getStructureAccessor().getStructureContaining(где, постройка);
             if (начало == null || !начало.hasChildren()) continue;
@@ -102,7 +102,7 @@ public final class Structures {
     }
 
     public static boolean уДеревни(ServerWorld мир, BlockPos где, int блоков) {
-        Registry реестр = мир.getRegistryManager().get(RegistryKeys.STRUCTURE);
+        Registry<Structure> реестр = мир.getRegistryManager().get(RegistryKeys.STRUCTURE);
         int cx = где.getX() >> 4;
         int cz = где.getZ() >> 4;
         int вокруг = (блоков >> 4) + 1;
@@ -110,7 +110,7 @@ public final class Structures {
         for (int dx = -вокруг; dx <= вокруг; ++dx) {
             for (int dz = -вокруг; dz <= вокруг; ++dz) {
                 if (!мир.isChunkLoaded(cx + dx, cz + dz)) continue;
-                for (StructureStart начало : мир.getStructureAccessor().getStructureStarts(new ChunkPos(cx + dx, cz + dz), постройка -> Structures.деревня((Registry<Structure>)реестр, постройка))) {
+                for (StructureStart начало : мир.getStructureAccessor().getStructureStarts(new ChunkPos(cx + dx, cz + dz), постройка -> Structures.деревня(реестр, постройка))) {
                     if (!начало.hasChildren()) continue;
                     for (StructurePiece кусок : начало.getChildren()) {
                         double z;

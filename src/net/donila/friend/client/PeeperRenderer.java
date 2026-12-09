@@ -21,8 +21,8 @@ extends BipedEntityRenderer<Peeper, PlayerEntityModel<Peeper>> {
     private static final Identifier SKIN = McFriend.id("textures/entity/borya2.png");
 
     public PeeperRenderer(EntityRendererFactory.Context context) {
-        super(context, new PlayerEntityModel(context.getPart(EntityModelLayers.PLAYER_SLIM), true), 0.5f);
-        this.addFeature(new FaceLayer(this));
+        super(context, new PlayerEntityModel<>(context.getPart(EntityModelLayers.PLAYER_SLIM), true), 0.5f);
+        this.addFeature(new FaceLayer<>(this));
     }
 
     public Identifier getTexture(Peeper peeper) {

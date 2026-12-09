@@ -33,8 +33,8 @@ extends WalkerRenderer {
 
     public BoryaRenderer(EntityRendererFactory.Context context) {
         super(context, SKIN, new BoryaModel(context.getPart(EntityModelLayers.PLAYER_SLIM)));
-        this.addFeature(new FaceLayer(this));
-        this.addFeature((FeatureRenderer)new ArmorFeatureRenderer((FeatureRendererContext)this, new BipedEntityModel(context.getPart(EntityModelLayers.PLAYER_SLIM_INNER_ARMOR)), new BipedEntityModel(context.getPart(EntityModelLayers.PLAYER_SLIM_OUTER_ARMOR)), context.getModelManager()));
+        this.addFeature(new FaceLayer<>(this));
+        this.addFeature(new ArmorFeatureRenderer<>(this, new BipedEntityModel<>(context.getPart(EntityModelLayers.PLAYER_SLIM_INNER_ARMOR)), new BipedEntityModel<>(context.getPart(EntityModelLayers.PLAYER_SLIM_OUTER_ARMOR)), context.getModelManager()));
     }
 
     public Vec3d getRenderOffset(WalkerEntity who, float доляКадра) {

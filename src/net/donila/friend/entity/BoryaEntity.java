@@ -330,7 +330,7 @@ Speaks {
     public static final String ОБМОРОК = "обморок";
     public static final String ПОГИБ = "без сознания";
     public static final String ДИНАМИТ_ИГРОКА = "игрок поджёг динамит";
-    private final EntityGameEventHandler<Ears> уши = new EntityGameEventHandler((GameEventListener)new Ears((Entity)this));
+    private final EntityGameEventHandler<Ears> уши = new EntityGameEventHandler<>(new Ears(this));
     private final Enemies враги = new Enemies();
     private final net.donila.friend.task.WorkBlockMemory workshopBlocks = new net.donila.friend.task.WorkBlockMemory();
     public net.donila.friend.task.WorkBlockMemory workshopBlocks() { return workshopBlocks; }
@@ -989,7 +989,7 @@ Speaks {
     }
 
     private static StatusEffectInstance слабее(StatusEffectInstance эффект) {
-        RegistryEntry что = эффект.getEffectType();
+        RegistryEntry<StatusEffect> что = эффект.getEffectType();
         if (((StatusEffect)что.value()).getCategory() != StatusEffectCategory.HARMFUL || ((StatusEffect)что.value()).isInstant() || эффект.isInfinite()) {
             return эффект;
         }
@@ -1780,7 +1780,7 @@ Speaks {
     }
 
     private DamageSource сдачиУдар() {
-        return this.getWorld().getRegistryManager().get(RegistryKeys.DAMAGE_TYPE).getEntry(СДАЧИ_ВИД).map(вид -> new DamageSource((RegistryEntry)вид, (Entity)this)).orElseGet(() -> this.getDamageSources().mobAttack((LivingEntity)this));
+        return this.getWorld().getRegistryManager().get(RegistryKeys.DAMAGE_TYPE).getEntry(СДАЧИ_ВИД).map(вид -> new DamageSource(вид, this)).orElseGet(() -> this.getDamageSources().mobAttack((LivingEntity)this));
     }
 
     @Override

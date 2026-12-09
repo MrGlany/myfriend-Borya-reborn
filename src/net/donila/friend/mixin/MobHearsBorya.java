@@ -68,7 +68,7 @@ implements Hears {
                 || боря.getWorld() != сам.getWorld() || remaining <= 0) return;
         this.mcfriend$боря = боря;
         this.mcfriend$до = до;
-        Brain мозг = сам.getBrain();
+        Brain<?> мозг = сам.getBrain();
         if (мозг.isMemoryInState(MemoryModuleType.LOOK_TARGET, MemoryModuleState.REGISTERED) && !Threat.занят(сам)) {
             мозг.remember(MemoryModuleType.LOOK_TARGET, new EntityLookTarget((Entity)боря, true), remaining);
         }

@@ -101,7 +101,7 @@ public final class Where {
             return "";
         }
         int воды = Where.залить(мир, ноги, 400, где -> мир.getFluidState(где).isIn(FluidTags.WATER));
-        RegistryEntry чья = мир.getBiome(ноги);
+        RegistryEntry<net.minecraft.world.biome.Biome> чья = мир.getBiome(ноги);
         String где2 = воды < 12 ? "в луже" : (воды < 250 ? "в пруду" : (чья.isIn(BiomeTags.IS_OCEAN) || чья.isIn(BiomeTags.IS_BEACH) || чья.matchesKey(BiomeKeys.STONY_SHORE) ? "в море" : (чья.isIn(BiomeTags.IS_RIVER) ? "в реке" : "в озере")));
         return мир.getFluidState(ноги.up()).isIn(FluidTags.WATER) ? "под водой, " + где2 : где2;
     }
@@ -127,7 +127,7 @@ public final class Where {
         } else if (воды < 250) {
             части.add("у пруда");
         } else {
-            RegistryEntry чья = мир.getBiome(вода);
+            RegistryEntry<net.minecraft.world.biome.Biome> чья = мир.getBiome(вода);
             части.add(чья.isIn(BiomeTags.IS_OCEAN) || чья.isIn(BiomeTags.IS_BEACH) ? "у моря" : (чья.isIn(BiomeTags.IS_RIVER) ? "у реки" : "у озера"));
         }
         return воды;

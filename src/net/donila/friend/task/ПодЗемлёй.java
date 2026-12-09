@@ -947,7 +947,7 @@ public final class ПодЗемлёй {
     }
 
     static Identifier пещера(World мир, BlockPos где) {
-        RegistryEntry биом = мир.getBiome(где);
+        RegistryEntry<net.minecraft.world.biome.Biome> биом = мир.getBiome(где);
         if (биом.matchesKey(BiomeKeys.LUSH_CAVES)) {
             return Lines.ШАХТА_ПЫШНАЯ;
         }

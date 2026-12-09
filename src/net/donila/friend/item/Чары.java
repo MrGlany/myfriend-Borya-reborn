@@ -15,8 +15,8 @@ public final class Чары {
     }
 
     public static int уровень(ItemStack вещь, RegistryKey<Enchantment> чары) {
-        for (Object2IntMap.Entry ч : вещь.getEnchantments().getEnchantmentEntries()) {
-            if (!((RegistryEntry)ч.getKey()).matchesKey(чары)) continue;
+        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> ч : вещь.getEnchantments().getEnchantmentEntries()) {
+            if (!ч.getKey().matchesKey(чары)) continue;
             return ч.getIntValue();
         }
         return 0;

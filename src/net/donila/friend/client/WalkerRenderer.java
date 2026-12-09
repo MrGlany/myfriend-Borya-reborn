@@ -27,7 +27,7 @@ extends BipedEntityRenderer<WalkerEntity, PlayerEntityModel<WalkerEntity>> {
     }
 
     protected WalkerRenderer(EntityRendererFactory.Context context, Identifier skin) {
-        this(context, skin, (PlayerEntityModel<WalkerEntity>)new PlayerEntityModel(context.getPart(EntityModelLayers.PLAYER_SLIM), true));
+        this(context, skin, new PlayerEntityModel<>(context.getPart(EntityModelLayers.PLAYER_SLIM), true));
     }
 
     protected WalkerRenderer(EntityRendererFactory.Context context, Identifier skin, PlayerEntityModel<WalkerEntity> модель) {

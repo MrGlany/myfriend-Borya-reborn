@@ -1496,7 +1496,7 @@ implements Task {
         for (int dx = -256; dx <= 256; dx += 16) {
             for (int dz = -256; dz <= 256; dz += 16) {
                 BlockPos где;
-                RegistryEntry местность;
+                RegistryEntry<net.minecraft.world.biome.Biome> местность;
                 double d = Math.hypot(dx, dz);
                 if (d > 256.0 || d < 32.0 || d >= ближе || !(местность = мир.getBiome(где = new BlockPos(откуда.getX() + dx, откуда.getY(), откуда.getZ() + dz))).isIn(BiomeTags.IS_FOREST) && !местность.isIn(BiomeTags.IS_TAIGA) && !местность.isIn(BiomeTags.IS_JUNGLE) && !местность.isIn(BiomeTags.IS_SAVANNA)) continue;
                 лучший = где;
