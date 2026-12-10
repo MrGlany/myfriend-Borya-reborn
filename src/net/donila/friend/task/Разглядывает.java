@@ -96,8 +96,8 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         Lines.Фраза фраза;
-        this.встреча = who.подЗемлёй().взятьВстречу();
         this.ты = ПодЗемлёй.ты(who);
+        this.встреча = this.ты == null ? null : who.подЗемлёй().взятьВстречу();
         this.с = who.age;
         this.сказал = false;
         this.досказал = false;
@@ -107,7 +107,8 @@ implements Task {
         this.оглядитсяВ = 0;
         this.цели = List.of();
         this.цель = 0;
-        boolean bl = this.кончил = this.встреча == null || this.ты == null;
+        boolean bl = this.кончил = this.встреча == null || this.ты == null
+                || this.встреча.моб() != null && !Threat.present(who, this.встреча.моб());
         if (this.кончил) {
             return;
         }
@@ -183,7 +184,7 @@ implements Task {
         if (this.кончил || this.ты == null) {
             return;
         }
-        if (this.ты.getWorld() != who.getWorld()) {
+        if (!Threat.validCompanionRecipient(who, this.ты, -1)) {
             McFriend.LOGGER.info("Боря: под землёй — ты в другом мире, разглядывать бросаю");
             this.кончил = true;
             return;
@@ -313,11 +314,13 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.ты == null || !this.ты.isAlive() || who.age - this.с > 240;
+        return this.кончил || !Threat.validCompanionRecipient(who, this.ты, -1)
+                || who.age - this.с > 240;
     }
 
     @Override
     public void end(BoryaEntity who) {
+        if (!Threat.validCompanionRecipient(who, this.ты, -1)) who.bubble().оборвать(this);
         if (this.встреча != null && this.сказал && !this.досказал && !this.звучала) {
             who.bubble().оборвать(this);
         } else if (this.встреча != null && this.встреча.как() == ПодЗемлёй.Как.ПЕРВАЯ && this.сказал && !this.досказал) {

@@ -52,9 +52,13 @@ public final class Threat {
     public static PlayerEntity companionPlayer(BoryaEntity who, double range) {
         PlayerEntity player = who.хозяин() == null ? who.свойРядом(range)
                 : who.getWorld().getPlayerByUuid(who.хозяин());
-        return player != null && player.isAlive() && !player.isRemoved() && !player.isSpectator()
-                && player.getWorld() == who.getWorld()
-                && (range < 0 || player.squaredDistanceTo(who) <= range * range) ? player : null;
+        return validCompanionRecipient(who, player, range) ? player : null;
+    }
+
+    /** Validate the original recipient without silently switching to another nearby player. */
+    static boolean validCompanionRecipient(BoryaEntity who, PlayerEntity player, double range) {
+        return present(who, player) && !player.isSpectator() && who.мой(player)
+                && (range < 0 || player.squaredDistanceTo(who) <= range * range);
     }
 
     static boolean present(BoryaEntity who, Entity entity) {

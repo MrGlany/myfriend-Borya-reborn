@@ -16,7 +16,6 @@ import net.donila.friend.task.ПодЗемлёй;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
@@ -67,15 +66,15 @@ implements Task {
         return who.подЗемлёй().ждёт() != null && ПодЗемлёй.свободен(who) && ПоказываетРуду.твой(who) != null && !who.bubble().говорит() && !who.тебяНеВидит(this) && who.подЗемлёй().показГоден(who, 5.0);
     }
 
-    private static PlayerEntity твой(BoryaEntity who) {
-        return who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 16.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+    static PlayerEntity твой(BoryaEntity who) {
+        return Threat.companionPlayer(who, 16.0);
     }
 
     @Override
     public void begin(BoryaEntity who) {
         Set<String> нужно;
-        this.показ = who.подЗемлёй().взятьСейчас(who);
         this.ты = ПоказываетРуду.твой(who);
+        this.показ = this.ты == null ? null : who.подЗемлёй().взятьСейчас(who);
         this.с = who.age;
         this.кончил = this.показ == null || this.ты == null;
         this.кРуде = null;
@@ -107,7 +106,13 @@ implements Task {
         boolean уРуды;
         boolean лава;
         boolean идёшь;
-        if (this.кончил || this.показ == null || this.ты == null) {
+        if (this.кончил || this.показ == null) return;
+        if (!Threat.validCompanionRecipient(who, this.ты, 16.0)
+                || !this.показ.нужно().contains("много")
+                && (!who.getWorld().isChunkLoaded(this.показ.где().getX() >> 4, this.показ.где().getZ() >> 4)
+                || ПодЗемлёй.руда(who.getWorld().getBlockState(this.показ.где())) == null)) {
+            this.кончил = true;
+            who.bubble().оборвать(this);
             return;
         }
         int сейчас = who.age;
@@ -174,11 +179,13 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.ты == null || !this.ты.isAlive() || (double)who.distanceTo((Entity)this.ты) > 16.0 || who.age - this.с > 200 && this.договорилВ >= 0 && who.age - this.договорилВ > 120;
+        return this.кончил || !Threat.validCompanionRecipient(who, this.ты, 16.0)
+                || who.age - this.с > 200 && this.договорилВ >= 0 && who.age - this.договорилВ > 120;
     }
 
     @Override
     public void end(BoryaEntity who) {
+        if (!Threat.validCompanionRecipient(who, this.ты, 16.0)) who.bubble().оборвать(this);
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();
         }

@@ -52,6 +52,8 @@ implements Task {
     static final int ТРОГАЕТ_РАЗ = 3;
     private int касаний;
     private final Map<BlockPos, Integer> трогал = new HashMap<BlockPos, Integer>();
+    private net.minecraft.world.World rememberedWorld;
+    private java.util.UUID rememberedOwner;
     static final int ПОМНИТ_ТИКОВ = 1200;
     private int тронетВ;
     static final double ДОСТАЁТ = 2.5;
@@ -94,6 +96,13 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.ты = ПодЗемлёй.ты(who);
+        if (rememberedWorld != who.getWorld() || !java.util.Objects.equals(rememberedOwner, who.хозяин())) {
+            rememberedWorld = who.getWorld();
+            rememberedOwner = who.хозяин();
+            this.трогал.clear();
+            this.тронетВ = who.age;
+        }
+        this.куда = List.of();
         this.с = who.age;
         this.кончил = this.ты == null;
         this.trip = -1;
@@ -220,7 +229,7 @@ implements Task {
         if (this.кончил || this.ты == null) {
             return;
         }
-        if (!this.ты.isAlive() || (double)who.distanceTo((Entity)this.ты) > 8.0) {
+        if (!Threat.validCompanionRecipient(who, this.ты, 8.0)) {
             this.кончил = true;
             return;
         }
@@ -277,6 +286,7 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        if (!Threat.validCompanionRecipient(who, this.ты, 8.0)) who.bubble().оборвать(this);
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();
         }
@@ -286,11 +296,14 @@ implements Task {
         }
         this.trip = -1;
         this.ты = null;
+        this.кристалл = null;
+        this.куда = List.of();
+        this.недостал.clear();
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.ты == null;
+        return this.кончил || !Threat.validCompanionRecipient(who, this.ты, 8.0);
     }
 
     private static enum Как {

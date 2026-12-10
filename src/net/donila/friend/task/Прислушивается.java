@@ -67,10 +67,10 @@ implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
-        this.моб = who.подЗемлёй().взятьУслышанного();
         this.ты = ПодЗемлёй.ты(who);
+        this.моб = this.ты == null ? null : who.подЗемлёй().взятьУслышанного();
         this.с = who.age;
-        this.кончил = this.моб == null || this.ты == null;
+        this.кончил = !Threat.present(who, this.моб) || this.ты == null;
         this.trip = -1;
         this.наМесте = false;
         this.тыПошёлВ = -1;
@@ -92,7 +92,9 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         boolean пошёл;
-        if (this.кончил || this.ты == null) {
+        if (this.кончил) return;
+        if (!Threat.validCompanionRecipient(who, this.ты, 16.0) || !Threat.present(who, this.моб)) {
+            this.кончил = true;
             return;
         }
         who.eyes().бой(this.небоится ? 10 : 15);
@@ -156,11 +158,13 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.ты == null || !this.ты.isAlive() || this.моб == null || who.age - this.с > 120 || who.враги().видит(this.моб);
+        return this.кончил || !Threat.validCompanionRecipient(who, this.ты, 16.0)
+                || !Threat.present(who, this.моб) || who.age - this.с > 120 || who.враги().видит(this.моб);
     }
 
     @Override
     public void end(BoryaEntity who) {
+        if (!Threat.validCompanionRecipient(who, this.ты, 16.0)) who.bubble().оборвать(this);
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();
         }

@@ -109,6 +109,71 @@ public final class BehaviorGameTests implements FabricGameTest {
         }
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditCaveRecipient")
+    public void caveRemarksKeepOwnerAndDiscardTransientObservations(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BoryaEntity who = companion(context, 1, 1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var stranger = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        try {
+            BlockPos pos = context.getAbsolutePos(new BlockPos(1, 1, 1));
+            owner.refreshPositionAndAngles(pos.getX()+3.5,pos.getY(),pos.getZ()+0.5,0,0);
+            stranger.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            context.assertTrue(ПоказываетРуду.твой(who) == owner, "nearer stranger stole the ore remark");
+            context.assertFalse(Threat.validCompanionRecipient(who,stranger,16), "foreign recipient accepted");
+            BlockPos ore = pos.east();
+            world.setBlockState(ore,Blocks.DIAMOND_ORE.getDefaultState(),3);
+            var cave = who.подЗемлёй();
+            NbtCompound ledger = new NbtCompound();
+            var entries = new net.minecraft.nbt.NbtList();
+            for (int count : new int[]{Integer.MAX_VALUE,8}) {
+                NbtCompound row = new NbtCompound();
+                row.putString("id","minecraft:diamond"); row.putInt("n",count);
+                entries.add(row);
+            }
+            NbtCompound invalid = new NbtCompound();
+            invalid.putString("id","minecraft:gold_ingot"); invalid.putString("n","9");
+            entries.add(invalid);
+            ledger.put("ШахтаТвояРуда",entries);
+            ledger.putUuid("ШахтаРудаКому",owner.getUuid());
+            cave.load(ledger);
+            context.assertTrue(cave.твоей(Items.DIAMOND)==Integer.MAX_VALUE
+                    && cave.твоей(Items.GOLD_INGOT)==0,"malformed ledger overflowed or accepted non-integer");
+            context.assertTrue(cave.лаваПоказ(world,who,ore,Кирка.Решение.ЛАВА_ЗА)
+                    && cave.ждёт()!=null,"pending ore remark was not established");
+            who.хозяин(owner.getUuid());
+            context.assertTrue(cave.ждёт()!=null,"same owner reset pending observation");
+            NbtCompound saved = new NbtCompound();
+            cave.save(saved);
+            cave.load(saved);
+            context.assertTrue(cave.ждёт()==null && cave.твоей(Items.DIAMOND)==Integer.MAX_VALUE,
+                    "NBT reload retained stale target or lost ledger");
+            // A new companion has an independent observation and no inherited ore ledger.
+            BoryaEntity other = companion(context,2,2);
+            other.хозяин(owner.getUuid());
+            context.assertTrue(other.подЗемлёй().лаваПоказ(world,other,ore,Кирка.Решение.ЛАВА_ЗА),
+                    "second companion did not get independent observation");
+            other.хозяин(stranger.getUuid());
+            context.assertTrue(other.подЗемлёй().ждёт()==null,"owner switch retained pending ore target");
+            other.discard();
+            who.хозяин(stranger.getUuid());
+            context.assertTrue(!Threat.validCompanionRecipient(who,owner,16)
+                    && ПоказываетРуду.твой(who)==stranger,"old recipient survived owner change");
+            context.assertTrue(cave.твоей(Items.DIAMOND)==Integer.MAX_VALUE
+                    && ПодЗемлёй.тыДляРуды(who)==null,"owner switch transferred ore debt");
+            who.хозяин(UUID.randomUUID());
+            context.assertTrue(ПоказываетРуду.твой(who)==null,"absent owner acquired substitute");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(stranger);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200, batchId = "food")
     public void hungerInterruptsMiningWithoutCancellingOrder(TestContext context) {
         floor(context);
@@ -280,8 +345,17 @@ public final class BehaviorGameTests implements FabricGameTest {
         BoryaEntity who = companion(context, 1, 2);
         var world = context.getWorld();
         long previousTime = world.getTimeOfDay();
+        float previousRain = world.getRainGradient(1.0f);
+        float previousThunder = world.getThunderGradient(1.0f);
         try {
+            // GameTests share a world; changing day time does not refresh its cached skylight.
             world.setTimeOfDay(1000);
+            world.setRainGradient(0);
+            world.setThunderGradient(0);
+            world.calculateAmbientDarkness();
+            context.assertTrue(world.isDay(), "daylight fixture was not established");
+            who.хозяин(UUID.randomUUID());
+            context.assertFalse(who.шахта().заперта(), "unexpected cave-sleep fixture");
             who.meters().set(Meters.ЭНЕРГИЯ, 0.8);
             who.sleep(head);
             context.assertTrue(who.isSleeping(), "actual bed was not entered");
@@ -302,6 +376,9 @@ public final class BehaviorGameTests implements FabricGameTest {
         } finally {
             if (who.isSleeping()) who.wakeUp();
             world.setTimeOfDay(previousTime);
+            world.setRainGradient(previousRain);
+            world.setThunderGradient(previousThunder);
+            world.calculateAmbientDarkness();
             who.discard();
         }
     }

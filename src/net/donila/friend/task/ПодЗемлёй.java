@@ -130,6 +130,8 @@ public final class ПодЗемлёй {
     private final Map<String, Long> темнотаВид = new HashMap<String, Long>();
     private final Map<UUID, Long> темнотаПро = new HashMap<UUID, Long>();
     private Vec3d тыГде;
+    private UUID observedPlayer;
+    private World observationWorld;
     private Vec3d тыШёл = Vec3d.ZERO;
     static final double ИДЁШЬ = 0.4;
     static final double ЗВЕРЬ_ДАЛЬ = 12.0;
@@ -260,7 +262,7 @@ public final class ПодЗемлёй {
                     Руда какая;
                     if (мир.getBlockState(где.up()).isOf(Blocks.GRAVEL)) {
                         for (BoryaEntity боря : сервер.getNonSpectatingEntities(BoryaEntity.class, ты.getBoundingBox().expand(16.0))) {
-                            боря.подЗемлёй().гравийНад(боря, где.up());
+                            if (боря.мой(ты)) боря.подЗемлёй().гравийНад(боря, где.up());
                         }
                     }
                     if ((какая = ПодЗемлёй.руда(мир.getBlockState(где))) != null) {
@@ -349,7 +351,8 @@ public final class ПодЗемлёй {
     }
 
     void тыСломал(BoryaEntity who, PlayerEntity ты, BlockPos где) {
-        if (!ПодЗемлёй.свободен(who) || !Теснота.подЗемлёй(who.getWorld(), who.getBlockPos())) {
+        if (!Threat.validCompanionRecipient(who, ты, 16.0)
+                || !ПодЗемлёй.свободен(who) || !Теснота.подЗемлёй(who.getWorld(), who.getBlockPos())) {
             return;
         }
         World мир = who.getWorld();
@@ -376,12 +379,37 @@ public final class ПодЗемлёй {
         }
     }
 
+    /** Discard transient cave observations, not the saved ore ledger or remembered encounters. */
+    public void invalidateObservation() {
+        this.ждёт = null;
+        this.встреча = null;
+        this.слышен = null;
+        this.названные.clear();
+        this.тыЛомал.clear();
+        this.выкопал.clear();
+        this.обронил = null;
+        this.candidateRecipient = null;
+        this.недостал.clear();
+        this.тыНаверхуС = -1L;
+        this.слушал.clear();
+        this.темнотаПро.clear();
+        this.капалоГде.clear();
+        this.тыГде = null;
+        this.тыШёл = Vec3d.ZERO;
+        this.observedPlayer = null;
+        this.observationWorld = null;
+    }
+
     public void tick(BoryaEntity who) {
         World world = who.getWorld();
         if (!(world instanceof ServerWorld)) {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        if (observationWorld != world) {
+            if (observationWorld != null) invalidateObservation();
+            observationWorld = world;
+        }
         if (who.age % 10 == 0) {
             this.искатьОброненное(мир, who);
             this.следитьНаверху(мир, who);
@@ -616,7 +644,7 @@ public final class ПодЗемлёй {
         if (!this.твоя.isEmpty() && !(oreRecipient != null ? oreRecipient.equals(recipient)
                 : recipient.equals(who.хозяин()))) return;
         oreRecipient = recipient;
-        this.твоя.merge(взял.what().getItem(), взял.what().getCount(), Integer::sum);
+        this.твоя.merge(взял.what().getItem(), взял.what().getCount(), ПодЗемлёй::sumCounts);
         McFriend.LOGGER.info("Боря: под землёй — подобрал твою руду: {} ×{}, отдам на выходе", взял.what().getName().getString(), взял.what().getCount());
     }
 
@@ -633,8 +661,7 @@ public final class ПодЗемлёй {
         if (recipient == null) recipient = who.хозяин(); // old save migration
         if (recipient == null || who.хозяин() != null && !recipient.equals(who.хозяин())) return null;
         PlayerEntity player = who.getWorld().getPlayerByUuid(recipient);
-        return player != null && player.isAlive() && !player.isSpectator()
-                && player.squaredDistanceTo(who) <= 4096 ? player : null;
+        return Threat.validCompanionRecipient(who, player, 64.0) ? player : null;
     }
 
     private void следитьНаверху(ServerWorld мир, BoryaEntity who) {
@@ -710,7 +737,12 @@ public final class ПодЗемлёй {
         tag.put("ШахтаТемнота", (NbtElement)nbtCompound);
     }
 
+    private static int sumCounts(int first, int second) {
+        return (int)Math.min(Integer.MAX_VALUE, (long)first + second);
+    }
+
     public void load(NbtCompound tag) {
+        invalidateObservation();
         this.темнотаВид.clear();
         NbtCompound темнота = tag.getCompound("ШахтаТемнота");
         for (String вид : темнота.getKeys()) {
@@ -729,9 +761,11 @@ public final class ПодЗемлёй {
         for (NbtElement т : tag.getList("ШахтаТвояРуда", 10)) {
             NbtCompound к = (NbtCompound)т;
             Identifier id = Identifier.tryParse((String)к.getString("id"));
-            if (id == null || !Registries.ITEM.containsId(id) || к.getInt("n") <= 0) continue;
-            this.твоя.merge((Item)Registries.ITEM.get(id), к.getInt("n"), Integer::sum);
+            if (id == null || !Registries.ITEM.containsId(id)
+                    || !к.contains("n", NbtElement.INT_TYPE) || к.getInt("n") <= 0) continue;
+            this.твоя.merge((Item)Registries.ITEM.get(id), к.getInt("n"), ПодЗемлёй::sumCounts);
         }
+        if (this.твоя.isEmpty()) oreRecipient = null;
     }
 
     static PlayerEntity ты(BoryaEntity who) {
@@ -901,11 +935,14 @@ public final class ПодЗемлёй {
         if (ты == null) {
             this.тыГде = null;
             this.тыШёл = Vec3d.ZERO;
+            this.observedPlayer = null;
             return;
         }
         Vec3d где = ты.getPos();
-        this.тыШёл = this.тыГде == null ? Vec3d.ZERO : new Vec3d(где.x - this.тыГде.x, 0.0, где.z - this.тыГде.z);
+        this.тыШёл = this.тыГде == null || !ты.getUuid().equals(observedPlayer)
+                ? Vec3d.ZERO : new Vec3d(где.x - this.тыГде.x, 0.0, где.z - this.тыГде.z);
         this.тыГде = где;
+        this.observedPlayer = ты.getUuid();
     }
 
     boolean тыИдёшьК(MobEntity м) {

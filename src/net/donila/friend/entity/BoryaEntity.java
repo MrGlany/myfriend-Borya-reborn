@@ -564,6 +564,7 @@ Speaks {
             requests.clear();
             this.дом.invalidateObservation();
             this.событияДома.clearPending();
+            this.подЗемлёй.invalidateObservation();
             sneakGreeting.reset(this);
         }
         this.хозяин = кто;
