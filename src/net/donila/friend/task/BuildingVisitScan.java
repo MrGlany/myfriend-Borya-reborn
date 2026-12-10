@@ -30,7 +30,9 @@ final class BuildingVisitScan {
         this.world=world;this.zone=zone;
         roomScan=new HomePlacesScan(zone,height);marks=new HomeMarkedBlocksScan(zone);
     }
-    boolean valid(BoryaEntity who,Zones.Зона current) {return who.getWorld()==world && current==zone;}
+    boolean valid(BoryaEntity who,Zones.Зона current) {
+        return who.getWorld()==world && zone.sameGeometry(current);
+    }
     boolean advance(BoryaEntity who,BlockPos player) {
         if(done)return true;
         if(room==null){if(roomScan.advance(world))room=roomScan.result();return false;}

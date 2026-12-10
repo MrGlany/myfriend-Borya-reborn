@@ -76,6 +76,9 @@ implements Task {
     private int nextLook;
     private BlockPos место;
     private BuildingVisitScan visitScan;
+    private Object visitToken;
+    private int approachTicks;
+    private static final int APPROACH_LIMIT = 1200;
     private boolean вКомнате;
     private Set<BlockPos> комната = Set.of();
     private List<BlockPos> блоки = List.of();
@@ -172,6 +175,12 @@ implements Task {
         this.вКомнате = false;
         this.комната = Set.of();
         this.блоки = List.of();
+        visitToken = who.событияДома().visitToken();
+        approachTicks = 0;
+        if (!validPlayer(who) || visitToken == null) {
+            this.шаг = Шаг.ОТЛОЖИЛ;
+            return;
+        }
         Zones.Зона zone=who.событияДома().зона();
         visitScan=zone!=null && who.getWorld() instanceof ServerWorld world ? new BuildingVisitScan(world,zone,who.getHeight()) : null;
         if(visitScan==null) startVisit(who);
@@ -208,7 +217,7 @@ implements Task {
         if (this.шаг == Шаг.ГОВОРИТ) {
             return !this.сказал || !who.bubble().моя(this);
         }
-        return this.player == null || !who.событияДома().ждёт() || !who.событияДома().тыУПостройки(this.player);
+        return !sameVisit(who) || !who.событияДома().тыУПостройки(this.player);
     }
 
     @Override
@@ -228,6 +237,16 @@ implements Task {
         this.trip = -1;
         this.walking = false;
         this.player = null;
+        this.visitToken = null;
+        this.готово = null;
+        this.сказано = null;
+        this.взгляды = List.of();
+        this.комната = Set.of();
+        this.блоки = List.of();
+    }
+
+    private boolean sameVisit(BoryaEntity who) {
+        return visitToken != null && who.событияДома().visitToken() == visitToken;
     }
 
     @Override
@@ -237,13 +256,26 @@ implements Task {
             this.player = null;
             return;
         }
+        if (this.шаг == Шаг.ГОВОРИТ || this.шаг == Шаг.ОТЛОЖИЛ) return;
+        if (!sameVisit(who)) {
+            // The new event must not inherit the previous route, observations or cooldown.
+            this.шаг = Шаг.ОТЛОЖИЛ;
+            return;
+        }
         if(visitScan!=null) {
-            if(!visitScan.valid(who,who.событияДома().зона())) {visitScan=null;this.отложить(who,"постройка изменилась");return;}
+            if(!visitScan.valid(who,who.событияДома().зона())) {
+                visitScan=null;
+                this.шаг=Шаг.ОТЛОЖИЛ;
+                return;
+            }
             if(!visitScan.advance(who,this.player.getBlockPos()))return;
             this.блоки=visitScan.blocks();
             List<BlockPos> room=visitScan.room();
             if(!room.isEmpty()) {this.вКомнате=true;this.комната=new HashSet<>(room);this.место=Tell.середина(room,this.player);}
-            else this.место=visitScan.outside();
+            else {
+                BlockPos outside = visitScan.outside();
+                this.место = outside != null && !outside.equals(this.player.getBlockPos()) ? outside : null;
+            }
             visitScan=null;
             startVisit(who);
             return;
@@ -350,7 +382,7 @@ implements Task {
         }
         this.walking = false;
         this.шаг = Шаг.ОТЛОЖИЛ;
-        who.событияДома().отложить(who.getWorld().getTime());
+        if (sameVisit(who)) who.событияДома().отложить(who.getWorld().getTime());
         McFriend.LOGGER.info("Боря: {} — {}; реплика подождёт минуту", (this.вКомнате ? "в дом не пройти" : "к постройке не подойти"), почему);
     }
 
@@ -537,6 +569,10 @@ implements Task {
     }
 
     private void сказать(BoryaEntity who) {
+        if (!sameVisit(who)) {
+            this.шаг = Шаг.ОТЛОЖИЛ;
+            return;
+        }
         McFriend.LOGGER.info("Боря: {} — {} бл, говорю", (this.изДома ? "говорю из дома" : "дошёл до тебя"), String.format("%.1f", Float.valueOf(who.distanceTo((Entity)this.player))));
         this.сказано = who.событияДома().сказатьТебе(who, this);
         this.сказал = this.сказано != null;
@@ -559,13 +595,18 @@ implements Task {
             }
             return;
         }
-        if (who.событияДома().ждёт()) {
+        if (sameVisit(who)) {
             who.событияДома().отложить(сейчас);
             McFriend.LOGGER.info("Боря: спугнули («{}») — скажу через минуту", кто.name());
         }
     }
 
     private void кТебе(BoryaEntity who) {
+        // Reaims and short pauses reset walked; bound the entire recipient approach separately.
+        if (++approachTicks > APPROACH_LIMIT) {
+            this.отложить(who, "не удалось подойти к тебе за минуту");
+            return;
+        }
         Gaze.глазами(who, (Entity)this.player);
         this.глаза = true;
         if (this.rest > 0) {

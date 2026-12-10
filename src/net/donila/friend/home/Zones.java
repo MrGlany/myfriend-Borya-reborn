@@ -210,6 +210,11 @@ public final class Zones {
     }
 
     public record Зона(double[] x, double[] z, int низ, int верх, int клеток) {
+        /** Hull coordinates are deterministically ordered by оболочка; cell count is not geometry. */
+        public boolean sameGeometry(Зона other) {
+            return other != null && низ == other.низ && верх == other.верх
+                    && Arrays.equals(x, other.x) && Arrays.equals(z, other.z);
+        }
     }
 }
 

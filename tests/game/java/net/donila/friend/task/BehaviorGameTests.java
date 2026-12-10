@@ -32,6 +32,83 @@ public final class BehaviorGameTests implements FabricGameTest {
         }
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBuildingVisit")
+    public void tellKeepsEquivalentVisitButRejectsChangedAndMissingTargets(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BoryaEntity who = companion(context, 1, 1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        try {
+            who.хозяин(owner.getUuid());
+            BlockPos pos = context.getAbsolutePos(new BlockPos(0, 1, 0));
+            double x = pos.getX(), z = pos.getZ();
+            int y = pos.getY();
+            owner.refreshPositionAndAngles(x + 2.5, y, z + 2.5, 0, 0);
+            NbtCompound saved = new NbtCompound();
+            var points = new net.minecraft.nbt.NbtList();
+            for (double offset : new double[]{0, 12}) {
+                NbtCompound point = new NbtCompound();
+                point.putDouble("x", x + offset + 2);
+                point.putDouble("z", z + 2);
+                var tags = new net.minecraft.nbt.NbtList();
+                tags.add(net.minecraft.nbt.NbtString.of("строит сам"));
+                point.put("метки", tags);
+                point.putByteArray("положен", new byte[]{1, 0, 0});
+                point.putLongArray("сказан", new long[]{-1, -1, -1});
+                points.add(point);
+            }
+            saved.put("места", points);
+            NbtCompound root = new NbtCompound();
+            root.put("СобытияДома", saved);
+            var events = who.событияДома();
+            events.load(root, world.getTime());
+            var zone = new net.donila.friend.home.Zones.Зона(
+                    new double[]{x,x+4,x+4,x}, new double[]{z,z,z+4,z+4}, y,y+3,16);
+            var equivalent = new net.donila.friend.home.Zones.Зона(
+                    zone.x().clone(),zone.z().clone(),y,y+3,17);
+            var changed = new net.donila.friend.home.Zones.Зона(
+                    new double[]{x,x+5,x+5,x},zone.z().clone(),y,y+3,20);
+            var second = new net.donila.friend.home.Zones.Зона(
+                    new double[]{x+12,x+16,x+16,x+12},zone.z().clone(),y,y+3,16);
+            var evidence = new net.donila.friend.home.HomeGuess.Признаки(0,new float[0],16,0,0,0);
+            var first = new net.donila.friend.home.HomeGuess.Оценка(zone,evidence,0.4);
+            var same = new net.donila.friend.home.HomeGuess.Оценка(equivalent,evidence,0.4);
+            var expanded = new net.donila.friend.home.HomeGuess.Оценка(changed,evidence,0.4);
+            var other = new net.donila.friend.home.HomeGuess.Оценка(second,evidence,0.4);
+            events.проверить(who,owner,List.of(first));
+            Object token = events.visitToken();
+            context.assertTrue(token != null, "pending milestone not recovered");
+            Tell tell = who.tasks().find(Tell.class);
+            context.assertTrue(tell.claims(who), "Tell could not claim the valid owner visit");
+            tell.begin(who);
+            BuildingVisitScan scan = new BuildingVisitScan(world,zone,who.getHeight());
+            context.assertTrue(scan.valid(who,equivalent), "equivalent recreated hull invalidated scan");
+            context.assertFalse(scan.valid(who,changed), "changed geometry accepted by old scan");
+            events.проверить(who,owner,List.of(same));
+            context.assertTrue(events.visitToken() == token && !tell.done(who), "refresh cancelled same visit");
+            tell.tick(who);
+            context.assertTrue(!tell.done(who) && !events.отложена(world.getTime()), "same visit was postponed");
+            events.проверить(who,owner,List.of(expanded));
+            Object changedToken = events.visitToken();
+            context.assertTrue(changedToken != token && tell.done(who), "changed hull did not invalidate running visit");
+            tell.end(who);
+            context.assertFalse(events.отложена(world.getTime()), "old visit postponed replacement");
+            events.проверить(who,owner,List.of(other));
+            context.assertTrue(events.visitToken() != changedToken && events.зона().sameGeometry(second),
+                    "missing incumbent prevented selecting another available building");
+            events.проверить(who,owner,List.of());
+            context.assertFalse(events.ждёт(), "missing assessment retained old visit");
+            events.проверить(who,owner,List.of(first));
+            context.assertTrue(events.visitToken() != null && events.visitToken() != token,
+                    "persistent milestone not restored with a fresh visit identity");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 200, batchId = "food")
     public void hungerInterruptsMiningWithoutCancellingOrder(TestContext context) {
         floor(context);

@@ -93,6 +93,11 @@ public final class HomeEvents {
         return this.ждёт != null;
     }
 
+    /** Opaque identity of this physical visit, stable across equivalent assessments. */
+    public Object visitToken() {
+        return this.ждёт;
+    }
+
     public boolean тыУПостройки(PlayerEntity ты) {
         return this.ждёт != null && ты != null && HomeEvents.у(this.ждёт.зона(), ты);
     }
@@ -369,12 +374,17 @@ public final class HomeEvents {
         Место место = null;
         Пункт какой = null;
         boolean тамТы = false;
+        HomeGuess.Оценка incumbent = null;
         for (HomeGuess.Оценка о : рядом) {
             Пункт п;
             Место м = this.место(о);
             Пункт пункт = п = м == null ? null : м.следующий(сейчас);
             if (п == null) continue;
             boolean ты = HomeEvents.у(о.зона(), (PlayerEntity)игрок);
+            if (this.ждёт != null && this.ждёт.место() == м && this.ждёт.пункт() == п
+                    && (incumbent == null || ты && !HomeEvents.у(incumbent.зона(), игрок))) {
+                incumbent = о;
+            }
             if (выбрал != null && (!ты || тамТы)) continue;
             выбрал = о;
             место = м;
@@ -386,8 +396,12 @@ public final class HomeEvents {
             this.ждёт = null;
             return;
         }
-        if (this.ждёт != null && this.ждёт.место() != место && (!тамТы || this.тыУПостройки((PlayerEntity)игрок))) {
-            return;
+        // Retain a preferred incumbent only if it still has a fresh assessment.
+        if (incumbent != null && this.ждёт.место() != место
+                && (!тамТы || HomeEvents.у(incumbent.зона(), игрок))) {
+            выбрал = incumbent;
+            место = this.ждёт.место();
+            какой = this.ждёт.пункт();
         }
         LinkedHashSet<String> метки = new LinkedHashSet<String>(место.метки);
         if (место.метки.contains(Как.ЧУЖОЙ.слово) && выбрал.признаки().природные() < 0.5f) {
@@ -396,7 +410,11 @@ public final class HomeEvents {
             метки.addAll(HomeEvents.своё(игрок.getServerWorld(), выбрал));
         }
         метки.add(выбрал.ступень().слово);
-        this.ждёт = new Ждёт(какой, Collections.unmodifiableSet(метки), выбрал.зона(), место);
+        // Recreated hull arrays alone are not a change of destination or event.
+        if (this.ждёт == null || this.ждёт.место() != место || this.ждёт.пункт() != какой
+                || !this.ждёт.метки().equals(метки) || !this.ждёт.зона().sameGeometry(выбрал.зона())) {
+            this.ждёт = new Ждёт(какой, Collections.unmodifiableSet(метки), выбрал.зона(), место);
+        }
         this.пункт = какой;
     }
 
