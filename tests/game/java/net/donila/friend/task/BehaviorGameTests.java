@@ -1611,6 +1611,79 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditResourceMemory")
+    public void resourceMemoriesBoundMalformedNbtAndPreserveValidRecords(TestContext context) {
+        long now = 100000L;
+        var pos = new BlockPos(10,64,10);
+        NbtCompound tag = new NbtCompound();
+        tag.putLong("РощаУгол", pos.asLong());
+        int[] heights = new int[400];
+        java.util.Arrays.fill(heights,64);
+        tag.putIntArray("РощаВерх", heights);
+        tag.putBoolean("РощаСажал",true);
+        var bad = new net.minecraft.nbt.NbtList();
+        for (int i=0;i<100;i++) {
+            NbtCompound entry = new NbtCompound();
+            entry.putLong("Место",pos.east(i).asLong());
+            entry.putLong("Когда",now);
+            bad.add(entry);
+        }
+        tag.put("РощаПлохие",bad);
+        var cuts = new net.minecraft.nbt.NbtList();
+        for (int i=0;i<3;i++) {
+            NbtCompound entry = new NbtCompound();
+            entry.putLong("Низ",pos.east(i).asLong());
+            entry.putLong("Когда",now);
+            entry.putInt("Заходов",0);
+            entry.putDouble("X0",10+i-4);
+            entry.putDouble("Y0",61);
+            entry.putDouble("Z0",6);
+            entry.putDouble("X1",i==1 ? Double.NaN : 15+i);
+            entry.putDouble("Y1",i==2 ? 100000 : 80);
+            entry.putDouble("Z1",15);
+            cuts.add(entry);
+        }
+        tag.put("РощаСрубленные",cuts);
+        var grove = new Роща();
+        grove.прочитать(tag,now);
+        NbtCompound saved = new NbtCompound();
+        grove.сохранить(saved);
+        context.assertTrue(grove.есть() && saved.getList("РощаПлохие",10).size()==24
+                && saved.getList("РощаСрубленные",10).size()==1,"valid grove or bounded memory lost");
+        heights[0]=Integer.MAX_VALUE;
+        tag.putIntArray("РощаВерх",heights);
+        grove.прочитать(tag,now);
+        context.assertTrue(!grove.есть() && grove.угол()==null,"corrupt height accepted");
+        var wood = new ЗапасДерева();
+        tag.putLong("КаменьЛесенка",pos.asLong());
+        tag.putInt("КаменьЛесенкаКуда",2);
+        tag.putInt("КаменьЛесенкаГлубже",4);
+        wood.прочитать(tag,now);
+        context.assertTrue(pos.equals(wood.лесенка()) && wood.лесенкаГлубже()==4,"valid stone staircase lost");
+        wood.ждатьПоказа(UUID.randomUUID());
+        tag.putInt("КаменьЛесенкаГлубже",Integer.MAX_VALUE);
+        wood.прочитать(tag,now);
+        context.assertTrue(wood.лесенка()==null && !wood.показЖдёт(),"stale wood request or invalid staircase survived");
+        var iron = new ЗапасЖелеза();
+        tag.putLong("ЖелезоПлавит",pos.asLong());
+        tag.putInt("ЖелезоПоложил",12);
+        tag.putInt("ЖелезоЗабрал",5);
+        tag.putInt("ЖелезоДолг",3);
+        tag.putInt("ЖелезоДолгЧто",0);
+        tag.putUuid("ЖелезоДолгКто",UUID.randomUUID());
+        tag.putString("ЖелезоДолгВещь","minecraft:iron_ingot");
+        iron.прочитать(tag);
+        context.assertTrue(iron.моёВПечке()==7 && iron.долг()==3,"valid iron records lost");
+        tag.putInt("ЖелезоПоложил",Integer.MAX_VALUE);
+        tag.putInt("ЖелезоЗабрал",-1);
+        tag.putInt("ЖелезоДолгЧто",Integer.MIN_VALUE);
+        iron.прочитать(tag);
+        context.assertTrue(iron.моёВПечке()==1_000_000 && iron.долг()==0,"invalid iron counts or debt accepted");
+        iron.прочитать(new NbtCompound());
+        context.assertTrue(iron.моёВПечке()==0 && iron.долг()==0 && iron.плавит()==null,"old iron state survived partial reload");
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditMeterThresholds")
     public void activeMetersPreserveThresholdsWithoutLegacyGraph(TestContext context) {
         var meters = net.donila.friend.meter.Meters.forBorya(1.0, 1.0, 1.0);

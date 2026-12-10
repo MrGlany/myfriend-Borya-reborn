@@ -36,6 +36,12 @@ import net.minecraft.world.World;
 
 public final class ЗапасЖелеза {
     static final int СЧИТАТЬ = 20;
+    private static final int MAX_TRACKED = 1_000_000;
+
+    private static int bounded(long value) { return (int)Math.max(0L, Math.min(MAX_TRACKED, value)); }
+    private static int count(NbtCompound tag, String key) {
+        return tag.contains(key, net.minecraft.nbt.NbtElement.INT_TYPE) ? bounded(tag.getInt(key)) : 0;
+    }
     static final int ВЕРНИ_ЖДЁТ = 200;
     static final long ДУЕТСЯ = 1200L;
     private ЖелезныеВещи.Расклад расклад = new ЖелезныеВещи.Расклад();
@@ -175,7 +181,7 @@ public final class ЗапасЖелеза {
     }
 
     void положилРуды(ServerWorld мир, int сколько) {
-        this.положил += сколько;
+        this.положил = bounded((long)this.положил + Math.max(0, сколько));
         this.снять(мир);
         this.пересчитать();
     }
@@ -186,7 +192,7 @@ public final class ЗапасЖелеза {
     }
 
     void забралСлитки(ServerWorld мир, int сколько) {
-        this.забрал += сколько;
+        this.забрал = Math.min(this.положил, bounded((long)this.забрал + Math.max(0, сколько)));
         this.снять(мир);
         this.пересчитать();
         if (this.моёВПечке() <= 0 && this.долг <= 0) {
@@ -488,8 +494,8 @@ public final class ЗапасЖелеза {
         if (дельта > 0) {
             int вернул = this.долг > 0 && this.долгЧто != Что.ТОПЛИВО ? Math.min(this.долг, дельта) : 0;
             this.долг -= вернул;
-            this.положил += вернул;
-            this.чужого += дельта - вернул;
+            this.положил = bounded((long)this.положил + вернул);
+            this.чужого = bounded((long)this.чужого + дельта - вернул);
             this.пересчитать();
             McFriend.LOGGER.info("Боря: железо — в мою печку подложили {}: вернул долг {}, твоего теперь {}", new Object[]{дельта, вернул, this.чужого});
         } else if (дельта < 0) {
@@ -503,7 +509,7 @@ public final class ЗапасЖелеза {
                 this.положил -= ушло;
                 if (кто != null && ушло > 0) {
                     boolean слитки = слитков < this.былоСлитков;
-                    this.долг = (this.долгЧто == Что.ТОПЛИВО ? 0 : this.долг) + ушло;
+                    this.долг = bounded((long)(this.долгЧто == Что.ТОПЛИВО ? 0 : this.долг) + ушло);
                     this.долгЧто = слитки ? Что.СЛИТКИ : Что.РУДА;
                     this.долгКто = кто.getUuid();
                     this.долгВещь = слитки ? Items.IRON_INGOT : Items.RAW_IRON;
@@ -525,7 +531,7 @@ public final class ЗапасЖелеза {
             ServerPlayerEntity serverPlayerEntity = кто = ушло > 0 && continuous ? Печка.ктоУПечки(мир, this.плавит) : null;
             if(кто!=null && !Sights.видит(who,кто))кто=null;
             if (кто != null) {
-                this.топливаЗабрали += ушло;
+                this.топливаЗабрали = bounded((long)this.топливаЗабрали + ушло);
                 this.топливоКто = кто.getUuid();
                 McFriend.LOGGER.info("Боря: железо — ты забрал из моей печки топливо: {} шт.", ушло);
             }
@@ -595,28 +601,49 @@ public final class ЗапасЖелеза {
     }
 
     public void прочитать(NbtCompound t) {
+        this.расклад = new ЖелезныеВещи.Расклад();
+        this.вОкне = 0;
+        this.ставитПечку = false;
+        this.былоСлитков = this.былоТоплива = this.топливаЗабрали = this.сЗемлиБыло = 0;
+        this.топливоКто = null;
+        this.топливо = Items.AIR;
+        this.виделДо = Long.MIN_VALUE;
         this.просил = t.getBoolean("ЖелезоПросил");
-        this.просилНужно = t.getInt("ЖелезоПросилНужно");
+        this.просилНужно = count(t, "ЖелезоПросилНужно");
         this.просилКамень = t.getBoolean("ЖелезоПросилКамень");
-        this.печка = t.contains("ЖелезоПечка") ? BlockPos.fromLong((long)t.getLong("ЖелезоПечка")) : null;
+        this.печка = t.contains("ЖелезоПечка", net.minecraft.nbt.NbtElement.LONG_TYPE) ? BlockPos.fromLong((long)t.getLong("ЖелезоПечка")) : null;
         this.уличная = t.getBoolean("ЖелезоПечкаНаУлице");
-        this.плавит = t.contains("ЖелезоПлавит") ? BlockPos.fromLong((long)t.getLong("ЖелезоПлавит")) : null;
-        this.положил = t.getInt("ЖелезоПоложил");
-        this.забрал = t.getInt("ЖелезоЗабрал");
-        this.чужого = t.getInt("ЖелезоЧужого");
+        this.плавит = t.contains("ЖелезоПлавит", net.minecraft.nbt.NbtElement.LONG_TYPE) ? BlockPos.fromLong((long)t.getLong("ЖелезоПлавит")) : null;
+        this.положил = count(t, "ЖелезоПоложил");
+        this.забрал = Math.min(this.положил, count(t, "ЖелезоЗабрал"));
+        this.чужого = count(t, "ЖелезоЧужого");
         this.сказалУПечки = t.getBoolean("ЖелезоСказалУПечки");
         this.былоРуды = -1;
         this.lastFurnaceObservation=Long.MIN_VALUE;
-        this.долг = t.containsUuid("ЖелезоДолгКто") ? t.getInt("ЖелезоДолг") : 0;
-        this.долгЧто = Что.values()[Math.floorMod(t.getInt("ЖелезоДолгЧто"), Что.values().length)];
-        this.долгКто = t.containsUuid("ЖелезоДолгКто") ? t.getUuid("ЖелезоДолгКто") : null;
+        this.долг = t.containsUuid("ЖелезоДолгКто") ? count(t, "ЖелезоДолг") : 0;
+        int debtType = t.getInt("ЖелезоДолгЧто");
+        if (!t.contains("ЖелезоДолгЧто", net.minecraft.nbt.NbtElement.INT_TYPE)
+                || debtType < 0 || debtType >= Что.values().length) {
+            this.долг = 0;
+            debtType = 0;
+        }
+        this.долгЧто = Что.values()[debtType];
+        this.долгКто = this.долг > 0 && t.containsUuid("ЖелезоДолгКто") ? t.getUuid("ЖелезоДолгКто") : null;
         this.долгВещь = ЗапасЖелеза.вещь(t.getString("ЖелезоДолгВещь"));
-        this.сломана = t.contains("ЖелезоСломана") ? BlockPos.fromLong((long)t.getLong("ЖелезоСломана")) : null;
+        this.сломана = t.contains("ЖелезоСломана", net.minecraft.nbt.NbtElement.LONG_TYPE) ? BlockPos.fromLong((long)t.getLong("ЖелезоСломана")) : null;
         this.сломанаСвоя = t.getBoolean("ЖелезоСломанаСвоя");
-        this.сЗемли = t.getInt("ЖелезоСЗемли");
-        this.сЗемлиТоплива = t.getInt("ЖелезоСЗемлиТоплива");
+        this.сЗемли = count(t, "ЖелезоСЗемли");
+        this.сЗемлиТоплива = count(t, "ЖелезоСЗемлиТоплива");
         this.былоТопливо = ЗапасЖелеза.вещь(t.getString("ЖелезоТопливо"));
-        this.сломалКто = t.containsUuid("ЖелезоСломалКто") ? t.getUuid("ЖелезоСломалКто") : null;
+        this.сломалКто = this.сломана != null && t.containsUuid("ЖелезоСломалКто") ? t.getUuid("ЖелезоСломалКто") : null;
+        if (this.плавит == null) {
+            this.положил = this.забрал = this.чужого = 0;
+            this.сказалУПечки = false;
+        }
+        if (this.сломана == null) {
+            this.сломанаСвоя = false;
+            this.сЗемли = this.сЗемлиТоплива = 0;
+        }
         this.пересчитать();
     }
 

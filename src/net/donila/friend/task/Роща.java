@@ -717,8 +717,7 @@ public final class Роща {
     }
 
     static boolean тыРядом(BoryaEntity who) {
-        PlayerEntity ты = who.getWorld().getClosestPlayer((Entity)who, 16.0);
-        return ты != null && !ты.isSpectator();
+        return Threat.companionPlayer(who, 16.0) != null;
     }
 
     public void сохранить(NbtCompound tag) {
@@ -755,28 +754,69 @@ public final class Роща {
         tag.put("РощаСрубленные", (NbtElement)список);
     }
 
+    private static boolean validHeight(int y) {
+        // BlockPos uses a signed 12-bit Y coordinate; keep space for planting.
+        return y >= -2048 && y < 2047;
+    }
+
+    private static boolean validCutBox(NbtCompound tag, BlockPos base) {
+        String[] keys = {"X0", "Y0", "Z0", "X1", "Y1", "Z1"};
+        double[] a = new double[6];
+        for (int i = 0; i < keys.length; i++) {
+            if (!tag.contains(keys[i], NbtElement.DOUBLE_TYPE)) return false;
+            a[i] = tag.getDouble(keys[i]);
+            if (!Double.isFinite(a[i])) return false;
+        }
+        int[] pos = {base.getX(), base.getY(), base.getZ()};
+        for (int i = 0; i < 3; i++) {
+            if (a[i] > pos[i] || a[i+3] < pos[i] + 1.0
+                    || a[i+3] - a[i] > 128.0) return false;
+        }
+        return true;
+    }
+
     public void прочитать(NbtCompound tag, long сейчас) {
-        int[] в;
         this.угол = null;
         this.верх = null;
-        if (tag.contains("РощаУгол") && tag.contains("РощаВерх") && (в = tag.getIntArray("РощаВерх")).length == 400) {
-            this.угол = BlockPos.fromLong((long)tag.getLong("РощаУгол"));
-            this.верх = в;
+        this.держитДо = this.искалВ = -4611686018427387904L;
+        this.ответилНа = null;
+        if (tag.contains("РощаУгол", NbtElement.LONG_TYPE)
+                && tag.contains("РощаВерх", NbtElement.INT_ARRAY_TYPE)) {
+            int[] heights = tag.getIntArray("РощаВерх");
+            BlockPos corner = BlockPos.fromLong(tag.getLong("РощаУгол"));
+            if (heights.length == СТОРОНА * СТОРОНА && validHeight(corner.getY())
+                    && java.util.Arrays.stream(heights).allMatch(Роща::validHeight)) {
+                this.угол = corner;
+                this.верх = heights;
+            }
         }
-        this.сажал = tag.getBoolean("РощаСажал");
-        this.досадить = tag.getBoolean("РощаДосадить");
+        this.сажал = this.угол != null && tag.getBoolean("РощаСажал");
+        this.досадить = this.угол != null && tag.getBoolean("РощаДосадить");
         this.плохие.clear();
-        NbtList плохие = tag.getList("РощаПлохие", 10);
-        for (int i = 0; i < плохие.size(); ++i) {
-            NbtCompound t = плохие.getCompound(i);
-            this.плохие.add(new Плохое(BlockPos.fromLong((long)t.getLong("Место")), Math.min(t.getLong("Когда"), сейчас)));
+        NbtList bad = tag.getList("РощаПлохие", NbtElement.COMPOUND_TYPE);
+        Set<BlockPos> seen = new java.util.HashSet<>();
+        for (int i = bad.size()-1, stop = Math.max(-1, bad.size()-1-ПЛОХИХ); i > stop; --i) {
+            NbtCompound entry = bad.getCompound(i);
+            if (!entry.contains("Место", NbtElement.LONG_TYPE) || !entry.contains("Когда", NbtElement.LONG_TYPE)) continue;
+            BlockPos pos = BlockPos.fromLong(entry.getLong("Место"));
+            long time = Math.min(entry.getLong("Когда"), сейчас);
+            if (time < сейчас-ЗАБЫТЬ_ПЛОХОЕ || !seen.add(pos)) continue;
+            this.плохие.add(0, new Плохое(pos, time));
         }
         this.срубленные.clear();
-        NbtList список = tag.getList("РощаСрубленные", 10);
-        for (int i = 0; i < список.size(); ++i) {
-            NbtCompound t = список.getCompound(i);
-            Box р = new Box(t.getDouble("X0"), t.getDouble("Y0"), t.getDouble("Z0"), t.getDouble("X1"), t.getDouble("Y1"), t.getDouble("Z1"));
-            this.срубленные.add(new Срубленное(BlockPos.fromLong((long)t.getLong("Низ")), р, Math.min(t.getLong("Когда"), сейчас), t.getBoolean("ВРоще"), t.getInt("Заходов")));
+        NbtList cut = tag.getList("РощаСрубленные", NbtElement.COMPOUND_TYPE);
+        seen.clear();
+        for (int i = cut.size()-1, stop = Math.max(-1, cut.size()-1-СРУБЛЕННЫХ); i > stop; --i) {
+            NbtCompound entry = cut.getCompound(i);
+            if (!entry.contains("Низ", NbtElement.LONG_TYPE) || !entry.contains("Когда", NbtElement.LONG_TYPE)
+                    || !entry.contains("Заходов", NbtElement.INT_TYPE)) continue;
+            BlockPos pos = BlockPos.fromLong(entry.getLong("Низ"));
+            long time = Math.min(entry.getLong("Когда"), сейчас);
+            int visits = entry.getInt("Заходов");
+            if (time < сейчас-ПРОПАДУТ || visits < 0 || visits > 1 || !validCutBox(entry,pos) || !seen.add(pos)) continue;
+            Box box = new Box(entry.getDouble("X0"), entry.getDouble("Y0"), entry.getDouble("Z0"),
+                    entry.getDouble("X1"), entry.getDouble("Y1"), entry.getDouble("Z1"));
+            this.срубленные.add(0, new Срубленное(pos, box, time, entry.getBoolean("ВРоще"), visits));
         }
     }
 

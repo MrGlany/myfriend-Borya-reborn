@@ -58,6 +58,7 @@ public final class ЗапасДерева {
     private int вОкне;
     private int перемен;
     private boolean делатьРядом;
+    private ServerWorld observationWorld;
     private static final double ТЫ_РЯДОМ = 16.0;
 
     public boolean камняНет(ServerWorld мир) {
@@ -116,8 +117,8 @@ public final class ЗапасДерева {
 
     void лесенка(BlockPos верх, Direction куда, int глубже) {
         this.лесенка = верх == null ? null : верх.toImmutable();
-        this.лесенкаКуда = куда;
-        this.лесенкаГлубже = глубже;
+        this.лесенкаКуда = куда != null && куда.getAxis().isHorizontal() ? куда : Direction.NORTH;
+        this.лесенкаГлубже = верх == null ? 0 : Math.max(0, Math.min(КопаетКамень.ДО_КАМНЯ, глубже));
     }
 
     public boolean ждётПоказа(UUID кто) {
@@ -219,6 +220,21 @@ public final class ЗапасДерева {
         this.уличныйВерстак = где == null ? null : где.toImmutable();
     }
 
+    public void clearObservation(BoryaEntity who) {
+        this.тыСтоишь = null;
+        this.тыГде = this.рядомПустоГде = null;
+        this.тыСтоишьС = 0;
+        this.камняРядом = this.делатьРядом = false;
+        this.вопрос = this.ответ = "";
+        this.показКончен();
+        this.видел = who == null ? null : who.подобрал();
+        this.просилДерево = this.камняПросил = false;
+        this.копатьКамня = 0;
+        this.нужны.clear();
+        this.вОкне = 0;
+        ++this.перемен;
+    }
+
     public void тик(BoryaEntity who) {
         List<ДеревянныеВещи.Заказ> теперь;
         World world = who.getWorld();
@@ -226,6 +242,21 @@ public final class ЗапасДерева {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        if (this.observationWorld != мир) {
+            if (this.observationWorld != null) {
+                this.clearObservation(who);
+                this.лесенка(null, Direction.NORTH, 0);
+                this.уличныйВерстак = null;
+                this.безКамня.clear();
+                this.камняНетДо = this.нетДеревьевДо = -1L;
+            }
+            this.observationWorld = мир;
+        }
+        if (!Threat.validCompanionRecipient(who, this.тыСтоишь, ТЫ_РЯДОМ)) {
+            this.тыСтоишь = null;
+            this.тыГде = this.рядомПустоГде = null;
+            this.камняРядом = this.делатьРядом = false;
+        }
         List<ДеревянныеВещи.Заказ> list = теперь = who.age % 20 == 0 ? ДеревянныеВещи.нужныВсегда(who) : null;
         if (теперь != null) {
             this.вОкне = ЗапасДерева.маска(теперь);
@@ -285,10 +316,10 @@ public final class ЗапасДерева {
     }
 
     private void тыСтоишь(ServerWorld мир, BoryaEntity who) {
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, 16.0);
+        PlayerEntity ты = Threat.companionPlayer(who, ТЫ_РЯДОМ);
         if (ты == null || ты.isSpectator()) {
             this.тыСтоишь = null;
-            this.тыГде = null;
+            this.тыГде = this.рядомПустоГде = null;
             return;
         }
         if (ты != this.тыСтоишь || this.тыГде == null || ты.getPos().distanceTo(this.тыГде) > 1.0) {
@@ -369,14 +400,24 @@ public final class ЗапасДерева {
     }
 
     public void прочитать(NbtCompound t, long сейчас) {
-        this.нетДеревьевДо = t.contains("ДеревоНетДо") ? Math.min(t.getLong("ДеревоНетДо"), сейчас + 12000L) : -1L;
+        this.clearObservation(null);
+        this.observationWorld = null;
+        this.безКамня.clear();
+        this.нетДеревьевДо = t.contains("ДеревоНетДо", net.minecraft.nbt.NbtElement.LONG_TYPE) ? Math.min(t.getLong("ДеревоНетДо"), сейчас + 12000L) : -1L;
         this.просилДерево = t.getBoolean("ДеревоПросил");
-        this.уличныйВерстак = t.contains("ДеревоУличныйВерстак") ? BlockPos.fromLong((long)t.getLong("ДеревоУличныйВерстак")) : null;
-        this.камняНетДо = t.contains("КаменьНетДо") ? Math.min(t.getLong("КаменьНетДо"), сейчас + 12000L) : -1L;
+        this.уличныйВерстак = t.contains("ДеревоУличныйВерстак", net.minecraft.nbt.NbtElement.LONG_TYPE) ? BlockPos.fromLong((long)t.getLong("ДеревоУличныйВерстак")) : null;
+        this.камняНетДо = t.contains("КаменьНетДо", net.minecraft.nbt.NbtElement.LONG_TYPE) ? Math.min(t.getLong("КаменьНетДо"), сейчас + 12000L) : -1L;
         this.камняПросил = t.getBoolean("КаменьПросил");
-        this.лесенка = t.contains("КаменьЛесенка") ? BlockPos.fromLong((long)t.getLong("КаменьЛесенка")) : null;
-        this.лесенкаКуда = Direction.fromHorizontal((int)t.getInt("КаменьЛесенкаКуда"));
-        this.лесенкаГлубже = t.getInt("КаменьЛесенкаГлубже");
+        this.лесенка = t.contains("КаменьЛесенка", net.minecraft.nbt.NbtElement.LONG_TYPE) ? BlockPos.fromLong((long)t.getLong("КаменьЛесенка")) : null;
+        int direction = t.getInt("КаменьЛесенкаКуда");
+        int depth = t.getInt("КаменьЛесенкаГлубже");
+        if (this.лесенка == null || direction < 0 || direction > 3 || depth < 0 || depth > КопаетКамень.ДО_КАМНЯ
+                || !t.contains("КаменьЛесенкаКуда", net.minecraft.nbt.NbtElement.INT_TYPE)
+                || !t.contains("КаменьЛесенкаГлубже", net.minecraft.nbt.NbtElement.INT_TYPE)) {
+            this.лесенка(null, Direction.NORTH, 0);
+        } else {
+            this.лесенка(this.лесенка, Direction.fromHorizontal(direction), depth);
+        }
     }
 }
 

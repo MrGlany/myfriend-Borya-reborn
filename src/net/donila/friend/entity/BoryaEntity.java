@@ -575,6 +575,7 @@ Speaks {
         this.breakWorld = null;
         this.сломалКогда = 0L;
         this.запасБлоков.clearObservation();
+        this.запасДерева.clearObservation(this);
         clearPlayerRemarks();
         this.цветы.забыть();
         this.ценности.clearPending();
