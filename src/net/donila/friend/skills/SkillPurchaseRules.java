@@ -26,7 +26,7 @@ public final class SkillPurchaseRules {
     private static final Set<String> BORYA = Set.of("и1","и2","и3","и4","и5","бой","шахта","добыча",
             BoryaSkills.ФОНАРИК,BoryaSkills.ГРЯДКА,BoryaSkills.ЗВЕРИ,BoryaSkills.УДАЧА,
             BoryaSkills.СИЛА,BoryaSkills.БЫСТРО,BoryaSkills.ДОЛГОЖИТЕЛЬ,BoryaSkills.РЫБАЛКА,
-            BoryaSkills.ДОЗОР,BoryaSkills.ЗАЩИТА,BoryaSkills.ПОДАРКИ,BoryaSkills.УЛОВ);
+            BoryaSkills.ДОЗОР,BoryaSkills.ЗАЩИТА,BoryaSkills.ПОДАРКИ,BoryaSkills.УЛОВ,BoryaSkills.NETHER_TRAVEL);
 
     private SkillPurchaseRules() {}
 

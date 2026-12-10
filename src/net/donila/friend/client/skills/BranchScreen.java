@@ -49,7 +49,10 @@ extends Screen {
     private static final Identifier ОПЫТ_ФОН = Identifier.ofVanilla((String)"hud/experience_bar_background");
     private static final Identifier ОПЫТ = Identifier.ofVanilla((String)"hud/experience_bar_progress");
     private final Screen родитель;
-    private final Branches.Ветка ветка;
+    private Branches.Ветка ветка;
+    private float pageX,pageY,pageScale;
+    private boolean netherPage() { return this.ветка==Branches.БОРЯ_АД; }
+    private static boolean netherNode(Branches.Узел n) { return n.id().startsWith("nether_"); }
     private static final int ВЫЕЗД = 160;
     private static final int ВОЗВРАТ = 120;
     private static final int ПОДСКАЗКА_МС = 160;
@@ -80,6 +83,15 @@ extends Screen {
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if(button==0 && "borya".equals(this.ветка.id()) && pageScale>0) {
+            double x=(mouseX-pageX)/pageScale,y=(mouseY-pageY)/pageScale;
+            if(y>=20&&y<=35 && (netherPage()?x>=24&&x<=86:x>=284&&x<=346)) {
+                this.ветка=netherPage()?Branches.БОРЯ:Branches.БОРЯ_АД;
+                this.под=null; this.ход.clear();
+                SkillSounds.звук(SoundEvents.ITEM_BOOK_PAGE_TURN,0.5,1.0);
+                return true;
+            }
+        }
         if (button == 0 && this.под != null && this.вид(this.под) == Branches.Вид.МОЖНО && this.можно(this.под)) {
             ClientSkillSync.purchase(this.ветка.id(), this.под.id(), взято -> {
             if (взято) {
@@ -96,11 +108,11 @@ extends Screen {
     }
 
     private static int цх(Branches.Узел n) {
-        return 10 + n.ст() * 70 - 35;
+        return netherNode(n)?80+(n.ст()-1)*70:10 + n.ст() * 70 - 35;
     }
 
     private static int цу(Branches.Узел n) {
-        return 72 + n.ряд() * 46;
+        return netherNode(n)?78+n.ряд()*62:72 + n.ряд() * 46;
     }
 
     private float масштаб() {
@@ -167,6 +179,7 @@ extends Screen {
         double p = (double)k * gs;
         float x0 = (float)(Math.floor(((double)окно.getFramebufferWidth() - 370.0 * p) / 2.0) / gs);
         float y0 = (float)(Math.floor(((double)окно.getFramebufferHeight() - 244.0 * p) / 2.0 + 3.0 * p) / gs);
+        pageX=x0; pageY=y0; pageScale=k;
         Branches.Узел над = this.найти(((float)mouseX - x0) / k, ((float)mouseY - y0) / k);
         if (над != this.под) {
             this.под = над;
@@ -183,8 +196,11 @@ extends Screen {
         pose.scale(k, k, 1.0f);
         RenderSystem.enableBlend();
         context.drawTexture(this.ветка.окно(), -2, -7, 0.0f, 0.0f, 374, 253, 374, 253);
+        if(netherPage()) netherBackground(context);
         this.шапка(context);
         this.связи(context);
+        if(netherPage()) netherLocks(context);
+        if("borya".equals(this.ветка.id())) pages(context);
         for (Branches.Узел n : this.ветка.узлы()) {
             this.кружок(context, n, BranchScreen.рост(this.ход((Branches.Узел)n).v));
         }
@@ -205,6 +221,37 @@ extends Screen {
      * одинаковой во всех ветках. Закрашиваем её и пишем название ветки.
      * Ширина с запасом: «Животноводство» длиннее старой таблички.
      */
+    private void netherBackground(DrawContext g) {
+        // Preserve the original gold frame, with vanilla pixel art inside it.
+        Identifier rock=Identifier.ofVanilla("textures/block/netherrack.png");
+        for(int y=52;y<228;y+=16) for(int x=9;x<361;x+=16)
+            g.drawTexture(rock,x,y,0.0f,0.0f,16,16,16,16);
+        g.fill(9,52,361,228,0x990F0507);
+        g.drawBorder(9,52,352,176,0xFF6D382C);
+    }
+    private void pages(DrawContext g) {
+        int x=netherPage()?24:284;
+        g.fill(x,20,x+62,35,0xFF241A10);
+        g.drawBorder(x,20,62,15,0xFFC9A24A);
+        g.drawCenteredTextWithShadow(this.textRenderer,netherPage()?"< 1 / 2":"2 / 2 >",x+31,24,0xFFFFD966);
+        if(netherPage()) g.drawCenteredTextWithShadow(this.textRenderer,
+                net.donila.friend.talk.Язык.т("Ад"),185,23,0xFFFFB36A);
+    }
+    private void netherLocks(DrawContext g) {
+        for(int y:new int[]{109,171}) {
+            for(int x=17;x<351;x+=8) {
+                g.fill(x,y-2,x+7,y+3,0xFF241716);
+                g.drawBorder(x,y-2,7,5,0xFF8A7164);
+                g.fill(x+5,y,x+10,y+1,0xFFC1A18A);
+            }
+            g.fill(177,y-8,193,y+8,0xFF281A16);
+            g.drawBorder(181,y-8,8,7,0xFFD4B47A);
+            g.fill(178,y-2,192,y+7,0xFF8E6539);
+            g.drawBorder(178,y-2,14,9,0xFFD4B47A);
+            g.fill(184,y+1,186,y+5,0xFF2C1A10);
+        }
+    }
+
     private void шапка(DrawContext g) {
         int x1 = 137;
         int x2 = 233;
@@ -256,7 +303,7 @@ extends Screen {
         if (в == Branches.Вид.ЕСТЬ) {
             g.drawGuiTexture(McFriend.id("skills/branch_gold_" + рост), cx - 24, cy - 24, 48, 48);
         }
-        g.drawGuiTexture(McFriend.id(в == Branches.Вид.ПУСТО ? "skills/branch_empty_" + рост : "skills/borya_3_" + рост), cx - 24, cy - 24, 48, 48);
+        g.drawGuiTexture(McFriend.id(в == Branches.Вид.ПУСТО ? (netherPage()?"skills/branch_locked_":"skills/branch_empty_") + рост : "skills/borya_3_" + рост), cx - 24, cy - 24, 48, 48);
     }
 
     private void значок(DrawContext g, Branches.Узел n, double f) {
@@ -405,6 +452,7 @@ extends Screen {
     private List<FightScreen.Строка> строки(Branches.Узел n) {
         FightScreen.Строка как;
         if (n.вид() == Branches.Вид.ПУСТО) {
+            if(netherPage()) return List.of(new FightScreen.Строка(n.имя(),0xFFFFFF),new FightScreen.Строка(n.что(),0xAAAAAA),new FightScreen.Строка(net.donila.friend.talk.Язык.т(n.ряд()==0?"Пока закрыто":"Сначала изучи четыре навыка предыдущего ряда."),0xD4B47A));
             return List.of(new FightScreen.Строка(net.donila.friend.talk.Язык.т(this.ветка.ряды().get(n.ряд())) + net.donila.friend.talk.Язык.т(" — ступень ") + n.ст(), 0xFFFFFF), new FightScreen.Строка("Что здесь будет — решим.", 0xAAAAAA));
         }
         if (this.вид(n) == Branches.Вид.ЕСТЬ) {
@@ -438,7 +486,7 @@ extends Screen {
         // В ветке Бори навыки идут по рядам, но сами ряды друг от друга
         // независимы: «Защита» не требует «Инструментов». Игроки этого
         // не понимали и думали, что всё надо качать строго по порядку.
-        if ("borya".equals(this.ветка.id())) {
+        if ("borya".equals(this.ветка.id()) && !netherPage()) {
             for (net.minecraft.text.OrderedText кусок : this.textRenderer.wrapLines(Text.literal(net.donila.friend.talk.Язык.т("Ряды независимы — любой можно начинать первым.")), 220)) {
                 стр.add(new FightScreen.Строка(BranchScreen.строка(кусок), 0x7A7A7A));
             }

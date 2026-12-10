@@ -655,5 +655,12 @@
   "Ждёт тебя": "Waiting for you",
   "Рубит %s": "Chopping wood: %s",
   "Помогает, %s": "Helping: %s",
-  ", на столбе %s": ", on a pillar: %s"
+  ", на столбе %s": ", on a pillar: %s",
+  "Ад": "Nether",
+  "Не боится Ада": "Not afraid of the Nether",
+  "Боря больше не боится портала и может путешествовать с тобой в Ад.": "Borya is no longer afraid of the portal and can travel to the Nether with you.",
+  "Неизвестный навык": "Unknown skill",
+  "Навык ещё не добавлен.": "This skill is not available yet.",
+  "Пока закрыто": "Locked for now",
+  "Сначала изучи четыре навыка предыдущего ряда.": "Learn all four skills in the previous row first."
 }

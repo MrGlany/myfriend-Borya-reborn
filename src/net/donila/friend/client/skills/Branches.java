@@ -25,6 +25,7 @@ final class Branches {
     private static final String[] ЧЕМ;
     private static final Item[][] ИНСТРУМЕНТЫ;
     static final Ветка БОРЯ;
+    static final Ветка БОРЯ_АД;
 
     private Branches() {
     }
@@ -58,6 +59,15 @@ final class Branches {
         узлы.add(new Узел(BoryaSkills.РЫБАЛКА, 2, 2, Вид.МОЖНО, new ItemStack((ItemConvertible)Items.FISHING_ROD), -1.0f, -2.0f, -11.0f, 13.0f, List.of(), true, Знак.НИЧЕГО, "Рыбалка", "Боря научится ловить рыбу и приносить её тебе.", null));
         узлы.add(new Узел(BoryaSkills.ДОЗОР, 2, 4, Вид.МОЖНО, new ItemStack((ItemConvertible)Items.SHIELD), -1.0f, -2.0f, -11.0f, 13.0f, List.of(), true, Знак.НИЧЕГО, "Ночной дозор", "Ночью Боря ходит кругами у дома и отпугивает злых мобов. Когда ты ложишься спать, он идёт к своей кровати следом.", null));
         БОРЯ = new Ветка("borya", "Боря", McFriend.id("textures/gui/skills/branch_borya.png"), List.copyOf(узлы), List.of("Инструменты", "Ловкость", "Выносливость", "Мешок"), Set.of());
+        ArrayList<Узел> ад = new ArrayList<>();
+        for(int row=0;row<3;row++) for(int col=1;col<=4;col++) {
+            boolean first=row==0 && col==1;
+            ад.add(new Узел(first?BoryaSkills.NETHER_TRAVEL:"nether_reserved_"+row+"_"+col,row,col,
+                    first?Вид.МОЖНО:Вид.ПУСТО,first?new ItemStack(Items.OBSIDIAN):ItemStack.EMPTY,
+                    -1,-2,-11,13,List.of(),true,Знак.НИЧЕГО,
+                    first?"Не боится Ада":"Неизвестный навык",first?"Боря больше не боится портала и может путешествовать с тобой в Ад.":"Навык ещё не добавлен.",null));
+        }
+        БОРЯ_АД = new Ветка("borya","Боря",БОРЯ.окно(),List.copyOf(ад),List.of("Ад","Ад","Ад"),Set.of());
     }
 
     @Environment(value=EnvType.CLIENT)

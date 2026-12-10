@@ -10,7 +10,7 @@ import net.minecraft.server.world.ServerWorld;
 public final class BoryaProgress {
     static final long ШАГ = 6000L;
     private static final boolean СТЕНД = System.getProperty("fabric-api.gametest") != null;
-    private static final String[] ЗА_ОЧКО = new String[]{"и1", "и2", "и3", "и4", "и5", "бой", "шахта", "добыча", BoryaSkills.ФОНАРИК, BoryaSkills.ГРЯДКА, BoryaSkills.ЗВЕРИ, BoryaSkills.УДАЧА, BoryaSkills.СИЛА, BoryaSkills.БЫСТРО, BoryaSkills.ДОЛГОЖИТЕЛЬ, BoryaSkills.РЫБАЛКА, BoryaSkills.ДОЗОР, BoryaSkills.ЗАЩИТА, BoryaSkills.ПОДАРКИ, BoryaSkills.УЛОВ};
+    private static final String[] ЗА_ОЧКО = new String[]{"и1", "и2", "и3", "и4", "и5", "бой", "шахта", "добыча", BoryaSkills.ФОНАРИК, BoryaSkills.ГРЯДКА, BoryaSkills.ЗВЕРИ, BoryaSkills.УДАЧА, BoryaSkills.СИЛА, BoryaSkills.БЫСТРО, BoryaSkills.ДОЛГОЖИТЕЛЬ, BoryaSkills.РЫБАЛКА, BoryaSkills.ДОЗОР, BoryaSkills.ЗАЩИТА, BoryaSkills.ПОДАРКИ, BoryaSkills.УЛОВ, BoryaSkills.NETHER_TRAVEL};
 
     private BoryaProgress() {
     }
@@ -91,6 +91,8 @@ public final class BoryaProgress {
     }
 
     public static boolean доступен(String id) {
+        // Reserved slots are visual only and cannot be purchased even through a direct call.
+        if (id == null || id.startsWith("nether_reserved_")) return false;
         if (OpenSkills.открыт("borya", id)) {
             return false;
         }

@@ -2,6 +2,7 @@ package net.donila.friend.skills;
 
 /** Дополнительные навыки ветки «Боря». */
 public final class BoryaSkills {
+    public static final String NETHER_TRAVEL = "nether_travel";
     public static final String ФОНАРИК = "фонарик";
     public static final String ГРЯДКА = "грядка";
     public static final String ЗВЕРИ = "звери";
@@ -16,6 +17,12 @@ public final class BoryaSkills {
     public static final String УЛОВ = "улов";
 
     private BoryaSkills() {
+    }
+
+    public static boolean netherTravel(java.util.UUID owner) {
+        if (owner == null) return false;
+        WorldSkills.под(owner);
+        try { return есть(NETHER_TRAVEL); } finally { WorldSkills.назад(); }
     }
 
     public static boolean есть(String id) {

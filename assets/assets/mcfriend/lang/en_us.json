@@ -103,5 +103,6 @@
   "mcfriend.update.versions": "Your version: %1$s  →  Available version: %2$s",
   "mcfriend.update.download": "[Download update]",
   "mcfriend.update.hover": "Open the official release page on GitHub",
-  "mcfriend.update.restart": "Update the mod on both client and server before the next launch."
+  "mcfriend.update.restart": "Update the mod on both client and server before the next launch.",
+  "mcfriend.nether.afraid": "Borya is still afraid to enter the Nether. Learn “Not afraid of the Nether” in the Borya branch, page 2 (L)."
 }

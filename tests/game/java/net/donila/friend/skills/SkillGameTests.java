@@ -45,6 +45,14 @@ public final class SkillGameTests implements FabricGameTest {
                 c.assertFalse(SkillPurchaseRules.purchase("fight","м5"),"fight wall bypass");
                 c.assertFalse(SkillPurchaseRules.purchase("mine","к1"),"automatic skill purchased");
                 c.assertFalse(SkillPurchaseRules.purchase("borya","invented"),"unknown node purchased");
+                c.assertFalse(SkillPurchaseRules.purchase("borya","nether_reserved_0_2"),"reserved node purchased");
+                c.assertFalse(BoryaProgress.взять("nether_reserved_1_1"),"direct reserved purchase");
+                c.assertFalse(BoryaSkills.netherTravel(player.getUuid()),"Nether unlocked by default");
+                int before=BoryaProgress.очки();
+                c.assertTrue(SkillPurchaseRules.purchase("borya",BoryaSkills.NETHER_TRAVEL),"Nether purchase failed");
+                c.assertTrue(BoryaSkills.netherTravel(player.getUuid()) && BoryaProgress.очки()==before-1,"Nether cost/unlock");
+                c.assertFalse(BoryaSkills.netherTravel(other.getUuid()),"Nether skill leaked to another owner");
+                c.assertFalse(SkillPurchaseRules.purchase("borya",BoryaSkills.NETHER_TRAVEL),"duplicate Nether purchase");
                 c.assertTrue(SkillPurchaseRules.purchase("garden","wooden_hoe"),"valid purchase denied");
                 c.assertFalse(SkillPurchaseRules.purchase("garden","wooden_hoe"),"duplicate purchase");
                 c.assertTrue(SkillPurchaseRules.purchase("fight","м1"),"valid sword denied");

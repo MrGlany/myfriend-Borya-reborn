@@ -531,6 +531,7 @@ implements Task {
     private void finishPortalRoute(BoryaEntity who) {
         if (!portalRoute) return;
         portalRoute = false;
+        who.stop();
         who.пешком(false);
         who.безЛопаты(false);
     }
@@ -538,6 +539,7 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         var journey = who.другойМир().netherJourney();
+        journey.prepare(who);
         if (journey.active(who)) {
             if (!portalRoute) {
                 if (this.mine(who)) who.stop();
@@ -613,7 +615,7 @@ implements Task {
     }
 
     private boolean отпустить(BoryaEntity who) {
-        if (this.догнать || !who.switched("ходить за мной")) {
+        if (who.другойМир().netherJourney().active(who) || who.netherExpedition() || this.догнать || !who.switched("ходить за мной")) {
             return false;
         }
         long сейчас = who.getWorld().getTime();
