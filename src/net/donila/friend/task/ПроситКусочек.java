@@ -46,7 +46,7 @@ implements Task {
 
     @Override
     public String doing() {
-        return this.идёт ? "подходит к тебе" : "смотрит, как ты ешь";
+        return this.trip >= 0 ? "подходит к тебе" : "смотрит, как ты ешь";
     }
 
     @Override

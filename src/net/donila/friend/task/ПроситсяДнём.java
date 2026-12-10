@@ -160,7 +160,7 @@ implements Task {
         Gaze.отпустить(who, this.ты);
         if (!validRecipient(who)) {
             who.bubble().оборвать(this);
-            if (revision == who.interactionRevision() && who.шахта().сам().проситсяВШахту()) who.шахта().сам.неОтветил(who, "тебя нет");
+            if (revision == who.interactionRevision() && who.шахта().сам().проситсяВШахту()) who.шахта().сам().неОтветил(who, "тебя нет");
             this.ты = null;
             return;
         }

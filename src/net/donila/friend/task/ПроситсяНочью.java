@@ -144,7 +144,7 @@ implements Task {
         Gaze.отпустить(who, this.ты);
         if (!validRecipient(who)) {
             who.bubble().оборвать(this);
-            if (revision == who.interactionRevision() && who.шахта().сам().проситсяДраться()) who.шахта().сам.неПопросилсяНочью(who, "тебя нет");
+            if (revision == who.interactionRevision() && who.шахта().сам().проситсяДраться()) who.шахта().сам().неПопросилсяНочью(who, "тебя нет");
             this.ты = null;
             return;
         }
