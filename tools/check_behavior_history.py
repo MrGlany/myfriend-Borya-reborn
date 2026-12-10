@@ -46,6 +46,8 @@ def main():
     built = find_archive(ROOT)
     with zipfile.ZipFile(BytesIO(historical("original-mcfriend-1.0.0.jar"))) as old, zipfile.ZipFile(built) as new:
         old_names, new_names = set(old.namelist()), set(new.namelist())
+        if any(name.startswith('net/donila/friend/nodes/') and name.endswith('.class') for name in new_names):
+            raise SystemExit('Retired parallel hunger graph leaked into the compiled mod')
         absent_in_reference = sorted(name for name in original if PACKAGE + name + ".class" not in old_names)
         if absent_in_reference:
             raise SystemExit("Original source/archive mismatch: " + ", ".join(absent_in_reference))

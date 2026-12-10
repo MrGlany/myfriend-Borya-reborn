@@ -44,6 +44,14 @@ def rank(source):
 
 
 def main():
+    # Retired, unscheduled Poest graph: do not ship a second hunger implementation.
+    if any((ROOT / "src/net/donila/friend/nodes").rglob("*.java")):
+        raise SystemExit("Retired hunger graph is present in production sources")
+    for folder in ("src", "tests", "assets"):
+        for path in (ROOT / folder).rglob("*"):
+            if path.is_file() and path.suffix in {".java", ".json", ".properties", ".xml", ".cfg"}:
+                if re.search(r"net[./]donila[./]friend[./]nodes(?:[./]|\b)", path.read_text(encoding="utf-8")):
+                    raise SystemExit(f"Reference to retired hunger graph: {path.relative_to(ROOT)}")
     registry = (TASKS / "TaskRegistry.java").read_text(encoding="utf-8")
     active = re.findall(r"\bnew\s+(\w+)\s*\(\s*\)", registry)
     duplicates = [name for name, count in Counter(active).items() if count > 1]
