@@ -4255,4 +4255,30 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.complete();
         } finally {who.discard();}
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "netherPortalInterior")
+    public void portalLandingPrefersInteriorAndRequiresSafeExit(TestContext context) {
+        floor(context);
+        BoryaEntity who=companion(context,0,0);
+        var portal=context.getAbsolutePos(new BlockPos(2,2,2));
+        var world=context.getWorld();
+        world.setBlockState(portal.down(),Blocks.OBSIDIAN.getDefaultState());
+        world.setBlockState(portal,Blocks.NETHER_PORTAL.getDefaultState());
+        world.setBlockState(portal.up(),Blocks.NETHER_PORTAL.getDefaultState());
+        var centre=net.minecraft.util.math.Vec3d.ofBottomCenter(portal);
+        context.assertTrue(NetherJourney.nearThreshold(centre.add(0, -1, 0.9),centre),
+                "raised frame must not cause another approach route");
+        var landing=NetherJourney.portalLanding(world,centre,who);
+        context.assertTrue(landing!=null && landing.portal().equals(portal),
+                "arrival must be inside portal, not on surrounding floor");
+        context.assertTrue(!landing.step().equals(portal) && landing.step().getY()==portal.getY()-1,
+                "raised frame needs a lower exit step");
+        for(var side:net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            world.setBlockState(portal.offset(side).down(),Blocks.LAVA.getDefaultState());
+            world.setBlockState(portal.offset(side).down(2),Blocks.LAVA.getDefaultState());
+        }
+        context.assertTrue(NetherJourney.portalLanding(world,centre,who)==null,
+                "must not arrive in portal with no safe way out");
+        context.complete();
+    }
 }

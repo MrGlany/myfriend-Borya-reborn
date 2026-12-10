@@ -241,8 +241,6 @@ extends Screen {
         g.fill(x,20,x+62,35,0xFF241A10);
         g.drawBorder(x,20,62,15,0xFFC9A24A);
         g.drawCenteredTextWithShadow(this.textRenderer,netherPage()?"< 2 / 2":"1 / 2 >",x+31,24,0xFFFFD966);
-        if(netherPage()) g.drawCenteredTextWithShadow(this.textRenderer,
-                net.donila.friend.talk.Язык.т("Ад"),185,23,0xFFFFB36A);
     }
     private int netherMissing(int column) {
         int missing=0;

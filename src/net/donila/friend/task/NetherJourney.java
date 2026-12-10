@@ -31,6 +31,10 @@ public final class NetherJourney {
     private BlockPos approach;
     private boolean threshold;
     private boolean afraid, fearSpoken;
+    private ServerWorld arrivalWorld;
+    private BlockPos arrivalPortal, arrivalStep;
+    private long arrivalUntil;
+    record PortalLanding(BlockPos portal, BlockPos step) {}
     private static final int TIMEOUT = 600;
 
     private TeleportTarget authorized;
@@ -77,7 +81,7 @@ public final class NetherJourney {
         return p;
     }
     public void prepare(BoryaEntity who) {
-        if (confirmed || !(who.getWorld() instanceof ServerWorld world) || !eligible(who)) return;
+        if (arrivalWorld != null || confirmed || !(who.getWorld() instanceof ServerWorld world) || !eligible(who)) return;
         if (!world.getRegistryKey().equals(World.OVERWORLD) && !world.getRegistryKey().equals(World.NETHER)) return;
         var player=world.getServer().getPlayerManager().getPlayer(who.хозяин());
         if(player==null || player.getWorld()!=world || player.isSpectator() || !player.isAlive() || who.squaredDistanceTo(player)>1024) return;
@@ -117,6 +121,11 @@ public final class NetherJourney {
         who.другойМир().cancelLegacyReturn(who);
     }
     public boolean active(BoryaEntity who) {
+        if (arrivalWorld != null) {
+            if (who.getWorld()==arrivalWorld && arrivalWorld.getTime()<=arrivalUntil && eligible(who)) return true;
+            clear();
+            return false;
+        }
         if (source == null) return false;
         var player = source.getServer().getPlayerManager().getPlayer(owner);
         if (who.getWorld() != source || source.getTime() > expires || !eligible(who)
@@ -132,6 +141,7 @@ public final class NetherJourney {
         source = null; destination = null; portal = null; exit = null; owner = null;
         confirmed = false; authorized = null; nextAttempt = 0;
         approach=null; threshold=false; afraid=false; fearSpoken=false;
+        arrivalWorld=null; arrivalPortal=null; arrivalStep=null; arrivalUntil=0;
     }
     public boolean authorizes(TeleportTarget target) { return authorized != null && authorized == target; }
     public boolean authorizesWorld(World world) { return authorized != null && authorized.world() == world; }
@@ -139,14 +149,24 @@ public final class NetherJourney {
 
     public void tick(BoryaEntity who) {
         if (!active(who)) return;
+        if (arrivalWorld != null) {
+            leavePortal(who);
+            return;
+        }
         Vec3d centre=Vec3d.ofBottomCenter(portal);
+        BlockPos contact=touchingPortal(source,who);
+        boolean inside=contact!=null && contact.getY()==portal.getY()
+                && contact.getManhattanDistance(portal)<=1
+                && who.getY()>=contact.getY()-0.15
+                && inPortalPlane(source,contact,who);
         if(approach==null || !safe(source,approach,who.getWidth(),who.getHeight(),who,Heat.of(source))) {
-            // Search dry threshold cells at the portal's foot, not its upper centre.
             approach=approachCell(source,portal,who);
         }
-        boolean inside=touchingPortal(source,who)!=null && who.getPos().subtract(centre).horizontalLengthSquared()<0.36
-                && Math.abs(who.getY()-centre.y)<0.8;
-        if(!inside && (approach==null || who.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(approach))>1.0)) {
+        // The walker can finish a route one block below the frame, or overshoot
+        // onto the threshold. Neither is a reason to route back out of the portal.
+        boolean near=nearThreshold(who.getPos(),centre)
+                && visible(source,who,who.getEyePos(),centre.add(0,1.3,0));
+        if(!inside && !near && !(approach!=null && nearThreshold(who.getPos(),Vec3d.ofBottomCenter(approach)))) {
             threshold=false;
             if(source.getTime()>=nextAttempt) {
                 nextAttempt=source.getTime()+40;
@@ -154,36 +174,124 @@ public final class NetherJourney {
             }
             return;
         }
-        if(!threshold) { who.stop(); threshold=true; }
+        if(!threshold) {
+            who.stop();
+            threshold=true;
+            nextAttempt=0;
+            McFriend.LOGGER.info("Боря: порог портала {}",portal.toShortString());
+        }
         if(afraid) {
+            who.ходом(0,0,0);
             if(!fearSpoken) fearSpoken=net.donila.friend.talk.Remark.сказать(who,McFriend.id("nether_portal_fear"),null);
             return;
         }
-        // Portal blocks are excluded from normal pathfinding. Walk the last block
-        // using ordinary collision-aware movement instead of requesting the same route.
         if(!inside) {
-            if(portalFloorSafe(source,portal,who)) {
-                who.getMoveControl().moveTo(centre.x,centre.y,centre.z,0.7);
-            }
+            if(portalFloorSafe(source,portal,who)) stepTowards(who,centre);
             return;
         }
+        who.ходом(0,0,0);
         if(!confirmed || source.getTime()<nextAttempt) return;
         nextAttempt=source.getTime()+10;
         var player=source.getServer().getPlayerManager().getPlayer(owner);
         if(player==null) return;
-        // Remain tied to the actual portal exit, never chase a remote player via teleport.
-        BlockPos feet=landing(destination,exit,who.getWidth(),who.getHeight(),who,4,0.0);
-        if(feet==null) return;
+        // The destination is anchored to the player's confirmed portal arrival,
+        // never the player's later movement. Prefer the actual portal interior.
+        PortalLanding landing=portalLanding(destination,exit,who);
+        if(landing==null) return;
         who.stop();
-        authorized = new TeleportTarget(destination, Vec3d.ofBottomCenter(feet), Vec3d.ZERO,
+        authorized = new TeleportTarget(destination, Vec3d.ofBottomCenter(landing.portal()), Vec3d.ZERO,
                 player.getYaw(), 0, TeleportTarget.NO_OP);
         try {
             Entity result = who.teleportTo(authorized);
             if (result instanceof BoryaEntity arrived && arrived.getWorld() == destination) {
+                arrived.resetPortalCooldown();
+                arrived.другойМир().netherJourney().beginExit(destination,landing);
                 arrived.portalArrived();
-                McFriend.LOGGER.info("Боря: прошёл через портал в {}", destination.getRegistryKey().getValue());
+                McFriend.LOGGER.info("Боря: прошёл через портал в {} — выход {}",
+                        destination.getRegistryKey().getValue(),landing.step().toShortString());
             }
         } finally { clear(); }
+    }
+
+    static boolean nearThreshold(Vec3d pos,Vec3d target) {
+        return pos.subtract(target).horizontalLengthSquared()<=2.25 && Math.abs(pos.y-target.y)<=1.4;
+    }
+
+    private static boolean inPortalPlane(ServerWorld world, BlockPos p, BoryaEntity who) {
+        var axis=world.getBlockState(p).get(net.minecraft.state.property.Properties.HORIZONTAL_AXIS);
+        double across=axis==Direction.Axis.X ? who.getZ()-p.getZ()-0.5 : who.getX()-p.getX()-0.5;
+        return Math.abs(across)<=0.25;
+    }
+
+    private static void stepTowards(BoryaEntity who,Vec3d target) {
+        who.getMoveControl().moveTo(target.x,target.y,target.z,0.8);
+        // The portal floor may be a full block above the surrounding ground.
+        if(who.isOnGround() && target.y-who.getY()>who.getStepHeight()) who.getJumpControl().setActive();
+    }
+
+    private void beginExit(ServerWorld world, PortalLanding landing) {
+        arrivalWorld=world; arrivalPortal=landing.portal(); arrivalStep=landing.step();
+        arrivalUntil=world.getTime()+100;
+    }
+
+    private void leavePortal(BoryaEntity who) {
+        if(touchingPortal(arrivalWorld,who)==null
+                && who.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(arrivalStep))<1.0) {
+            who.stop(); clear(); return;
+        }
+        if(!safe(arrivalWorld,arrivalStep,who.getWidth(),who.getHeight(),who,Heat.of(arrivalWorld))) {
+            BlockPos alternate=exitCell(arrivalWorld,arrivalPortal,who,who.getPos());
+            if(alternate==null) { who.ходом(0,0,0); return; }
+            arrivalStep=alternate;
+        }
+        who.resetPortalCooldown();
+        stepTowards(who,Vec3d.ofBottomCenter(arrivalStep));
+    }
+
+    static PortalLanding portalLanding(ServerWorld world,Vec3d origin,BoryaEntity who) {
+        BlockPos base=BlockPos.ofFloored(origin);
+        BlockPos best=null,step=null;
+        double score=Double.MAX_VALUE;
+        // No chunk loads, and no search around the player after they walk away.
+        for(int dx=-4;dx<=4;dx++) for(int dz=-4;dz<=4;dz++) for(int dy=-2;dy<=2;dy++) {
+            BlockPos p=base.add(dx,dy,dz);
+            if(!loaded(world,p)||!world.getBlockState(p).isOf(Blocks.NETHER_PORTAL)) continue;
+            p=bottom(world,p);
+            double distance=Vec3d.ofBottomCenter(p).squaredDistanceTo(origin);
+            if(distance>=score || !portalFloorSafe(world,p,who)) continue;
+            Box body=bodyAt(p,who.getWidth(),who.getHeight());
+            if(!world.getOtherEntities(who,body,e->e.isAlive()&&!e.isSpectator()).isEmpty()) continue;
+            BlockPos out=exitCell(world,p,who,origin);
+            if(out==null) continue;
+            best=p;step=out;score=distance;
+        }
+        return best==null?null:new PortalLanding(best,step);
+    }
+
+    private static BlockPos exitCell(ServerWorld world,BlockPos portal,BoryaEntity who,Vec3d preference) {
+        if(!loaded(world,portal)||!world.getBlockState(portal).isOf(Blocks.NETHER_PORTAL)) return null;
+        var axis=world.getBlockState(portal).get(net.minecraft.state.property.Properties.HORIZONTAL_AXIS);
+        BlockPos best=null; double score=Double.MAX_VALUE;
+        Heat heat=Heat.of(world);
+        for(Direction side:Direction.Type.HORIZONTAL) {
+            if(side.getAxis()==axis) continue;
+            for(int dy=0;dy>=-1;dy--) {
+                BlockPos p=portal.offset(side).up(dy);
+                if(!safe(world,p,who.getWidth(),who.getHeight(),who,heat)) continue;
+                // Check the swept body at portal-floor height before stepping down.
+                Box crossing=bodyAt(portal,who.getWidth(),who.getHeight()).stretch(
+                        side.getOffsetX(),0,side.getOffsetZ());
+                if(!world.isSpaceEmpty(null,crossing)) continue;
+                double d=Vec3d.ofBottomCenter(p).squaredDistanceTo(preference);
+                if(d<score) {best=p;score=d;}
+            }
+        }
+        return best;
+    }
+
+    private static Box bodyAt(BlockPos p,double width,double height) {
+        double x=p.getX()+0.5,z=p.getZ()+0.5,r=width/2;
+        return new Box(x-r,p.getY(),z-r,x+r,p.getY()+height,z+r);
     }
 
     private static BlockPos approachCell(ServerWorld world, BlockPos portal, BoryaEntity who) {
@@ -206,12 +314,13 @@ public final class NetherJourney {
         if(!world.getBlockState(p.down()).isSideSolidFullSquare(world,p.down(),Direction.UP)
                 || world.getBlockState(p.down()).isOf(Blocks.MAGMA_BLOCK)) return false;
         if(!world.getFluidState(p).isEmpty() || !world.getFluidState(p.up()).isEmpty()) return false;
-        for(Direction side:Direction.Type.HORIZONTAL) {
-            BlockPos q=p.offset(side);
-            if(!loaded(world,q)||!loaded(world,q.down())||Terrain.burning(world,q)||Terrain.burning(world,q.down())) return false;
+        if(!world.getBlockState(p).isOf(Blocks.NETHER_PORTAL)) return false;
+        // A hazardous opposite side must not veto an otherwise safe exit.
+        for(int dy=0;dy<Math.ceil(who.getHeight());dy++) {
+            BlockPos q=p.up(dy);
+            if(!loaded(world,q)||!world.getFluidState(q).isEmpty()||Terrain.burning(world,q)) return false;
         }
-        Vec3d centre=Vec3d.ofBottomCenter(p);
-        return world.isSpaceEmpty(who,who.getBoundingBox().offset(centre.subtract(who.getPos())));
+        return world.isSpaceEmpty(null,bodyAt(p,who.getWidth(),who.getHeight()));
     }
     private static boolean visible(ServerWorld world, Entity viewer, Vec3d from, Vec3d to) {
         return world.raycast(new RaycastContext(from,to,RaycastContext.ShapeType.COLLIDER,
