@@ -612,7 +612,7 @@ implements ScreenHandlerProvider<ОкноБори> {
         int ty = 80;
         int тx = x + 20;
         this.значокДела(g, с, x, ty);
-        List<OrderedText> строки = this.textRenderer.wrapLines((StringVisitable)Text.literal((String)net.donila.friend.talk.Язык.т(с.дело())), 348 - тx);
+        List<OrderedText> строки = this.textRenderer.wrapLines((StringVisitable)Text.literal((String)net.donila.friend.okno.WindowStatusText.translate(с.дело())), 348 - тx);
         if (строки.size() == 1) {
             g.drawText(this.textRenderer, строки.get(0), тx, ty + 4, -1, true);
         } else {

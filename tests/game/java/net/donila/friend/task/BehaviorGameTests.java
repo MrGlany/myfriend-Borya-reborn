@@ -33,6 +33,35 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "windowStatusTranslation")
+    public void windowStatusTranslationsCoverRegisteredTasksAndDynamicProgress(TestContext context) {
+        try (var language = net.donila.friend.talk.Язык.scope("en_us")) {
+            var labels = new java.util.HashSet<>(net.donila.friend.okno.ДелоСтрокой.основныеСтроки());
+            for (Task task : TaskRegistry.all()) {
+                labels.add(net.donila.friend.okno.ДелоСтрокой.названиеДля(task.name()));
+            }
+            labels.addAll(List.of("Не может дойти домой", "Ждёт тебя по дороге домой", "Ведёт тебя домой",
+                    "Идёт к выходу из шахты", "Ищет естественный выход", "Прокладывает лестницу наверх",
+                    "Ищет другую дорогу домой", "Подбирает добычу", "Подбирает вещи с земли",
+                    "Ждёт у указанного места", "Копает лестницу", "Копает коридор", "Копает ветку",
+                    "Подбирает дроп с дерева", "Возвращается на лестницу", "Хочет есть, в шахту пока не идёт",
+                    "Задумался", "Споткнулся"));
+            for (String label : labels) {
+                String translated = net.donila.friend.okno.WindowStatusText.translate(label);
+                context.assertTrue(!translated.isBlank() && !translated.equals(label), "missing H status translation: " + label);
+            }
+            context.assertTrue("Sleeping".equals(net.donila.friend.okno.WindowStatusText.translate("Спит")), "sleep status untranslated");
+            context.assertTrue("Chopping wood: 3/8, on a pillar: 2".equals(
+                    net.donila.friend.okno.WindowStatusText.translate("Рубит 3/8, на столбе 2")), "wood counters lost");
+            context.assertTrue("Helping: 4".equals(net.donila.friend.okno.WindowStatusText.translate("Помогает, 4")), "help progress lost");
+        }
+        try (var language = net.donila.friend.talk.Язык.scope("ru_ru")) {
+            context.assertTrue("Спит".equals(net.donila.friend.okno.WindowStatusText.translate("Спит"))
+                    && "Рубит 3/8, на столбе 2".equals(net.donila.friend.okno.WindowStatusText.translate("Рубит 3/8, на столбе 2")), "Russian status changed");
+        }
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "miningPointNotification")
     public void miningPointNotifiesOnlyOwnerOnActualAward(TestContext context) {
         var world = context.getWorld();

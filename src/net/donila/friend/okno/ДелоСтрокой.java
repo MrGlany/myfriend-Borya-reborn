@@ -56,6 +56,20 @@ public final class ДелоСтрокой {
         return б.getMainHandStack().copyWithCount(1);
     }
 
+    /** Display label, independent of the selected language and the active entity. */
+    public static String названиеДля(String name) {
+        Как entry = ДЕЛА.get(name);
+        return entry != null ? entry.строка() : name.isEmpty() ? НИЧЕГО.строка()
+                : Character.toUpperCase(name.charAt(0)) + name.substring(1);
+    }
+
+    public static java.util.Set<String> основныеСтроки() {
+        var labels = new java.util.HashSet<String>();
+        for (Как entry : ДЕЛА.values()) labels.add(entry.строка());
+        labels.add(ПРИКАЗ.строка());
+        return java.util.Set.copyOf(labels);
+    }
+
     public static Дело из(BoryaEntity б) {
         Task дело = б.tasks().current();
         if (!б.ordered() && дело instanceof net.donila.friend.task.HomeIdle home && home.returningHome()) {
@@ -73,7 +87,7 @@ public final class ДелоСтрокой {
         Как как = б.ordered() ? ПРИКАЗ : (дело == null ? НИЧЕГО : ДЕЛА.get(дело.name()));
         if (как == null) {
             String имя = дело == null ? "" : дело.name();
-            return new Дело((String)(имя.isEmpty() ? НИЧЕГО.строка() : Character.toUpperCase(имя.charAt(0)) + имя.substring(1)), ItemStack.EMPTY, 0);
+            return new Дело(названиеДля(имя), ItemStack.EMPTY, 0);
         }
         String status = как.строка();
         if (!б.ordered() && дело != null && ("в своей шахте".equals(дело.name())
