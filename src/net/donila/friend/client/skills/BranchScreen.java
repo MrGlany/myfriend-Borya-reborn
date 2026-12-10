@@ -52,7 +52,6 @@ extends Screen {
     private Branches.Ветка ветка;
     private float pageX,pageY,pageScale;
     private boolean netherPage() { return this.ветка==Branches.БОРЯ_АД; }
-    private static boolean netherNode(Branches.Узел n) { return n.id().startsWith("nether_"); }
     private static final int ВЫЕЗД = 160;
     private static final int ВОЗВРАТ = 120;
     private static final int ПОДСКАЗКА_МС = 160;
@@ -108,11 +107,11 @@ extends Screen {
     }
 
     private static int цх(Branches.Узел n) {
-        return netherNode(n)?80+(n.ст()-1)*70:10 + n.ст() * 70 - 35;
+        return 10 + n.ст() * 70 - 35;
     }
 
     private static int цу(Branches.Узел n) {
-        return netherNode(n)?78+n.ряд()*62:72 + n.ряд() * 46;
+        return 72 + n.ряд() * 46;
     }
 
     private float масштаб() {
@@ -222,12 +221,20 @@ extends Screen {
      * Ширина с запасом: «Животноводство» длиннее старой таблички.
      */
     private void netherBackground(DrawContext g) {
-        // Preserve the original gold frame, with vanilla pixel art inside it.
+        // Match the exact five vertical strips of the original Borya frame.
+        // Reuse its first grey strip for the four unreleased tiers.
+        for(int col=1;col<5;col++) {
+            int x=10+col*70;
+            int w=col==4?71:70;
+            g.drawTexture(Branches.БОРЯ.окно(),x,49,12.0f,56.0f,w,186,374,253);
+        }
+        // Nether tier: native block texture, nearest pixel rendering, subtle dark tint.
         Identifier rock=Identifier.ofVanilla("textures/block/netherrack.png");
-        for(int y=52;y<228;y+=16) for(int x=9;x<361;x+=16)
-            g.drawTexture(rock,x,y,0.0f,0.0f,16,16,16,16);
-        g.fill(9,52,361,228,0x990F0507);
-        g.drawBorder(9,52,352,176,0xFF6D382C);
+        for(int y=49;y<235;y+=16) for(int x=9;x<80;x+=16)
+            g.drawTexture(rock,x,y,0.0f,0.0f,Math.min(16,80-x),Math.min(16,235-y),16,16);
+        g.fill(9,49,80,235,0x390F0507);
+        g.fill(9,49,10,235,0x80000000);
+        for(int col=1;col<5;col++) g.fill(10+col*70,49,11+col*70,235,0x80000000);
     }
     private void pages(DrawContext g) {
         int x=netherPage()?24:284;
@@ -237,18 +244,29 @@ extends Screen {
         if(netherPage()) g.drawCenteredTextWithShadow(this.textRenderer,
                 net.donila.friend.talk.Язык.т("Ад"),185,23,0xFFFFB36A);
     }
+    private int netherMissing(int column) {
+        int missing=0;
+        for(int row=0;row<4;row++) {
+            Branches.Узел n=this.узел(row,column);
+            if(n==null || n.вид()==Branches.Вид.ПУСТО || this.вид(n)!=Branches.Вид.ЕСТЬ) missing++;
+        }
+        return missing;
+    }
+
     private void netherLocks(DrawContext g) {
-        for(int y:new int[]{109,171}) {
-            for(int x=17;x<351;x+=8) {
-                g.fill(x,y-2,x+7,y+3,0xFF241716);
-                g.drawBorder(x,y-2,7,5,0xFF8A7164);
-                g.fill(x+5,y,x+10,y+1,0xFFC1A18A);
+        // Original combat branch's 6x12 chain and vanilla 10x14 lock sprite,
+        // at the original wall coordinates. A full preceding column is required.
+        Identifier lock=Identifier.ofVanilla("container/cartography_table/locked");
+        for(int col=1;col<5;col++) {
+            int missing=netherMissing(col);
+            if(missing==0) continue;
+            int x=10+col*70;
+            for(int y=49;y<235;y+=12) {
+                int h=Math.min(12,235-y);
+                g.drawTexture(FightScreen.ЦЕПЬ,x-3,y,0.0f,0.0f,6,h,6,12);
             }
-            g.fill(177,y-8,193,y+8,0xFF281A16);
-            g.drawBorder(181,y-8,8,7,0xFFD4B47A);
-            g.fill(178,y-2,192,y+7,0xFF8E6539);
-            g.drawBorder(178,y-2,14,9,0xFFD4B47A);
-            g.fill(184,y+1,186,y+5,0xFF2C1A10);
+            g.drawGuiTexture(lock,x-10,128,20,28);
+            g.drawCenteredTextWithShadow(this.textRenderer,String.valueOf(missing),x,145,0xFFFFFF);
         }
     }
 
@@ -452,7 +470,7 @@ extends Screen {
     private List<FightScreen.Строка> строки(Branches.Узел n) {
         FightScreen.Строка как;
         if (n.вид() == Branches.Вид.ПУСТО) {
-            if(netherPage()) return List.of(new FightScreen.Строка(n.имя(),0xFFFFFF),new FightScreen.Строка(n.что(),0xAAAAAA),new FightScreen.Строка(net.donila.friend.talk.Язык.т(n.ряд()==0?"Пока закрыто":"Сначала изучи четыре навыка предыдущего ряда."),0xD4B47A));
+            if(netherPage()) return List.of(new FightScreen.Строка(n.имя(),0xFFFFFF),new FightScreen.Строка(n.что(),0xAAAAAA),new FightScreen.Строка(net.donila.friend.talk.Язык.т(n.ст()==1?"Пока закрыто":"Сначала изучи четыре навыка предыдущей полосы."),0xD4B47A));
             return List.of(new FightScreen.Строка(net.donila.friend.talk.Язык.т(this.ветка.ряды().get(n.ряд())) + net.donila.friend.talk.Язык.т(" — ступень ") + n.ст(), 0xFFFFFF), new FightScreen.Строка("Что здесь будет — решим.", 0xAAAAAA));
         }
         if (this.вид(n) == Branches.Вид.ЕСТЬ) {
