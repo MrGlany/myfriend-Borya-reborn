@@ -12,7 +12,7 @@ public final class BoryaAccess {
 
     public static boolean owns(PlayerEntity player, BoryaEntity borya) {
         return player != null && borya != null && authorized(player.getUuid(), borya.хозяин(),
-                player.isAlive() && !player.isSpectator(), borya.isAlive() && !borya.isRemoved());
+                player.isAlive() && !player.isRemoved() && !player.isSpectator(), borya.isAlive() && !borya.isRemoved());
     }
 
     static boolean authorized(UUID player, UUID owner, boolean playerValid, boolean boryaValid) {

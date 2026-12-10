@@ -45,6 +45,9 @@ extends ScreenHandler {
     public static final int РЯДОВ = 5;
     private final Inventory мешок;
     private final BoryaEntity чей;
+    private final PlayerEntity viewer;
+    private final net.minecraft.world.World openingWorld;
+    private final long revision;
     private static final Identifier[] СИЛУЭТ_БРОНИ = new Identifier[]{PlayerScreenHandler.EMPTY_HELMET_SLOT_TEXTURE, PlayerScreenHandler.EMPTY_CHESTPLATE_SLOT_TEXTURE, PlayerScreenHandler.EMPTY_LEGGINGS_SLOT_TEXTURE, PlayerScreenHandler.EMPTY_BOOTS_SLOT_TEXTURE};
 
     public static void register() {
@@ -87,6 +90,9 @@ extends ScreenHandler {
         int i2;
         this.мешок = мешок;
         this.чей = боря;
+        this.viewer = твой.player;
+        this.openingWorld = viewer.getWorld();
+        this.revision = боря == null ? -1 : боря.interactionRevision();
         мешок.onOpen(твой.player);
         for (int ряд = 0; ряд < 3; ++ряд) {
             for (i2 = 0; i2 < 9; ++i2) {
@@ -141,13 +147,15 @@ extends ScreenHandler {
     }
 
     public boolean canUse(PlayerEntity player) {
-        return player.getWorld().isClient || net.donila.friend.net.BoryaAccess.near(player, this.чей);
+        return player == viewer && player.getWorld() == openingWorld && (openingWorld.isClient
+                || this.чей != null && this.чей.interactionRevision() == revision
+                && net.donila.friend.net.BoryaAccess.near(player, this.чей));
     }
 
     public void onClosed(PlayerEntity player) {
         super.onClosed(player);
         this.мешок.onClose(player);
-        if (this.чей != null && player instanceof net.minecraft.server.network.ServerPlayerEntity server)
+        if (this.чей != null && canUse(player) && player instanceof net.minecraft.server.network.ServerPlayerEntity server)
             this.чей.syncHandVisual(server);
     }
 

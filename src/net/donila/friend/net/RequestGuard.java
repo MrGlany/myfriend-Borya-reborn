@@ -24,7 +24,7 @@ public final class RequestGuard {
     }
 
     public static boolean allow(ServerPlayerEntity player, Action action) {
-        if (!connected(player) || !player.isAlive() || player.isSpectator()) return false;
+        if (!connected(player) || !player.isAlive() || player.isRemoved() || player.isSpectator()) return false;
         int now = player.getServer().getTicks();
         var times = LAST.computeIfAbsent(player, ignored -> new EnumMap<>(Action.class));
         Integer previous = times.get(action);

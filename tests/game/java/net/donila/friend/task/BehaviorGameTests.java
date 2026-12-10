@@ -178,6 +178,44 @@ public final class BehaviorGameTests implements FabricGameTest {
         }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditInteractionMenus")
+    public void oldMenusStayInvalidAfterOwnershipReturns(TestContext context) {
+        var world = context.getWorld();
+        BoryaEntity who = companion(context,1,1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            var pos = who.getBlockPos();
+            owner.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+1.5,0,0);
+            guest.refreshPositionAndAngles(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            context.assertTrue(world.spawnEntity(who), "companion not registered in world");
+            var bag = new net.donila.friend.entity.BoryaBag(1,owner.getInventory(),who);
+            var order = new net.donila.friend.entity.ЗаказДобычиМеню(2,owner.getInventory(),who);
+            var answers = java.util.List.of(new net.donila.friend.wheel.WheelShow.Ответ("test","test",true,""));
+            var oldToken = net.donila.friend.wheel.WheelSession.open(owner,who,0,answers);
+            context.assertTrue(bag.canUse(owner) && order.canUse(owner) && !bag.canUse(guest) && !order.canUse(guest), "initial menu rights invalid");
+            who.хозяин(guest.getUuid());
+            who.хозяин(owner.getUuid());
+            context.assertFalse(bag.canUse(owner) || order.canUse(owner), "old inventory menu revived");
+            context.assertTrue(net.donila.friend.wheel.WheelSession.consume(owner,new net.donila.friend.wheel.WheelPick("test",0,oldToken)) == null, "old wheel revived");
+            var fresh = net.donila.friend.wheel.WheelSession.open(owner,who,0,answers);
+            context.assertTrue(net.donila.friend.wheel.WheelSession.consume(owner,new net.donila.friend.wheel.WheelPick("test",0,fresh)) == who, "new valid wheel rejected");
+            var newer = new net.donila.friend.entity.BoryaBag(3,owner.getInventory(),who);
+            context.assertTrue(newer.canUse(owner), "new valid bag rejected");
+            NbtCompound saved = new NbtCompound();
+            who.writeCustomDataToNbt(saved);
+            who.readCustomDataFromNbt(saved);
+            context.assertFalse(newer.canUse(owner), "bag survived NBT reload");
+            context.complete();
+        } finally {
+            net.donila.friend.wheel.WheelSession.forget(owner);
+            who.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPreviewSession")
     public void previewServerSessionCannotSurviveOwnerTransfer(TestContext context) {
         var world = context.getWorld();
@@ -3118,13 +3156,15 @@ public final class BehaviorGameTests implements FabricGameTest {
         BoryaEntity first = companion(context, 1, 1);
         BoryaEntity second = companion(context, 2, 2);
         UUID owner = UUID.randomUUID();
-        first.найдиЕды(owner, 42, false);
+        first.хозяин(owner);
+        long requestTime = Math.max(0, context.getWorld().getTime() - 1);
+        first.найдиЕды(owner, requestTime, false);
         first.найдиЕдыПозвать();
         context.assertTrue(first.найдиЕдыПозвал() && first.найдиЕдыЗаМной() && second.найдиЕды() == null, "request shared");
         NbtCompound nbt = new NbtCompound();
         first.writeCustomDataToNbt(nbt);
         second.readCustomDataFromNbt(nbt);
-        context.assertTrue(owner.equals(second.найдиЕды()) && second.найдиЕдыС() == 42 && second.найдиЕдыЗаМной()
+        context.assertTrue(owner.equals(second.найдиЕды()) && second.найдиЕдыС() == requestTime && second.найдиЕдыЗаМной()
                 && !second.найдиЕдыПозвал(), "legacy food request lost or transient ack persisted");
         second.найдиЕды(null, 0, false);
         context.assertTrue(owner.equals(first.найдиЕды()), "clearing second request changed first");

@@ -8,6 +8,7 @@ import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.net.BoryaAccess;
+import net.donila.friend.net.RequestGuard;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 
@@ -22,7 +23,7 @@ public final class WheelSession {
         UUID token = UUID.randomUUID();
         Set<String> allowed = answers.stream().filter(WheelShow.Ответ::можно)
                 .map(WheelShow.Ответ::id).collect(Collectors.toUnmodifiableSet());
-        OPEN.put(player, new Session(token, borya.getUuid(), player.getServerWorld(),
+        OPEN.put(player, new Session(token, new java.lang.ref.WeakReference<>(borya), borya.getUuid(), borya.interactionRevision(), player.getServerWorld(),
                 player.getServer().getTicks(), position, allowed));
         return token;
     }
@@ -31,10 +32,11 @@ public final class WheelSession {
         Session session = OPEN.get(player);
         if (session == null || !session.token.equals(pick.session())) return null;
         OPEN.remove(player);
-        if (session.world != player.getServerWorld() || !matches(session.token, pick.session(),
+        if (!RequestGuard.connected(player) || session.world != player.getServerWorld() || !matches(session.token, pick.session(),
                 session.position, pick.кровать(), session.allowed, pick.id(),
                 session.opened, player.getServer().getTicks())) return null;
         if (!(session.world.getEntity(session.borya) instanceof BoryaEntity target)
+                || session.instance.get() != target || session.revision != target.interactionRevision()
                 || !BoryaAccess.owns(player, target) || target.squaredDistanceTo(player) > 16384.0) return null;
         return target;
     }
@@ -48,6 +50,7 @@ public final class WheelSession {
                 && age >= 0 && age <= TIMEOUT_TICKS;
     }
 
-    private record Session(UUID token, UUID borya, ServerWorld world, int opened,
+    private record Session(UUID token, java.lang.ref.WeakReference<BoryaEntity> instance, UUID borya,
+                           long revision, ServerWorld world, int opened,
                            long position, Set<String> allowed) {}
 }

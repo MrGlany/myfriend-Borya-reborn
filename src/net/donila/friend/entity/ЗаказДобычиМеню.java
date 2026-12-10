@@ -23,6 +23,9 @@ public final class ЗаказДобычиМеню extends ScreenHandler {
 
     private final net.minecraft.inventory.SimpleInventory образец = new net.minecraft.inventory.SimpleInventory(1);
     private final BoryaEntity боря;
+    private final PlayerEntity viewer;
+    private final net.minecraft.world.World openingWorld;
+    private final long revision;
     private boolean orderConsumed;
 
     public ЗаказДобычиМеню(int id, PlayerInventory твой) {
@@ -32,6 +35,9 @@ public final class ЗаказДобычиМеню extends ScreenHandler {
     public ЗаказДобычиМеню(int id, PlayerInventory твой, BoryaEntity боря) {
         super(ТИП, id);
         this.боря = боря;
+        this.viewer = твой.player;
+        this.openingWorld = viewer.getWorld();
+        this.revision = боря == null ? -1 : боря.interactionRevision();
         this.addSlot(new net.minecraft.screen.slot.Slot(this.образец, 0, 148, 35) {
             @Override
             public boolean canInsert(ItemStack stack) {
@@ -66,7 +72,9 @@ public final class ЗаказДобычиМеню extends ScreenHandler {
 
     @Override
     public boolean canUse(PlayerEntity игрок) {
-        return игрок.getWorld().isClient || net.donila.friend.net.BoryaAccess.near(игрок, this.боря);
+        return игрок == viewer && игрок.getWorld() == openingWorld && (openingWorld.isClient
+                || this.боря != null && this.боря.interactionRevision() == revision
+                && net.donila.friend.net.BoryaAccess.near(игрок, this.боря));
     }
 
     public BoryaEntity target() { return this.боря; }
