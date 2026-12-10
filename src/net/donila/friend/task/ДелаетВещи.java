@@ -269,7 +269,7 @@ implements Task,
                 ДеревянныеВещи.Вещь в = з1.вещь();
                 List<ItemStack> мои = ДеревянныеВещи.мои(who, в);
                 for (BlockPos ящикПоз : ДеревянныеВещи.сундукиДома(who, мир)) {
-                    Inventory ящик = Box.at((World)мир, ящикПоз);
+                    Inventory ящик = ChestKnowledge.remembered(who, мир, ящикПоз);
                     if (ящик == null || ДеревянныеВещи.готоваяВ(ящик, в, мои, з1.ступень()).isEmpty()) continue;
                     this.сундук = ящикПоз;
                     this.вещь = в;

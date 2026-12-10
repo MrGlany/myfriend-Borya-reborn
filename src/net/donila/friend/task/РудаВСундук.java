@@ -141,7 +141,7 @@ implements Task {
             double d;
             if (Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p)
                 || (d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p))) > 4096.0
-                || (ящик = Box.autonomousAt(who, мир, p)) == null
+                || (ящик = ChestKnowledge.remembered(who, мир, p)) == null
                 || !РудаВСундук.местоЕсть(ящик, руда)
                 || (род = РудаВСундук.род(ящик, руда)) >= лучшийРод && (род != лучшийРод || !(d < ближе))) {
                 continue;

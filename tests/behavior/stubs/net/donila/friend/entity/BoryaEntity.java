@@ -28,4 +28,6 @@ public final class BoryaEntity {
         }
     }
     public void clearOffhand(Task task) {}
+    public Eyes eyes() { return new Eyes(); }
+    public final class Eyes { public void clearWork(Task task) {} }
 }

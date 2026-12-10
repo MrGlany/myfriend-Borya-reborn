@@ -62,3 +62,6 @@ class Поесть extends FakeTask {
     Поесть() { super("food", 11); }
     void observe(BoryaEntity who) {}
 }
+
+/** Scheduler fixture: no Minecraft inventory dependency. */
+final class ChestKnowledge {}

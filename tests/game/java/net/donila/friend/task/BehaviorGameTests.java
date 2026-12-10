@@ -3793,7 +3793,11 @@ public final class BehaviorGameTests implements FabricGameTest {
             world.setBlockState(at,Blocks.AIR.getDefaultState(),3);
             net.donila.friend.home.Placed.duringPlacement(world,owner,()->world.setBlockState(at,Blocks.CHEST.getDefaultState(),3));
             ((net.minecraft.inventory.Inventory)world.getBlockEntity(at)).setStack(0,new ItemStack(Items.DIRT,32));
-            context.assertTrue(at.equals(Блоки.сундукДома(who,world,who.дом().дом(),false)),"own stock chest rejected");
+            context.assertTrue(Блоки.сундукДома(who,world,who.дом().дом(),false)==null,"unopened chest contents known");
+            var observed=ContainerVisit.open(world,at,who);
+            context.assertTrue(observed!=null && observed.inventory(who)!=null,"could not physically observe own chest");
+            observed.close();
+            context.assertTrue(at.equals(Блоки.сундукДома(who,world,who.дом().дом(),false)),"own observed stock chest rejected");
             var task=who.tasks().find(Блоки.class);
             context.assertTrue(task.claims(who),"stock task did not claim");
             task.begin(who);
@@ -3807,6 +3811,9 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.assertTrue(task.done(who) && replacement.getStack(0).getCount()==41 && ЗапасБлоков.всего(who)==stock,
                     "stock task used replaced chest");
             task.end(who);
+            var observedAgain=ContainerVisit.open(world,at,who);
+            context.assertTrue(observedAgain!=null && observedAgain.inventory(who)!=null,"replacement observation failed");
+            observedAgain.close();
             context.assertTrue(task.claims(who),"fresh stock task failed to claim");
             task.begin(who);
             who.хозяин(foreign);who.хозяин(owner);

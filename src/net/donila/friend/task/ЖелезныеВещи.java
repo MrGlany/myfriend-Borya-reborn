@@ -63,7 +63,7 @@ public final class ЖелезныеВещи {
     public static int вСундуках(BoryaEntity who, ServerWorld мир) {
         int всего = 0;
         for (BlockPos p : ДеревянныеВещи.сундукиДома(who, мир)) {
-            Inventory ящик = Box.at((World)мир, p);
+            Inventory ящик = ChestKnowledge.remembered(who, мир, p);
             if (ящик == null) continue;
             всего += Box.count(ящик, ЖелезныеВещи::железо);
         }

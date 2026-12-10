@@ -405,7 +405,7 @@ implements Task {
             double d;
             if (Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p)
                 || (d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p))) >= ближе
-                || (ящик = Box.autonomousAt(who, мир, p)) == null
+                || (ящик = ChestKnowledge.remembered(who, мир, p)) == null
                 || (положить ? !Блоки.местоЕсть(ящик) : !Box.has(ящик, МешокБори::блок))) {
                 continue;
             }

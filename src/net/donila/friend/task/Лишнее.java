@@ -171,7 +171,7 @@ public final class Лишнее {
             double d;
             if (Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p)
                 || (d = who.squaredDistanceTo(Vec3d.ofCenter(p))) > даль * даль
-                || (ящик = Box.at((World)мир, p)) == null || !Лишнее.местоЕсть(ящик, лишнее)) {
+                || (ящик = ChestKnowledge.remembered(who, мир, p)) == null || !Лишнее.местоЕсть(ящик, лишнее)) {
                 continue;
             }
             int cat = Сортировка.категорияСундука(ящик);

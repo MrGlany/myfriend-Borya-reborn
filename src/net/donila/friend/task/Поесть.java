@@ -1025,15 +1025,19 @@ implements Task {
         int cz = MathHelper.floor((double)дом.z());
         BlockPos лучший = null;
         double ближе = (double)даль * (double)даль;
+        int bestKnown = 2;
         for (BlockPos p : net.donila.friend.box.Сундуки.вРядом(мир, cx, cz, 24, дом.низ() - 1, дом.верх() + 1)) {
             Inventory ящик;
             double d;
             if (net.donila.friend.box.Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p)
-                || (d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p))) > ближе
-                || (ящик = net.donila.friend.box.Box.at((World)мир, p)) == null
-                || !net.donila.friend.box.Box.has(ящик, Поесть::можноСамому)) {
+                || (d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p))) > (double)даль*даль
+                || !ChestKnowledge.possible(who,мир,p,Поесть::можноСамому)) {
                 continue;
             }
+            ящик = ChestKnowledge.remembered(who,мир,p);
+            int known=ящик==null?1:0;
+            if(known>bestKnown || known==bestKnown && d>ближе) continue;
+            bestKnown=known;
             лучший = p.toImmutable();
             ближе = d;
         }
