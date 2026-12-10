@@ -80,6 +80,7 @@ public final class ЗапасБлоков {
     private boolean просил;
     private BoryaEntity.Подобрал виделПодарок;
     private PlayerEntity тыБлизко;
+    private ServerWorld observationWorld;
     private Vec3d тыГде;
     private long тыСтоишьС;
     private boolean рядом;
@@ -206,6 +207,23 @@ public final class ЗапасБлоков {
         }
     }
 
+    /** Discard observations, not the companion's actual stock or inventory. */
+    public void clearObservation() {
+        тыБлизко = null;
+        тыГде = рядомПустоГде = тутПустоГде = null;
+        тыСтоишьС = 0;
+        рядом = уВхода = тут = false;
+        тутГде = входЯмы = null;
+        ямаУВхода = null;
+        тутВ = -1L;
+        тутИскалВ = 0L;
+        искалУВходаВ = -1200L;
+        рядомСказалВ = -600L;
+        просил = false;
+        виделПодарок = null;
+        плохие.clear();
+    }
+
     public void тик(BoryaEntity who) {
         int всего;
         World world = who.getWorld();
@@ -213,6 +231,10 @@ public final class ЗапасБлоков {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        if (observationWorld != мир) {
+            if (observationWorld != null) { clearObservation(); место = null; }
+            observationWorld = мир;
+        }
         if (ЗапасБлоков.выключен()) {
             Inventory inventory;
             if (who.age % 10 == 0 && (inventory = who.bag()) instanceof МешокБори) {
@@ -328,7 +350,7 @@ public final class ЗапасБлоков {
     }
 
     private void тыСтоишь(ServerWorld мир, BoryaEntity who, long сейчас) {
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, 8.0);
+        PlayerEntity ты = Threat.companionPlayer(who, 8.0);
         if (ты == null || ты.isSpectator()) {
             this.тыБлизко = null;
             this.тыГде = null;
@@ -343,7 +365,7 @@ public final class ЗапасБлоков {
 
     private boolean считатьРядом(ServerWorld мир, BoryaEntity who, long сейчас) {
         Follow за;
-        if (!this.нужда || this.отпущен || this.тыБлизко == null || сейчас - this.тыСтоишьС < 60L || this.тыГде == this.рядомПустоГде) {
+        if (!this.нужда || this.отпущен || !Threat.validCompanionRecipient(who, this.тыБлизко, 6.0) || сейчас - this.тыСтоишьС < 60L || this.тыГде == this.рядомПустоГде) {
             return false;
         }
         if (who.ordered() || who.isSleeping() || who.isTouchingWater() || who.вОбмороке() || this.уСвоегоДома(who) || (double)who.distanceTo((Entity)this.тыБлизко) > 6.0) {
@@ -415,7 +437,7 @@ public final class ЗапасБлоков {
         if (!(дело == null || дело instanceof NothingToDo || дело instanceof HomeIdle || дело instanceof Follow)) {
             return;
         }
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, 8.0);
+        PlayerEntity ты = Threat.companionPlayer(who, 8.0);
         if (!(ты instanceof ServerPlayerEntity) || ты.isSpectator() || !who.canSee((Entity)ты)) {
             return;
         }
@@ -772,6 +794,8 @@ public final class ЗапасБлоков {
     }
 
     public void прочитать(NbtCompound tag) {
+        clearObservation();
+        observationWorld = null;
         int n;
         int[] верх;
         this.нужда = tag.getBoolean("БлокиНужда");
@@ -781,7 +805,7 @@ public final class ЗапасБлоков {
         this.отпустилВ = 0L;
         this.место = null;
         if (tag.contains("БлокиМесто") && tag.contains("БлокиВерх") && (верх = tag.getIntArray("БлокиВерх")).length == (n = 17) * n) {
-            this.место = new Яма(BlockPos.fromLong((long)tag.getLong("БлокиМесто")), 8, 2, верх, Math.max(2, tag.getInt("БлокиРадиус")));
+            this.место = new Яма(BlockPos.fromLong((long)tag.getLong("БлокиМесто")), 8, 2, верх, Math.max(2, Math.min(8, tag.getInt("БлокиРадиус"))));
         }
     }
 

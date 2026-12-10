@@ -14,6 +14,9 @@ public final class Маршрут implements Task {
     private static final double END_DISTANCE_SQ = 32.0 * 32.0;
 
     private LongFollowNavigation navigation;
+    private PlayerEntity recipient;
+    private ServerWorld sessionWorld;
+    private long revision;
 
     @Override
     public String name() {
@@ -26,12 +29,7 @@ public final class Маршрут implements Task {
     }
 
     private static PlayerEntity owner(BoryaEntity who) {
-        if (who.хозяин() == null) {
-            return null;
-        }
-        PlayerEntity player = who.getWorld().getPlayerByUuid(who.хозяин());
-        return player != null && player.isAlive() && !player.isSpectator()
-                && player.getWorld() == who.getWorld() ? player : null;
+        return who.хозяин() == null ? null : Threat.companionPlayer(who, -1.0);
     }
 
     static boolean canTravel(BoryaEntity who) {
@@ -63,14 +61,17 @@ public final class Маршрут implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
+        recipient = owner(who);
+        sessionWorld = who.getWorld() instanceof ServerWorld world ? world : null;
+        revision = who.interactionRevision();
         navigation = new LongFollowNavigation();
         who.вплавь(true);
     }
 
     @Override
     public void tick(BoryaEntity who) {
-        PlayerEntity player = owner(who);
-        if (player == null || navigation == null) {
+        PlayerEntity player = recipient;
+        if (done(who) || navigation == null) {
             return;
         }
         who.вплавь(true);
@@ -80,9 +81,9 @@ public final class Маршрут implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        PlayerEntity player = owner(who);
-        return !canTravel(who) || player == null
-                || player.squaredDistanceTo(who) <= END_DISTANCE_SQ;
+        return !canTravel(who) || sessionWorld != who.getWorld() || revision != who.interactionRevision()
+                || !Threat.validCompanionRecipient(who, recipient, -1.0)
+                || recipient.squaredDistanceTo(who) <= END_DISTANCE_SQ;
     }
 
     @Override
@@ -92,5 +93,7 @@ public final class Маршрут implements Task {
             navigation = null;
         }
         who.вплавь(false);
+        recipient = null;
+        sessionWorld = null;
     }
 }

@@ -70,6 +70,7 @@ implements Task,
     private Шаг решено;
     private Шаг шаг;
     private World workWorld;
+    private long workRevision;
     private boolean кончил;
     private BlockPos сундук;
     private ДеревянныеВещи.Вещь вещь;
@@ -371,6 +372,7 @@ implements Task,
         this.шаг = this.решено;
         this.решено = null;
         this.workWorld = who.getWorld();
+        this.workRevision = who.interactionRevision();
         this.идтиНеРаньше = workWorld.getTime();
         this.кончил = false;
         this.мастерская = null;
@@ -401,7 +403,9 @@ implements Task,
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || who.getWorld() != workWorld;
+        return this.кончил || workWorld == null || who.getWorld() != workWorld
+                || who.interactionRevision() != workRevision || !who.isAlive()
+                || (this.ты != null && !Threat.validCompanionRecipient(who, this.ты, -1.0));
     }
 
     @Override
@@ -458,7 +462,7 @@ implements Task,
                 World world = who.getWorld();
                 if (!(world instanceof ServerWorld)) break block21;
                 мир = (ServerWorld)world;
-                if (this.шаг != null && мир == workWorld) break block22;
+                if (this.шаг != null && !done(who) && мир == workWorld) break block22;
             }
             this.кончил = true;
             return;

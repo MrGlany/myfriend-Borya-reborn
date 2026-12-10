@@ -22,7 +22,6 @@ import net.donila.friend.task.Sleep;
 import net.donila.friend.task.Task;
 import net.donila.friend.task.ЗапасБлоков;
 import net.donila.friend.task.УВхода;
-import net.minecraft.block.ChestBlock;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
@@ -69,7 +68,9 @@ implements Task {
     private long шагС;
     private boolean пришёл;
     private BlockPos сундук;
-    private BlockPos открыт;
+    private ContainerVisit visit;
+    private ServerWorld workWorld;
+    private long workRevision;
     private boolean уСундука;
     private boolean переложил;
     private long паузаДо;
@@ -169,7 +170,7 @@ implements Task {
         if (запас.можноРядом()) {
             this.решено = Шаг.РЯДОМ;
             this.ты = запас.тыБлизко();
-            return this.ты != null;
+            return Threat.validCompanionRecipient(who, this.ты, 8.0);
         }
         if (запас.можноТут()) {
             this.решено = Шаг.РЯДОМ;
@@ -222,7 +223,9 @@ implements Task {
         this.послан = null;
         this.пришёл = false;
         this.сундук = null;
-        this.открыт = null;
+        this.visit = null;
+        this.workWorld = null;
+        this.workRevision = who.interactionRevision();
         this.уСундука = false;
         this.переложил = false;
         this.выкопал = 0;
@@ -238,6 +241,8 @@ implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        this.workWorld = мир;
+        if (this.ты != null && !Threat.validCompanionRecipient(who, this.ты, 24.0)) { this.кончил = true; return; }
         who.строить(who.естьЧемСтроить());
         who.копатьЗаБлоками(true);
         this.шагС = мир.getTime();
@@ -247,7 +252,8 @@ implements Task {
             case 0: 
             case 1: {
                 this.сундук = дом == null ? null : Блоки.сундукДома(who, мир, дом, this.шаг == Шаг.ПОЛОЖИТЬ);
-                this.кончил = this.сундук == null;
+                this.visit = this.сундук == null ? null : ContainerVisit.capture(мир, this.сундук, who);
+                this.кончил = this.visit == null;
                 McFriend.LOGGER.info("Боря: блоки — {} {}", (this.шаг == Шаг.ВЗЯТЬ ? "иду взять из сундука" : "несу лишнее в сундук"), (this.сундук == null ? "—" : this.сундук.toShortString()));
                 break;
             }
@@ -255,7 +261,7 @@ implements Task {
                 this.яма = дом == null ? null : запас.место(who, мир, дом);
                 boolean bl = this.кончил = this.яма == null;
                 if (this.яма != null && !запас.сказалУход()) {
-                    PlayerEntity ты = мир.getClosestPlayer((Entity)who, 16.0);
+                    PlayerEntity ты = Threat.companionPlayer(who, 16.0);
                     if (ты != null && !ты.isSpectator() && who.canSee((Entity)ты)) {
                         who.ответить(запас.переехало() ? Lines.БЛОКИ_ПЕРЕЕХАЛ : Lines.БЛОКИ_ИДУ, ты);
                     }
@@ -293,7 +299,7 @@ implements Task {
                 World world = who.getWorld();
                 if (!(world instanceof ServerWorld)) break block9;
                 мир = (ServerWorld)world;
-                if (!this.кончил) break block10;
+                if (!this.кончил && validContext(who)) break block10;
             }
             return;
         }
@@ -321,10 +327,16 @@ implements Task {
         }
     }
 
+    private boolean validContext(BoryaEntity who) {
+        return workWorld != null && who.getWorld() == workWorld && workRevision == who.interactionRevision()
+                && who.isAlive() && !who.ordered() && !who.fleeing() && !who.выбирается()
+                && (ты == null || Threat.validCompanionRecipient(who, ты, 24.0));
+    }
+
     @Override
     public boolean done(BoryaEntity who) {
         World world;
-        if (this.кончил || !((world = who.getWorld()) instanceof ServerWorld)) {
+        if (this.кончил || !validContext(who) || !((world = who.getWorld()) instanceof ServerWorld)) {
             return true;
         }
         ServerWorld мир = (ServerWorld)world;
@@ -358,14 +370,14 @@ implements Task {
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();
         }
-        if (this.цель != null) {
-            who.getWorld().setBlockBreakingInfo(who.getId(), this.цель, -1);
+        if (this.цель != null && workWorld != null) {
+            workWorld.setBlockBreakingInfo(who.getId(), this.цель, -1);
         }
-        if (this.открыт != null) {
-            Box.close(who.getWorld(), this.открыт);
-            this.открыт = null;
+        if (this.visit != null) {
+            this.visit.close();
+            this.visit = null;
         }
-        if (this.шаг == Шаг.РЯДОМ && this.ты != null && who.tasks().вытесняет() instanceof Follow) {
+        if (validContext(who) && this.шаг == Шаг.РЯДОМ && this.ты != null && who.tasks().вытесняет() instanceof Follow) {
             who.ответить(Lines.БЛОКИ_УБЕЖАЛ, this.ты);
         }
         if (this.выкопал > 0) {
@@ -378,6 +390,9 @@ implements Task {
         this.trip = -1;
         this.ты = null;
         this.яма = null;
+        this.workWorld = null;
+        this.решено = null;
+        this.смотрелВ = -20L;
     }
 
     static BlockPos сундукДома(BoryaEntity who, ServerWorld мир, HomeMemory.Дом дом, boolean положить) {
@@ -390,7 +405,7 @@ implements Task {
             double d;
             if (Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p)
                 || (d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p))) >= ближе
-                || (ящик = Box.at((World)мир, p)) == null
+                || (ящик = Box.autonomousAt(who, мир, p)) == null
                 || (положить ? !Блоки.местоЕсть(ящик) : !Box.has(ящик, МешокБори::блок))) {
                 continue;
             }
@@ -410,7 +425,7 @@ implements Task {
     }
 
     private void уСундука(BoryaEntity who, ServerWorld мир, long сейчас) {
-        if (this.сундук == null || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock)) {
+        if (this.сундук == null || this.visit == null || Box.autonomousAt(who, мир, this.сундук) == null) {
             this.кончил = true;
             return;
         }
@@ -424,8 +439,7 @@ implements Task {
             }
             who.stop();
             this.trip = -1;
-            Box.open((World)мир, this.сундук);
-            this.открыт = this.сундук;
+            if (!visit.open(who)) { this.кончил = true; return; }
             Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
             this.уСундука = true;
             this.паузаДо = сейчас + 10L;
@@ -437,7 +451,8 @@ implements Task {
         }
         if (!this.переложил) {
             Inventory inventory;
-            Inventory ящик = Box.at((World)мир, this.сундук);
+            Inventory ящик = visit.inventory(who);
+            if (ящик == null) { this.кончил = true; return; }
             if (ящик != null && (inventory = who.bag()) instanceof МешокБори) {
                 МешокБори мешок = (МешокБори)inventory;
                 int сколько = this.шаг == Шаг.ВЗЯТЬ ? Блоки.взять(ящик, мешок, 128 - ЗапасБлоков.всего(who)) : Блоки.положить(мешок, ящик, ЗапасБлоков.всего(who) - 128);
@@ -448,8 +463,8 @@ implements Task {
             this.паузаДо = сейчас + 10L;
             return;
         }
-        Box.close((World)мир, this.сундук);
-        this.открыт = null;
+        visit.close();
+        this.visit = null;
         this.кончил = true;
     }
 

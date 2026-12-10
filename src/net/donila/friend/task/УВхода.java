@@ -39,6 +39,9 @@ implements Task {
     static final double ОБХОД_ЕЩЁ = 12.0;
     private boolean строю;
     private boolean смерил;
+    private ServerWorld entranceWorld;
+    private BlockPos entrance;
+    private long revision;
 
     @Override
     public String name() {
@@ -57,11 +60,16 @@ implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
-        return who.шахта().ждётУВхода(who) && !who.isSleeping() && !who.вОбмороке();
+        return who.getWorld() instanceof ServerWorld && who.isAlive() && !who.ordered()
+                && !who.fleeing() && !who.выбирается() && who.шахта().ждётУВхода(who)
+                && !who.isSleeping() && !who.вОбмороке();
     }
 
     @Override
     public void begin(BoryaEntity who) {
+        entranceWorld = who.getWorld() instanceof ServerWorld world ? world : null;
+        entrance = who.шахта().вход();
+        revision = who.interactionRevision();
         this.trip = -1;
         this.стоитДо = 0L;
         this.идтиНеРаньше = 0L;
@@ -69,18 +77,19 @@ implements Task {
         this.делает = "";
         this.строю = false;
         this.смерил = false;
-        McFriend.LOGGER.info("Боря: ты внизу — жду у входа {}", who.шахта().вход().toShortString());
+        McFriend.LOGGER.info("Боря: ты внизу — жду у входа {}", entrance == null ? "—" : entrance.toShortString());
     }
 
     @Override
     public void tick(BoryaEntity who) {
         World world;
-        BlockPos вход = who.шахта().вход();
-        if (вход == null || !((world = who.getWorld()) instanceof ServerWorld)) {
+        BlockPos вход = entrance;
+        if (done(who) || вход == null || !((world = who.getWorld()) instanceof ServerWorld)) {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
-        boolean идёт = this.trip >= 0 && who.trip() == this.trip;
+        boolean идёт = this.trip >= 0 && who.trip() == this.trip && who.цельХода() != null;
+        if (who.цельХода() != null && !идёт) return;
         double отВхода = Math.hypot(who.getX() - (double)вход.getX() - 0.5, who.getZ() - (double)вход.getZ() - 0.5);
         if (отВхода > 6.0 || Where.вШахте(мир, who.getBlockPos())) {
             if (мир.getTime() % 20L == 0L && this.неВышло > 1 && Where.вШахте(мир, who.getBlockPos()) && Teleport.наверх(who, вход)) {
@@ -140,6 +149,8 @@ implements Task {
         who.строить(false);
         this.осмотр.сброс(who);
         this.trip = -1;
+        entranceWorld = null;
+        entrance = null;
     }
 
     private void смерить(BoryaEntity who, BlockPos вход) {
@@ -168,7 +179,8 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return !this.claims(who);
+        return !this.claims(who) || entranceWorld != who.getWorld() || revision != who.interactionRevision()
+                || entrance == null || !entrance.equals(who.шахта().вход());
     }
 }
 

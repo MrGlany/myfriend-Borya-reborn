@@ -414,8 +414,10 @@ Speaks {
     private boolean бежитОтЗлого;
     private BlockPos целишьсяВ;
     private long целишьсяКогда;
+    private World aimWorld;
     private BlockPos сломалГде;
     private long сломалКогда;
+    private World breakWorld;
     private int стоитНаЗвукДо;
     static final double ЗЛЫЕ_ДАЛЬ = 48.0;
     private boolean вплавь;
@@ -567,9 +569,12 @@ Speaks {
     private void invalidateGiftReactions() {
         ++giftReactionRevision;
         this.целишьсяВ = null;
+        this.aimWorld = null;
         this.целишьсяКогда = 0L;
         this.сломалГде = null;
+        this.breakWorld = null;
         this.сломалКогда = 0L;
+        this.запасБлоков.clearObservation();
         clearPlayerRemarks();
         this.цветы.забыть();
         this.ценности.clearPending();
@@ -3056,11 +3061,12 @@ Speaks {
 
     public void целишьсяВ(BlockPos клетка) {
         this.целишьсяВ = клетка.toImmutable();
+        this.aimWorld = getWorld();
         this.целишьсяКогда = this.getWorld().getTime();
     }
 
     public BlockPos целишьсяВ() {
-        return this.целишьсяВ;
+        return aimWorld == getWorld() ? this.целишьсяВ : null;
     }
 
     public long целишьсяКогда() {
@@ -3069,11 +3075,12 @@ Speaks {
 
     public void сломалРядом(BlockPos блок) {
         this.сломалГде = блок.toImmutable();
+        this.breakWorld = getWorld();
         this.сломалКогда = this.getWorld().getTime();
     }
 
     public BlockPos сломалГде() {
-        return this.сломалГде;
+        return breakWorld == getWorld() ? this.сломалГде : null;
     }
 
     public long сломалКогда() {

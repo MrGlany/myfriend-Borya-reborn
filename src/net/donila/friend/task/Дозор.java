@@ -18,6 +18,7 @@ public final class Дозор implements Task {
     private int конец;
     private boolean тревога;
     private ServerWorld patrolWorld;
+    private long revision;
     private int trip = -1;
     private int nextMove;
     private int nextWatch;
@@ -48,6 +49,7 @@ public final class Дозор implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.patrolWorld = who.getWorld() instanceof ServerWorld world ? world : null;
+        this.revision = who.interactionRevision();
         this.trip = -1;
         this.nextMove = who.age;
         this.nextWatch = who.age;
@@ -59,7 +61,7 @@ public final class Дозор implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (patrolWorld == null || who.getWorld() != patrolWorld) return;
+        if (patrolWorld == null || who.getWorld() != patrolWorld || who.interactionRevision() != revision) return;
         ServerWorld мир = patrolWorld;
         if (!тревога && who.age - nextWatch >= 0) {
             nextWatch = who.age + 10;
@@ -74,19 +76,13 @@ public final class Дозор implements Task {
         int x = this.центр.getX() + (int)Math.round(Math.cos(угол) * 6.0);
         int z = this.центр.getZ() + (int)Math.round(Math.sin(угол) * 6.0);
         ++this.шаг;
-        for (int dy : new int[]{0, 1, -1, 2, -2}) {
-            BlockPos feet = new BlockPos(x, центр.getY()+dy, z);
-            if (!net.donila.friend.net.WorldAccess.available(мир, feet)
-                    || !net.donila.friend.net.WorldAccess.available(мир, feet.down())
-                    || !net.donila.friend.move.Terrain.standable(мир, feet, who.getHeight())) continue;
-            if (who.WalkTo(feet)) trip = who.trip();
-            break;
-        }
+        BlockPos feet = LocalWander.feet(мир, who, new BlockPos(x, центр.getY(), z));
+        if (feet != null && who.WalkTo(feet)) trip = who.trip();
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return who.age - конец >= 0 || who.getWorld() != patrolWorld || !who.getWorld().isNight()
+        return who.age - конец >= 0 || who.getWorld() != patrolWorld || who.interactionRevision() != revision || !who.getWorld().isNight()
                 || !who.isAlive() || who.isSleeping() || who.вОбмороке();
     }
 

@@ -3763,4 +3763,81 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.complete();
         } finally { who.discard(); guest.discard(); owner.discard(); }
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditStockChest")
+    public void blockStockRejectsForeignAndReplacementChest(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var who=companion(context,2,2);
+        var owner=UUID.randomUUID();
+        var foreign=UUID.randomUUID();
+        var pos=who.getBlockPos();
+        var at=pos.south();
+        boolean oldStand=ЗапасБлоков.наСтенде;
+        try {
+            ЗапасБлоков.наСтенде=true;
+            who.хозяин(owner);
+            var house=new NbtCompound();
+            var h=new NbtCompound();
+            h.putDouble("x",pos.getX()+0.5);h.putDouble("z",pos.getZ()+0.5);
+            h.putInt("низ",pos.getY());h.putInt("верх",pos.getY()+3);
+            h.putDouble("вероятность",1.0);h.putString("ступень","ПОСТРОЙКА");h.putUuid("чей",owner);
+            int x0=pos.getX()-3,x1=pos.getX()+4,z0=pos.getZ()-3,z1=pos.getZ()+4;
+            h.putIntArray("углыX",new int[]{Float.floatToIntBits(x0),Float.floatToIntBits(x1),Float.floatToIntBits(x1),Float.floatToIntBits(x0)});
+            h.putIntArray("углыZ",new int[]{Float.floatToIntBits(z0),Float.floatToIntBits(z0),Float.floatToIntBits(z1),Float.floatToIntBits(z1)});
+            house.put("Дом",h);who.дом().load(house);
+            net.donila.friend.home.Placed.duringPlacement(world,foreign,()->world.setBlockState(at,Blocks.CHEST.getDefaultState(),3));
+            var inv=(net.minecraft.inventory.Inventory)world.getBlockEntity(at);
+            inv.setStack(0,new ItemStack(Items.DIRT,32));
+            context.assertTrue(Блоки.сундукДома(who,world,who.дом().дом(),false)==null,"stock selected foreign chest");
+            world.setBlockState(at,Blocks.AIR.getDefaultState(),3);
+            net.donila.friend.home.Placed.duringPlacement(world,owner,()->world.setBlockState(at,Blocks.CHEST.getDefaultState(),3));
+            ((net.minecraft.inventory.Inventory)world.getBlockEntity(at)).setStack(0,new ItemStack(Items.DIRT,32));
+            context.assertTrue(at.equals(Блоки.сундукДома(who,world,who.дом().дом(),false)),"own stock chest rejected");
+            var task=who.tasks().find(Блоки.class);
+            context.assertTrue(task.claims(who),"stock task did not claim");
+            task.begin(who);
+            context.assertFalse(task.done(who),"valid stock task ended");
+            world.setBlockState(at,Blocks.AIR.getDefaultState(),3);
+            net.donila.friend.home.Placed.duringPlacement(world,owner,()->world.setBlockState(at,Blocks.CHEST.getDefaultState(),3));
+            var replacement=(net.minecraft.inventory.Inventory)world.getBlockEntity(at);
+            replacement.setStack(0,new ItemStack(Items.DIRT,41));
+            int stock=ЗапасБлоков.всего(who);
+            task.tick(who);
+            context.assertTrue(task.done(who) && replacement.getStack(0).getCount()==41 && ЗапасБлоков.всего(who)==stock,
+                    "stock task used replaced chest");
+            task.end(who);
+            context.assertTrue(task.claims(who),"fresh stock task failed to claim");
+            task.begin(who);
+            who.хозяин(foreign);who.хозяин(owner);
+            context.assertTrue(task.done(who),"stock task revived after ownership transfer");
+            task.end(who);
+            context.complete();
+        } finally {ЗапасБлоков.наСтенде=oldStand;who.discard();}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditAutonomyEpoch")
+    public void placementCursorAndPatrolNeverReviveOldContext(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var who=companion(context,1,1);
+        try {
+            var owner=UUID.randomUUID();
+            who.хозяин(owner);
+            var pos=who.getBlockPos();
+            var marks=net.donila.friend.home.Placed.of(world);
+            var start=marks.placementCursor();
+            var at=pos.east();
+            net.donila.friend.home.Placed.duringPlacement(world,owner,()->world.setBlockState(at,Blocks.STONE.getDefaultState(),3));
+            var recent=marks.recentPlacement(pos,2,world.getTime()-200,world.getTime(),start);
+            context.assertTrue(recent!=null && at.equals(recent.pos()) && recent.sequence()>start,"fresh placement missed");
+            context.assertTrue(marks.recentPlacement(pos,2,world.getTime()-200,world.getTime(),recent.sequence())==null,"placement replayed");
+            var patrol=who.tasks().find(Дозор.class);
+            patrol.begin(who);
+            who.хозяин(UUID.randomUUID());who.хозяин(owner);
+            context.assertTrue(patrol.done(who),"old patrol revived");
+            patrol.end(who);
+            context.complete();
+        } finally {who.discard();}
+    }
 }

@@ -56,8 +56,8 @@ implements Task {
     private long eventAt;
     private long lastAim = Long.MIN_VALUE;
     private long lastBreak = Long.MIN_VALUE;
-    private BlockPos lastPlacement;
-    private long lastPlacementAt = Long.MIN_VALUE;
+    private long placementCursor;
+    private boolean started;
 
     @Override
     public String name() {
@@ -83,14 +83,15 @@ implements Task {
             eventWorld = мир;
             revision = who.interactionRevision();
             смотрелВ = сейчас;
-            lastAim = lastBreak = lastPlacementAt = Long.MIN_VALUE;
-            lastPlacement = null;
+            lastAim = lastBreak = Long.MIN_VALUE;
+            placementCursor = Placed.of(мир).placementCursor();
             раз = нужноРаз = 0;
             разВ = сейчас;
             return false;
         }
         if (!eligible(who) || !who.tasks().безДела()) {
             смотрелВ = сейчас;
+            placementCursor = Placed.of(мир).placementCursor();
             return false;
         }
         long сЧего = Math.max(смотрелВ, сейчас - ПОМНИТ);
@@ -109,13 +110,11 @@ implements Task {
             return true;
         }
         var placed = Placed.of(мир);
-        var новые = new ArrayList<BlockPos>(placed.свежие(who.getBlockPos(), БЛИЖЕ, сЧего));
-        новые.removeIf(блок -> !наЕгоВысоте(who, блок) || !placed.есть(блок)
-                || (блок.equals(lastPlacement) && lastPlacementAt == сейчас));
-        if (новые.isEmpty()) return false;
-        новый = новые.getLast();
-        lastPlacement = новый;
-        eventAt = lastPlacementAt = сейчас;
+        var event = placed.recentPlacement(who.getBlockPos(), БЛИЖЕ, сЧего, сейчас, placementCursor);
+        placementCursor = placed.placementCursor();
+        if (event == null) return false;
+        новый = event.pos();
+        eventAt = event.tick();
         клетка = null;
         целился = false;
         return true;
@@ -151,7 +150,9 @@ implements Task {
         this.шаг = Шаг.ГЛЯДИТ;
         this.тиков = 0;
         this.поход = -1;
+        started = false;
         if (!valid(who) || who.цельХода() != null) { кончил = true; return; }
+        started = true;
         who.крадётся(true);
         PlayerEntity ты = this.целился ? Threat.companionPlayer(who, 8.0) : null;
         this.точка = ты != null ? ты.getEyePos() : Vec3d.ofCenter((Vec3i)this.новый);
@@ -168,7 +169,7 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         World world = who.getWorld();
-        if (!valid(who) || !(world instanceof ServerWorld)) {
+        if (done(who) || !(world instanceof ServerWorld)) {
             this.кончил = true;
             return;
         }
@@ -245,15 +246,18 @@ implements Task {
         if (this.поход >= 0 && who.trip() == this.поход) {
             who.stop();
         }
-        who.крадётся(false);
-        who.eyes().отпустить();
+        if (started) {
+            who.крадётся(false);
+            who.eyes().отпустить();
+        }
+        started = false;
         this.кончил = false;
         this.поход = -1;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || !valid(who);
+        return this.кончил || !valid(who) || (who.цельХода() != null && who.trip() != поход);
     }
 
     private static enum Шаг {

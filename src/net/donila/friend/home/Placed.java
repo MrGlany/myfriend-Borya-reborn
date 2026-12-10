@@ -48,6 +48,25 @@ extends PersistentState {
     private long саженецКогда = -1L;
     private final LongArrayList свежиеГде = new LongArrayList();
     private final LongArrayList свежиеКогда = new LongArrayList();
+    private long placementSequence;
+
+    public record RecentPlacement(BlockPos pos, long tick, long sequence) {}
+    public long placementCursor() { return placementSequence; }
+
+    /** Latest nearby placement after the consumer's cursor; a cursor cannot replay old cells. */
+    public RecentPlacement recentPlacement(BlockPos center, int radius, long since, long now, long after) {
+        for (int i = свежиеГде.size() - 1; i >= 0; i--) {
+            long sequence = placementSequence - (свежиеГде.size() - 1L - i);
+            if (sequence <= after) break;
+            long tick = свежиеКогда.getLong(i);
+            if (tick < since || tick > now) continue;
+            BlockPos pos = BlockPos.fromLong(свежиеГде.getLong(i));
+            if (Math.abs(pos.getX()-center.getX()) > radius || Math.abs(pos.getZ()-center.getZ()) > radius
+                    || pos.getY()-center.getY() < -2 || pos.getY()-center.getY() > 1 || !есть(pos)) continue;
+            return new RecentPlacement(pos, tick, sequence);
+        }
+        return null;
+    }
     public static final long ПОМНИТ_СВЕЖЕЕ = 6000L;
 
     public static void ставитНачал() { ставитНачал(null, null); }
@@ -167,6 +186,7 @@ extends PersistentState {
 
     void запомнить(BlockPos pos, long когда) {
         int старых;
+        ++placementSequence;
         this.свежиеГде.add(pos.asLong());
         this.свежиеКогда.add(когда);
         for (старых = 0; старых < this.свежиеКогда.size() && когда - this.свежиеКогда.getLong(старых) > 6000L; ++старых) {
