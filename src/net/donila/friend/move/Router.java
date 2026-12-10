@@ -103,6 +103,11 @@ public final class Router {
         private final Moves.Body body;
         private final Watcher watcher;
         private final Map<BlockPos, Double> best = new HashMap<BlockPos, Double>();
+        private final Map<BlockPos, Boolean> penProtection = new HashMap<>();
+
+        private boolean penProtected(BlockPos cell) {
+            return penProtection.computeIfAbsent(cell.toImmutable(), p -> Terrain.penWorkProtected(this.level, p));
+        }
         private final Map<BlockPos, Move> cameFrom = new HashMap<BlockPos, Move>();
         private final Set<BlockPos> done = new HashSet<BlockPos>();
         private final Map<BlockPos, Set<BlockPos>> carved = new HashMap<BlockPos, Set<BlockPos>>();
@@ -366,7 +371,10 @@ public final class Router {
             if (this.done.contains(move.to())) {
                 return;
             }
-            if (!this.body.laying().permits(Moves.placed(move))) return;
+            BlockPos placement = Moves.placed(move);
+            if (!this.body.laying().permits(placement)) return;
+            if (placement != null && (penProtected(placement) || penProtected(move.from()))) return;
+            if (move.kind() == Move.Kind.DRY_SHAFT && penProtected(move.from())) return;
             if (this.body.laying().careful() && Moves.placed(move) != null && this.heat.body(move.to()) <= 3) {
                 return;
             }
@@ -395,6 +403,7 @@ public final class Router {
             if (!broken.isEmpty()) {
                 HashSet<BlockPos> bigger = new HashSet<BlockPos>(gone);
                 for (BlockPos cell : broken) {
+                    if (penProtected(cell)) return;
                     bigger.add(cell.toImmutable());
                 }
                 after = bigger;
@@ -409,7 +418,9 @@ public final class Router {
             Set<BlockPos> afterDry = dry;
             if (move.kind() == Move.Kind.DRY_SHAFT) {
                 HashSet<BlockPos> bigger = new HashSet<BlockPos>(afterLaid);
-                bigger.addAll(Moves.shaftWalls(here, move.from()));
+                var walls = Moves.shaftWalls(here, move.from());
+                if (walls.stream().anyMatch(this::penProtected)) return;
+                bigger.addAll(walls);
                 afterLaid = bigger;
                 HashSet<BlockPos> drier = new HashSet<BlockPos>(dry);
                 drier.add(move.from().toImmutable());

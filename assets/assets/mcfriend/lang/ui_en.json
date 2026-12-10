@@ -501,5 +501,8 @@
   "шерсть": "fur",
   "щит": "shield",
   "это_тебе": "Here you go",
-  "‹ назад": "‹ back"
+  "‹ назад": "‹ back",
+  "Идёт домой": "Going home",
+  "Не может дойти домой": "Cannot reach home",
+  "Дома": "At home"
 }

@@ -101,6 +101,8 @@ implements Task {
         return this.живёт ? this.жизнь.doing() : this.делает;
     }
 
+    public boolean returningHome() { return !this.живёт; }
+
     @Override
     public boolean claims(BoryaEntity who) {
         return who.уДома() && who.дом().дом() != null && !who.isSleeping() && !who.вОбмороке();
@@ -113,7 +115,7 @@ implements Task {
         this.идтиНеРаньше = 0L;
         this.обходил = Set.of();
         this.обходилВ = who.getWorld().getTime();
-        this.делает = "";
+        this.делает = "идёт домой";
         this.сперваДомой = true;
         this.неВышло = 0;
         this.живёт = false;
@@ -145,7 +147,9 @@ implements Task {
             this.идтиНеРаньше = 0L;
             идёт = false;
         }
-        if ((отДома = Math.hypot(who.getX() - дом.x(), who.getZ() - дом.z())) <= 6.0 || отДома <= 32.0 && this.неВышло > 1) {
+        отДома = Math.hypot(who.getX() - дом.x(), who.getZ() - дом.z());
+        if (reachedHome(who, дом) || !идёт && отДома <= 32.0 && this.неВышло > 1
+                && who.getY() >= дом.низ()-2 && who.getY() <= дом.верх()+2) {
             this.сперваДомой = false;
             who.домДошёл(true);
         }
@@ -181,6 +185,7 @@ implements Task {
         }
         if (!this.живёт) {
             this.живёт = true;
+            this.делает = "дома";
             this.trip = -1;
             who.hurry(false);
             who.вплавь(false);

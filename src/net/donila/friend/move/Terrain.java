@@ -118,8 +118,57 @@ public final class Terrain {
         return Terrain.footHeight(level, feet, level.getBlockState(feet));
     }
 
+    /** Carpet on a fence is a player-style crossing, not a low floating floor. */
+    public static boolean carpetCrossing(BlockView level, BlockPos feet) {
+        return level.getBlockState(feet).getBlock() instanceof net.minecraft.block.CarpetBlock
+                && level.getBlockState(feet.down()).isIn(BlockTags.FENCES);
+    }
+
+    private static boolean penBoundary(BlockState state) {
+        return state.isIn(BlockTags.FENCES) || state.isIn(BlockTags.WALLS)
+                || state.getBlock() instanceof FenceGateBlock;
+    }
+
+    private static boolean fenceAt(BlockView level, BlockPos pos) {
+        // Live checks must not force-load chunks. Snapshot reads already use barriers.
+        if (level instanceof net.minecraft.server.world.ServerWorld world
+                && !world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return false;
+        return penBoundary(level.getBlockState(pos));
+    }
+
+    /** Conservative local recognition of fenced yards, including animal pens.
+     * No entity scan, no global flood and no mutation. Open gates still mark the boundary.
+     * The bounded four-ray check covers ordinary yards; protect the rim independently. */
+    public static boolean penWorkProtected(BlockView level, BlockPos cell) {
+        for (int dy = -1; dy <= 1; dy++) {
+            BlockPos row = cell.up(dy);
+            if (fenceAt(level, row)) return true;
+            for (Direction side : Direction.Type.HORIZONTAL)
+                if (fenceAt(level, row.offset(side))) return true;
+            boolean enclosed = true;
+            for (Direction side : Direction.Type.HORIZONTAL) {
+                boolean found = false;
+                for (int distance = 2; distance <= 16; distance++) {
+                    if (fenceAt(level, row.offset(side, distance))) { found = true; break; }
+                    // Ordinary solid walls are not a fence; don't see a distant yard through a house.
+                    BlockPos probe = row.offset(side, distance);
+                    if (level instanceof net.minecraft.server.world.ServerWorld world
+                            && !world.isChunkLoaded(probe.getX() >> 4, probe.getZ() >> 4)) break;
+                    BlockState state = level.getBlockState(probe);
+                    if (unknown(state) || state.isOpaqueFullCube(level, probe)) break;
+                }
+                if (!found) { enclosed = false; break; }
+            }
+            if (enclosed) return true;
+        }
+        return false;
+    }
+
     public static double footHeight(BlockView level, BlockPos feet, BlockState state) {
         double inside = Terrain.top(level, feet, state);
+        if (carpetCrossing(level, feet)) {
+            return feet.getY() + Math.max(inside, Terrain.top(level, feet.down()) - 1.0);
+        }
         if (inside > 0.0 && inside < 0.99) {
             return (double)feet.getY() + inside;
         }

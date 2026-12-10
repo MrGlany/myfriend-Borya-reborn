@@ -38,6 +38,7 @@ public final class NavigationWork {
 
     private static boolean safeCell(WalkerEntity actor, ServerWorld world, BlockPos pos) {
         return WorldAccess.autonomous(actor, world, pos, WorldAccess.Action.PLACE)
+                && !net.donila.friend.move.Terrain.penWorkProtected(world, pos)
                 && !Placed.of(world).есть(pos) && !world.getBlockState(pos).hasBlockEntity()
                 && world.getBlockState(pos).isReplaceable();
     }

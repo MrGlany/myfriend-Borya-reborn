@@ -50,6 +50,7 @@ final class WalkerDigging {
     static boolean canAttempt(WalkerEntity who, BlockPos pos, BlockState state) {
         return who.getWorld() instanceof ServerWorld world && WorldAccess.ordinaryBlock(state) && !state.isAir()
                 && !Placed.of(world).есть(pos) && WorldAccess.available(world,pos)
+                && !net.donila.friend.move.Terrain.penWorkProtected(world, pos)
                 && state.equals(world.getBlockState(pos)) && WorldAccess.autonomous(who,world,pos,WorldAccess.Action.BREAK);
     }
 
@@ -85,6 +86,7 @@ final class WalkerDigging {
     boolean commit(WalkerEntity who) {
         if (target == null || state == null || progress < 1.0 || !(who.getWorld() instanceof ServerWorld world)
                 || state.hasBlockEntity() || Placed.of(world).есть(target)
+                || net.donila.friend.move.Terrain.penWorkProtected(world, target)
                 || !WorldAccess.breakExpected(who, world, target, state, true)) return false;
         if (state.getHardness(world, target) > 0) who.getMainHandStack().damage(1, who, EquipmentSlot.MAINHAND);
         return true;

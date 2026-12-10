@@ -2337,6 +2337,13 @@ extends PathAwareEntity {
             this.laying = false;
             return false;
         }
+        if (Terrain.penWorkProtected(this.getWorld(), cell)
+                || Terrain.penWorkProtected(this.getWorld(), move.from())) {
+            this.laying = false;
+            this.blame(move, "ограждённый двор — не строю");
+            this.carryOn("ограждённый двор — ищу проход");
+            return true;
+        }
         if (move.kind() == Move.Kind.PILLAR) {
             this.lookUnderFeet(cell);
         }
@@ -2472,6 +2479,7 @@ extends PathAwareEntity {
         if (!(this.getWorld() instanceof ServerWorld world) || !use.getBlockPos().equals(expectedCell)
                 || !net.donila.friend.net.WorldAccess.autonomous(this, world, expectedCell, net.donila.friend.net.WorldAccess.Action.PLACE)
                 || net.donila.friend.home.Placed.of(world).есть(expectedCell)
+                || Terrain.penWorkProtected(world, expectedCell)
                 || !world.getBlockState(expectedCell).isReplaceable() || world.getBlockState(expectedCell).hasBlockEntity()) return false;
         return block.place(use).isAccepted() && world.getBlockState(expectedCell).isOf(block.getBlock());
     }

@@ -288,6 +288,35 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "animalPenRoute")
+    public void carpetPenUsesExistingCrossingWithoutBuilding(TestContext c) {
+        var world = c.getWorld();
+        var center = base(c).up(8);
+        floor(c, center, -6, 6, -6, 6);
+        for (int x=-3;x<=3;x++) for (int z=-3;z<=3;z++) {
+            if (Math.abs(x)==3 || Math.abs(z)==3)
+                world.setBlockState(center.add(x,0,z), Blocks.OAK_FENCE.getDefaultState(), 3);
+        }
+        var crossing = center.east(3).up();
+        world.setBlockState(crossing, Blocks.WHITE_CARPET.getDefaultState(), 3);
+        c.assertTrue(net.donila.friend.move.Terrain.carpetCrossing(world,crossing), "carpet crossing not recognized");
+        c.assertTrue(net.donila.friend.move.Terrain.penWorkProtected(world,center)
+                && net.donila.friend.move.Terrain.penWorkProtected(world,center.down())
+                && net.donila.friend.move.Terrain.penWorkProtected(world,crossing), "pen ground or rim unprotected");
+        c.assertFalse(net.donila.friend.move.Terrain.penWorkProtected(world,center.east(6)), "unrelated outside ground protected");
+        var body = WalkerEntity.defaultBody();
+        var outside = center.east(5);
+        var route = Router.find(world,center,outside,body);
+        c.assertTrue(route.reached() && route.positions().contains(crossing), "no route through carpet exit: "+route.why());
+        for (int i=0;i<route.size();i++) {
+            var move = route.move(i);
+            c.assertTrue(net.donila.friend.move.Moves.placed(move)==null && move.breaks().isEmpty(), "pen exit modifies blocks");
+        }
+        var reverse = Router.find(world,outside,center,body);
+        c.assertTrue(reverse.reached() && reverse.positions().contains(crossing), "carpet crossing is not bidirectional");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRouteWall")
     public void actualRouterFindsDetourAroundSolidWall(TestContext c) {
         var start=base(c).up(8);
@@ -2062,6 +2091,9 @@ public final class AcceptanceGameTests implements FabricGameTest {
         boolean[] beforeDeparture={false},whileAway={false},afterReturn={false};
         c.runAtTick(10,()->{
             beforeDeparture[0]=who.домойПоКнопке() && who.уДома();
+            if (who.tasks().current() instanceof HomeIdle && who.вПутиДомой()) {
+                c.assertFalse("Дома".equals(net.donila.friend.okno.ДелоСтрокой.из(who).строка()), "HUD said home during return");
+            }
             p.refreshPositionAndAngles(start.getX()+76.5,start.getY(),start.getZ()+0.5,0,0);
         });
         c.runAtTick(30,()->{
