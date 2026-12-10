@@ -566,6 +566,10 @@ Speaks {
 
     private void invalidateGiftReactions() {
         ++giftReactionRevision;
+        this.целишьсяВ = null;
+        this.целишьсяКогда = 0L;
+        this.сломалГде = null;
+        this.сломалКогда = 0L;
         clearPlayerRemarks();
         this.цветы.забыть();
         this.ценности.clearPending();
@@ -709,7 +713,7 @@ Speaks {
 
     private void скукаТик() {
         if (this.задумался() || this.isSleeping() || this.вОбмороке()) return;
-        PlayerEntity owner = this.свойРядом(12.0);
+        PlayerEntity owner = Threat.companionPlayer(this, 12.0);
         attention.tick(owner != null && !owner.isSpectator(), this.tasks.безДела());
     }
 

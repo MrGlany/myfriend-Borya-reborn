@@ -3675,4 +3675,92 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.complete();
         } finally { who.discard(); }
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditLocalAutonomy")
+    public void leisureTasksKeepCenterAndOwnerLifetime(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BoryaEntity who = companion(context,1,1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            var pos = who.getBlockPos();
+            owner.refreshPositionAndAngles(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5,0,0);
+            guest.refreshPositionAndAngles(pos.getX()+2.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            NbtCompound saved = new NbtCompound();
+            who.writeCustomDataToNbt(saved);
+            saved.putFloat("Скука",80);
+            who.readCustomDataFromNbt(saved);
+            var boredom = who.tasks().find(Скука.class);
+            context.assertTrue(boredom.claims(who),"boredom did not recognize nearby owner");
+            for (int i=0;i<100;i++) {
+                var target=Скука.circleTarget(pos,i);
+                context.assertTrue(target.getSquaredDistance(pos)<=16 && target.getY()==pos.getY(),"circle drifted from fixed center");
+            }
+            boredom.begin(who);
+            owner.refreshPositionAndAngles(pos.getX()+90.5,pos.getY(),pos.getZ()+0.5,0,0);
+            context.assertTrue(boredom.done(who),"guest kept boredom task alive after owner left");
+            boredom.end(who);
+            var offline=who.tasks().find(Оффлайн.class);
+            context.assertTrue(offline.claims(who),"guest prevented offline activity");
+            who.age=100;
+            offline.begin(who);
+            net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+            int fight;
+            try { fight=net.donila.friend.skills.FightProgress.опыт(); }
+            finally { net.donila.friend.skills.WorldSkills.назад(); }
+            net.donila.friend.skills.WorldSkills.под(guest.getUuid());
+            try {
+                int guestFight=net.donila.friend.skills.FightProgress.опыт();
+                who.age=300;
+                offline.tick(who);
+                context.assertTrue(guest.getUuid().equals(net.donila.friend.skills.WorldSkills.чей())
+                        && net.donila.friend.skills.FightProgress.опыт()==guestFight,"offline training leaked into outer profile");
+                net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+                try { context.assertTrue(net.donila.friend.skills.FightProgress.опыт()==fight+1,"owner did not receive training"); }
+                finally { net.donila.friend.skills.WorldSkills.назад(); }
+                offline.tick(who);
+                net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+                try { context.assertTrue(net.donila.friend.skills.FightProgress.опыт()==fight+1,"training repeated in the same tick"); }
+                finally { net.donila.friend.skills.WorldSkills.назад(); }
+            } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            who.хозяин(guest.getUuid());
+            who.хозяин(owner.getUuid());
+            context.assertTrue(offline.done(who),"old offline session revived after owner transfer");
+            offline.end(who);
+            context.assertTrue(LocalWander.feet(world,who,pos.east(100))==null,"leisure accepted remote destination");
+            context.complete();
+        } finally { who.discard(); guest.discard(); owner.discard(); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditYieldEvent")
+    public void yieldRejectsStaleAndForeignLifetimeEvents(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        BoryaEntity who=companion(context,1,1);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var guest=net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            var pos=who.getBlockPos();
+            who.хозяин(owner.getUuid());
+            var task=who.tasks().find(Уступает.class);
+            task.claims(who); // establish observation epoch
+            who.целишьсяВ(pos.east(20));
+            context.assertFalse(task.claims(who),"remote aim triggered yielding");
+            long now=world.getTime();
+            context.assertFalse(Уступает.fresh(who,pos,now-201,now-300,now)
+                    || Уступает.fresh(who,pos,now+1,now-10,now),"stale or future aim accepted");
+            who.целишьсяВ(pos);
+            context.assertTrue(task.claims(who),"fresh nearby aim did not trigger yielding");
+            task.begin(who);
+            context.assertFalse(task.done(who),"fresh yield ended before its reaction");
+            who.хозяин(guest.getUuid());
+            who.хозяин(owner.getUuid());
+            context.assertTrue(task.done(who) && who.целишьсяВ()==null && who.сломалГде()==null,"old construction event survived owner change");
+            task.end(who);
+            context.assertFalse(task.claims(who),"old construction event revived");
+            context.complete();
+        } finally { who.discard(); guest.discard(); owner.discard(); }
+    }
 }

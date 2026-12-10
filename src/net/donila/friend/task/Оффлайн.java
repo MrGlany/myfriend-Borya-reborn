@@ -4,12 +4,12 @@ import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.skills.FightProgress;
 import net.donila.friend.skills.MineProgress;
+import net.donila.friend.skills.WorldSkills;
+import java.util.UUID;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
-import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
 
 /**
  * Пока игрока нет рядом, Боря не стоит столбом: гуляет рядом с домом
@@ -20,6 +20,12 @@ public final class Оффлайн implements Task {
     private BlockPos центр;
     private int начал;
     private boolean сказал;
+    private ServerWorld sessionWorld;
+    private UUID owner;
+    private long revision;
+    private int trip = -1;
+    private int nextMove;
+    private int nextTraining;
 
     @Override
     public String name() {
@@ -32,18 +38,13 @@ public final class Оффлайн implements Task {
     }
 
     private static boolean игрокРядом(BoryaEntity who) {
-        World world = who.getWorld();
-        for (PlayerEntity p : world.getPlayers()) {
-            if (who.мой(p) && !p.isSpectator() && p.isAlive() && p.squaredDistanceTo(who) <= 4096.0) {
-                return true;
-            }
-        }
-        return false;
+        return Threat.companionPlayer(who, 64.0) != null;
     }
 
     @Override
     public boolean claims(BoryaEntity who) {
-        if (who.isSleeping() || who.вОбмороке() || who.ordered() || who.вПутиДомой() || игрокРядом(who)) {
+        if (who.хозяин() == null || !who.isAlive() || who.isSleeping() || who.вОбмороке() || who.ordered()
+                || who.fleeing() || who.выбирается() || who.вПутиДомой() || игрокРядом(who)) {
             return false;
         }
         Task дело = who.tasks().current();
@@ -55,37 +56,65 @@ public final class Оффлайн implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
+        sessionWorld = who.getWorld() instanceof ServerWorld world ? world : null;
+        owner = who.хозяин();
+        revision = who.interactionRevision();
+        trip = -1;
+        nextMove = who.age;
+        nextTraining = who.age + 200;
         this.начал = who.age;
         this.сказал = false;
         this.центр = who.дом().дом() != null
             ? BlockPos.ofFloored(who.дом().дом().x(), who.дом().дом().низ(), who.дом().дом().z())
             : who.getBlockPos();
+        // A leisure walk must not request a distant route to an old house.
+        if (центр.getSquaredDistance(who.getBlockPos()) > 16.0 * 16.0) центр = who.getBlockPos();
+    }
+
+    private boolean valid(BoryaEntity who) {
+        return sessionWorld != null && who.getWorld() == sessionWorld && owner != null
+                && owner.equals(who.хозяин()) && revision == who.interactionRevision() && who.isAlive()
+                && !who.ordered() && !who.fleeing() && !who.выбирается()
+                && !who.вПутиДомой() && !who.isSleeping() && !who.вОбмороке() && !игрокРядом(who);
     }
 
     @Override
     public void tick(BoryaEntity who) {
+        if (done(who)) return;
         if (!this.сказал) {
             this.сказал = Remark.сказать(who, Lines.ОФФЛАЙН, this);
         }
-        if (who.age % 100 == 0) {
-            int x = this.центр.getX() + who.getRandom().nextInt(17) - 8;
-            int z = this.центр.getZ() + who.getRandom().nextInt(17) - 8;
-            who.WalkTo(new BlockPos(x, this.центр.getY(), z));
+        if (who.age - nextMove >= 0 && who.цельХода() == null) {
+            nextMove = who.age + 100;
+            for (int attempt = 0; attempt < 4; attempt++) {
+                BlockPos candidate = центр.add(who.getRandom().nextInt(17) - 8, 0, who.getRandom().nextInt(17) - 8);
+                BlockPos feet = LocalWander.feet(sessionWorld, who, candidate);
+                if (feet != null && who.WalkTo(feet)) { trip = who.trip(); break; }
+            }
         }
-        if (who.age % 200 == 0) {
-            FightProgress.добавитьОпыт(1);
-            MineProgress.добавитьОпыт(1);
+        if (who.age - nextTraining >= 0) {
+            nextTraining = who.age + 200;
+            WorldSkills.под(owner);
+            try {
+                FightProgress.добавитьОпыт(1);
+                MineProgress.добавитьОпыт(1);
+            } finally {
+                WorldSkills.назад();
+            }
             McFriend.LOGGER.info("Боря: тренируется без тебя — очки навыков копятся");
         }
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return who.вПутиДомой() || игрокРядом(who) || who.age - this.начал > 1200 || who.isSleeping() || who.вОбмороке();
+        return !valid(who) || who.age - this.начал >= 1200;
     }
 
     @Override
     public void end(BoryaEntity who) {
-        who.stop();
+        if (trip >= 0 && who.trip() == trip && who.цельХода() != null) who.stop();
+        trip = -1;
+        sessionWorld = null;
+        owner = null;
     }
 }

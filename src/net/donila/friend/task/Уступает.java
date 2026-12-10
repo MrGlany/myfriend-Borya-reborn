@@ -13,7 +13,6 @@ import net.donila.friend.move.Стройка;
 import net.donila.friend.task.Fear;
 import net.donila.friend.task.Gaze;
 import net.donila.friend.task.Task;
-import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -52,6 +51,13 @@ implements Task {
     private long разВ;
     private int нужноРаз;
     private int поход = -1;
+    private ServerWorld eventWorld;
+    private long revision = -1;
+    private long eventAt;
+    private long lastAim = Long.MIN_VALUE;
+    private long lastBreak = Long.MIN_VALUE;
+    private BlockPos lastPlacement;
+    private long lastPlacementAt = Long.MIN_VALUE;
 
     @Override
     public String name() {
@@ -70,48 +76,67 @@ implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
-        ServerWorld мир;
-        block10: {
-            block9: {
-                if (who.tasks().current() == this) {
-                    return !this.кончил;
-                }
-                World world = who.getWorld();
-                if (!(world instanceof ServerWorld)) break block9;
-                мир = (ServerWorld)world;
-                if (!who.isSleeping() && !who.вОбмороке() && !who.ordered() && who.tasks().безДела()) break block10;
-            }
-            return false;
-        }
+        if (who.tasks().current() == this) return !done(who);
+        if (!(who.getWorld() instanceof ServerWorld мир)) return false;
         long сейчас = мир.getTime();
-        if (this.смотрелВ == 0L) {
-            this.смотрелВ = сейчас;
+        if (eventWorld != мир || revision != who.interactionRevision() || сейчас < смотрелВ) {
+            eventWorld = мир;
+            revision = who.interactionRevision();
+            смотрелВ = сейчас;
+            lastAim = lastBreak = lastPlacementAt = Long.MIN_VALUE;
+            lastPlacement = null;
+            раз = нужноРаз = 0;
+            разВ = сейчас;
             return false;
         }
-        long сЧего = Math.max(this.смотрелВ, сейчас - 200L);
-        this.смотрелВ = сейчас;
-        if (who.целишьсяВ() != null && who.целишьсяКогда() >= сЧего) {
-            this.клетка = this.новый = who.целишьсяВ();
-            this.целился = true;
+        if (!eligible(who) || !who.tasks().безДела()) {
+            смотрелВ = сейчас;
+            return false;
+        }
+        long сЧего = Math.max(смотрелВ, сейчас - ПОМНИТ);
+        смотрелВ = сейчас;
+        if (who.целишьсяКогда() != lastAim && fresh(who, who.целишьсяВ(), who.целишьсяКогда(), сЧего, сейчас)) {
+            клетка = новый = who.целишьсяВ();
+            eventAt = lastAim = who.целишьсяКогда();
+            целился = true;
             return true;
         }
-        if (who.тесно()) {
-            return false;
-        }
-        if (who.сломалГде() != null && who.сломалКогда() >= сЧего && Уступает.наЕгоВысоте(who, who.сломалГде())) {
-            this.клетка = this.новый = who.сломалГде();
-            this.целился = false;
+        if (who.тесно()) return false;
+        if (who.сломалКогда() != lastBreak && fresh(who, who.сломалГде(), who.сломалКогда(), сЧего, сейчас)) {
+            клетка = новый = who.сломалГде();
+            eventAt = lastBreak = who.сломалКогда();
+            целился = false;
             return true;
         }
-        ArrayList<BlockPos> новые = new ArrayList<BlockPos>(Placed.of(мир).свежие(who.getBlockPos(), 2, сЧего));
-        новые.removeIf(блок -> !Уступает.наЕгоВысоте(who, блок));
-        if (новые.isEmpty()) {
-            return false;
-        }
-        this.новый = (BlockPos)новые.get(новые.size() - 1);
-        this.клетка = null;
-        this.целился = false;
+        var placed = Placed.of(мир);
+        var новые = new ArrayList<BlockPos>(placed.свежие(who.getBlockPos(), БЛИЖЕ, сЧего));
+        новые.removeIf(блок -> !наЕгоВысоте(who, блок) || !placed.есть(блок)
+                || (блок.equals(lastPlacement) && lastPlacementAt == сейчас));
+        if (новые.isEmpty()) return false;
+        новый = новые.getLast();
+        lastPlacement = новый;
+        eventAt = lastPlacementAt = сейчас;
+        клетка = null;
+        целился = false;
         return true;
+    }
+
+    private static boolean eligible(BoryaEntity who) {
+        return who.isAlive() && !who.isSleeping() && !who.вОбмороке() && !who.ordered()
+                && !who.fleeing() && !who.выбирается();
+    }
+
+    static boolean fresh(BoryaEntity who, BlockPos pos, long at, long since, long now) {
+        return pos != null && at >= since && at <= now && now - at <= ПОМНИТ
+                && Math.abs(pos.getX() - who.getBlockX()) <= БЛИЖЕ
+                && Math.abs(pos.getZ() - who.getBlockZ()) <= БЛИЖЕ && наЕгоВысоте(who, pos);
+    }
+
+    private boolean valid(BoryaEntity who) {
+        return eventWorld != null && who.getWorld() == eventWorld && revision == who.interactionRevision()
+                && eligible(who) && новый != null && eventWorld.getTime() >= eventAt
+                && eventWorld.getTime() - eventAt <= ПОМНИТ
+                && (клетка != null || Placed.of(eventWorld).есть(новый));
     }
 
     static boolean наЕгоВысоте(BoryaEntity who, BlockPos блок) {
@@ -126,9 +151,9 @@ implements Task {
         this.шаг = Шаг.ГЛЯДИТ;
         this.тиков = 0;
         this.поход = -1;
-        who.stop();
+        if (!valid(who) || who.цельХода() != null) { кончил = true; return; }
         who.крадётся(true);
-        PlayerEntity ты = this.целился ? who.getWorld().getClosestPlayer((Entity)who, 8.0) : null;
+        PlayerEntity ты = this.целился ? Threat.companionPlayer(who, 8.0) : null;
         this.точка = ты != null ? ты.getEyePos() : Vec3d.ofCenter((Vec3i)this.новый);
         who.eyes().смотреть(this.точка, false);
         if (this.нужноРаз == 0 || сейчас - this.разВ > 1200L) {
@@ -143,7 +168,7 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         World world = who.getWorld();
-        if (!(world instanceof ServerWorld)) {
+        if (!valid(who) || !(world instanceof ServerWorld)) {
             this.кончил = true;
             return;
         }
@@ -228,7 +253,7 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил;
+        return this.кончил || !valid(who);
     }
 
     private static enum Шаг {
