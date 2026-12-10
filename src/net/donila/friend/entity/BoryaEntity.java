@@ -58,7 +58,6 @@ import net.donila.friend.talk.Met;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.talk.Said;
 import net.donila.friend.talk.Speaks;
-import net.donila.friend.talk.Talk;
 import net.donila.friend.talk.TalkPanel;
 import net.donila.friend.task.Ashore;
 import net.donila.friend.task.Boom;
@@ -2698,7 +2697,6 @@ Speaks {
         }
         Task now = this.tasks.current();
         this.diary.write(this.getWorld().getTime(), ДАЛ, what.getName().getString(), Registries.ITEM.getId(what.getItem()).toString(), what.getCount(), now == null ? "" : now.name());
-        Talk.gift(this, from, what);
     }
 
     @Override

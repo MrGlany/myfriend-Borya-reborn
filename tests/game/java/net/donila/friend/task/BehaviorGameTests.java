@@ -649,13 +649,15 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.assertFalse(source.hasPermissionLevel(2), "test must run without OP");
             var root = dispatcher.getRoot().getChild("боря");
             context.assertTrue(root.canUse(source) && root.getChild("очнись").canUse(source)
-                    && root.getChild("answer").canUse(source) && root.getChild("строй").canUse(source),
+                    && root.getChild("строй").canUse(source),
                     "ordinary command branches are not public");
-            for (String name : List.of("моб", "recovery", "talk", "навыки", "баг", "запись", "повтор", "калибровка")) {
+            for (String name : List.of("моб", "recovery", "навыки", "баг", "запись", "повтор", "калибровка")) {
                 var branch = root.getChild(name);
                 context.assertTrue(branch != null && !branch.canUse(source)
                         && branch.canUse(source.withLevel(2)), "bad command permission: " + name);
             }
+            context.assertTrue(root.getChild("answer") == null && root.getChild("talk") == null,
+                    "retired chat dialogue commands registered");
             for (String old : List.of("mcfriend", "навыки", "строй", "баг", "запись", "повтор", "калибровка")) {
                 context.assertTrue(dispatcher.getRoot().getChild(old) == null, "old standalone root: " + old);
             }

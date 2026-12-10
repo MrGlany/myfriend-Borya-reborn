@@ -48,8 +48,6 @@ import net.donila.friend.skills.WorldSkills;
 import net.donila.friend.skills.ОкноШахты;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Sounds;
-import net.donila.friend.talk.Talk;
-import net.donila.friend.talk.TalkCommand;
 import net.donila.friend.talk.TalkPanel;
 import net.donila.friend.task.Fight;
 import net.donila.friend.task.Sleep;
@@ -223,9 +221,7 @@ implements ModInitializer {
         ServerTickEvents.END_WORLD_TICK.register(world -> safeTick("злые вокруг Бори", () -> ЗлыеВокругБори.тик(world)));
         ServerTickEvents.END_WORLD_TICK.register(world -> safeTick("возврат вещей после смерти", () -> net.donila.friend.drop.DeathReturns.tick(world)));
         ServerTickEvents.START_SERVER_TICK.register(server -> safeTick("замер тиков", () -> TickMeter.begin(server)));
-        TalkCommand.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
-            Talk.clear();
             net.donila.friend.debug.ActionLog.stopServer();
             net.donila.friend.okno.МирВокругБори.clear();
         });
@@ -241,7 +237,6 @@ implements ModInitializer {
         Replay.register();
         HomePlots.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            safeTick("разговоры", () -> Talk.tick(server));
             safeTick("тест скорости", SpeedTest::tickAll);
             safeTick("тест прыжка", JumpTest::tickAll);
             safeTick("указка", () -> ModItems.Wand.watchTools(server));
