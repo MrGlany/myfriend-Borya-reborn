@@ -14,12 +14,21 @@ public final class ConnectedTestPlayer {
     private ConnectedTestPlayer() {}
 
     public static ServerPlayerEntity create(TestContext context) {
+        return create(context, false);
+    }
+
+    /** Opt in to real game-mode predicates for spectator transition tests. */
+    public static ServerPlayerEntity createWithGameMode(TestContext context) {
+        return create(context, true);
+    }
+
+    private static ServerPlayerEntity create(TestContext context, boolean actualGameMode) {
         var world = context.getWorld();
         UUID uuid = UUID.randomUUID();
         var data = ConnectedClientData.createDefault(new GameProfile(uuid, "test_" + uuid.toString().substring(0, 8)), false);
         var player = new ServerPlayerEntity(world.getServer(), world, data.gameProfile(), data.syncedOptions()) {
-            @Override public boolean isSpectator() { return false; }
-            @Override public boolean isCreative() { return true; }
+            @Override public boolean isSpectator() { return actualGameMode && super.isSpectator(); }
+            @Override public boolean isCreative() { return !actualGameMode || super.isCreative(); }
         };
         var connection = new ClientConnection(NetworkSide.SERVERBOUND);
         new EmbeddedChannel(connection);

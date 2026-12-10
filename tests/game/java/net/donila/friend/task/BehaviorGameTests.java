@@ -169,8 +169,8 @@ public final class BehaviorGameTests implements FabricGameTest {
         floor(context);
         var world = context.getWorld();
         BoryaEntity who = companion(context, 1, 1);
-        var owner = net.donila.friend.test.ConnectedTestPlayer.create(context);
-        var guest = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
         try {
             var pos = who.getBlockPos();
             owner.refreshPositionAndAngles(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5,0,0);
@@ -201,6 +201,7 @@ public final class BehaviorGameTests implements FabricGameTest {
             var valueTask=who.tasks().find(ДержитЦенное.class);
             valueTask.begin(who);
             guest.changeGameMode(net.minecraft.world.GameMode.SPECTATOR);
+            context.assertTrue(guest.isSpectator(), "spectator fixture did not switch mode");
             context.assertTrue(valueTask.done(who),"spectator retained active valuable reaction");
             valueTask.end(who);
             guest.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
@@ -216,6 +217,7 @@ public final class BehaviorGameTests implements FabricGameTest {
             who.рыба().load(request);
             who.рыба().подобрал(who,fish);
             owner.changeGameMode(net.minecraft.world.GameMode.SPECTATOR);
+            context.assertTrue(owner.isSpectator(), "owner spectator fixture did not switch mode");
             context.assertTrue(fishTask.done(who),"invalid fish recipient retained task");
             owner.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
             fishTask.end(who);
