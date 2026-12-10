@@ -976,15 +976,14 @@ implements Task,
         if (ДелаетВещи.подДождём(who, мир, дом, печка)) {
             return null;
         }
-        AbstractFurnaceBlockEntity печь = Печка.тут(мир, печка);
-        if (печь != null && Печка.огня(мир, печь) < (Печка.руды(печь) + плавить) * 200 && !Печка.естьЧемТопить(who)) {
+        // Fuel is sought from known supplies, not from unseen furnace slots.
+        if (!Печка.естьЧемТопить(who)) {
             BlockPos с2 = ДеревянныеВещи.сундукС(who, мир, ДелаетВещи::топливо);
-            if (с2 == null) {
-                return null;
+            if (с2 != null) {
+                this.сундук = с2;
+                this.железаНадо = плавить;
+                return Шаг.ТОПЛИВО;
             }
-            this.сундук = с2;
-            this.железаНадо = плавить;
-            return Шаг.ТОПЛИВО;
         }
         this.печка = печка;
         return Шаг.ПЛАВИТ;
@@ -1011,20 +1010,13 @@ implements Task,
         AbstractFurnaceBlockEntity печь;
         ЗапасЖелеза ж = who.запасЖелеза();
         if (ж.плавит() != null && дом != null && мир.canSetBlock(ж.плавит()) && (печь = Печка.тут(мир, ж.плавит())) != null && !ДелаетВещи.подДождём(who, мир, дом, ж.плавит())) {
-            boolean готовое;
-            boolean bl = готовое = Math.min(Печка.слитков(печь), ж.моёВПечке()) > 0;
-            if (готовое || Печка.огня(мир, печь) > 0 || Печка.естьЧемТопить(who) || ж.топливаЗабрали() > 0) {
-                this.печка = ж.плавит();
-                return Шаг.ПЛАВИТ;
-            }
-            BlockPos с = ДеревянныеВещи.сундукС(who, мир, ДелаетВещи::топливо);
-            if (с != null) {
-                this.сундук = с;
-                this.железаНадо = Math.max(1, Печка.руды(печь));
-                return Шаг.ТОПЛИВО;
-            }
+            // The companion remembers its own batch; check actual progress only upon returning.
+            BlockPos с = !Печка.естьЧемТопить(who) ? ДеревянныеВещи.сундукС(who,мир,ДелаетВещи::топливо) : null;
+            if(с!=null){this.сундук=с;this.железаНадо=Math.max(1,ж.моёВПечке());return Шаг.ТОПЛИВО;}
+            this.печка=ж.плавит();
+            return Шаг.ПЛАВИТ;
         }
-        if (ж.уличная() && ж.плавит() == null && дом != null && мир.canSetBlock(своя = ж.печка()) && Печка.тут(мир, своя) != null && своя.getSquaredDistance((Vec3i)who.getBlockPos()) <= 1024.0 && (другая = Печка.свободнаяРядом(мир, BlockPos.ofFloored((double)дом.x(), (double)дом.низ(), (double)дом.z()), своя)) != null && BoryaBed.вДоме(дом, другая)) {
+        if (ж.уличная() && ж.плавит() == null && дом != null && мир.canSetBlock(своя = ж.печка()) && Печка.тут(мир, своя) != null && своя.getSquaredDistance((Vec3i)who.getBlockPos()) <= 1024.0 && (другая = Печка.свободнаяРядом(who,мир, BlockPos.ofFloored((double)дом.x(), (double)дом.низ(), (double)дом.z()), своя)) != null && BoryaBed.вДоме(дом, другая)) {
             this.печка = своя;
             return Шаг.УЛИЧНАЯ;
         }

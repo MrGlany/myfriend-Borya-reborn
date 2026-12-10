@@ -12,6 +12,8 @@ final class FurnaceVisit {
     private final BlockPos pos;
     private final AbstractFurnaceBlockEntity furnace;
     private final boolean food;
+    private BoryaEntity visitor;
+    private long revision;
 
     private FurnaceVisit(ServerWorld world, BlockPos pos, AbstractFurnaceBlockEntity furnace, boolean food) {
         this.world = world;
@@ -26,9 +28,18 @@ final class FurnaceVisit {
         return furnace == null || furnace.isRemoved() ? null : new FurnaceVisit(world, pos, furnace, food);
     }
 
+    boolean inspectFree(BoryaEntity who) {
+        if(resolve(who,true)==null)return false;
+        who.eyes().workAt(Vec3d.ofCenter(pos),8,false);
+        boolean free=food?Печка.свободнаЕда(world,pos):Печка.свободна(world,pos);
+        if(!free)who.tasks().chestKnowledge().furnaceBusy(who,world,pos);
+        return free;
+    }
+
     AbstractFurnaceBlockEntity resolve(BoryaEntity who, boolean requireNear) {
-        if (!who.isAlive() || who.getWorld() != world || furnace.isRemoved()
-                || requireNear && who.squaredDistanceTo(Vec3d.ofCenter(pos)) > 16.0) return null;
+        if(visitor==null){visitor=who;revision=who.interactionRevision();}
+        if (visitor!=who || revision!=who.interactionRevision() || !who.isAlive() || who.getWorld() != world || furnace.isRemoved()
+                || requireNear && !FarmApproach.reachable(who,world,Vec3d.ofCenter(pos),pos)) return null;
         AbstractFurnaceBlockEntity current = food ? Печка.тутЕда(world, pos) : Печка.тут(world, pos);
         return current == furnace && net.donila.friend.net.WorldAccess.autonomous(who, world, pos, net.donila.friend.net.WorldAccess.Action.CONTAINER)
                 && net.donila.friend.net.WorldAccess.containerAllowed(world, pos, who.хозяин()) ? furnace : null;

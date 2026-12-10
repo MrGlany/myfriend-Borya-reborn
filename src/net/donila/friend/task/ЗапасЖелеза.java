@@ -52,6 +52,7 @@ public final class ЗапасЖелеза {
     private int чужого;
     private Item топливо = Items.AIR;
     private int былоРуды = -1;
+    private long lastFurnaceObservation = Long.MIN_VALUE;
     private int былоСлитков;
     private int былоТоплива;
     private Item былоТопливо = Items.AIR;
@@ -457,7 +458,9 @@ public final class ЗапасЖелеза {
 
     private void следить(BoryaEntity who, ServerWorld мир) {
         int ушло;
-        if (!BehaviorMining.canChange(мир, this.плавит)) {
+        if (this.плавит==null || !BehaviorMining.canChange(мир, this.плавит)
+                || !FarmApproach.reachable(who,мир,Vec3d.ofCenter(this.плавит),this.плавит)
+                || !(who.tasks().current() instanceof ДелаетВещи)) {
             return;
         }
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, this.плавит);
@@ -469,6 +472,8 @@ public final class ЗапасЖелеза {
             this.снять(мир);
             return;
         }
+        boolean continuous=lastFurnaceObservation!=Long.MIN_VALUE && мир.getTime()-lastFurnaceObservation<=2;
+        lastFurnaceObservation=мир.getTime();
         int руды = Печка.руды(печь);
         int слитков = Печка.слитков(печь);
         ItemStack вТопке = печь.getStack(1);
@@ -485,7 +490,8 @@ public final class ЗапасЖелеза {
             int твоё = Math.min(this.чужого, ушло);
             this.чужого -= твоё;
             if ((ушло -= твоё) > 0) {
-                ServerPlayerEntity кто = Печка.ктоУПечки(мир, this.плавит);
+                ServerPlayerEntity кто = continuous ? Печка.ктоУПечки(мир, this.плавит) : null;
+                if(кто!=null && !Sights.видно(who,кто))кто=null;
                 ушло = Math.min(ушло, this.моёВПечке());
                 this.положил -= ушло;
                 if (кто != null && ушло > 0) {
@@ -509,7 +515,8 @@ public final class ЗапасЖелеза {
             if (полный > 0 && горит >= полный - 2) {
                 --ушло;
             }
-            ServerPlayerEntity serverPlayerEntity = кто = ушло > 0 ? Печка.ктоУПечки(мир, this.плавит) : null;
+            ServerPlayerEntity serverPlayerEntity = кто = ушло > 0 && continuous ? Печка.ктоУПечки(мир, this.плавит) : null;
+            if(кто!=null && !Sights.видно(who,кто))кто=null;
             if (кто != null) {
                 this.топливаЗабрали += ушло;
                 this.топливоКто = кто.getUuid();

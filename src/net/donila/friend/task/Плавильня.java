@@ -29,6 +29,7 @@ final class Плавильня {
     private final BlockPos печка;
     private FurnaceVisit visit;
     private boolean captured;
+    private final FarmApproach approach = new FarmApproach(1200);
     private Шаг шаг = Шаг.ИДТИ;
     private int тиков;
     private int trip = -1;
@@ -53,6 +54,7 @@ final class Плавильня {
         if (!captured) {
             captured = true;
             visit = FurnaceVisit.open(мир, this.печка, false);
+            approach.begin(who);
         }
         AbstractFurnaceBlockEntity печь = visit == null ? null : visit.resolve(who, this.шаг != Шаг.ИДТИ);
         if (печь == null) {
@@ -67,37 +69,27 @@ final class Плавильня {
         Vec3d центр = Vec3d.ofCenter((Vec3i)this.печка);
         switch (this.шаг.ordinal()) {
             case 0: {
-                if (this.дойтиДо < 0L) {
-                    this.дойтиДо = мир.getTime() + 1200L;
-                }
-                if (this.подойти(who, мир)) {
-                    if (this.trip >= 0 && who.trip() == this.trip) {
-                        who.stop();
-                    }
-                    this.trip = -1;
-                    this.шаг = Шаг.ПОВЕРНУТЬСЯ;
-                    this.тиков = 0;
-                    break;
-                }
-                if (this.неВышло < 3 && мир.getTime() <= this.дойтиДо) break;
-                return this.кончить(who, Шаг.НЕ_ВЫШЛО, "не дошёл до печки");
+                if(approach.expired(who))return this.кончить(who,Шаг.НЕ_ВЫШЛО,"не дошёл до печки");
+                if(approach.ready(who,мир,центр,печка,null,null)) { this.шаг=Шаг.ПОВЕРНУТЬСЯ;this.тиков=0; }
+                break;
             }
             case 1: {
-                Gaze.глазами(who, центр);
-                if (++this.тиков < 6 || !(Gaze.вбокДо((MobEntity)who, центр) <= 15.0) && this.тиков < 30) break;
-                this.шаг = Шаг.ПОЛОЖИТЬ;
-                this.тиков = 0;
+                who.eyes().workAt(центр,8,false);
+                if(++тиков<6)break;
+                if(ж.плавит()==null && !visit.inspectFree(who))return this.кончить(who,Шаг.НЕ_ВЫШЛО,"печка занята");
+                this.шаг=Шаг.ПОЛОЖИТЬ;this.тиков=0;
                 break;
             }
             case 2: {
-                Gaze.глазами(who, центр);
+                who.eyes().workAt(центр,8,false);
+                ж.проверить(who,мир);
                 ж.пересчитать();
                 ЖелезныеВещи.Расклад р = ж.расклад(who, мир);
                 int кладу = Math.min(Math.max(0, р.наЦель - р.слитков - р.вПечке), р.сырья);
                 if (кладу > 0) {
                     boolean хватит;
                     if (ж.плавит() == null) {
-                        if (!Печка.свободна(мир, this.печка)) {
+                        if (!visit.inspectFree(who)) {
                             return this.кончить(who, Шаг.НЕ_ВЫШЛО, "печка занята");
                         }
                         ж.начать(мир, this.печка);
@@ -123,8 +115,8 @@ final class Плавильня {
             }
             case 3: {
                 boolean всё;
-                Gaze.глазами(who, центр);
                 ++this.тиков;
+                if(тиков%40<12)who.eyes().workAt(центр,8,false);
                 if (this.тиков == 30 && !ж.сказалУПечки()) {
                     ж.сказалУПечки(true);
                     Remark.сказать(who, Lines.ПЕЧКА_ЖДЁТ, чья);
@@ -188,6 +180,7 @@ final class Плавильня {
     }
 
     void бросить(BoryaEntity who) {
+        approach.stop(who);
         Gaze.отпустить(who, Vec3d.ofCenter((Vec3i)this.печка));
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();

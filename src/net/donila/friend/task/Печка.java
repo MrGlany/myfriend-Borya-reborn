@@ -91,33 +91,8 @@ public final class Печка {
         return true;
     }
 
-    static BlockPos свободнаяРядомЕда(ServerWorld мир, BlockPos где, BlockPos кроме) {
-        BlockPos лучшая = null;
-        double ближе = 1024.0;
-        for (int кx = ChunkSectionPos.getSectionCoord((int)(где.getX() - 32)); кx <= ChunkSectionPos.getSectionCoord((int)(где.getX() + 32)); ++кx) {
-            for (int кz = ChunkSectionPos.getSectionCoord((int)(где.getZ() - 32)); кz <= ChunkSectionPos.getSectionCoord((int)(где.getZ() + 32)); ++кz) {
-                WorldChunk кусок = мир.getChunkManager().getWorldChunk(кx, кz);
-                if (кусок == null) continue;
-                ChunkSection[] части = кусок.getSectionArray();
-                for (int ч = 0; ч < части.length; ++ч) {
-                    ChunkSection часть = части[ч];
-                    int низЧасти = ChunkSectionPos.getBlockCoord((int)(кусок.getBottomSectionCoord() + ч));
-                    if (часть == null || часть.isEmpty() || Math.abs(низЧасти + 8 - где.getY()) > 24 || !часть.hasAny(Печка::дляЕды)) continue;
-                    for (int x = 0; x < 16; ++x) {
-                        for (int y = 0; y < 16; ++y) {
-                            for (int z = 0; z < 16; ++z) {
-                                BlockPos p;
-                                double д;
-                                if (!Печка.дляЕды(часть.getBlockState(x, y, z)) || !((д = (p = new BlockPos(ChunkSectionPos.getBlockCoord((int)кx) + x, низЧасти + y, ChunkSectionPos.getBlockCoord((int)кz) + z)).getSquaredDistance((Vec3i)где)) <= ближе) || p.equals(кроме) || !Печка.свободнаЕда(мир, p)) continue;
-                                ближе = д;
-                                лучшая = p;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return лучшая;
+    static BlockPos свободнаяРядомЕда(BoryaEntity who, ServerWorld мир, BlockPos где, BlockPos кроме) {
+        return candidate(who,мир,где,кроме,true);
     }
 
     static int руды(AbstractFurnaceBlockEntity печь) {
@@ -151,33 +126,33 @@ public final class Печка {
         return true;
     }
 
-    static BlockPos свободнаяРядом(ServerWorld мир, BlockPos где, BlockPos кроме) {
-        BlockPos лучшая = null;
-        double ближе = 1024.0;
-        for (int кx = ChunkSectionPos.getSectionCoord((int)(где.getX() - 32)); кx <= ChunkSectionPos.getSectionCoord((int)(где.getX() + 32)); ++кx) {
-            for (int кz = ChunkSectionPos.getSectionCoord((int)(где.getZ() - 32)); кz <= ChunkSectionPos.getSectionCoord((int)(где.getZ() + 32)); ++кz) {
-                WorldChunk кусок = мир.getChunkManager().getWorldChunk(кx, кz);
-                if (кусок == null) continue;
-                ChunkSection[] части = кусок.getSectionArray();
-                for (int ч = 0; ч < части.length; ++ч) {
-                    ChunkSection часть = части[ч];
-                    int низЧасти = ChunkSectionPos.getBlockCoord((int)(кусок.getBottomSectionCoord() + ч));
-                    if (часть == null || часть.isEmpty() || Math.abs(низЧасти + 8 - где.getY()) > 24 || !часть.hasAny(s -> s.isOf(Blocks.FURNACE))) continue;
-                    for (int x = 0; x < 16; ++x) {
-                        for (int y = 0; y < 16; ++y) {
-                            for (int z = 0; z < 16; ++z) {
-                                BlockPos p;
-                                double д;
-                                if (!часть.getBlockState(x, y, z).isOf(Blocks.FURNACE) || !((д = (p = new BlockPos(ChunkSectionPos.getBlockCoord((int)кx) + x, низЧасти + y, ChunkSectionPos.getBlockCoord((int)кz) + z)).getSquaredDistance((Vec3i)где)) <= ближе) || p.equals(кроме) || !Печка.свободна(мир, p)) continue;
-                                ближе = д;
-                                лучшая = p;
-                            }
-                        }
-                    }
+    static BlockPos свободнаяРядом(BoryaEntity who,ServerWorld мир,BlockPos где,BlockPos кроме) {
+        return candidate(who,мир,где,кроме,false);
+    }
+
+    // Only the position/type/authorization is known until the companion inspects the slots.
+    static boolean possible(BoryaEntity who,ServerWorld world,BlockPos p,boolean food) {
+        if(p==null || (food?тутЕда(world,p):тут(world,p))==null
+                || !net.donila.friend.net.WorldAccess.autonomous(who,world,p,net.donila.friend.net.WorldAccess.Action.CONTAINER)
+                || !net.donila.friend.net.WorldAccess.containerAllowed(world,p,who.хозяин()))return false;
+        for(Direction d:Direction.values())if(world.getBlockState(p.offset(d)).isOf(Blocks.HOPPER))return false;
+        return who.tasks().chestKnowledge().furnacePossible(who,world,p);
+    }
+
+    private static BlockPos candidate(BoryaEntity who,ServerWorld world,BlockPos center,BlockPos except,boolean food) {
+        BlockPos best=null;double distance=1024.0;
+        for(int x=(center.getX()-32)>>4;x<=(center.getX()+32)>>4;x++)
+            for(int z=(center.getZ()-32)>>4;z<=(center.getZ()+32)>>4;z++){
+                WorldChunk chunk=world.getChunkManager().getWorldChunk(x,z,false);
+                if(chunk==null)continue;
+                for(BlockEntity be:chunk.getBlockEntities().values()){
+                    if(!(be instanceof AbstractFurnaceBlockEntity))continue;
+                    BlockPos p=be.getPos();double d=p.getSquaredDistance(center);
+                    if(d>distance || p.equals(except) || !possible(who,world,p,food))continue;
+                    distance=d;best=p.toImmutable();
                 }
             }
-        }
-        return лучшая;
+        return best;
     }
 
     static BlockPos выбрать(BoryaEntity who, ServerWorld мир, BlockPos уДома) {
@@ -189,11 +164,11 @@ public final class Печка {
         if (своя != null && мир.canSetBlock(своя)) {
             if (Печка.тут(мир, своя) == null) {
                 ж.печка(null, false);
-            } else if (Печка.свободна(мир, своя)) {
+            } else if (Печка.possible(who,мир,своя,false)) {
                 return своя;
             }
         }
-        return Печка.свободнаяРядом(мир, уДома, null);
+        return Печка.свободнаяРядом(who,мир, уДома, null);
     }
 
     static boolean вМешке(BoryaEntity who) {

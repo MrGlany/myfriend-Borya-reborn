@@ -19,13 +19,34 @@ final class ChestKnowledge {
     private static final int LIMIT = 64;
     private record Seen(long at, BlockEntity entity, BlockPos other, BlockEntity otherEntity, List<ItemStack> slots) {}
     private final LinkedHashMap<BlockPos,Seen> seen = new LinkedHashMap<>();
+    private record Busy(long until, BlockEntity entity) {}
+    private final LinkedHashMap<BlockPos,Busy> busyFurnaces = new LinkedHashMap<>();
     private ServerWorld world;
     private long revision = -1;
 
     private void scope(BoryaEntity who, ServerWorld current) {
         if (world != current || revision != who.interactionRevision()) {
-            seen.clear(); world=current; revision=who.interactionRevision();
+            seen.clear(); busyFurnaces.clear(); world=current; revision=who.interactionRevision();
         }
+    }
+
+    void furnaceBusy(BoryaEntity who, ServerWorld current, BlockPos pos) {
+        scope(who,current);
+        if (!FarmApproach.reachable(who,current,net.minecraft.util.math.Vec3d.ofCenter(pos),pos)) return;
+        var entity=current.getBlockEntity(pos);
+        if(entity==null)return;
+        busyFurnaces.put(pos.toImmutable(),new Busy(current.getTime()+600,entity));
+        while(busyFurnaces.size()>32)busyFurnaces.remove(busyFurnaces.keySet().iterator().next());
+    }
+
+    boolean furnacePossible(BoryaEntity who,ServerWorld current,BlockPos pos) {
+        scope(who,current);
+        var note=busyFurnaces.get(pos);
+        if(note==null)return true;
+        if(current.getTime()>=note.until || note.entity.isRemoved() || current.getBlockEntity(pos)!=note.entity) {
+            busyFurnaces.remove(pos);return true;
+        }
+        return false;
     }
 
     void remember(BoryaEntity who, ServerWorld current, BlockPos pos, Inventory inventory) {

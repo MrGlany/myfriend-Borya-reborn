@@ -54,6 +54,7 @@ implements Task {
     private long искалВ = Long.MIN_VALUE;
     private ServerWorld plannedWorld;
     private FurnaceVisit visit;
+    private final FarmApproach approach = new FarmApproach(1200);
     private Item batchRaw;
     private int batchRemaining;
     private int неВышло;
@@ -131,10 +132,10 @@ implements Task {
             return false;
         }
         BlockPos своя = this.печка;
-        if (своя != null && Печка.свободнаЕда(мир, своя)) {
+        if (своя != null && Печка.possible(who,мир,своя,true)) {
             return true;
         }
-        BlockPos рядом = Печка.свободнаяРядомЕда(мир, who.getBlockPos(), null);
+        BlockPos рядом = Печка.свободнаяРядомЕда(who,мир, who.getBlockPos(), null);
         if (рядом == null) {
             this.печка = null;
             this.искалВ = сейчас + (long)ИСКАТЬ_КАЖДЫЕ * 9L;
@@ -147,11 +148,12 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         ServerWorld мир = (ServerWorld)who.getWorld();
-        this.visit = plannedWorld == мир && Печка.свободнаЕда(мир, this.печка) ? FurnaceVisit.open(мир, this.печка, true) : null;
+        this.visit = plannedWorld == мир && Печка.possible(who,мир,this.печка,true) ? FurnaceVisit.open(мир, this.печка, true) : null;
         this.кончил = visit == null;
         this.batchRaw = null;
         this.batchRemaining = 0;
         this.шаг = Шаг.ИДТИ;
+        approach.begin(who);
         this.посылка.сброс();
         this.неВышло = 0;
         this.начал = мир.getTime();
@@ -177,35 +179,13 @@ implements Task {
         }
         switch (this.шаг) {
             case ИДТИ: {
-                if (this.подошёл(who)) {
-                    if (this.посылка.идёт(who)) {
-                        who.stop();
-                    }
-                    this.шаг = Шаг.КЛАДУ;
-                    break;
-                }
-                if (сейчас - this.начал > (long)ДОЙТИ || this.неВышло > 4) {
-                    McFriend.LOGGER.info("Боря: до печки {} не дошёл — еду не жарю", this.печка.toShortString());
-                    this.кончил = true;
-                    break;
-                }
-                Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.печка));
-                Vec3d target = Vec3d.ofCenter(this.печка);
-                if (!this.посылка.пора(who, target, 1.5)) break;
-                BlockPos куда = ДеревянныеВещи.гдеВстать(мир, who, this.печка);
-                if (куда == null) {
-                    this.посылка.отметить(who);
-                    ++this.неВышло;
-                } else if (!this.посылка.к(who, куда, target, 1.5)) {
-                    ++this.неВышло;
-                } else {
-                    this.неВышло = 0;
-                }
+                if(approach.expired(who)){this.кончил=true;break;}
+                if(approach.ready(who,мир,Vec3d.ofCenter(печка),печка,null,null))this.шаг=Шаг.КЛАДУ;
                 break;
             }
             case КЛАДУ: {
                 Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.печка));
-                if (!Печка.свободнаЕда(мир, this.печка)) {
+                if (!visit.inspectFree(who)) {
                     this.кончил = true;
                     break;
                 }
@@ -233,7 +213,8 @@ implements Task {
                 break;
             }
             case ЖДУ: {
-                Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.печка));
+                // Look at the fire only when checking progress, not throughout the entire wait.
+                if ((сейчас-this.ждёмС)%40L<12L) who.eyes().workAt(Vec3d.ofCenter(this.печка),8,false);
                 if ((сейчас - this.ждёмС) % 10L != 0L) {
                     break;
                 }
@@ -312,6 +293,7 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        approach.stop(who);
         if (this.посылка.идёт(who)) {
             who.stop();
         }
