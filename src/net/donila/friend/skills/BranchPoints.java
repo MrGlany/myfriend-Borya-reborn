@@ -10,7 +10,6 @@ import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
@@ -34,12 +33,28 @@ public final class BranchPoints {
     /** Русское имя ветки — для сообщений в чате. */
     public static String название(String ветка) {
         return switch (ветка) {
+            case "mine" -> "Шахта";
+            case "fight" -> "Бой";
             case "garden" -> "Садовничество";
             case "herd" -> "Животноводство";
             case "friend" -> "Дружба";
             case "build" -> "Строительство";
             default -> "Боря";
         };
+    }
+
+    /** Shared presentation for all seven skill branches; names translate on the recipient's client. */
+    public static void notifyPoint(PlayerEntity player, String branch, int earned) {
+        if (earned <= 0) return;
+        Text name = Text.translatable("mcfriend.branch.name." + branch);
+        player.sendMessage(Text.translatable("mcfriend.branch.point", name), true);
+        player.playSoundToPlayer(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.PLAYERS, 0.9f, 1.1f);
+        player.playSoundToPlayer(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), SoundCategory.PLAYERS, 0.7f, 1.2f);
+        Text key = Text.keybind("key.mcfriend.skills");
+        Text chat = earned == 1
+                ? Text.translatable("mcfriend.branch.point_chat", name, key)
+                : Text.translatable("mcfriend.branch.points_chat", name, key, earned);
+        player.sendMessage(chat.copy().formatted(Formatting.GREEN), false);
     }
 
     public static boolean своя(String ветка) {
@@ -169,10 +184,7 @@ public final class BranchPoints {
             if (!игрок.isAlive() || игрок.isSpectator() || !who.мой(игрок) || игрок.squaredDistanceTo(who) > 1024.0) {
                 continue;
             }
-            игрок.sendMessage(Text.translatable("mcfriend.branch.point", имя), true);
-            игрок.playSoundToPlayer(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.PLAYERS, 0.9f, 1.1f);
-            игрок.playSoundToPlayer((SoundEvent)SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), SoundCategory.PLAYERS, 0.7f, 1.2f);
-            игрок.sendMessage(Text.translatable("mcfriend.branch.point_chat", имя, Text.keybind("key.mcfriend.skills")).formatted(Formatting.GREEN), false);
+            notifyPoint(игрок, ветка, 1);
         }
     }
 

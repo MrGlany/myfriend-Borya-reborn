@@ -48,7 +48,10 @@ public final class BehaviorGameTests implements FabricGameTest {
         guest.refreshPositionAndAngles(who.getX(), who.getY(), who.getZ(),0,0);
         java.util.function.Predicate<net.minecraft.text.Text> miningChat = message ->
                 message.getContent() instanceof net.minecraft.text.TranslatableTextContent tr
-                && "mcfriend.mine.level_chat".equals(tr.getKey());
+                && ("mcfriend.branch.point_chat".equals(tr.getKey()) || "mcfriend.branch.points_chat".equals(tr.getKey()))
+                && tr.getArgs()[0] instanceof net.minecraft.text.Text name
+                && name.getContent() instanceof net.minecraft.text.TranslatableTextContent branch
+                && "mcfriend.branch.name.mine".equals(branch.getKey());
         try {
             net.donila.friend.skills.WorldSkills.под(owner.getUuid());
             try {
@@ -68,8 +71,11 @@ public final class BehaviorGameTests implements FabricGameTest {
                 context.assertTrue(notices.size()==2, "owner did not receive exactly two notices");
                 var first = (net.minecraft.text.TranslatableTextContent)notices.get(0).getContent();
                 var second = (net.minecraft.text.TranslatableTextContent)notices.get(1).getContent();
-                context.assertTrue(first.getArgs()[1].equals(1) && second.getArgs()[1].equals(2),
-                        "chat did not report actual point delta");
+                context.assertTrue("mcfriend.branch.point_chat".equals(first.getKey())
+                        && "mcfriend.branch.points_chat".equals(second.getKey()) && second.getArgs()[2].equals(2)
+                        && first.getArgs()[1] instanceof net.minecraft.text.Text key
+                        && key.getContent() instanceof net.minecraft.text.KeybindTextContent,
+                        "chat did not use shared branch format and actual point delta");
             } finally { net.donila.friend.skills.WorldSkills.назад(); }
             net.donila.friend.skills.WorldSkills.под(owner.getUuid());
             try {

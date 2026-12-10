@@ -2090,10 +2090,7 @@ Speaks {
         this.показалУровень();
         for (PlayerEntity игрок2 : мир.getPlayers()) {
             if (!((double)игрок2.distanceTo((Entity)this) <= 32.0)) continue;
-            игрок2.sendMessage((Text)Text.translatable((String)"mcfriend.borya.point"), true);
-            игрок2.playSoundToPlayer(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.PLAYERS, 1.0f, 1.0f);
-            игрок2.playSoundToPlayer((SoundEvent)SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), SoundCategory.PLAYERS, 0.8f, 1.0f);
-            игрок2.sendMessage((Text)Text.translatable((String)"mcfriend.borya.point_chat", (Object[])new Object[]{Text.keybind((String)"key.mcfriend.skills")}).formatted(Formatting.GREEN), false);
+            net.donila.friend.skills.BranchPoints.notifyPoint(игрок2, "borya", 1);
         }
     }
 

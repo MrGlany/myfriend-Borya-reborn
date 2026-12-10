@@ -272,18 +272,17 @@ implements Task {
     private static void опыт(BoryaEntity who, MobEntity м) {
         Object object;
         int вес = м instanceof IronGolemEntity ? 5 : (int)Math.min(Уверенность.вес(м, Снаряжение.незеритВесь(who)), 50.0);
+        int before = FightProgress.очки();
         int уровень = FightProgress.добавитьОпыт(вес);
+        int earned = FightProgress.очки() - before;
         McFriend.LOGGER.info("Боря: опыт боя +{} за {}, теперь {}/{}, уровень {}", new Object[]{вес, м.getName().getString(), FightProgress.опыт(), FightProgress.нужноОпыта(), FightProgress.уровень()});
-        if (уровень > 0 && (object = who.getWorld()) instanceof ServerWorld) {
+        if (earned > 0 && (object = who.getWorld()) instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)object;
             мир.spawnParticles((ParticleEffect)ParticleTypes.HAPPY_VILLAGER, who.getX(), who.getY() + 1.0, who.getZ(), 40, 0.5, 0.9, 0.5, 0.05);
             who.показалУровень();
             for (PlayerEntity игрок : мир.getPlayers()) {
                 if (!((double)игрок.distanceTo((Entity)who) <= 32.0)) continue;
-                игрок.sendMessage((Text)Text.translatable((String)"mcfriend.fight.level", (Object[])new Object[]{уровень}), true);
-                игрок.playSoundToPlayer(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, SoundCategory.PLAYERS, 1.0f, 1.0f);
-                игрок.playSoundToPlayer((SoundEvent)SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), SoundCategory.PLAYERS, 0.8f, 1.0f);
-                игрок.sendMessage((Text)Text.translatable((String)"mcfriend.fight.level_chat", (Object[])new Object[]{уровень, Text.keybind((String)"key.mcfriend.skills")}).formatted(Formatting.GREEN), false);
+                net.donila.friend.skills.BranchPoints.notifyPoint(игрок, "fight", earned);
             }
         }
     }

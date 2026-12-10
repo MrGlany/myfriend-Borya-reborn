@@ -84,13 +84,7 @@ public final class MineProgress {
         if (earned <= 0 || who.хозяин() == null) return level;
         var owner = world.getServer().getPlayerManager().getPlayer(who.хозяин());
         if (owner == null || owner.isRemoved()) return level;
-        owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.mine.level", level), true);
-        owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.mine.level_chat", level, earned,
-                net.minecraft.text.Text.keybind("key.mcfriend.skills")).formatted(net.minecraft.util.Formatting.GREEN), false);
-        owner.playSoundToPlayer(net.minecraft.sound.SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME,
-                net.minecraft.sound.SoundCategory.PLAYERS, 1.0f, 1.0f);
-        owner.playSoundToPlayer(net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(),
-                net.minecraft.sound.SoundCategory.PLAYERS, 0.8f, 1.0f);
+        BranchPoints.notifyPoint(owner, "mine", earned);
         if (owner.getWorld() == world && owner.squaredDistanceTo(who) <= 1024.0) {
             world.spawnParticles(net.minecraft.particle.ParticleTypes.HAPPY_VILLAGER,
                     who.getX(), who.getY()+1.0, who.getZ(), 40, 0.5, 0.9, 0.5, 0.05);
