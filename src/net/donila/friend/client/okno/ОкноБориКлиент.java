@@ -65,6 +65,8 @@ public final class ОкноБориКлиент {
         });
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориСостояние.TYPE, (состояние, context) -> dispatch(context.client(), screen -> screen.acceptState(состояние)));
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориФигура.TYPE, (фигура, context) -> dispatch(context.client(), screen -> screen.acceptFigure(фигура)));
+        ClientPlayNetworking.registerGlobalReceiver(net.donila.friend.okno.WindowBlockVisuals.TYPE,
+                (value, context) -> dispatch(context.client(), screen -> screen.acceptBlockVisuals(value)));
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориМир.TYPE, (мир, context) -> dispatch(context.client(), screen -> screen.acceptWorld(мир)));
         ClientPlayNetworking.registerGlobalReceiver(ОкноБориСущества.TYPE, (кто, context) -> dispatch(context.client(), screen -> screen.acceptEntities(кто)));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {

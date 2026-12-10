@@ -38,6 +38,7 @@ extends ScreenHandler {
     private final long ownerRevision;
     public final МирВокругБори.Послано мир = new МирВокругБори.Послано();
     final WindowNearbyEntities nearby = new WindowNearbyEntities();
+    WindowBlockVisuals blockVisuals;
     private boolean worldServed;
     private int lastWorldTick;
 

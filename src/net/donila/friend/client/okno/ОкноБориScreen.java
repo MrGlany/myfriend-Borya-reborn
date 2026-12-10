@@ -187,6 +187,9 @@ implements ScreenHandlerProvider<ОкноБори> {
     void acceptWorld(net.donila.friend.okno.ОкноБориМир value) {
         if (session.frame(value.боря())) МирКопия.принять(value);
     }
+    void acceptBlockVisuals(net.donila.friend.okno.WindowBlockVisuals value) {
+        if (session.frame(value.entity()) && menu.syncId == value.syncId()) PreviewChestLids.accept(value.openChests());
+    }
     void acceptEntities(net.donila.friend.okno.ОкноБориСущества value) {
         if (session.hasEntity()) СуществаВОкне.принять(value);
     }
@@ -440,6 +443,7 @@ implements ScreenHandlerProvider<ОкноБори> {
             return;
         }
         СуществаВОкне.тик();
+        PreviewChestLids.tick(this.client.world);
         ОкноБориФигура ф = ждутКукле.pollLast();
         ждутКукле.clear();
         if (ф != null && кукла != null && кукла.getWorld() == this.client.world) {
@@ -831,6 +835,7 @@ implements ScreenHandlerProvider<ОкноБори> {
         состояние = null;
         ждутКукле.clear();
         МирКопия.ОН.очистить();
+        PreviewChestLids.clear();
         СуществаВОкне.очистить();
         КамераБори.закрыть();
     }

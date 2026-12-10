@@ -410,6 +410,8 @@ public final class КамераБори {
                             continue;
                         }
                         if (форма != BlockRenderType.ENTITYBLOCK_ANIMATED || !((i3 = блок.getBlock()) instanceof BlockEntityProvider) || (вещь = (сущ = (BlockEntityProvider)i3).createBlockEntity(p.toImmutable(), блок)) == null) continue;
+                        if (вещь instanceof net.minecraft.block.entity.ChestBlockEntity chest)
+                            вещь = PreviewChestLids.model(chest, блок);
                         вещь.setWorld((World)игра.world);
                         вещи.add(вещь);
                     }

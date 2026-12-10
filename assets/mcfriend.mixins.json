@@ -21,6 +21,7 @@
 		"OrbAccess",
 		"ItemAgeAccess",
 		"ServerLevelToWindow",
+        "ChestWindowLid",
 		"SpawnNearBorya",
 		"DespawnNearBorya"
 	],

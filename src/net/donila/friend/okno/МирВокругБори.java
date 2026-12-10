@@ -58,6 +58,18 @@ public final class МирВокругБори {
         return wide != null && wide.залит(bx, by, bz);
     }
 
+    /** Opaque block faces are visible only from already authorized connected space. */
+    static boolean visibleBlock(BoryaEntity who, BlockPos pos) {
+        if (!(who.getWorld() instanceof ServerWorld world) || world.isOutOfHeightLimit(pos)
+                || !world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return false;
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        boolean open = открыт(world, world.getBlockState(pos), pos);
+        Видно local = LOCAL_VISIBLE.get(who);
+        Видно wide = ВИДНО.get(who);
+        if (local != null && local.где(x,y,z) >= 0) return local.виден(x,y,z,open);
+        return wide != null && wide.виден(x,y,z,open);
+    }
+
     static boolean открыт(ServerWorld мир, BlockState что, BlockPos где) {
         return что.isAir() || !что.getFluidState().isEmpty() || !что.isOpaqueFullCube((BlockView)мир, где);
     }

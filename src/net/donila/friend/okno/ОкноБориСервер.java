@@ -37,10 +37,11 @@ public final class ОкноБориСервер {
         PayloadTypeRegistry.playS2C().register(ОкноБориСостояние.TYPE, ОкноБориСостояние.CODEC);
         PayloadTypeRegistry.playS2C().register(ОкноБориФигура.TYPE, ОкноБориФигура.CODEC);
         PayloadTypeRegistry.playS2C().register(ОкноБориМир.TYPE, ОкноБориМир.CODEC);
+        PayloadTypeRegistry.playS2C().register(WindowBlockVisuals.TYPE, WindowBlockVisuals.CODEC);
         PayloadTypeRegistry.playS2C().register(ОкноБориСущества.TYPE, ОкноБориСущества.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(ОкноБориОткрыть.TYPE, (просьба, context) -> ОкноБориСервер.открыть(context.player()));
         ServerTickEvents.END_SERVER_TICK.register(ОкноБориСервер::тик);
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> lastWorldViewer = Integer.MIN_VALUE);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> { lastWorldViewer = Integer.MIN_VALUE; WindowBlockVisuals.clear(); });
     }
 
     public static BoryaEntity чей(ServerPlayerEntity игрок) {
@@ -77,6 +78,14 @@ public final class ОкноБориСервер {
         ОкноБориМир мир = МирВокругБори.что(окно.мир, окно.чей());
         if (мир != null) ServerPlayNetworking.send(игрок, мир);
         окно.nearby.refresh(окно.чей(), окно.мир.visibilityReady());
+        if (ServerPlayNetworking.canSend(игрок, WindowBlockVisuals.TYPE)) {
+            var next = WindowBlockVisuals.snapshot(окно.чей(), окно.syncId);
+            if (!next.equals(окно.blockVisuals)) {
+                ServerPlayNetworking.send(игрок, next);
+                окно.blockVisuals = next;
+            }
+            WindowBlockVisuals.furnaceParticles(игрок, окно.чей());
+        }
     }
 
     static Set<Integer> вРуках(BoryaEntity боря) {

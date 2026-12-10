@@ -3073,6 +3073,41 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "windowBlockVisuals")
+    public void previewChestLidAndLitFurnaceFollowRealWorld(TestContext context) {
+        var world = context.getWorld();
+        BoryaEntity who = companion(context, 2, 2);
+        BlockPos at = who.getBlockPos().up(6);
+        who.refreshPositionAndAngles(at.getX()+0.5, at.getY(), at.getZ()+0.5,0,0);
+        for (int x=-3;x<=3;x++) for (int y=-1;y<=2;y++) for (int z=-3;z<=3;z++)
+            world.setBlockState(at.add(x,y,z), y==-1 ? Blocks.STONE.getDefaultState() : Blocks.AIR.getDefaultState());
+        var chestPos = at.east();
+        var furnacePos = at.west();
+        world.setBlockState(chestPos, Blocks.CHEST.getDefaultState());
+        world.setBlockState(furnacePos, Blocks.FURNACE.getDefaultState());
+        var chest = (net.minecraft.block.entity.ChestBlockEntity)world.getBlockEntity(chestPos);
+        var window = new net.donila.friend.okno.МирВокругБори.Послано();
+        var snapshots = new java.util.HashMap<Long, net.minecraft.world.chunk.ChunkSection>();
+        try {
+            for(int i=0;i<24;i++) readWindowSections(world,snapshots,net.donila.friend.okno.МирВокругБори.что(window,who));
+            chest.onSyncedBlockEvent(1,1);
+            var open = net.donila.friend.okno.WindowBlockVisuals.snapshot(who,7);
+            context.assertTrue(open.openChests().contains(chestPos.asLong()) && open.syncId()==7, "preview did not receive open lid");
+            chest.onSyncedBlockEvent(1,0);
+            context.assertTrue(!net.donila.friend.okno.WindowBlockVisuals.snapshot(who,7).openChests().contains(chestPos.asLong()),"closed lid stuck");
+            world.setBlockState(furnacePos, Blocks.FURNACE.getDefaultState().with(net.minecraft.state.property.Properties.LIT,true));
+            readWindowSections(world,snapshots,net.donila.friend.okno.МирВокругБори.что(window,who));
+            context.assertTrue(windowState(snapshots,furnacePos).get(net.minecraft.state.property.Properties.LIT),"lit furnace not synced");
+            chest.onSyncedBlockEvent(1,1);
+            world.setBlockState(chestPos, Blocks.AIR.getDefaultState());
+            context.assertTrue(!net.donila.friend.okno.WindowBlockVisuals.snapshot(who,7).openChests().contains(chestPos.asLong()),"removed chest retained");
+            context.complete();
+        } finally {
+            net.donila.friend.okno.МирВокругБори.forget(who);
+            who.discard();
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "windowBlockChange")
     public void windowBreaksBecomeAirWithoutExposingSealedCavities(TestContext context) {
         var world = context.getWorld();
