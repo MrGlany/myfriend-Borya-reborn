@@ -4262,9 +4262,14 @@ public final class BehaviorGameTests implements FabricGameTest {
         BoryaEntity who=companion(context,0,0);
         var portal=context.getAbsolutePos(new BlockPos(2,2,2));
         var world=context.getWorld();
-        world.setBlockState(portal.down(),Blocks.OBSIDIAN.getDefaultState());
-        world.setBlockState(portal,Blocks.NETHER_PORTAL.getDefaultState());
-        world.setBlockState(portal.up(),Blocks.NETHER_PORTAL.getDefaultState());
+        // A genuine 2x3 interior with an obsidian frame, raised one block above the floor.
+        for(int x=0;x<=3;x++) for(int y=1;y<=5;y++) {
+            if(x==0||x==3||y==1||y==5)
+                world.setBlockState(context.getAbsolutePos(new BlockPos(x,y,2)),Blocks.OBSIDIAN.getDefaultState(),2);
+        }
+        for(int x=1;x<=2;x++) for(int y=2;y<=4;y++)
+            world.setBlockState(context.getAbsolutePos(new BlockPos(x,y,2)),Blocks.NETHER_PORTAL.getDefaultState()
+                    .with(net.minecraft.state.property.Properties.HORIZONTAL_AXIS,net.minecraft.util.math.Direction.Axis.X),2);
         var centre=net.minecraft.util.math.Vec3d.ofBottomCenter(portal);
         context.assertTrue(NetherJourney.nearThreshold(centre.add(0, -1, 0.9),centre),
                 "raised frame must not cause another approach route");
@@ -4273,10 +4278,8 @@ public final class BehaviorGameTests implements FabricGameTest {
                 "arrival must be inside portal, not on surrounding floor");
         context.assertTrue(!landing.step().equals(portal) && landing.step().getY()==portal.getY()-1,
                 "raised frame needs a lower exit step");
-        for(var side:net.minecraft.util.math.Direction.Type.HORIZONTAL) {
-            world.setBlockState(portal.offset(side).down(),Blocks.LAVA.getDefaultState());
-            world.setBlockState(portal.offset(side).down(2),Blocks.LAVA.getDefaultState());
-        }
+        for(int x=1;x<=2;x++) for(int z : new int[]{1,3}) for(int y=0;y<=1;y++)
+            world.setBlockState(context.getAbsolutePos(new BlockPos(x,y,z)),Blocks.LAVA.getDefaultState(),2);
         context.assertTrue(NetherJourney.portalLanding(world,centre,who)==null,
                 "must not arrive in portal with no safe way out");
         context.complete();

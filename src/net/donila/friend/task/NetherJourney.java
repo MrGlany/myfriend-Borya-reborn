@@ -122,7 +122,9 @@ public final class NetherJourney {
     }
     public boolean active(BoryaEntity who) {
         if (arrivalWorld != null) {
-            if (who.getWorld()==arrivalWorld && arrivalWorld.getTime()<=arrivalUntil && eligible(who)) return true;
+            var player=who.хозяин()==null?null:arrivalWorld.getServer().getPlayerManager().getPlayer(who.хозяин());
+            if (who.getWorld()==arrivalWorld && arrivalWorld.getTime()<=arrivalUntil && eligible(who)
+                    && player!=null && player.getWorld()==arrivalWorld && player.isAlive() && !player.isSpectator()) return true;
             clear();
             return false;
         }
@@ -166,7 +168,10 @@ public final class NetherJourney {
         // onto the threshold. Neither is a reason to route back out of the portal.
         boolean near=nearThreshold(who.getPos(),centre)
                 && visible(source,who,who.getEyePos(),centre.add(0,1.3,0));
-        if(!inside && !near && !(approach!=null && nearThreshold(who.getPos(),Vec3d.ofBottomCenter(approach)))) {
+        boolean atApproach=approach!=null && who.getPos().subtract(Vec3d.ofBottomCenter(approach)).horizontalLengthSquared()<0.49
+                && Math.abs(who.getY()-approach.getY())<=1.4
+                && visible(source,who,who.getEyePos(),centre.add(0,1.3,0));
+        if(!inside && !near && !atApproach) {
             threshold=false;
             if(source.getTime()>=nextAttempt) {
                 nextAttempt=source.getTime()+40;
