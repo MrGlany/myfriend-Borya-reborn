@@ -67,6 +67,38 @@ public final class MineProgress {
         return true;
     }
 
+    /** Gameplay experience: use the actual companion's profile and notify only its owner.
+     * Raw profile operations remain available for admin commands and migration. */
+    public static int добавитьОпыт(net.donila.friend.entity.BoryaEntity who, int сколько) {
+        if (who == null || !who.isAlive() || !(who.getWorld() instanceof net.minecraft.server.world.ServerWorld world)) return 0;
+        int earned;
+        int level;
+        WorldSkills.под(who.хозяин());
+        try {
+            int before = очки();
+            level = добавитьОпыт(сколько);
+            earned = очки() - before;
+        } finally {
+            WorldSkills.назад();
+        }
+        if (earned <= 0 || who.хозяин() == null) return level;
+        var owner = world.getServer().getPlayerManager().getPlayer(who.хозяин());
+        if (owner == null || owner.isRemoved()) return level;
+        owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.mine.level", level), true);
+        owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.mine.level_chat", level, earned,
+                net.minecraft.text.Text.keybind("key.mcfriend.skills")).formatted(net.minecraft.util.Formatting.GREEN), false);
+        owner.playSoundToPlayer(net.minecraft.sound.SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME,
+                net.minecraft.sound.SoundCategory.PLAYERS, 1.0f, 1.0f);
+        owner.playSoundToPlayer(net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(),
+                net.minecraft.sound.SoundCategory.PLAYERS, 0.8f, 1.0f);
+        if (owner.getWorld() == world && owner.squaredDistanceTo(who) <= 1024.0) {
+            world.spawnParticles(net.minecraft.particle.ParticleTypes.HAPPY_VILLAGER,
+                    who.getX(), who.getY()+1.0, who.getZ(), 40, 0.5, 0.9, 0.5, 0.05);
+            who.показалУровень();
+        }
+        return level;
+    }
+
     public static synchronized int добавитьОпыт(int сколько) {
         WorldSkills н = WorldSkills.get();
         if (н.уровеньШахты >= ПОСЛЕДНИЙ || сколько <= 0) {

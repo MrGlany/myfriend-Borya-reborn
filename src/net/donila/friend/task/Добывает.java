@@ -662,7 +662,7 @@ implements Task {
         if (кирка.isDamageable()) {
             кирка.damage(1, (LivingEntity)who, EquipmentSlot.MAINHAND);
         }
-        int уровень = MineProgress.добавитьОпыт(Добывает.вес(жила.какая));
+        int уровень = MineProgress.добавитьОпыт(who, Добывает.вес(жила.какая));
         Object[] objectArray = new Object[11];
         objectArray[0] = жила.какая.метка;
         objectArray[1] = б.toShortString();

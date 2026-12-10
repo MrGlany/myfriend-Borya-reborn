@@ -33,6 +33,56 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "miningPointNotification")
+    public void miningPointNotifiesOnlyOwnerOnActualAward(TestContext context) {
+        var world = context.getWorld();
+        var ownerMessages = new java.util.ArrayList<net.minecraft.text.Text>();
+        var guestMessages = new java.util.ArrayList<net.minecraft.text.Text>();
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createRecording(context,
+                (message, overlay) -> { if (!overlay) ownerMessages.add(message); });
+        var guest = net.donila.friend.test.ConnectedTestPlayer.createRecording(context,
+                (message, overlay) -> { if (!overlay) guestMessages.add(message); });
+        var who = companion(context, 1, 1);
+        who.хозяин(owner.getUuid());
+        owner.refreshPositionAndAngles(who.getX()+100, who.getY(), who.getZ(),0,0);
+        guest.refreshPositionAndAngles(who.getX(), who.getY(), who.getZ(),0,0);
+        java.util.function.Predicate<net.minecraft.text.Text> miningChat = message ->
+                message.getContent() instanceof net.minecraft.text.TranslatableTextContent tr
+                && "mcfriend.mine.level_chat".equals(tr.getKey());
+        try {
+            net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+            try {
+                net.donila.friend.skills.MineProgress.сброс();
+                net.donila.friend.skills.MineProgress.плюсУровень();
+            } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            net.donila.friend.skills.WorldSkills.под(guest.getUuid());
+            try {
+                int guestBefore = net.donila.friend.skills.MineProgress.очки();
+                context.assertTrue(net.donila.friend.skills.MineProgress.добавитьОпыт(who,29)==0
+                        && ownerMessages.stream().noneMatch(miningChat), "XP without level notified");
+                context.assertTrue(net.donila.friend.skills.MineProgress.добавитьОпыт(who,1)==2, "first level not awarded");
+                context.assertTrue(net.donila.friend.skills.MineProgress.добавитьОпыт(who,94)==4, "multiple levels not awarded");
+                context.assertTrue(net.donila.friend.skills.MineProgress.очки()==guestBefore
+                        && guestMessages.stream().noneMatch(miningChat), "guest got owner skill points or chat");
+                var notices = ownerMessages.stream().filter(miningChat).toList();
+                context.assertTrue(notices.size()==2, "owner did not receive exactly two notices");
+                var first = (net.minecraft.text.TranslatableTextContent)notices.get(0).getContent();
+                var second = (net.minecraft.text.TranslatableTextContent)notices.get(1).getContent();
+                context.assertTrue(first.getArgs()[1].equals(1) && second.getArgs()[1].equals(2),
+                        "chat did not report actual point delta");
+            } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+            try {
+                context.assertTrue(net.donila.friend.skills.MineProgress.очки()==3, "owner points not persisted in profile");
+            } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditBuildingVisit")
     public void tellKeepsEquivalentVisitButRejectsChangedAndMissingTargets(TestContext context) {
         floor(context);

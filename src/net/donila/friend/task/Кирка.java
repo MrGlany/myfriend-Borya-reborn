@@ -231,16 +231,16 @@ public final class Кирка {
         }
         net.donila.friend.skills.WorldSkills.под(who.хозяин());
         try {
-            this.learnFromOre(где, что);
+            this.learnFromOre(who, где, что);
         } finally {
             net.donila.friend.skills.WorldSkills.назад();
         }
     }
 
-    private void learnFromOre(BlockPos где, BlockState что) {
+    private void learnFromOre(BoryaEntity who, BlockPos где, BlockState что) {
         ПодЗемлёй.Руда какая;
         if (!MineProgress.взят(ЖЕЛЕЗНАЯ)) {
-            int уровень = MineProgress.добавитьОпыт(1);
+            int уровень = MineProgress.добавитьОпыт(who, 1);
             McFriend.LOGGER.info("Боря: шахта — ты добыл руду при мне, +1 опыта ({} из {}{})", new Object[]{MineProgress.опыт(), MineProgress.нужноОпыта(), уровень > 0 ? ", уровень " + уровень : ""});
         }
         if ((какая = ПодЗемлёй.руда(что)) == null || Кирка.умеет()) {

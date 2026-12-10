@@ -2057,7 +2057,7 @@ Speaks {
             return;
         }
         boolean ждёт = Wheel.ждётОтвета(this);
-        if (!(ждёт || (FightProgress.естьНаЧтоПотратить() || BoryaProgress.естьНаЧтоПотратить()) && this.age >= this.уровеньПоказанДо)) {
+        if (!(ждёт || (FightProgress.естьНаЧтоПотратить() || net.donila.friend.skills.MineProgress.естьНаЧтоПотратить() || BoryaProgress.естьНаЧтоПотратить()) && this.age >= this.уровеньПоказанДо)) {
             return;
         }
         PlayerEntity ты = this.свойРядом(32.0);
