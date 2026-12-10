@@ -223,6 +223,10 @@ implements Task {
     static final double МЕСТО_РЯДОМ = 16.0;
     private BlockPos сундукКуда;
     private int сундукШаг;
+    private final ДоСундука woodVisit = new ДоСундука();
+    private final Set<BlockPos> triedWoodStores = new HashSet<>();
+    private int visitedLogs;
+    private boolean checkedPlayerAtStore;
     private boolean домойНекуда;
     private int домойТрип = -1;
     private long домойНеРаньше;
@@ -384,6 +388,11 @@ implements Task {
         this.уОстатка = null;
         this.лежалоПриВопросе = -1;
         this.заглянуть = 0;
+        this.сундукКуда = null;
+        this.сундукШаг = 0;
+        this.visitedLogs = 0;
+        this.checkedPlayerAtStore = false;
+        this.triedWoodStores.clear();
         this.пустоИдётС = -1L;
         this.взгляд = null;
         this.взглядШаг = null;
@@ -426,6 +435,18 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        woodVisit.стоп(who);
+        woodVisit.закрыть(workWorld);
+        // Keep completed transfers committed if an urgent task interrupted the closing animation.
+        if (просьба != null && who.дрова()==просьба && сундукШаг>=10 && visitedLogs>0) {
+            просьба.сундук=null;
+            просьба.вСундуке=0;
+            просьба.ответ="";
+            просьба.вопрос="";
+            просьба.бросил="из сундука";
+            просьба.шаг=Request.Шаг.ОТДАТЬ;
+        }
+        сундукШаг=0; сундукКуда=null;
         World world = who.getWorld();
         if (world instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)world;
@@ -524,6 +545,8 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         if (this.просьба != р || this.workWorld != мир) {
+            woodVisit.стоп(who); woodVisit.закрыть(this.workWorld);
+            сундукШаг=0; сундукКуда=null; заглянуть=0; triedWoodStores.clear();
             this.treeDrops.clear(who);
             who.неХочу("дерево");
             this.knownTrees.clear();
@@ -3125,7 +3148,7 @@ implements Task {
             р.шаг = Request.Шаг.ОТДАТЬ;
             return;
         }
-        if (!р.мимоТебя && ты != null && BoryaBed.вДоме(дом, ты.getBlockPos()) && (double)ты.distanceTo((Entity)who) <= 60.0) {
+        if (!р.мимоТебя && ты != null && BoryaBed.вДоме(дом, ты.getBlockPos()) && (double)ты.distanceTo((Entity)who) <= 60.0 && сундукШаг==0) {
             р.шаг = Request.Шаг.ОТДАТЬ;
             return;
         }
@@ -3144,7 +3167,8 @@ implements Task {
                 this.домойНекуда = false;
                 this.домойПослал = 0;
             }
-            this.сундукКуда = Wood.сундукВДоме(мир, дом, who);
+            if (р.вСундуке>0 && р.сундук!=null) { р.шаг=Request.Шаг.ДОЛОЖИТЬ; return; }
+            this.сундукКуда = Wood.сундукВДоме(мир, дом, who, triedWoodStores);
             if (this.сундукКуда == null) {
                 if (!this.дошёлДомой(who, мир, дом)) {
                     this.домойНекуда = true;
@@ -3158,40 +3182,27 @@ implements Task {
             this.сундукШаг = 0;
         }
         if (this.сундукШаг == 0) {
-            if (!this.подойти(who, this.сундукКуда, 1.8)) {
-                if (this.стоитНаМесте(who, мир, 80) && Wood.тупик(who)) {
-                    McFriend.LOGGER.info("Боря: дрова — до сундука у {} не дойти: ношу с собой", this.сундукКуда.toShortString());
-                    this.сундукКуда = null;
-                    this.ношуССобой(мир, р);
+            triedWoodStores.add(сундукКуда);
+            visitedLogs=0;
+            woodVisit.начать(who,сундукКуда);
+            сундукШаг=1;
+        }
+        var result=woodVisit.тик(мир,who,ящик->{
+            List<ItemStack> свои=Wood.отложитьСвои(who,р);
+            try {
+                visitedLogs=net.donila.friend.box.Box.move(who.bag(),ящик,s->s.isIn(ItemTags.LOGS),Integer.MAX_VALUE);
+                if(visitedLogs>0) {
+                    net.donila.friend.box.Box.move(who.bag(),ящик,Wood::упавшееСДерева,Integer.MAX_VALUE);
+                    р.сундук=сундукКуда;
+                    р.вСундуке+=visitedLogs;
                 }
-                return;
-            }
-            who.stop();
-            this.смотреть(who, Vec3d.ofCenter((Vec3i)this.сундукКуда));
-            net.donila.friend.box.Box.open((World)мир, this.сундукКуда);
-            this.сундукШаг = 1;
-            this.паузаДо = мир.getTime() + 10L;
-            return;
-        }
-        if (this.сундукШаг == 1) {
-            int брёвен;
-            Inventory ящик = net.donila.friend.box.Box.at((World)мир, this.сундукКуда);
-            List<ItemStack> свои = Wood.отложитьСвои(who, р);
-            int n = брёвен = ящик == null ? 0 : net.donila.friend.box.Box.move(who.bag(), ящик, s -> s.isIn(ItemTags.LOGS), Integer.MAX_VALUE);
-            if (ящик != null) {
-                net.donila.friend.box.Box.move(who.bag(), ящик, Wood::упавшееСДерева, Integer.MAX_VALUE);
-            }
-            Wood.вернутьСвои(who, свои);
-            who.swingHand(Hand.MAIN_HAND);
-            р.сундук = this.сундукКуда;
-            р.вСундуке += брёвен;
-            this.сундукШаг = 2;
-            this.паузаДо = мир.getTime() + 10L;
-            McFriend.LOGGER.info("Боря: дрова — положил в сундук {} брёвен у {}", брёвен, this.сундукКуда.toShortString());
-            return;
-        }
-        net.donila.friend.box.Box.close((World)мир, this.сундукКуда);
-        this.сундукКуда = null;
+            } finally { Wood.вернутьСвои(who,свои); }
+        });
+        if(result==ДоСундука.Итог.ИДЁТ)return;
+        woodVisit.стоп(who);woodVisit.закрыть(мир);
+        if(visitedLogs==0 && triedWoodStores.size()<8) { сундукКуда=null;сундукШаг=0;return; }
+        McFriend.LOGGER.info("Боря: дрова — положил {} брёвен после осмотра сундука",visitedLogs);
+        сундукКуда=null;сундукШаг=0;
         if (р.заМной) {
             who.flip("ходить за мной", true);
             р.заМной = false;
@@ -3202,7 +3213,12 @@ implements Task {
     }
 
     static BlockPos сундукВДоме(ServerWorld мир, HomeMemory.Дом дом, BoryaEntity who) {
+        return сундукВДоме(мир,дом,who,Set.of());
+    }
+
+    private static BlockPos сундукВДоме(ServerWorld мир, HomeMemory.Дом дом, BoryaEntity who, Set<BlockPos> tried) {
         BlockPos лучший = null;
+        int bestKnown=2;
         double ближе = Double.MAX_VALUE;
         int cx = (int)Math.floor(дом.x());
         int cz = (int)Math.floor(дом.z());
@@ -3210,7 +3226,7 @@ implements Task {
         int вне = 0;
         for (BlockPos p : net.donila.friend.box.Сундуки.вРядом(мир, cx, cz, 24, дом.низ() - 1, дом.верх() + 1)) {
             double d;
-            if (net.donila.friend.box.Box.trapped((World)мир, p)) {
+            if (tried.contains(p) || tried.size()>=8 || net.donila.friend.box.Box.autonomousAt(who,мир,p)==null) {
                 continue;
             }
             ++видел;
@@ -3218,12 +3234,12 @@ implements Task {
                 ++вне;
                 continue;
             }
-            Inventory ящик = net.donila.friend.box.Box.at((World)мир, p);
-            if (ящик == null || !Wood.естьМесто(ящик, who.bag()) || !((d = p.getSquaredDistance((Vec3i)who.getBlockPos())) < ближе)) {
-                continue;
-            }
-            лучший = p.toImmutable();
-            ближе = d;
+            Inventory ящик = ChestKnowledge.remembered(who,мир,p);
+            if(ящик!=null && !Wood.естьМесто(ящик,who.bag()))continue;
+            int known=ящик==null?1:0;
+            d=p.getSquaredDistance(who.getBlockPos());
+            if(known>bestKnown || known==bestKnown && d>=ближе)continue;
+            bestKnown=known;лучший=p.toImmutable();ближе=d;
         }
         if (лучший == null) {
             McFriend.LOGGER.info("Боря: дрова — сундуков у дома {}, вне дома {}; дом {}–{} по высоте, середина {}, {}", new Object[]{видел, вне, дом.низ(), дом.верх(), String.format("%.1f", дом.x()), String.format("%.1f", дом.z())});
@@ -3256,7 +3272,7 @@ implements Task {
         }
         if ("пусть".equals(р.ответ)) {
             if (this.заглянуть == 2 && р.сундук != null) {
-                net.donila.friend.box.Box.close((World)мир, р.сундук);
+                woodVisit.стоп(who); woodVisit.закрыть(мир);
             }
             McFriend.LOGGER.info("Боря: дрова — пусть лежит в сундуке");
             who.дрова(null);
@@ -3280,7 +3296,9 @@ implements Task {
                 return;
             }
             who.stop();
-            this.лежалоПриВопросе = Wood.брёвенВСундуке(мир, р);
+            Inventory remembered=р.сундук==null?null:ChestKnowledge.remembered(who,мир,р.сундук);
+            this.лежалоПриВопросе=remembered==null?р.вСундуке:net.donila.friend.box.Box.count(remembered,stack->stack.isIn(ItemTags.LOGS));
+            this.checkedPlayerAtStore=false;
             р.вопрос = "сундук";
             р.ждётДо = мир.getTime() + 1200L;
             Remark.сказать(who, Lines.ДРОВА_В_СУНДУКЕ, this);
@@ -3291,8 +3309,11 @@ implements Task {
             return;
         }
         this.смотреть(who, ты.getEyePos());
-        if (мир.getTime() % 10L == 0L && this.тыБрал(мир, р, ты)) {
-            McFriend.LOGGER.info("Боря: дрова — ты брал из сундука, пока я спрашивал: загляну");
+        if (мир.getTime() % 10L == 0L && !checkedPlayerAtStore && р.сундук!=null
+                && ты.squaredDistanceTo(Vec3d.ofCenter(р.сундук))<=25.0 && who.canSee(ты)
+                && ты.currentScreenHandler instanceof net.minecraft.screen.GenericContainerScreenHandler) {
+            checkedPlayerAtStore=true;
+            McFriend.LOGGER.info("Боря: дрова — вижу тебя у сундука, загляну");
             this.отпуститьВзгляд(who);
             this.заглянуть = 1;
             return;
@@ -3303,67 +3324,19 @@ implements Task {
         }
     }
 
-    private static int брёвенВСундуке(ServerWorld мир, Request р) {
-        Inventory ящик;
-        Inventory inventory = ящик = р.сундук == null ? null : net.donila.friend.box.Box.at((World)мир, р.сундук);
-        if (ящик == null) {
-            return -1;
-        }
-        int всего = 0;
-        for (int i = 0; i < ящик.size(); ++i) {
-            if (!ящик.getStack(i).isIn(ItemTags.LOGS)) continue;
-            всего += ящик.getStack(i).getCount();
-        }
-        return всего;
-    }
-
-    private boolean тыБрал(ServerWorld мир, Request р, ServerPlayerEntity ты) {
-        if (р.сундук == null || this.лежалоПриВопросе < 0 || ты.squaredDistanceTo(Vec3d.ofCenter((Vec3i)р.сундук)) > 25.0) {
-            return false;
-        }
-        int сейчас = Wood.брёвенВСундуке(мир, р);
-        return сейчас >= 0 && сейчас < this.лежалоПриВопросе;
-    }
-
     private void заглянуть(BoryaEntity who, ServerWorld мир, Request р, ServerPlayerEntity ты) {
-        switch (this.заглянуть) {
-            case 1: {
-                if (р.сундук == null || net.donila.friend.box.Box.at((World)мир, р.сундук) == null) {
-                    this.заглянуть = 0;
-                    return;
-                }
-                if (!this.подойти(who, р.сундук, 1.8)) {
-                    return;
-                }
-                who.stop();
-                net.donila.friend.box.Box.open((World)мир, р.сундук);
-                this.смотреть(who, Vec3d.ofCenter((Vec3i)р.сундук));
-                this.заглянуть = 2;
-                this.паузаДо = мир.getTime() + 10L;
-                break;
-            }
-            case 2: {
-                net.donila.friend.box.Box.close((World)мир, р.сундук);
-                int осталось = Wood.брёвенВСундуке(мир, р);
-                if (осталось == 0) {
-                    McFriend.LOGGER.info("Боря: дрова — заглянул в сундук: пусто, ты уже забрал");
-                    this.заглянуть = 3;
-                    return;
-                }
-                McFriend.LOGGER.info("Боря: дрова — заглянул в сундук: осталось {}", осталось);
-                р.вСундуке = Math.min(р.вСундуке, Math.max(осталось, 0));
-                this.лежалоПриВопросе = осталось;
-                this.заглянуть = 0;
-                break;
-            }
-            case 3: {
-                this.пустоКТебе(who, мир, ты);
-                break;
-            }
-            default: {
-                this.заглянуть = 0;
-            }
+        if(заглянуть==3){пустоКТебе(who,мир,ты);return;}
+        if(р.сундук==null){заглянуть=0;return;}
+        if(заглянуть==1){
+            visitedLogs=-1;woodVisit.начать(who,р.сундук);заглянуть=2;
         }
+        var result=woodVisit.тик(мир,who,inv->visitedLogs=net.donila.friend.box.Box.count(inv,stack->stack.isIn(ItemTags.LOGS)));
+        if(result==ДоСундука.Итог.ИДЁТ)return;
+        woodVisit.стоп(who);woodVisit.закрыть(мир);
+        if(visitedLogs<0){заглянуть=0;return;} // Unreachable is not empty.
+        if(visitedLogs==0){заглянуть=3;return;}
+        р.вСундуке=Math.min(р.вСундуке,visitedLogs);
+        лежалоПриВопросе=visitedLogs;заглянуть=0;
     }
 
     private void пустоКТебе(BoryaEntity who, ServerWorld мир, ServerPlayerEntity ты) {
@@ -3387,56 +3360,24 @@ implements Task {
     }
 
     private void изСундука(BoryaEntity who, ServerWorld мир, Request р) {
-        if (this.сундукШаг == 13) {
-            this.пустоКТебе(who, мир, Wood.кому(who, мир, р));
-            if (this.кончил) {
-                this.сундукШаг = 0;
-            }
-            return;
+        if(сундукШаг==13){пустоКТебе(who,мир,Wood.кому(who,мир,р));return;}
+        if(р.сундук==null){р.шаг=Request.Шаг.ОТДАТЬ;return;}
+        if(сундукШаг<10){
+            woodVisit.стоп(who);woodVisit.закрыть(мир);
+            отпуститьВзгляд(who);visitedLogs=-1;
+            woodVisit.начать(who,р.сундук);сундукШаг=10;
         }
-        if (р.сундук == null) {
-            р.шаг = Request.Шаг.ОТДАТЬ;
-            return;
-        }
-        if (this.сундукШаг < 10) {
-            this.сундукШаг = 10;
-            this.отпуститьВзгляд(who);
-        }
-        if (this.сундукШаг == 10) {
-            if (!this.подойти(who, р.сундук, 1.8)) {
-                return;
-            }
-            who.stop();
-            net.donila.friend.box.Box.open((World)мир, р.сундук);
-            this.смотреть(who, Vec3d.ofCenter((Vec3i)р.сундук));
-            this.сундукШаг = 11;
-            this.паузаДо = мир.getTime() + 10L;
-            return;
-        }
-        if (this.сундукШаг == 11) {
-            Inventory ящик = net.donila.friend.box.Box.at((World)мир, р.сундук);
-            int взял = ящик == null ? 0 : net.donila.friend.box.Box.move(ящик, who.bag(), s -> s.isIn(ItemTags.LOGS), р.вСундуке);
-            who.swingHand(Hand.MAIN_HAND);
-            McFriend.LOGGER.info("Боря: дрова — взял из сундука {} брёвен", взял);
-            if (взял == 0) {
-                net.donila.friend.box.Box.close((World)мир, р.сундук);
-                this.сундукШаг = 13;
-                this.пустоИдётС = -1L;
-                McFriend.LOGGER.info("Боря: дрова — пришёл к сундуку, а там пусто: иду сказать тебе");
-                return;
-            }
-            this.сундукШаг = 12;
-            this.паузаДо = мир.getTime() + 10L;
-            return;
-        }
-        net.donila.friend.box.Box.close((World)мир, р.сундук);
-        р.сундук = null;
-        р.вСундуке = 0;
-        р.ответ = "";
-        р.вопрос = "";
-        р.бросил = "из сундука";
-        р.шаг = Request.Шаг.ОТДАТЬ;
-        this.сундукШаг = 0;
+        var result=woodVisit.тик(мир,who,inv->{
+            int available=net.donila.friend.box.Box.count(inv,stack->stack.isIn(ItemTags.LOGS));
+            visitedLogs=net.donila.friend.box.Box.move(inv,who.bag(),stack->stack.isIn(ItemTags.LOGS),р.вСундуке);
+            if(visitedLogs==0 && available>0) visitedLogs=-2; // bag full, not an empty chest
+        });
+        if(result==ДоСундука.Итог.ИДЁТ)return;
+        woodVisit.стоп(who);woodVisit.закрыть(мир);
+        if(visitedLogs<0){сундукШаг=0;р.неРаньше=мир.getTime()+400;кончил=true;return;}
+        if(visitedLogs==0){сундукШаг=13;пустоИдётС=-1L;return;}
+        р.сундук=null;р.вСундуке=0;р.ответ="";р.вопрос="";
+        р.бросил="из сундука";р.шаг=Request.Шаг.ОТДАТЬ;сундукШаг=0;
     }
 
     private void прятаться(BoryaEntity who, ServerWorld мир, Request р) {
