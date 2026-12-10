@@ -46,6 +46,7 @@ import net.minecraft.world.BlockView;
 
 public final class BoryaCommand {
     private static final int ДАЛЬ_НЕ_БОЛЬШЕ = 64;
+    private static final double WAKE_RANGE = 25.0;
     private static final int ПО_ВЫСОТЕ = 12;
     private static final float РАЗБРОС_ГРАДУСОВ = 30.0f;
     private static final int РАЗБРОС_БЛОКОВ = 3;
@@ -56,11 +57,11 @@ public final class BoryaCommand {
     }
 
     public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(((CommandManager.literal((String)"боря").requires(кто -> кто.hasPermissionLevel(2))).then(CommandManager.literal((String)"очнись").executes(c -> BoryaCommand.очнись((ServerCommandSource)c.getSource())))).then((CommandManager.literal((String)"моб").requires(кто -> кто.hasPermissionLevel(2))).then((BoryaCommand.места(CommandManager.argument((String)"кто", RegistryEntryReferenceArgumentType.registryEntry((CommandRegistryAccess)registry, RegistryKeys.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES), false).then(BoryaCommand.слово("дома", false, Где.ДОМА))).then(BoryaCommand.места(CommandManager.argument((String)"блоков", IntegerArgumentType.integer((int)1, (int)64)), true))))));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(((CommandManager.literal((String)"боря")).then(CommandManager.literal((String)"очнись").executes(c -> BoryaCommand.очнись((ServerCommandSource)c.getSource())))).then((CommandManager.literal((String)"моб").requires(кто -> кто.hasPermissionLevel(2))).then((BoryaCommand.места(CommandManager.argument((String)"кто", RegistryEntryReferenceArgumentType.registryEntry((CommandRegistryAccess)registry, RegistryKeys.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES), false).then(BoryaCommand.слово("дома", false, Где.ДОМА))).then(BoryaCommand.места(CommandManager.argument((String)"блоков", IntegerArgumentType.integer((int)1, (int)64)), true))))));
         registerRecovery();
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
-                dispatcher.register(CommandManager.literal("боря").requires(source -> source.hasPermissionLevel(2))
-                        .then(CommandManager.literal("recovery").then(CommandManager.literal("unlink")
+                dispatcher.register(CommandManager.literal("боря")
+                        .then(CommandManager.literal("recovery").requires(source -> source.hasPermissionLevel(2)).then(CommandManager.literal("unlink")
                                 .then(CommandManager.argument("owner", net.minecraft.command.argument.UuidArgumentType.uuid())
                                         .then(CommandManager.argument("companion", net.minecraft.command.argument.UuidArgumentType.uuid())
                                                 .then(CommandManager.literal("confirm").executes(context -> {
@@ -79,8 +80,8 @@ public final class BoryaCommand {
     /** Explicit operator recovery. A timeout is not proof of missing entity data. */
     private static void registerRecovery() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
-                dispatcher.register(CommandManager.literal("боря").requires(source -> source.hasPermissionLevel(2))
-                        .then(CommandManager.literal("recovery")
+                dispatcher.register(CommandManager.literal("боря")
+                        .then(CommandManager.literal("recovery").requires(source -> source.hasPermissionLevel(2))
                                 .then(CommandManager.literal("status")
                                         .then(CommandManager.argument("uuid", net.minecraft.command.argument.UuidArgumentType.uuid())
                                                 .executes(context -> recovery(context, "status"))))
@@ -124,17 +125,36 @@ public final class BoryaCommand {
         return (CommandManager.literal((String)слово).executes(c -> BoryaCommand.моб((CommandContext<ServerCommandSource>)c, сЧислом, где, false))).then(CommandManager.literal((String)"шлем").executes(c -> BoryaCommand.моб((CommandContext<ServerCommandSource>)c, сЧислом, где, true)));
     }
 
-    private static int очнись(ServerCommandSource откуда) {
-        int сколько = 0;
-        for (ServerWorld мир : откуда.getServer().getWorlds()) {
-            for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, BoryaEntity::погиб)) {
-                боря.очнуться();
-                ++сколько;
-            }
+    /** Ordinary survival interaction; never wake other players' companions. */
+    private static int очнись(ServerCommandSource source) {
+        var player = source.getPlayer();
+        if (player == null || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
+            source.sendError(Text.literal("Команду можно вызвать только в игре."));
+            return 0;
         }
-        int всего = сколько;
-        откуда.sendFeedback(() -> Text.literal((String)(всего == 0 ? "Боря и так в сознании" : "Боря очнулся")), false);
-        return всего;
+        var world = player.getServerWorld();
+        BoryaEntity nearest = null;
+        double best = WAKE_RANGE * WAKE_RANGE;
+        for (BoryaEntity who : world.getNonSpectatingEntities(BoryaEntity.class, player.getBoundingBox().expand(WAKE_RANGE)).stream()
+                .filter(borya -> net.donila.friend.net.BoryaAccess.owns(player, borya)).toList()) {
+            double distance = player.squaredDistanceTo(who);
+            if (distance > best || (nearest != null && distance == best)) continue;
+            nearest = who;
+            best = distance;
+        }
+        if (nearest == null) {
+            source.sendError(Text.literal(net.donila.friend.talk.Язык.т(player,
+                    "Рядом нет твоего Бори (до 25 блоков).")));
+            return 0;
+        }
+        if (!nearest.погиб()) {
+            source.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т(player,
+                    "Боря и так в сознании")), false);
+            return 0;
+        }
+        nearest.очнуться();
+        source.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т(player, "Боря очнулся")), false);
+        return 1;
     }
 
     private static int моб(CommandContext<ServerCommandSource> c, boolean сЧислом, Где где, boolean шлем) throws CommandSyntaxException {

@@ -618,6 +618,53 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "survivalWakeCommand")
+    public void survivalWakeCommandRequiresOwnerAndRangeButNotOp(TestContext context)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var world = context.getWorld();
+        var owner = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var who = companion(context, 1, 1);
+        var other = companion(context, 2, 1);
+        try {
+            who.хозяин(owner.getUuid());
+            other.хозяин(UUID.randomUUID());
+            for (BoryaEntity one : List.of(who, other)) {
+                NbtCompound state = new NbtCompound();
+                one.writeCustomDataToNbt(state);
+                state.putBoolean("Погиб", true);
+                one.readCustomDataFromNbt(state);
+                one.setHealth(1);
+                context.assertTrue(world.spawnEntity(one), "companion did not spawn");
+            }
+            var dispatcher = world.getServer().getCommandManager().getDispatcher();
+            owner.refreshPositionAndAngles(who.getX()+25.01, who.getY(), who.getZ(), 0, 0);
+            guest.refreshPositionAndAngles(who.getX(), who.getY(), who.getZ(), 0, 0);
+            context.assertTrue(dispatcher.execute("боря очнись", owner.getCommandSource().withLevel(0)) == 0
+                    && who.погиб(), "wake accepted beyond 25 blocks");
+            context.assertTrue(dispatcher.execute("боря очнись", guest.getCommandSource().withLevel(0)) == 0
+                    && who.погиб() && other.погиб(), "stranger could wake foreign companion");
+            owner.refreshPositionAndAngles(who.getX()+25, who.getY(), who.getZ(), 0, 0);
+            var source = owner.getCommandSource().withLevel(0);
+            context.assertFalse(source.hasPermissionLevel(2), "test must run without OP");
+            var root = dispatcher.getRoot().getChild("боря");
+            context.assertTrue(root.canUse(source) && root.getChild("очнись").canUse(source)
+                    && !root.getChild("моб").canUse(source)
+                    && !root.getChild("recovery").canUse(source), "debug commands became public");
+            context.assertTrue(dispatcher.execute("боря очнись", source) == 1
+                    && !who.погиб() && other.погиб(), "owner wake failed at 25 blocks or affected other companion");
+            who.setHealth(2);
+            context.assertTrue(dispatcher.execute("боря очнись", source) == 0 && who.getHealth()==2,
+                    "wake command healed conscious companion");
+            context.complete();
+        } finally {
+            who.discard();
+            other.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "fallen")
     public void fallenBeatsOtherBehavior(TestContext context) {
         BoryaEntity who = companion(context, 1, 1);
