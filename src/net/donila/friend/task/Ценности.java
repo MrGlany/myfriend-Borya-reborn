@@ -58,7 +58,7 @@ public final class Ценности {
         Task task;
         boolean яблоко;
         String метка = Ценности.метка(взято.what());
-        if (метка == null || взято.from() == null) {
+        if (метка == null || !GiftReaction.donor(who, взято.from())) {
             return;
         }
         boolean bl = яблоко = взято.what().isOf(Items.GOLDEN_APPLE) || взято.what().isOf(Items.ENCHANTED_GOLDEN_APPLE);
@@ -75,23 +75,29 @@ public final class Ценности {
             McFriend.LOGGER.info("Боря: ценное {} от тебя — перерыв, молча и с улыбкой", метка);
             return;
         }
+        prune(who);
+        if (ждут.size() >= 128) ждут.poll();
         this.ждут.add(new Подарок(взято.what().copyWithCount(1), метка, взято.from(), сейчас));
         McFriend.LOGGER.info("Боря: ценное {} от тебя — поднял, скажу", метка);
     }
 
-    Подарок первый(BoryaEntity who) {
-        long сейчас = who.getWorld().getTime();
-        while (!this.ждут.isEmpty()) {
-            Подарок п = this.ждут.peek();
-            if (сейчас - п.когда() > 600L || this.наПерерыве(п.метка(), сейчас) || п.от() == null || !п.от().isAlive()) {
-                this.ждут.poll();
-                McFriend.LOGGER.info("Боря: ценное {} — так и не сказал, молча", п.метка());
-                continue;
-            }
-            return п;
-        }
-        return null;
+    private void prune(BoryaEntity who) {
+        long now = who.getWorld().getTime();
+        ждут.removeIf(p -> now < p.когда() || now - p.когда() > ЖДАТЬ_СВОБОДЫ
+                || наПерерыве(p.метка(), now) || !GiftReaction.donor(who, p.от()));
     }
+
+    Подарок первый(BoryaEntity who) {
+        prune(who);
+        return ждут.peek();
+    }
+
+    boolean contains(BoryaEntity who, Подарок gift) {
+        prune(who);
+        return gift != null && ждут.contains(gift);
+    }
+
+    public void clearPending() { ждут.clear(); }
 
     void сказал(Подарок п, long сейчас) {
         this.ждут.remove(п);
@@ -112,7 +118,7 @@ public final class Ценности {
 
     private boolean наПерерыве(String метка, long сейчас) {
         Long было = this.фразаВ.get(метка);
-        return было != null && сейчас - было < 1200L;
+        return было != null && сейчас >= было && сейчас - было < ПЕРЕРЫВ;
     }
 
     public void безПерерыва() {

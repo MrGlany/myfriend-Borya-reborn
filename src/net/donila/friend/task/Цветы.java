@@ -175,19 +175,15 @@ public final class Цветы {
 
     public void подобрал(BoryaEntity who, Drops.Taken взято) {
         Identifier вид = Цветы.вид(взято.what());
-        if (вид == null || взято.from() == null) {
-            return;
-        }
-        if (взято.from() instanceof PlayerEntity && !who.мой((PlayerEntity)взято.from())) {
-            return;
-        }
-        if (взято.from() instanceof PlayerEntity && who.плохоОтносится()) {
+        if (вид == null || !GiftReaction.ownerDonor(who, взято.from())) return;
+        if (who.плохоОтносится()) {
             Remark.сказать(who, Lines.ОТНОШЕНИЯ_ПЛОХО, null);
             return;
         }
         who.уважить(BranchPerks.есть("friend", "heart_5") ? 0.4f : 0.2f);
         Toss.take(who.bag(), взято.what(), взято.what().getCount());
         long сейчас = who.getWorld().getTime();
+        ждёт(who);
         // Пять цветов подряд больше не дают пять очков за секунды.
         if (сейчас - this.очкоКогда >= Цветы.очкоПауза()) {
             BranchPoints.заработать(who, "friend", 1);
@@ -201,7 +197,7 @@ public final class Цветы {
         }
         if (дело instanceof Follow && !Цветы.свободен(who) && сейчас - this.фразаВ >= Цветы.пауза() && !this.кончились(вид)) {
             who.eyes().выходка(Цветы.лицо(вид), 1.5f);
-            this.ждут.add(new Подарок(взято.what().copyWithCount(1), вид, сейчас - (long)взято.возраст(), сейчас, взято.from(), сейчас + 200L));
+            enqueue(new Подарок(взято.what().copyWithCount(1), вид, сейчас - (long)взято.возраст(), сейчас, взято.from(), сейчас + 200L));
             McFriend.LOGGER.info("Боря: цветок {} на ходу: улыбка, встанете за 10 с — фраза", Цветы.имя(вид));
             return;
         }
@@ -211,32 +207,54 @@ public final class Цветы {
             McFriend.LOGGER.info("Боря: цветок {} молча, лицом: {}", Цветы.имя(вид), (дело == null ? "-" : дело.name()));
             return;
         }
-        this.ждут.add(new Подарок(взято.what().copyWithCount(1), вид, сейчас - (long)взято.возраст(), сейчас, взято.from(), сейчас + 300L));
+        enqueue(new Подарок(взято.what().copyWithCount(1), вид, сейчас - (long)взято.возраст(), сейчас, взято.from(), сейчас + 300L));
         McFriend.LOGGER.info("Боря: цветок {} ждёт фразы", Цветы.имя(вид));
     }
 
-    boolean ждёт(long сейчас) {
-        this.ждут.removeIf(п -> сейчас > п.до());
+    private void enqueue(Подарок gift) {
+        if (ждут.size() >= 128) ждут.remove(0);
+        ждут.add(gift);
+    }
+
+    boolean ждёт(BoryaEntity who) {
+        long now = who.getWorld().getTime();
+        this.ждут.removeIf(п -> now < п.взял() || now > п.до()
+                || !GiftReaction.ownerDonor(who, п.от()));
         return !this.ждут.isEmpty();
+    }
+
+    boolean contains(BoryaEntity who, Подарок gift) {
+        return ждёт(who) && gift != null && ждут.contains(gift);
+    }
+
+    private static boolean sameBatch(Подарок first, Подарок gift) {
+        return first.от().getUuid().equals(gift.от().getUuid())
+                && Math.abs(first.брошен() - gift.брошен()) <= ВМЕСТЕ;
+    }
+
+    void forgetBatch(Подарок first) {
+        if (first != null) ждут.removeIf(gift -> sameBatch(first, gift));
     }
 
     Подарок первый() {
         return this.ждут.get(0);
     }
 
-    void забыть() {
+    public void забыть() {
         this.ждут.clear();
     }
 
     Выбор выбрать(BoryaEntity who) {
         long сейчас = who.getWorld().getTime();
+        if (!ждёт(who)) return null;
         Подарок первый = this.первый();
         LinkedHashSet<Identifier> виды = new LinkedHashSet<Identifier>();
         for (Подарок п : this.ждут) {
-            if (Math.abs(п.брошен() - первый.брошен()) > 30L) continue;
+            if (!sameBatch(первый, п)) continue;
             виды.add(п.вид());
         }
-        for (ItemEntity лежит : who.getWorld().getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(10.0), e -> e.isAlive() && e.getOwner() instanceof PlayerEntity)) {
+        for (ItemEntity лежит : who.getWorld().getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(10.0), e -> GiftReaction.ownerDrop(who, e)
+                && e.getOwner() instanceof PlayerEntity donor && donor.getUuid().equals(первый.от().getUuid()))) {
             Identifier вид = Цветы.вид(лежит.getStack());
             if (вид == null || Math.abs(сейчас - (long)лежит.getItemAge() - первый.брошен()) > 30L) continue;
             виды.add(вид);
@@ -269,13 +287,14 @@ public final class Цветы {
         if (Цветы.особый(выбор.вид())) {
             this.особые.merge(выбор.вид(), 1, Integer::sum);
         } else {
-            ++this.сказано;
+            if (this.сказано < Integer.MAX_VALUE) ++this.сказано;
         }
+        Подарок first = this.первый();
         for (Подарок п : this.ждут) {
-            who.met().встретил(п.вид());
+            if (sameBatch(first, п)) who.met().встретил(п.вид());
         }
         McFriend.LOGGER.info("Боря: цветок, фраза из {}: обычных {} из {}, особые {}", new Object[]{выбор.вид().getPath(), this.сказано, 10, this.особые});
-        this.ждут.clear();
+        forgetBatch(first);
     }
 
     public void save(NbtCompound tag) {
@@ -292,16 +311,17 @@ public final class Цветы {
     }
 
     public void load(NbtCompound tag) {
+        забыть();
         NbtCompound ц = tag.getCompound("Цветы");
         NbtCompound о = ц.getCompound("Особые");
-        this.сказано = ц.getInt("Сказано");
+        this.сказано = Math.max(0, ц.getInt("Сказано"));
         this.фразаВ = ц.contains("ФразаВ") ? ц.getLong("ФразаВ") : -4611686018427387904L;
         this.очкоКогда = ц.contains("ОчкоКогда") ? ц.getLong("ОчкоКогда") : -4611686018427387904L;
         this.особые.clear();
         for (String ключ : о.getKeys()) {
             Identifier вид = Identifier.tryParse((String)ключ);
-            if (вид == null) continue;
-            this.особые.put(вид, о.getInt(ключ));
+            if (вид == null || !вид.getPath().startsWith("flower_") || !особый(вид)) continue;
+            this.особые.put(вид, Math.max(0, Math.min(3, о.getInt(ключ))));
         }
     }
 

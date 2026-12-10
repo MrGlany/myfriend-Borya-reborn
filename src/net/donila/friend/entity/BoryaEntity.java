@@ -556,6 +556,16 @@ Speaks {
     }
 
     private String ownerLanguage = "ru_ru";
+    private long giftReactionRevision;
+
+    public long giftReactionRevision() { return giftReactionRevision; }
+
+    private void invalidateGiftReactions() {
+        ++giftReactionRevision;
+        this.цветы.забыть();
+        this.ценности.clearPending();
+        this.рыба.сброс();
+    }
 
     public void хозяин(UUID кто) {
         if (!java.util.Objects.equals(this.хозяин, кто)) {
@@ -565,6 +575,7 @@ Speaks {
             this.дом.invalidateObservation();
             this.событияДома.clearPending();
             this.подЗемлёй.invalidateObservation();
+            invalidateGiftReactions();
             sneakGreeting.reset(this);
         }
         this.хозяин = кто;
@@ -3517,6 +3528,7 @@ Speaks {
         foodRequest.read(nbt);
         pickups.clear();
         requests.clear();
+        invalidateGiftReactions();
         sneakGreeting.reset(this);
         offhandPresentation.reset(this.dataTracker, SHOWN_OFFHAND, SHOWS);
         // Old saves may contain a display copy in actual equipment. Limit

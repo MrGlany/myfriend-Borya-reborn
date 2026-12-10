@@ -41,6 +41,8 @@ implements Task {
     private int смотритС;
     private int неИдтиДо;
     private boolean кончил;
+    private long revision;
+    private Цветы.Подарок gift;
 
     @Override
     public String name() {
@@ -64,7 +66,7 @@ implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
-        if (who.цветы().ждёт(who.getWorld().getTime())) {
+        if (who.цветы().ждёт(who)) {
             return Цветы.свободен(who) && !who.bubble().говорит();
         }
         return who.age >= this.неИдтиДо && Follow.стоитСТобой(who) && Цветок.лежит(who) != null;
@@ -72,17 +74,22 @@ implements Task {
 
     private static ItemEntity лежит(BoryaEntity who) {
         ItemEntity e = who.брошеноМне(s -> Цветы.вид(s) != null);
-        return e != null && Цветы.вид(e.getStack()) != null && !who.цветокМусор(e) && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 ? e : null;
+        return GiftReaction.ownerDrop(who, e) && Цветы.вид(e.getStack()) != null && !who.цветокМусор(e) && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 ? e : null;
     }
 
     @Override
     public void begin(BoryaEntity who) {
         this.с = who.age;
+        revision = who.giftReactionRevision();
+        gift = null;
+        this.цветок = null;
+        this.шаг = Шаг.ИДЁТ;
+        this.посылка.сброс();
         this.кончил = false;
         this.ты = null;
         this.рука = null;
         this.тыБыл = null;
-        if (who.цветы().ждёт(who.getWorld().getTime())) {
+        if (who.цветы().ждёт(who)) {
             this.смотреть(who);
             return;
         }
@@ -93,6 +100,7 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
+        if (done(who)) return;
         switch (this.шаг.ordinal()) {
             case 0: {
                 this.идёт(who);
@@ -110,11 +118,11 @@ implements Task {
     }
 
     private void идёт(BoryaEntity who) {
-        if (who.цветы().ждёт(who.getWorld().getTime())) {
+        if (who.цветы().ждёт(who)) {
             this.смотреть(who);
             return;
         }
-        if (this.цветок == null || !this.цветок.isAlive()) {
+        if (!GiftReaction.ownerDrop(who, this.цветок)) {
             return;
         }
         if (this.тыПошёл(who)) {
@@ -124,7 +132,7 @@ implements Task {
         }
         Gaze.глазами(who, (Entity)this.цветок);
         if (Pickup.достаёт(who, this.цветок)) {
-            who.stop();
+            if (посылка.идёт(who)) who.stop();
             return;
         }
         this.посылка.к(who, this.цветок.getBlockPos(), this.цветок.getPos(), 1.5);
@@ -148,8 +156,11 @@ implements Task {
     }
 
     private void смотреть(BoryaEntity who) {
-        who.stop();
+        if (посылка.идёт(who)) who.stop();
+        посылка.сброс();
+        if (!who.цветы().ждёт(who)) { кончил = true; return; }
         Цветы.Подарок первый = who.цветы().первый();
+        gift = первый;
         this.шаг = Шаг.СМОТРИТ;
         this.ты = первый.от();
         this.взялВ = who.age;
@@ -184,7 +195,7 @@ implements Task {
 
     private void сказать(BoryaEntity who) {
         Цветы цветы = who.цветы();
-        if (!цветы.ждёт(who.getWorld().getTime())) {
+        if (!цветы.contains(who, gift) || цветы.первый() != gift) {
             this.кончил = true;
             return;
         }
@@ -208,20 +219,21 @@ implements Task {
     }
 
     private void лицо(BoryaEntity who, Identifier вид) {
-        who.цветы().забыть();
+        who.цветы().forgetBatch(gift);
         who.eyes().выходка(Цветы.лицо(вид), 1.5f);
         this.кончил = true;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        if (this.кончил) {
-            return true;
-        }
+        if (this.кончил || revision != who.giftReactionRevision()
+                || this.шаг != Шаг.ИДЁТ && !GiftReaction.active(who, revision, ты, true)) return true;
+        if (this.шаг == Шаг.СМОТРИТ
+                && (!who.цветы().contains(who, gift) || who.цветы().первый() != gift)) return true;
         return switch (this.шаг.ordinal()) {
             default -> throw new MatchException(null, null);
             case 0 -> {
-                if (!(who.цветы().ждёт(who.getWorld().getTime()) || this.цветок != null && this.цветок.isAlive() && who.age - this.с <= 200 && !((double)this.цветок.distanceTo((Entity)who) > 12.0))) {
+                if (!(who.цветы().ждёт(who) || GiftReaction.ownerDrop(who, this.цветок) && who.age - this.с <= 200 && !((double)this.цветок.distanceTo((Entity)who) > 12.0))) {
                     yield true;
                 }
                 yield false;
@@ -234,10 +246,14 @@ implements Task {
     @Override
     public void end(BoryaEntity who) {
         if (this.шаг == Шаг.ИДЁТ) {
-            who.stop();
+            if (посылка.идёт(who)) who.stop();
             Gaze.отпустить(who, this.цветок);
         }
-        who.цветы().забыть();
+        посылка.сброс();
+        if (revision == who.giftReactionRevision() && who.цветы().contains(who, gift))
+            who.цветы().forgetBatch(gift);
+        if (!GiftReaction.active(who, revision, ты, true)) who.bubble().оборвать(this);
+        gift = null;
         who.clearOffhand(this);
         Gaze.отпустить(who, this.рука);
         Gaze.отпустить(who, this.ты);

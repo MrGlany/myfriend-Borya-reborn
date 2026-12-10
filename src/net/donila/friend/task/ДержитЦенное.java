@@ -25,6 +25,7 @@ implements Task {
     private int взялВ;
     private int смотритС;
     private boolean кончил;
+    private long revision;
 
     @Override
     public String name() {
@@ -52,6 +53,9 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.шаг = Шаг.СМОТРИТ;
+        revision = who.giftReactionRevision();
+        this.ты = null;
+        this.рука = null;
         this.кончил = false;
         this.подарок = who.ценности().первый(who);
         if (this.подарок == null) {
@@ -77,9 +81,7 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.кончил) {
-            return;
-        }
+        if (done(who)) return;
         if (this.шаг == Шаг.ГОВОРИТ) {
             if (this.ты != null) {
                 Gaze.глазами(who, (Entity)this.ты);
@@ -110,11 +112,13 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.шаг == Шаг.ГОВОРИТ && !who.bubble().моя(this);
+        return this.кончил || !GiftReaction.active(who, revision, ты, false)
+                || (this.шаг == Шаг.СМОТРИТ ? !who.ценности().contains(who, подарок) : !who.bubble().моя(this));
     }
 
     @Override
     public void end(BoryaEntity who) {
+        if (!GiftReaction.active(who, revision, ты, false)) who.bubble().оборвать(this);
         who.clearOffhand(this);
         Gaze.отпустить(who, this.рука);
         Gaze.отпустить(who, this.ты);

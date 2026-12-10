@@ -110,6 +110,77 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditGiftReactions")
+    public void giftReactionsKeepDonorAndDoNotClearReplacement(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BoryaEntity who = companion(context, 1, 1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        try {
+            var pos = who.getBlockPos();
+            owner.refreshPositionAndAngles(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5,0,0);
+            guest.refreshPositionAndAngles(pos.getX()+2.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            var flower = new net.donila.friend.drop.Drops.Taken(new ItemStack(Items.POPPY),owner,0);
+            var diamond = new net.donila.friend.drop.Drops.Taken(new ItemStack(Items.DIAMOND),guest,0);
+            var fish = new net.donila.friend.drop.Drops.Taken(new ItemStack(Items.COD),owner,0);
+            who.цветы().подобрал(who,flower);
+            context.assertTrue(who.цветы().ждёт(who),"owner flower not queued");
+            var old = who.цветы().первый();
+            who.цветы().подобрал(who,new net.donila.friend.drop.Drops.Taken(new ItemStack(Items.WITHER_ROSE),guest,0));
+            context.assertTrue(who.цветы().выбрать(who).вид().equals(old.вид()),"guest flower contaminated owner reaction");
+            var flowerTask = who.tasks().find(Цветок.class);
+            flowerTask.begin(who);
+            long revision = who.giftReactionRevision();
+            who.хозяин(owner.getUuid());
+            context.assertTrue(revision==who.giftReactionRevision() && !flowerTask.done(who),"same owner cancelled reaction");
+            who.хозяин(guest.getUuid());
+            who.цветы().подобрал(who,new net.donila.friend.drop.Drops.Taken(new ItemStack(Items.DANDELION),guest,0));
+            context.assertTrue(flowerTask.done(who),"old active flower survived transfer");
+            flowerTask.end(who);
+            context.assertTrue(who.цветы().ждёт(who) && who.цветы().первый().от()==guest,"old task erased new flower");
+            context.assertTrue(who.shownOffhand().isEmpty(),"old visual flower remained");
+            who.хозяин(owner.getUuid());
+            who.ценности().подобрал(who,diamond);
+            context.assertTrue(who.ценности().первый(who)!=null && who.ценности().первый(who).от()==guest,"ordinary guest gift rejected");
+            var valueTask=who.tasks().find(ДержитЦенное.class);
+            valueTask.begin(who);
+            guest.changeGameMode(net.minecraft.world.GameMode.SPECTATOR);
+            context.assertTrue(valueTask.done(who),"spectator retained active valuable reaction");
+            valueTask.end(who);
+            guest.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+            NbtCompound request=new NbtCompound();
+            request.putLong("РыбаДо",world.getTime()+1200);
+            who.рыба().load(request);
+            who.рыба().подобрал(who,new net.donila.friend.drop.Drops.Taken(new ItemStack(Items.COD),guest,0));
+            context.assertTrue(who.рыба().ждёт(world.getTime()) && !who.рыба().естьПодарок(who),"guest consumed owner fish request");
+            who.рыба().подобрал(who,fish);
+            context.assertTrue(who.рыба().естьПодарок(who),"owner fish request not fulfilled");
+            var fishTask=who.tasks().find(ДержитРыбу.class);
+            fishTask.begin(who);
+            who.рыба().load(request);
+            who.рыба().подобрал(who,fish);
+            owner.changeGameMode(net.minecraft.world.GameMode.SPECTATOR);
+            context.assertTrue(fishTask.done(who),"invalid fish recipient retained task");
+            owner.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+            fishTask.end(who);
+            context.assertTrue(who.рыба().естьПодарок(who),"ending old fish erased replacement");
+            who.цветы().подобрал(who,flower);
+            NbtCompound saved=new NbtCompound();
+            who.writeCustomDataToNbt(saved);
+            who.readCustomDataFromNbt(saved);
+            context.assertTrue(!who.цветы().ждёт(who) && !who.рыба().естьПодарок(who)
+                    && who.ценности().первый(who)==null,"reload retained transient gift reaction");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditCaveRecipient")
     public void caveRemarksKeepOwnerAndDiscardTransientObservations(TestContext context) {
         floor(context);

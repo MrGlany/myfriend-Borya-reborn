@@ -45,6 +45,7 @@ implements Task {
     private int глядитС;
     private int неИдтиДо;
     private boolean кончил;
+    private long revision;
 
     @Override
     public String name() {
@@ -78,12 +79,16 @@ implements Task {
 
     private static ItemEntity лежит(BoryaEntity who) {
         ItemEntity e = who.брошеноМне(Рыба::рыба);
-        return net.donila.friend.drop.Drops.availableTo(who, e) && Рыба.рыба(e.getStack()) && !who.цветокМусор(e) && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 ? e : null;
+        return GiftReaction.ownerDrop(who, e) && Рыба.рыба(e.getStack()) && !who.цветокМусор(e) && Pickup.лежит(e) && !Pickup.достаёт(who, e) && (double)e.distanceTo((Entity)who) <= 8.0 ? e : null;
     }
 
     @Override
     public void begin(BoryaEntity who) {
         this.с = who.age;
+        revision = who.giftReactionRevision();
+        this.шаг = Шаг.ИДЁТ;
+        this.рыба = null;
+        this.посылка.сброс();
         this.кончил = false;
         this.ты = null;
         this.рука = null;
@@ -99,6 +104,7 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
+        if (done(who)) return;
         switch (this.шаг.ordinal()) {
             case 0: {
                 this.идёт(who);
@@ -124,7 +130,7 @@ implements Task {
             this.смотреть(who);
             return;
         }
-        if (!net.donila.friend.drop.Drops.availableTo(who, this.рыба)) {
+        if (!GiftReaction.ownerDrop(who, this.рыба)) {
             return;
         }
         if (this.тыПошёл(who)) {
@@ -195,8 +201,8 @@ implements Task {
             return;
         }
         Gaze.отпустить(who, this.рука);
-        if (this.ты == null || !this.ты.isAlive() || this.ты.getWorld() != who.getWorld()) {
-            this.сказать(who);
+        if (!GiftReaction.active(who, revision, ты, true)) {
+            this.кончил = true;
             return;
         }
         this.шаг = Шаг.ГЛЯДИТ;
@@ -205,7 +211,7 @@ implements Task {
     }
 
     private void глядит(BoryaEntity who) {
-        if (this.ты == null || !this.ты.isAlive() || this.ты.getWorld() != who.getWorld()) {
+        if (!GiftReaction.active(who, revision, ты, true)) {
             this.кончил = true;
             return;
         }
@@ -227,13 +233,12 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        if (this.кончил) {
-            return true;
-        }
+        if (this.кончил || revision != who.giftReactionRevision()
+                || this.шаг != Шаг.ИДЁТ && !GiftReaction.active(who, revision, ты, true)) return true;
         return switch (this.шаг.ordinal()) {
             default -> throw new MatchException(null, null);
             case 0 -> {
-                if (!(who.рыба().естьПодарок(who) || net.donila.friend.drop.Drops.availableTo(who, this.рыба) && who.age - this.с <= 200 && !((double)this.рыба.distanceTo((Entity)who) > 12.0))) {
+                if (!(who.рыба().естьПодарок(who) || GiftReaction.ownerDrop(who, this.рыба) && who.age - this.с <= 200 && !((double)this.рыба.distanceTo((Entity)who) > 12.0))) {
                     yield true;
                 }
                 yield false;
@@ -250,7 +255,9 @@ implements Task {
             посылка.сброс();
             Gaze.отпустить(who, this.рыба);
         }
-        who.рыба().забыть();
+        // The displayed gift was consumed from the reaction queue in смотреть.
+        // Never clear a newer queued gift on completion of this task.
+        if (!GiftReaction.active(who, revision, ты, true)) who.bubble().оборвать(this);
         if (this.шаг != Шаг.ИДЁТ) {
             who.eyes().погасить(3);
         }

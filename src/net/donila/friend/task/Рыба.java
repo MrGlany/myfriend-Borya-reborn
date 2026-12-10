@@ -50,13 +50,13 @@ public final class Рыба {
     }
 
     public boolean ждёт(long сейчас) {
-        return this.ждётДо >= 0L && сейчас <= this.ждётДо;
+        return this.ждётДо >= 0L && сейчас <= this.ждётДо && this.ждётДо - сейчас <= 2400L;
     }
 
     public void подобрал(BoryaEntity who, Drops.Taken взято) {
         Поесть еда;
         long сейчас = who.getWorld().getTime();
-        if (!this.ждёт(сейчас) || взято.from() == null || !Рыба.рыба(взято.what())) {
+        if (!this.ждёт(сейчас) || !GiftReaction.ownerDonor(who, взято.from()) || !Рыба.рыба(взято.what())) {
             return;
         }
         this.ждётДо = -1L;
@@ -88,9 +88,8 @@ public final class Рыба {
 
     boolean естьПодарок(BoryaEntity who) {
         long сейчас = who.getWorld().getTime();
-        if (this.подарок != null && (!this.подарок.от().isAlive()
-                || this.подарок.от().isRemoved() || this.подарок.от().getWorld() != who.getWorld()
-                || сейчас > this.подарок.до())) {
+        if (this.подарок != null && (!GiftReaction.ownerDonor(who, this.подарок.от())
+                || сейчас > this.подарок.до() || this.подарок.до() - сейчас > ЖДЁТ)) {
             this.подарок = null;
         }
         return this.подарок != null;
@@ -117,7 +116,7 @@ public final class Рыба {
 
     public void load(NbtCompound tag) {
         сброс();
-        this.ждётДо = tag.contains("РыбаДо") ? tag.getLong("РыбаДо") : -1L;
+        this.ждётДо = tag.contains("РыбаДо", net.minecraft.nbt.NbtElement.LONG_TYPE) ? tag.getLong("РыбаДо") : -1L;
     }
 
     record Подарок(ItemStack что, PlayerEntity от, long до) {
