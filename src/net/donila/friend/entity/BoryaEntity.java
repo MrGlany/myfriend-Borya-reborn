@@ -3,6 +3,8 @@
  */
 package net.donila.friend.entity;
 
+import net.donila.friend.task.Threat;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
