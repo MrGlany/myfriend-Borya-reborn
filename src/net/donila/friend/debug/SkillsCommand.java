@@ -29,7 +29,7 @@ public final class SkillsCommand {
             LiteralArgumentBuilder<ServerCommandSource> навыки = CommandManager.literal("навыки")
                 .requires(кто -> кто.hasPermissionLevel(2));
 
-            // «/навыки уровень» исторически качал только Бой, хотя по названию
+            // «/боря навыки уровень» исторически качал только Бой, хотя по названию
             // выглядел общим. Оставляем как синоним Боя, но теперь у каждой
             // ветки есть своя форма, и подсказка говорит, что именно изменилось.
             навыки.then(SkillsCommand.бойУровни());
@@ -75,7 +75,7 @@ public final class SkillsCommand {
                 FightProgress.сброс();
                 return SkillsCommand.сказать(c.getSource());
             })));
-            dispatcher.register(навыки);
+            BoryaCommand.registerBranch(dispatcher, навыки);
         });
     }
 

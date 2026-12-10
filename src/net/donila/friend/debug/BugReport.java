@@ -18,7 +18,7 @@ import net.minecraft.util.Util;
 import net.minecraft.server.world.ServerWorld;
 
 /**
- * `/баг <текст>` — собирает диагностику, прячет секреты и открывает
+ * `/боря баг <текст>` — собирает диагностику, прячет секреты и открывает
  * готовый GitHub Issue в браузере. Копию body сохраняет в config/.
  */
 public final class BugReport {
@@ -29,7 +29,7 @@ public final class BugReport {
 
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, окружение) ->
-            dispatcher.register(CommandManager.literal("баг")
+            net.donila.friend.debug.BoryaCommand.registerBranch(dispatcher, CommandManager.literal("баг")
                 .requires(src -> src.hasPermissionLevel(2))
                 .then(CommandManager.argument("текст", StringArgumentType.greedyString())
                     .executes(c -> BugReport.создать(c.getSource(), StringArgumentType.getString(c, "текст"))))));

@@ -56,6 +56,13 @@ public final class BoryaCommand {
     private BoryaCommand() {
     }
 
+    /** Every public or administrative branch shares the same root.
+     * Permissions belong to the branch, never to the shared root. */
+    public static void registerBranch(com.mojang.brigadier.CommandDispatcher<ServerCommandSource> dispatcher,
+                                      LiteralArgumentBuilder<ServerCommandSource> branch) {
+        dispatcher.register(CommandManager.literal("боря").then(branch));
+    }
+
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(((CommandManager.literal((String)"боря")).then(CommandManager.literal((String)"очнись").executes(c -> BoryaCommand.очнись((ServerCommandSource)c.getSource())))).then((CommandManager.literal((String)"моб").requires(кто -> кто.hasPermissionLevel(2))).then((BoryaCommand.места(CommandManager.argument((String)"кто", RegistryEntryReferenceArgumentType.registryEntry((CommandRegistryAccess)registry, RegistryKeys.ENTITY_TYPE)).suggests(SuggestionProviders.SUMMONABLE_ENTITIES), false).then(BoryaCommand.слово("дома", false, Где.ДОМА))).then(BoryaCommand.места(CommandManager.argument((String)"блоков", IntegerArgumentType.integer((int)1, (int)64)), true))))));
         registerRecovery();

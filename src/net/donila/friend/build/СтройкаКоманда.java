@@ -20,7 +20,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
-/** Команда заказа постройки: /строй ферма|ферму|фарма|дом|торг, /строй стоп. */
+/** Команда заказа постройки: /боря строй ферма|ферму|фарма|дом|торг, /боря строй стоп. */
 public final class СтройкаКоманда {
     private СтройкаКоманда() {
     }
@@ -28,9 +28,9 @@ public final class СтройкаКоманда {
     public static void register() {
         // Вид постройки — литералы, а не StringArgumentType.word(): Brigadier
         // читает word() только из [0-9A-Za-z_.+-], поэтому кириллическое
-        // «/строй дом» падало с «Ожидался пробел, разделяющий аргументы».
+        // «/боря строй дом» падало с «Ожидался пробел, разделяющий аргументы».
         CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
-            dispatcher.register(CommandManager.literal("строй")
+            net.donila.friend.debug.BoryaCommand.registerBranch(dispatcher, CommandManager.literal("строй")
                 .then(CommandManager.literal("дом")
                     .executes(c -> СтройкаКоманда.заказать(c.getSource(), "дом")))
                 .then(CommandManager.literal("торг")
@@ -81,7 +81,7 @@ public final class СтройкаКоманда {
             return 0;
         }
         if (боря.стройки().первый() != null) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря ещё достраивает прошлую постройку. '/строй стоп' — отменить.")));
+            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря ещё достраивает прошлую постройку. '/боря строй стоп' — отменить.")));
             return 0;
         }
         Чертёж чертёж = Чертёж.of(вид);
@@ -150,7 +150,7 @@ public final class СтройкаКоманда {
                 continue;
             }
             // Нижний слой — пол/грядки: он может заменить природную землю,
-            // иначе /строй отказывался работать на обычном лугу.
+            // иначе /боря строй отказывался работать на обычном лугу.
             if (э.y() == 0 && !net.donila.friend.home.Placed.of(мир).есть(где) && природное(состояние)) {
                 continue;
             }

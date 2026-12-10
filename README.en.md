@@ -140,9 +140,9 @@ The internal mod ID remains `mcfriend`. Do not install the fork alongside the or
 | Interaction wheel | `R` |
 | Mining order | Shift + right-click Borya |
 | Low graphics mode | `G` |
-| Farm / house / trade post | `/строй фарма` / `/строй дом` / `/строй торг` |
-| Cancel construction | `/строй стоп` |
-| Bug report | `/баг <description>` |
+| Farm / house / trade post | `/боря строй фарма` / `/боря строй дом` / `/боря строй торг` |
+| Cancel construction | `/боря строй стоп` |
+| Bug report | `/боря баг <description>` |
 
 Controls are configurable. Some commands require operator privileges. Building uses nearby material storage; complex items still need to be supplied by the player.
 

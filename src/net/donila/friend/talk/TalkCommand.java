@@ -52,7 +52,7 @@ public final class TalkCommand {
                             .then(CommandManager.argument("index", IntegerArgumentType.integer(-1))
                                     .executes(TalkCommand::answer))));
 
-            LiteralArgumentBuilder<ServerCommandSource> корень = CommandManager.literal("mcfriend");
+            LiteralArgumentBuilder<ServerCommandSource> корень = CommandManager.literal("боря");
             корень.then(ответ);
             корень.then(CommandManager.literal("talk").requires(src -> src.hasPermissionLevel(2)).executes(TalkCommand::test));
             dispatcher.register(корень);

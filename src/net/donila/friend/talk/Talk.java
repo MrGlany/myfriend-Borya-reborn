@@ -98,7 +98,7 @@ public final class Talk {
     }
 
     private static Text button(String text, long id, int index, Formatting colour) {
-        return Text.literal((String)text).styled(style -> style.withColor(colour).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/mcfriend answer line " + id + " " + index)).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal((String)(index == -1 ? "ответить молчанием" : "ответить так")))));
+        return Text.literal((String)text).styled(style -> style.withColor(colour).withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/боря answer line " + id + " " + index)).withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Text.literal((String)(index == -1 ? "ответить молчанием" : "ответить так")))));
     }
 
     /**

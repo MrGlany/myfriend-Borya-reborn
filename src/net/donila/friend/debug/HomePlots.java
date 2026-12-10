@@ -84,7 +84,7 @@ public final class HomePlots {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
             return;
         }
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register((((((CommandManager.literal((String)"калибровка").requires(кто -> кто.hasPermissionLevel(2))).then((CommandManager.literal((String)"строить").executes(c -> HomePlots.строить((ServerCommandSource)c.getSource(), 1L))).then(CommandManager.argument((String)"зерно", LongArgumentType.longArg()).executes(c -> HomePlots.строить((ServerCommandSource)c.getSource(), LongArgumentType.getLong(c, (String)"зерно")))))).then((CommandManager.literal((String)"пещеры").executes(c -> HomePlots.пещеры((ServerCommandSource)c.getSource(), 1L))).then(CommandManager.argument((String)"зерно", LongArgumentType.longArg()).executes(c -> HomePlots.пещеры((ServerCommandSource)c.getSource(), LongArgumentType.getLong(c, (String)"зерно")))))).then(CommandManager.literal((String)"итог").executes(c -> HomePlots.итог((ServerCommandSource)c.getSource())))).then(CommandManager.literal((String)"сброс").executes(c -> HomePlots.сброс((ServerCommandSource)c.getSource())))).then(CommandManager.literal((String)"постройка").then(CommandManager.argument((String)"имя", StringArgumentType.word()).suggests((c, b) -> CommandSource.suggestMatching(Structures.имена(), (SuggestionsBuilder)b)).executes(c -> HomePlots.постройка((ServerCommandSource)c.getSource(), StringArgumentType.getString(c, (String)"имя")))))));
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> net.donila.friend.debug.BoryaCommand.registerBranch(dispatcher, (((((CommandManager.literal((String)"калибровка").requires(кто -> кто.hasPermissionLevel(2))).then((CommandManager.literal((String)"строить").executes(c -> HomePlots.строить((ServerCommandSource)c.getSource(), 1L))).then(CommandManager.argument((String)"зерно", LongArgumentType.longArg()).executes(c -> HomePlots.строить((ServerCommandSource)c.getSource(), LongArgumentType.getLong(c, (String)"зерно")))))).then((CommandManager.literal((String)"пещеры").executes(c -> HomePlots.пещеры((ServerCommandSource)c.getSource(), 1L))).then(CommandManager.argument((String)"зерно", LongArgumentType.longArg()).executes(c -> HomePlots.пещеры((ServerCommandSource)c.getSource(), LongArgumentType.getLong(c, (String)"зерно")))))).then(CommandManager.literal((String)"итог").executes(c -> HomePlots.итог((ServerCommandSource)c.getSource())))).then(CommandManager.literal((String)"сброс").executes(c -> HomePlots.сброс((ServerCommandSource)c.getSource())))).then(CommandManager.literal((String)"постройка").then(CommandManager.argument((String)"имя", StringArgumentType.word()).suggests((c, b) -> CommandSource.suggestMatching(Structures.имена(), (SuggestionsBuilder)b)).executes(c -> HomePlots.постройка((ServerCommandSource)c.getSource(), StringArgumentType.getString(c, (String)"имя")))))));
     }
 
     private static int сброс(ServerCommandSource кто) throws CommandSyntaxException {
@@ -123,7 +123,7 @@ public final class HomePlots {
         }
         int плохо = HomePlots.записать(кто, мир, ДОМА, начало, зерно, HomePlots.поле(мир, начало, 10, 10, зерно));
         BlockPos н = начало;
-        кто.sendFeedback(() -> Text.literal((String)String.format(Locale.ROOT, "[калибровка] 100 участков от %d %d %d%s. На белый бетон у таблички — шерсть: зелёная — дом, красная — не дом, жёлтая — не знаю. F9 лучше выключить. Потом /калибровка итог", н.getX(), н.getY(), н.getZ(), плохо == 0 ? "" : ", не встало блоков: " + плохо)), false);
+        кто.sendFeedback(() -> Text.literal((String)String.format(Locale.ROOT, "[калибровка] 100 участков от %d %d %d%s. На белый бетон у таблички — шерсть: зелёная — дом, красная — не дом, жёлтая — не знаю. F9 лучше выключить. Потом /боря калибровка итог", н.getX(), н.getY(), н.getZ(), плохо == 0 ? "" : ", не встало блоков: " + плохо)), false);
         return 1;
     }
 
@@ -142,7 +142,7 @@ public final class HomePlots {
         }
         int плохо = HomePlots.записать(кто, мир, ПЕЩЕРЫ, начало, зерно, HomePlots.поле(мир, начало, 6, 6, (угол, номер) -> CavePlots.построить(мир, угол, номер, зерно)));
         BlockPos н = начало;
-        кто.sendFeedback(() -> Text.literal((String)String.format(Locale.ROOT, "[калибровка] %d пещерных участков от %d %d %d%s. Шерсть — так же. В этот раз можно заглядывать в сундуки. Потом /калибровка итог", 36, н.getX(), н.getY(), н.getZ(), плохо == 0 ? "" : ", не встало блоков: " + плохо)), false);
+        кто.sendFeedback(() -> Text.literal((String)String.format(Locale.ROOT, "[калибровка] %d пещерных участков от %d %d %d%s. Шерсть — так же. В этот раз можно заглядывать в сундуки. Потом /боря калибровка итог", 36, н.getX(), н.getY(), н.getZ(), плохо == 0 ? "" : ", не встало блоков: " + плохо)), false);
         return 1;
     }
 
@@ -169,7 +169,7 @@ public final class HomePlots {
         BlockPos дома = HomePlots.прежнее(мир, ДОМА[0]);
         BlockPos пещеры = HomePlots.прежнее(мир, ПЕЩЕРЫ[0]);
         if (дома == null && пещеры == null) {
-            кто.sendError((Text)Text.literal((String)"[калибровка] полей в этом мире нет — сперва /калибровка строить"));
+            кто.sendError((Text)Text.literal((String)"[калибровка] полей в этом мире нет — сперва /боря калибровка строить"));
             return 0;
         }
         if (дома != null) {

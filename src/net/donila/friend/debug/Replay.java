@@ -314,7 +314,7 @@ public final class Replay {
         }
         if (конец && !п.сказалКонец) {
             п.сказалКонец = true;
-            Replay.сказать(п, "Конец записи: " + п.запись.итог + (String)("-".equals(п.запись.почему) ? "" : " (" + п.запись.почему + ")") + ". Назад — /повтор беда или /повтор тик N, убрать — /повтор стоп.");
+            Replay.сказать(п, "Конец записи: " + п.запись.итог + (String)("-".equals(п.запись.почему) ? "" : " (" + п.запись.почему + ")") + ". Назад — /боря повтор беда или /боря повтор тик N, убрать — /боря повтор стоп.");
         }
         Replay.надписи(п);
     }
@@ -606,9 +606,9 @@ public final class Replay {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment()) {
             return;
         }
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(((((((((CommandManager.literal((String)"повтор").requires(кто -> кто.hasPermissionLevel(2))).executes(c -> Replay.список((ServerCommandSource)c.getSource()))).then(CommandManager.argument((String)"номер", IntegerArgumentType.integer((int)1)).executes(c -> Replay.пуск((ServerCommandSource)c.getSource(), IntegerArgumentType.getInteger(c, (String)"номер"))))).then(CommandManager.literal((String)"пауза").executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> net.donila.friend.debug.BoryaCommand.registerBranch(dispatcher, ((((((((CommandManager.literal((String)"повтор").requires(кто -> кто.hasPermissionLevel(2))).executes(c -> Replay.список((ServerCommandSource)c.getSource()))).then(CommandManager.argument((String)"номер", IntegerArgumentType.integer((int)1)).executes(c -> Replay.пуск((ServerCommandSource)c.getSource(), IntegerArgumentType.getInteger(c, (String)"номер"))))).then(CommandManager.literal((String)"пауза").executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
             п.пауза = !п.пауза;
-            return п.пауза ? "Пауза. Ещё раз /повтор пауза — дальше." : "Дальше.";
+            return п.пауза ? "Пауза. Ещё раз /боря повтор пауза — дальше." : "Дальше.";
         })))).then(CommandManager.literal((String)"скорость").then(CommandManager.argument((String)"во_сколько", DoubleArgumentType.doubleArg((double)0.05, (double)4.0)).executes(c -> Replay.сПоказом((ServerCommandSource)c.getSource(), п -> {
             п.скорость = DoubleArgumentType.getDouble(c, (String)"во_сколько");
             return "Скорость ×" + Replay.скорость(п.скорость) + ".";
@@ -647,7 +647,7 @@ public final class Replay {
     private static int сПоказом(ServerCommandSource кто, Function<Показ, String> что) {
         Показ п = идёт;
         if (п == null) {
-            кто.sendError((Text)Text.literal((String)"Повтора нет. Начать: /повтор <номер>."));
+            кто.sendError((Text)Text.literal((String)"Повтора нет. Начать: /боря повтор <номер>."));
             return 0;
         }
         String ответ = что.apply(п);
@@ -685,7 +685,7 @@ public final class Replay {
         for (Map.Entry entry : всё.entrySet()) {
             текст.append("\n  ").append(entry.getKey()).append(" — ").append((String)entry.getValue());
         }
-        текст.append("\nПоказать: /повтор <номер>.");
+        текст.append("\nПоказать: /боря повтор <номер>.");
         кто.sendFeedback(() -> Text.literal((String)текст.toString()), false);
         return 1;
     }

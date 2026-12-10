@@ -45,7 +45,7 @@ public final class PlayerTrace {
     }
 
     public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> dispatcher.register(CommandManager.literal((String)"запись").requires(src -> src.hasPermissionLevel(2)).executes(c -> {
+        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) -> net.donila.friend.debug.BoryaCommand.registerBranch(dispatcher, CommandManager.literal((String)"запись").requires(src -> src.hasPermissionLevel(2)).executes(c -> {
             ServerPlayerEntity кто = ((ServerCommandSource)c.getSource()).getPlayerOrThrow();
             ((ServerCommandSource)c.getSource()).sendFeedback(() -> Text.literal((String)PlayerTrace.переключить(кто)), false);
             return 1;
@@ -54,7 +54,7 @@ public final class PlayerTrace {
         ServerLifecycleEvents.SERVER_STOPPING.register(сервер -> PlayerTrace.закрытьВсё());
         // Автозапись при входе убрана: раньше она включалась для каждого
         // игрока без спроса и писала координаты на диск 10 раз в секунду
-        // (flush в главном потоке). Теперь запись — только по /запись.
+        // (flush в главном потоке). Теперь запись — только по /боря запись.
         ServerPlayConnectionEvents.DISCONNECT.register((связь, сервер) -> {
             BufferedWriter был = ПИШЕМ.remove(связь.getPlayer().getUuid());
             if (был != null) {
@@ -94,7 +94,7 @@ public final class PlayerTrace {
             return "Запись выключена.";
         }
         String файл = PlayerTrace.начать(кто);
-        return файл.startsWith("Не вышло") ? файл : "Запись включена: " + файл + ". Выключить — /запись.";
+        return файл.startsWith("Не вышло") ? файл : "Запись включена: " + файл + ". Выключить — /боря запись.";
     }
 
     private static String начать(ServerPlayerEntity кто) {
