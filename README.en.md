@@ -146,7 +146,7 @@ The internal mod ID remains `mcfriend`. Do not install the fork alongside the or
 
 Controls are configurable. Some commands require operator privileges. Building uses nearby material storage; complex items still need to be supplied by the player.
 
-Borya works offline: the external language-model integration has been removed. Built-in dialogue and original behavior remain; obsolete dialogue settings are removed on configuration load.
+Borya works offline: the external language-model integration has been removed. Built-in dialogue and original behavior remain; obsolete dialogue settings are removed on configuration load. The only optional internet check looks up the fork's public GitHub release on world entry. If a newer stable Fabric 1.21.1 build is published, a chat message links to the release. Gameplay does not depend on GitHub. Disable with `checkForUpdates: false` in `config/mcfriend.json`. No game data is sent and no files are installed.
 
 ---
 

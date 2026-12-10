@@ -42,6 +42,8 @@ public class Settings {
     public boolean ownerOnly = true;
     // Лёгкая графика для слабых ПК: без blur/framebuffer и тяжёлого шейдера окна.
     public boolean lowGraphics = false;
+    /** Optional client-only check of public GitHub releases; never required for gameplay. */
+    public boolean checkForUpdates = true;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static volatile Settings current;
     public double idleStandMinSeconds = 4.0;

@@ -98,5 +98,10 @@
   "mcfriend.mine.learned": "У Бори открылся навык владения киркой",
   "item.mcfriend.borya_egg": "Яйцо Бори",
   "key.mcfriend.low_graphics": "Лёгкая графика (слабый ПК)",
-  "key.mcfriend.reveal_skills": "Показать открытые навыки"
+  "key.mcfriend.reveal_skills": "Показать открытые навыки",
+  "mcfriend.update.title": "[MyFriend Borya] Доступно обновление!",
+  "mcfriend.update.versions": "Твоя версия: %1$s  →  Доступная версия: %2$s",
+  "mcfriend.update.download": "[Скачать обновление]",
+  "mcfriend.update.hover": "Открыть официальную страницу релиза на GitHub",
+  "mcfriend.update.restart": "Обнови мод на клиенте и сервере перед следующим запуском."
 }

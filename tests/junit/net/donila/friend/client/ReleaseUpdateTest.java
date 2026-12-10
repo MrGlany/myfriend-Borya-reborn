@@ -1,0 +1,49 @@
+package net.donila.friend.client;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+final class ReleaseUpdateTest {
+    private static String release(String tag, String filename, boolean draft, boolean preview) {
+        return """
+                {"tag_name":"%s","draft":%s,"prerelease":%s,"html_url":"https://untrusted.invalid/",
+                 "assets":[{"name":"%s","state":"uploaded","size":100,"browser_download_url":"https://untrusted.invalid/"}]}
+                """.formatted(tag, draft, preview, filename);
+    }
+
+    private static String jar(String version) {
+        return "myfriend-Borya-reborn-" + version + "-fabric-1.21.1.jar";
+    }
+
+    @Test void numericComparisonAndNoEqualOrOlderNotice() {
+        var next = ReleaseUpdate.parse(release("v1.5.19", jar("1.5.19"), false, false));
+        assertTrue(ReleaseUpdate.newer("1.5.9", next).isPresent());
+        assertTrue(ReleaseUpdate.newer("1.5.18", next).isPresent());
+        assertTrue(ReleaseUpdate.newer("1.5.19", next).isEmpty());
+        assertTrue(ReleaseUpdate.newer("1.6.0", next).isEmpty());
+        assertTrue(ReleaseUpdate.newer("invalid", next).isEmpty());
+        assertTrue(ReleaseUpdate.Version.parse("1.10.0").compareTo(ReleaseUpdate.Version.parse("1.9.9")) > 0);
+    }
+
+    @Test void trustedLinkIsBuiltLocally() {
+        var result = ReleaseUpdate.parse(release("v1.5.19", jar("1.5.19"), false, false)).orElseThrow();
+        assertEquals("https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.19", result.url());
+        assertEquals("1.5.19", result.version().toString());
+    }
+
+    @Test void onlyPublishedCompatibleStableJar() {
+        assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.19"), true, false)).isEmpty());
+        assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.19"), false, true)).isEmpty());
+        assertTrue(ReleaseUpdate.parse(release("1.5.19", "myfriend-Borya-reborn-1.5.19-fabric-1.21.4.jar", false, false)).isEmpty());
+        assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.18"), false, false)).isEmpty());
+        assertTrue(ReleaseUpdate.parse(release("1.5.19-beta", jar("1.5.19"), false, false)).isEmpty());
+    }
+
+    @Test void invalidMetadataAndMissingReleaseAreSilent() {
+        assertTrue(ReleaseUpdate.parse("{}").isEmpty());
+        assertTrue(ReleaseUpdate.parse("<html>").isEmpty());
+        assertTrue(ReleaseUpdate.parse(release("v1.5.19/../../other", jar("1.5.19"), false, false)).isEmpty());
+        assertTrue(ReleaseUpdate.parse(release("v9999999999.1.1", jar("1.5.19"), false, false)).isEmpty());
+        assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.19"), false, false).replace("\"size\":100", "\"size\":0")).isEmpty());
+    }
+}

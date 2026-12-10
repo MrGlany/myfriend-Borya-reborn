@@ -31,8 +31,16 @@ for path in src.rglob("*.java"):
     relative = path.relative_to(root)
     if path.name in {"Llm.java", "ChatWithBorya.java"}:
         errors.append(f"{relative}: removed external chat integration returned")
-    if re.search(r"\b(?:Llm\s*\.|ChatWithBorya\s*\.|java\.net\.http\.HttpClient|HttpURLConnection)\b", data):
-        errors.append(f"{relative}: external HTTP client or LLM reference")
+    if re.search(r"\b(?:Llm\s*\.|ChatWithBorya\s*\.)", data):
+        errors.append(f"{relative}: removed external chat integration returned")
+    if re.search(r"\b(?:java\.net\.http\.HttpClient|Https?URLConnection)\b", data):
+        # The only authorized HTTP consumer is the client-only public release lookup.
+        if relative.as_posix() != "src/net/donila/friend/client/ReleaseUpdate.java":
+            errors.append(f"{relative}: unauthorized external HTTP client")
+        elif ('https://api.github.com/repos/MrGlany/myfriend-Borya-reborn/releases/latest' not in data
+              or 'setInstanceFollowRedirects(false)' not in data
+              or 'setConnectTimeout(' not in data or 'setReadTimeout(' not in data):
+            errors.append(f"{relative}: release lookup lost its fixed endpoint or safety limits")
     if re.search(r'new\s+InetSocketAddress\s*\(\s*"0\.0\.0\.0"', data):
         errors.append(f"{relative}: debug server binds to all interfaces")
     if re.search(r'\b(?:apiKey|KEY)\s*=\s*"[^"\n]+"', data):

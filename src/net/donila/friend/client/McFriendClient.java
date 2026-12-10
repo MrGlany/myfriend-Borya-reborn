@@ -125,6 +125,7 @@ implements ClientModInitializer {
         EntityRendererRegistry.register(ModEntities.BORYA, BoryaRenderer::new);
         HandledScreens.register(BoryaBag.ТИП, BoryaBagScreen::new);
         BagKey.register();
+        ClientTickEvents.END_CLIENT_TICK.register(ClientUpdateNotice::tick);
         net.donila.friend.client.skills.ClientSkillSync.register();
         HandledScreens.register(net.donila.friend.entity.ЗаказДобычиМеню.ТИП, ЗаказДобычиScreen::new);
         EntityRendererRegistry.register(Peepers.PEEPER, PeeperRenderer::new);
