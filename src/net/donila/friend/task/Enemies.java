@@ -312,6 +312,9 @@ public final class Enemies {
         if (Threat.угроза((Entity)м)) {
             return true;
         }
+        // Ordinary piglins use Brain targets, not the Angerable timer. A calm one is not an attack order.
+        if (м.getWorld().getRegistryKey().equals(net.minecraft.world.World.NETHER)
+                && м.getType() == EntityType.PIGLIN) return false;
         if (!(м instanceof Monster)) {
             return false;
         }

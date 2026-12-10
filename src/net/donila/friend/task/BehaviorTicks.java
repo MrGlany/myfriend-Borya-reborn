@@ -8,7 +8,7 @@ public final class BehaviorTicks {
     public enum Stage {
         HUNGER, TIREDNESS, SHAFT, OWN_SHAFT, FOOD_REACTIONS, TELEPORT, LONG_RUN,
         EQUIPMENT, BLOCKS, WOOD, IRON, GROVE, BUILDINGS, UNDERGROUND, PICKAXE,
-        DIMENSION, WATER, RAIN_TALK, TIRED_TALK
+        DIMENSION, WATER, RAIN_TALK, TIRED_TALK, NETHER_REMARKS
     }
 
     private final EnumMap<Stage, Long> retries = new EnumMap<>(Stage.class);

@@ -28,6 +28,11 @@ public final class Said {
 
     public static long срок(Identifier вид) {
         if (Lines.SHIFT_HELLO.equals(вид)) return 120L;
+        if ("mcfriend".equals(вид.getNamespace()) && вид.getPath().startsWith("nether_")) {
+            if (вид.getPath().equals("nether_enter") || вид.getPath().equals("nether_return")) return 40L;
+            if (вид.getPath().endsWith("_angry")) return 600L;
+            return 1200L;
+        }
         if ("mcfriend".equals(вид.getNamespace()) && вид.getPath().startsWith("idle_")) return 1200L;
         // Explicit repair requests must be answerable again, not once per 30 minutes.
         if ("mcfriend".equals(вид.getNamespace()) && (вид.getPath().startsWith("pit_") || вид.getPath().startsWith("home_repair_")

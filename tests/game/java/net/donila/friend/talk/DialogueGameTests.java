@@ -98,4 +98,48 @@ public final class DialogueGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "netherDialogue")
+    public void netherCatalogHasAllMobsAndBothLanguages(TestContext c) {
+        for (String language : java.util.List.of("ru_ru","en_us")) {
+            try (var scope = Язык.scope(language)) {
+                for (String mob : java.util.List.of("piglin","piglin_brute","zombified_piglin","hoglin","zoglin","strider","blaze","ghast","magma_cube","wither_skeleton","skeleton","enderman","wither")) {
+                    var id=net.minecraft.util.Identifier.ofVanilla(mob);
+                    c.assertTrue(Lines.все(id).size()>=4,"missing variants "+language+" "+mob);
+                }
+                for (String event : java.util.List.of("nether_enter","nether_return","nether_portal_ready","nether_lava","nether_glowstone","nether_quartz","nether_gold","nether_crimson","nether_warped","nether_soul_sand","nether_basalt","nether_blackstone","nether_netherrack","nether_ambient","nether_wait","nether_piglin_angry","nether_zpiglin_angry","nether_enderman_angry")) {
+                    var id=net.donila.friend.McFriend.id(event);
+                    c.assertTrue(Lines.все(id).size()>=4,"missing variants "+language+" "+event);
+                }
+                c.assertTrue(Lines.взгляд(net.donila.friend.McFriend.id("nether_enter"))==6,"arrival expression");
+            }
+        }
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "netherLanding")
+    public void portalLandingRejectsLavaFireMagmaAndMissingFloor(TestContext c) {
+        var world=c.getWorld();
+        var p=c.getAbsolutePos(new net.minecraft.util.math.BlockPos(2,2,2));
+        var blocks=net.minecraft.block.Blocks.STONE.getDefaultState();
+        for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++){
+            world.setBlockState(p.add(x,-1,z),blocks);
+            for(int y=0;y<=3;y++)world.setBlockState(p.add(x,y,z),net.minecraft.block.Blocks.AIR.getDefaultState());
+        }
+        var heat=net.donila.friend.move.Heat.NONE;
+        c.assertTrue(net.donila.friend.task.NetherJourney.safe(world,p,0.6,1.8,null,heat),"solid dry floor rejected");
+        for (var bad:java.util.List.of(net.minecraft.block.Blocks.LAVA,net.minecraft.block.Blocks.FIRE,net.minecraft.block.Blocks.STONE)) {
+            world.setBlockState(p,bad.getDefaultState());
+            c.assertFalse(net.donila.friend.task.NetherJourney.safe(world,p,0.6,1.8,null,heat),"unsafe feet "+bad);
+        }
+        world.setBlockState(p,net.minecraft.block.Blocks.AIR.getDefaultState());
+        for(var bad:java.util.List.of(net.minecraft.block.Blocks.AIR,net.minecraft.block.Blocks.MAGMA_BLOCK,net.minecraft.block.Blocks.LAVA)){
+            world.setBlockState(p.down(),bad.getDefaultState());
+            c.assertFalse(net.donila.friend.task.NetherJourney.safe(world,p,0.6,1.8,null,heat),"unsafe support "+bad);
+        }
+        world.setBlockState(p.down(),blocks);
+        world.setBlockState(p.east(),net.minecraft.block.Blocks.LAVA.getDefaultState());
+        c.assertFalse(net.donila.friend.task.NetherJourney.safe(world,p,0.6,1.8,null,heat),"adjacent lava accepted");
+        c.complete();
+    }
+
 }

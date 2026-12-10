@@ -18,19 +18,36 @@ import net.minecraft.world.World;
 public final class NetherRemarks {
     private static final Set<String> MOBS=Set.of("piglin","piglin_brute","zombified_piglin","hoglin","zoglin","strider","blaze","ghast","magma_cube","wither_skeleton","skeleton","enderman","wither");
     private int arrival=-1, next;
-    public void arrived(BoryaEntity who) { arrival=who.age+40; next=who.age+40; }
+    public void arrived(BoryaEntity who) {
+        arrival=who.age+40; next=who.age+40;
+        who.said().забыть(McFriend.id(who.netherExpedition()?"nether_enter":"nether_return"));
+    }
     public static boolean enemy(BoryaEntity who, MobEntity mob, Object task) {
         if (!who.netherExpedition() || mob==null || !mob.isAlive() || !Sights.видитЧасть(who,mob)) return false;
         var id=Registries.ENTITY_TYPE.getId(mob.getType());
         if (!id.getNamespace().equals("minecraft") || !MOBS.contains(id.getPath())) return false;
-        return Remark.сказать(who,id,task);
+        long now=who.getWorld().getTime();
+        if (who.bubble().говорит() || who.said().паузаБоя(now)) return false;
+        if (Threat.угроза(mob)) {
+            id=switch(id.getPath()) {
+                case "piglin" -> McFriend.id("nether_piglin_angry");
+                case "zombified_piglin" -> McFriend.id("nether_zpiglin_angry");
+                case "enderman" -> McFriend.id("nether_enderman_angry");
+                default -> id;
+            };
+        }
+        boolean spoken=Remark.сказать(who,id,task);
+        if(spoken) who.said().сказалВБою(now);
+        return spoken;
     }
     public void tick(BoryaEntity who) {
         boolean nether=who.netherExpedition();
+        if(arrival>=0 && who.age-arrival>1200) arrival=-1;
         if (!nether && arrival<0) return;
         var player=Threat.companionPlayer(who,12.0);
         if (player==null || !who.isAlive() || who.вОбмороке() || who.isSleeping() || who.fleeing()
                 || who.выбирается() || who.ordered() || who.isOnFire() || who.isInLava()
+                || who.bubble().говорит() || who.враги().настороже()
                 || who.tasks().current() instanceof Fight || who.tasks().current() instanceof Foe) return;
         if (who.age<next) return;
         if(arrival>=0) {
@@ -43,6 +60,7 @@ public final class NetherRemarks {
         next=who.age+100+who.getRandom().nextInt(100);
         var nearby=who.getWorld().getEntitiesByClass(MobEntity.class,who.getBoundingBox().expand(12),
                 m->m!=who && m.isAlive() && Sights.видитЧасть(who,m));
+        nearby = new java.util.ArrayList<>(nearby);
         nearby.sort(Comparator.comparingDouble(m->m.squaredDistanceTo(who)));
         for(var mob:nearby) {
             var id=Registries.ENTITY_TYPE.getId(mob.getType());

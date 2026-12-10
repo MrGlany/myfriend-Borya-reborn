@@ -6,6 +6,7 @@ APPROVED_DIALOGUE_ADDITIONS = {
     for kind in (
         "garden_repair_hoe", "garden_repair_seed",
         "grove_pause", "grove_resume",
+        "nether_piglin_angry", "nether_zpiglin_angry", "nether_enderman_angry",
         "nether_enter", "nether_return", "nether_portal_ready", "nether_lava", "nether_glowstone", "nether_quartz", "nether_gold", "nether_crimson", "nether_warped", "nether_soul_sand", "nether_basalt", "nether_blackstone", "nether_netherrack", "nether_ambient", "nether_wait", "piglin", "piglin_brute", "zombified_piglin", "hoglin", "zoglin", "strider", "blaze", "ghast", "magma_cube", "wither_skeleton", "skeleton", "enderman", "wither",
         "crater_offer", "crater_missing", "crater_done",
         "pit_accept", "pit_refuse", "pit_done",

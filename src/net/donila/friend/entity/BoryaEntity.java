@@ -2805,7 +2805,7 @@ Speaks {
         if (!netherExpedition()) behaviorTicks.run(Stage.UNDERGROUND, () -> this.подЗемлёй.tick(this));
         if (!netherExpedition()) behaviorTicks.run(Stage.PICKAXE, () -> this.кирка.tick(this));
         behaviorTicks.run(Stage.DIMENSION, () -> this.другойМир.tick(this));
-        netherRemarks.tick(this);
+        behaviorTicks.run(Stage.NETHER_REMARKS, () -> netherRemarks.tick(this));
         this.щитЗамедляет();
         if (this.isSleeping() && !(this.tasks.current() instanceof Sleep)) {
             this.wakeUp();
