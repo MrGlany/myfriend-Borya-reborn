@@ -20,6 +20,14 @@ public final class WindowPacketValidation {
                 || Math.abs(x) > 30_000_100 || Math.abs(z) > 30_000_100 || Math.abs(y) > 20_000_000)
             throw new IllegalArgumentException("Invalid window entity position");
     }
+    public static void light(byte[] bytes) {
+        if (bytes.length == 2048) return;
+        if (bytes.length != 1 || bytes[0] < 0 || bytes[0] > 15)
+            throw new IllegalArgumentException("Invalid window light section");
+    }
+    public static void unique(java.util.Set<Integer> seen, int id) {
+        if (!seen.add(id)) throw new IllegalArgumentException("Duplicate window entity id");
+    }
     public static void angles(float... values) {
         for (float value : values) if (!Float.isFinite(value)) throw new IllegalArgumentException("Invalid window animation");
     }

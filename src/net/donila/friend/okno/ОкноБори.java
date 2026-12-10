@@ -32,6 +32,10 @@ extends ScreenHandler {
     public static final int ПЕРВАЯ_БРОНЯ = 8;
     public static final EquipmentSlot[] БРОНЯ = new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private final BoryaEntity чей;
+    private final PlayerEntity viewer;
+    private final net.minecraft.world.World viewerWorld;
+    private final net.minecraft.world.World companionWorld;
+    private final long ownerRevision;
     public final МирВокругБори.Послано мир = new МирВокругБори.Послано();
     final WindowNearbyEntities nearby = new WindowNearbyEntities();
     private boolean worldServed;
@@ -41,17 +45,21 @@ extends ScreenHandler {
     void worldServed(int tick) { worldServed = true; lastWorldTick = tick; }
 
     public ОкноБори(int id, PlayerInventory твой) {
-        this(id, (Inventory)new МешокБори(), new Броня(null), null);
+        this(id, (Inventory)new МешокБори(), new Броня(null), null, твой.player);
     }
 
     public ОкноБори(int id, PlayerInventory твой, BoryaEntity боря) {
-        this(id, боря.bag(), new Броня(боря), боря);
+        this(id, боря.bag(), new Броня(боря), боря, твой.player);
     }
 
-    private ОкноБори(int id, Inventory мешок, Inventory броня, BoryaEntity боря) {
+    private ОкноБори(int id, Inventory мешок, Inventory броня, BoryaEntity боря, PlayerEntity viewer) {
         super(ТИП, id);
         int i;
         this.чей = боря;
+        this.viewer = viewer;
+        this.viewerWorld = viewer.getWorld();
+        this.companionWorld = боря == null ? null : боря.getWorld();
+        this.ownerRevision = боря == null ? -1 : боря.interactionRevision();
         for (i = 0; i < МешокБори.В_ОКНЕ.length; ++i) {
             this.addSlot(new Смотреть(мешок, МешокБори.В_ОКНЕ[i]));
         }
@@ -82,7 +90,10 @@ extends ScreenHandler {
     }
 
     public boolean canUse(PlayerEntity player) {
-        return player.getWorld().isClient || net.donila.friend.net.BoryaAccess.owns(player, this.чей);
+        return player != null && (player.getWorld().isClient || player == viewer && player.getWorld() == viewerWorld
+                && this.чей != null && this.чей.getWorld() == companionWorld
+                && this.чей.interactionRevision() == ownerRevision
+                && net.donila.friend.net.BoryaAccess.owns(player, this.чей));
     }
 
     public static final class Броня

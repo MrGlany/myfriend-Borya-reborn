@@ -21,6 +21,15 @@ final class WindowPacketValidationTest {
         assertThrows(IllegalArgumentException.class, () -> WindowPacketValidation.tracked(seen,254));
         assertThrows(IllegalArgumentException.class, () -> WindowPacketValidation.tracked(seen,255));
     }
+    @Test void lightAndEntityIdentityValidated() {
+        assertDoesNotThrow(() -> WindowPacketValidation.light(new byte[2048]));
+        assertDoesNotThrow(() -> WindowPacketValidation.light(new byte[]{15}));
+        assertThrows(IllegalArgumentException.class, () -> WindowPacketValidation.light(new byte[]{16}));
+        assertThrows(IllegalArgumentException.class, () -> WindowPacketValidation.light(new byte[2]));
+        var ids = new java.util.HashSet<Integer>();
+        WindowPacketValidation.unique(ids, 7);
+        assertThrows(IllegalArgumentException.class, () -> WindowPacketValidation.unique(ids,7));
+    }
     @Test void nonFiniteCoordinatesAndAnglesRejected() {
         assertDoesNotThrow(() -> WindowPacketValidation.position(-30_000_000, 320, 30_000_000));
         assertThrows(IllegalArgumentException.class, () -> WindowPacketValidation.position(Double.NaN,0,0));

@@ -137,6 +137,7 @@ implements ScreenHandlerProvider<ОкноБори> {
     private static final int РУКА = -1522361;
     private static final Identifier[] СИЛУЭТ;
     private final ОкноБори menu;
+    private final PreviewSession session;
     private float k = 1.0f;
     private float x0;
     private float y0;
@@ -167,7 +168,27 @@ implements ScreenHandlerProvider<ОкноБори> {
     public ОкноБориScreen(ОкноБори menu, PlayerInventory твой, Text title) {
         super(title);
         this.menu = menu;
+        MinecraftClient client = MinecraftClient.getInstance();
+        this.session = new PreviewSession(menu, твой.player, client.world, client.getNetworkHandler());
         resetPreview();
+    }
+
+    boolean live(MinecraftClient client) {
+        return client != null && client.currentScreen == this && client.player != null
+                && session.live(client.player.currentScreenHandler, client.player, client.world, client.getNetworkHandler());
+    }
+
+    void acceptState(ОкноБориСостояние value) {
+        if (session.state(value.боря())) состояние = value;
+    }
+    void acceptFigure(ОкноБориФигура value) {
+        if (session.frame(value.боря())) фигура(value);
+    }
+    void acceptWorld(net.donila.friend.okno.ОкноБориМир value) {
+        if (session.frame(value.боря())) МирКопия.принять(value);
+    }
+    void acceptEntities(net.donila.friend.okno.ОкноБориСущества value) {
+        if (session.hasEntity()) СуществаВОкне.принять(value);
     }
 
     @Override
@@ -189,6 +210,7 @@ implements ScreenHandlerProvider<ОкноБори> {
     }
 
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+        if (!live(this.client)) return;
         double t = this.миг();
         if (this.закр >= 0L && t <= 0.0) {
             return;
@@ -407,6 +429,16 @@ implements ScreenHandlerProvider<ОкноБори> {
 
     public void tick() {
         super.tick();
+        if (!live(this.client)) {
+            session.close();
+            resetPreview();
+            if (this.client != null && this.client.currentScreen == this) {
+                if (this.client.player != null && this.client.player.currentScreenHandler == menu)
+                    this.client.player.closeHandledScreen();
+                else this.client.setScreen(null);
+            }
+            return;
+        }
         СуществаВОкне.тик();
         ОкноБориФигура ф = ждутКукле.pollLast();
         ждутКукле.clear();
@@ -804,7 +836,8 @@ implements ScreenHandlerProvider<ОкноБори> {
     }
 
     public void removed() {
-        if (this.client.player != null) {
+        session.close();
+        if (this.client.player != null && this.client.player.currentScreenHandler == menu) {
             this.menu.onClosed((PlayerEntity)this.client.player);
         }
         resetPreview();

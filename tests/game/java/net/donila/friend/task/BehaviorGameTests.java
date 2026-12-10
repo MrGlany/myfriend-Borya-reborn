@@ -114,6 +114,33 @@ public final class BehaviorGameTests implements FabricGameTest {
 
 
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPreviewSession")
+    public void previewServerSessionCannotSurviveOwnerTransfer(TestContext context) {
+        var world = context.getWorld();
+        BoryaEntity who = companion(context,1,1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            who.хозяин(owner.getUuid());
+            var window = new net.donila.friend.okno.ОкноБори(1,owner.getInventory(),who);
+            context.assertTrue(window.canUse(owner) && !window.canUse(guest),"preview initial ownership invalid");
+            who.хозяин(guest.getUuid());
+            context.assertFalse(window.canUse(owner),"old viewer kept preview after transfer");
+            who.хозяин(owner.getUuid());
+            context.assertFalse(window.canUse(owner),"old session revived after returning ownership");
+            var fresh = new net.donila.friend.okno.ОкноБори(2,owner.getInventory(),who);
+            context.assertTrue(fresh.canUse(owner),"fresh owner window rejected");
+            owner.changeGameMode(net.minecraft.world.GameMode.SPECTATOR);
+            context.assertFalse(fresh.canUse(owner),"spectator retained remote preview");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditWakeAndOwnerEvents")
     public void wakeReturnAndOwnerEventsAreBoundToOriginalPlayer(TestContext context) {
         floor(context);

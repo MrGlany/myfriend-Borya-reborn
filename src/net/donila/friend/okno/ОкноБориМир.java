@@ -43,6 +43,8 @@ public record ОкноБориМир(int боря, List<Кусок> куски, 
             byte[] blocks = buf.readByteArray(700000);
             byte[] sky = buf.readByteArray(2048);
             byte[] light = buf.readByteArray(2048);
+            WindowPacketValidation.light(sky);
+            WindowPacketValidation.light(light);
             bytes += blocks.length + sky.length + light.length;
             if (bytes > 1_000_000) throw new IllegalArgumentException("Window payload exceeds total budget");
             куски.add(new Кусок(where, blocks, sky, light));
@@ -52,6 +54,7 @@ public record ОкноБориМир(int боря, List<Кусок> куски, 
         long[] убрать = new long[removed];
         for (int i = 0; i < убрать.length; ++i) {
             убрать[i] = buf.readLong();
+            if (!seen.add(убрать[i])) throw new IllegalArgumentException("Duplicate/overlapping window section removal");
         }
         return new ОкноБориМир(боря, куски, убрать);
     }

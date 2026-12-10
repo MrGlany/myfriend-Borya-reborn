@@ -187,8 +187,10 @@ public record ОкноБориСущества(List<Существо> кто) im
     private static ОкноБориСущества прочитать(RegistryByteBuf buf) {
         int сколько = WindowPacketValidation.count(buf.readVarInt(), НЕ_БОЛЬШЕ, "entity count");
         ArrayList<Существо> кто = new ArrayList<Существо>(сколько);
+        var entityIds = new java.util.HashSet<Integer>();
         for (int n = 0; n < сколько; ++n) {
             int номер = buf.readVarInt();
+            WindowPacketValidation.unique(entityIds, номер);
             Identifier вид = buf.readIdentifier();
             double x = buf.readDouble();
             double y = buf.readDouble();

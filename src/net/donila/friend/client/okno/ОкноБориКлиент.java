@@ -39,6 +39,14 @@ public final class ОкноБориКлиент {
         return net.donila.friend.client.BoundKeyState.pressed(игра, клавиша);
     }
 
+    /** Capture the exact screen before dispatch, never look up a replacement in the callback. */
+    private static void dispatch(MinecraftClient client, java.util.function.Consumer<ОкноБориScreen> action) {
+        if (!(client.currentScreen instanceof ОкноБориScreen screen) || !screen.live(client)) return;
+        client.execute(() -> {
+            if (screen.live(client)) action.accept(screen);
+        });
+    }
+
     public static void register() {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(client -> net.donila.friend.debug.ActionLog.stopClient());
         HandledScreens.register(ОкноБори.ТИП, ОкноБориScreen::new);
@@ -55,12 +63,10 @@ public final class ОкноБориКлиент {
                 ClientPlayNetworking.send((CustomPayload)new ОкноБориОткрыть());
             }
         });
-        ClientPlayNetworking.registerGlobalReceiver(ОкноБориСостояние.TYPE, (состояние, context) -> context.client().execute(() -> {
-            if (context.client().currentScreen instanceof ОкноБориScreen) ОкноБориScreen.состояние = состояние;
-        }));
-        ClientPlayNetworking.registerGlobalReceiver(ОкноБориФигура.TYPE, (фигура, context) -> context.client().execute(() -> ОкноБориScreen.фигура(фигура)));
-        ClientPlayNetworking.registerGlobalReceiver(ОкноБориМир.TYPE, (мир, context) -> context.client().execute(() -> МирКопия.принять(мир)));
-        ClientPlayNetworking.registerGlobalReceiver(ОкноБориСущества.TYPE, (кто, context) -> context.client().execute(() -> СуществаВОкне.принять(кто)));
+        ClientPlayNetworking.registerGlobalReceiver(ОкноБориСостояние.TYPE, (состояние, context) -> dispatch(context.client(), screen -> screen.acceptState(состояние)));
+        ClientPlayNetworking.registerGlobalReceiver(ОкноБориФигура.TYPE, (фигура, context) -> dispatch(context.client(), screen -> screen.acceptFigure(фигура)));
+        ClientPlayNetworking.registerGlobalReceiver(ОкноБориМир.TYPE, (мир, context) -> dispatch(context.client(), screen -> screen.acceptWorld(мир)));
+        ClientPlayNetworking.registerGlobalReceiver(ОкноБориСущества.TYPE, (кто, context) -> dispatch(context.client(), screen -> screen.acceptEntities(кто)));
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             зажатаБыла = false;
             ОкноБориScreen.resetPreview();
