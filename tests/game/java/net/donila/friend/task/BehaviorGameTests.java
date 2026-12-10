@@ -1611,41 +1611,22 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
-    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditGraphDepth")
-    public void legacyGraphBoundsRecursiveCallsAcrossTicks(TestContext context) {
-        var graph = net.donila.friend.nodes.Tree.builder("recursive test", 1, "test");
-        var main = graph.sheet("main");
-        main.task(1, "start");
-        main.call(2, "call", "recursive");
-        main.end(3, "end");
-        main.arrow(1, 2);
-        main.arrow(2, 3);
-        var recursive = graph.sheet("recursive");
-        recursive.act(1, "yield", new net.donila.friend.nodes.Action() {
-            public net.donila.friend.nodes.Step start(net.donila.friend.nodes.Run run) {
-                return net.donila.friend.nodes.Step.RUNNING;
-            }
-            public net.donila.friend.nodes.Step tick(net.donila.friend.nodes.Run run) {
-                return net.donila.friend.nodes.Step.DONE;
-            }
-        });
-        recursive.call(2, "recurse", "recursive");
-        recursive.answer(3, "return", "");
-        recursive.arrow(1, 2);
-        recursive.arrow(2, 3);
-        Task task = graph.build();
-        BoryaEntity who = companion(context, 2, 2);
-        task.begin(who);
-        boolean rejected = false;
-        try {
-            for (int i = 0; i < 300; i++) task.tick(who);
-        } catch (IllegalStateException expected) {
-            rejected = expected.getMessage().contains("глубина");
-        } finally {
-            task.end(who);
-        }
-        context.assertTrue(rejected, "recursive calls accumulated without a bound");
-        context.assertTrue(task.done(who), "graph state survived cleanup");
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditMeterThresholds")
+    public void activeMetersPreserveThresholdsWithoutLegacyGraph(TestContext context) {
+        var meters = net.donila.friend.meter.Meters.forBorya(1.0, 1.0, 1.0);
+        context.assertTrue(java.util.Arrays.equals(meters.get(Meters.СЫТОСТЬ).edges(), new double[]{3,5,7}),
+                "satiety thresholds changed");
+        context.assertTrue(java.util.Arrays.equals(meters.get(Meters.ОТНОШЕНИЯ).edges(), new double[]{1,4,6,8}),
+                "relationship thresholds changed");
+        context.assertTrue(meters.get(Meters.ВНИМАНИЕ).levels()==1, "attention threshold changed");
+        context.assertTrue(java.util.Arrays.equals(meters.get(Meters.ЭНЕРГИЯ).edges(),new double[]{1,3,5}),
+                "energy thresholds changed");
+        meters.set(Meters.СЫТОСТЬ, 2.99);
+        context.assertTrue(meters.level(Meters.СЫТОСТЬ)==0, "satiety below first threshold");
+        meters.set(Meters.СЫТОСТЬ, 3.0);
+        context.assertTrue(meters.level(Meters.СЫТОСТЬ)==1, "satiety at first threshold");
+        context.assertTrue(TaskRegistry.all().stream().filter(task->task instanceof Поесть).count()==1,
+                "active hunger task must exist exactly once");
         context.complete();
     }
 
