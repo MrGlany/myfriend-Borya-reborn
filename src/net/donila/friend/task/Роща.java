@@ -231,7 +231,7 @@ public final class Роща {
         if (дом == null || !Роща.можноИдти(мир, who)) {
             return false;
         }
-        int есть = Роща.вСундуках(мир, дом) + Роща.вМешке(who);
+        int есть = Роща.вСундуках(мир, who, дом) + Роща.вМешке(who);
         if (!(есть >= 10 || this.досадить && есть > 0)) {
             return false;
         }
@@ -259,7 +259,7 @@ public final class Роща {
         ArrayList<BlockPos> все = new ArrayList<BlockPos>();
         int cx = MathHelper.floor((double)дом.x());
         int cz = MathHelper.floor((double)дом.z());
-        for (BlockPos p : BlockPos.iterate((int)(cx - 24), (int)(дом.низ() - 1), (int)(cz - 24), (int)(cx + 24), (int)(дом.верх() + 1), (int)(cz + 24))) {
+        for (BlockPos p : net.donila.friend.box.Сундуки.вРядом(мир, cx, cz, 24, дом.низ() - 1, дом.верх() + 1)) {
             BlockState s;
             if (!мир.canSetBlock(p) || !((s = мир.getBlockState(p)).getBlock() instanceof ChestBlock) || net.donila.friend.box.Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p) || s.contains(ChestBlock.CHEST_TYPE) && s.get(ChestBlock.CHEST_TYPE) == ChestType.LEFT || net.donila.friend.box.Box.at((World)мир, p) == null) continue;
             все.add(p.toImmutable());
@@ -271,10 +271,10 @@ public final class Роща {
         return !s.isEmpty() && s.isIn(ItemTags.SAPLINGS) && s.getItem() instanceof BlockItem;
     }
 
-    static int вСундуках(ServerWorld мир, HomeMemory.Дом дом) {
+    static int вСундуках(ServerWorld мир, BoryaEntity who, HomeMemory.Дом дом) {
         int n = 0;
         for (BlockPos p : Роща.сундуки(мир, дом)) {
-            n += net.donila.friend.box.Box.count(net.donila.friend.box.Box.at((World)мир, p), Роща::саженец);
+            n += net.donila.friend.box.Box.count(ChestKnowledge.remembered(who, мир, p), Роща::саженец);
         }
         return n;
     }
@@ -300,18 +300,18 @@ public final class Роща {
         double даль = Double.MAX_VALUE;
         for (BlockPos p : Роща.сундуки(мир, дом)) {
             double d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p));
-            if (!(d < даль) || !Роща.местоЕсть(net.donila.friend.box.Box.at((World)мир, p))) continue;
+            if (!(d < даль) || !Роща.местоЕсть(ChestKnowledge.remembered(who, мир, p))) continue;
             ближе = p;
             даль = d;
         }
         return ближе;
     }
 
-    static BlockPos сундукССаженцами(ServerWorld мир, HomeMemory.Дом дом) {
+    static BlockPos сундукССаженцами(ServerWorld мир, BoryaEntity who, HomeMemory.Дом дом) {
         BlockPos лучше = null;
         int больше = 0;
         for (BlockPos p : Роща.сундуки(мир, дом)) {
-            int n = net.donila.friend.box.Box.count(net.donila.friend.box.Box.at((World)мир, p), Роща::саженец);
+            int n = net.donila.friend.box.Box.count(ChestKnowledge.remembered(who, мир, p), Роща::саженец);
             if (n <= больше) continue;
             лучше = p;
             больше = n;
@@ -688,7 +688,7 @@ public final class Роща {
         if (дом == null) {
             return;
         }
-        int было = Роща.вМешке(who) - п.что().getCount() + Роща.вСундуках(мир, дом);
+        int было = Роща.вМешке(who) - п.что().getCount() + Роща.вСундуках(мир, who, дом);
         if (было < (надо = this.надо(мир))) {
             who.ответить(Lines.САЖЕНЦЫ_СПАСИБО, п.от(), this.метки());
         } else if (было >= надо + 64) {
@@ -830,7 +830,7 @@ public final class Роща {
             неДойти = "; не дойти до " + п.место().toShortString() + " (" + (сейчас - п.когда()) / 20L + " с назад)";
             break;
         }
-        return this.кратко() + поиск + неДойти + "; саженцев в сундуках дома " + String.valueOf(дом == null ? "— (дома нет)" : Integer.valueOf(Роща.вСундуках(мир, дом))) + ", с собой " + Роща.вМешке(who) + (Роща.выключена() ? "; роща выключена (стенд)" : "");
+        return this.кратко() + поиск + неДойти + "; саженцев в сундуках дома " + String.valueOf(дом == null ? "— (дома нет)" : Integer.valueOf(Роща.вСундуках(мир, who, дом))) + ", с собой " + Роща.вМешке(who) + (Роща.выключена() ? "; роща выключена (стенд)" : "");
     }
 
     public String кратко() {

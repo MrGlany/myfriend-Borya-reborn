@@ -25,6 +25,7 @@ final class Сажалка {
     private int посадил;
     private int запланировано;
     private final Посылка посылка = new Посылка();
+    private final FarmApproach approach = new FarmApproach(400);
 
     Сажалка() {
     }
@@ -59,6 +60,7 @@ final class Сажалка {
     }
 
     void стоп(BoryaEntity who) {
+        approach.stop(who);
         if (this.посылка.идёт(who)) {
             who.stop();
         }
@@ -77,22 +79,26 @@ final class Сажалка {
             this.сейчас = this.план.remove(0);
             this.начал = who.age;
             this.посылка.сброс();
+            approach.begin(who);
         }
         BlockPos ц = this.сейчас.где().get(0);
-        Vec3d vec3d = куда = this.сейчас.где().size() > 1 ? Vec3d.of((Vec3i)ц).add(1.0, 0.5, 1.0) : Vec3d.ofCenter((Vec3i)ц);
-        if (who.getEyePos().distanceTo(куда) > 4.0) {
-            if (who.age - this.начал > 400) {
-                McFriend.LOGGER.info("Боря: роща — до лунки {} не дошёл, следующая", ц.toShortString());
-                this.сейчас = null;
-                return false;
-            }
-            this.посылка.к(who, ц, куда, 1.5);
+        куда = Vec3d.ofCenter(ц).add(0, -0.35, 0);
+        if (approach.expired(who)) {
+            approach.stop(who);
+            this.сейчас = null;
             return false;
         }
-        this.стоп(who);
+        if (!approach.ready(who, мир, куда, ц, null, null)) return false;
+        boolean reachable = this.сейчас.где().stream().allMatch(p -> FarmApproach.reachablePlacement(who, мир, p));
+        if (!reachable) {
+            approach.stop(who);
+            this.сейчас = null;
+            return false;
+        }
         if (роща.посадить(мир, who, this.сейчас)) {
             ++this.посадил;
         }
+        approach.stop(who);
         this.сейчас = null;
         this.пауза = 12;
         return false;

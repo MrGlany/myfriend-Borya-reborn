@@ -19,8 +19,6 @@ import net.minecraft.block.entity.ChestBlockEntity;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.MobEntity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.inventory.LootableInventory;
 import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -64,20 +62,15 @@ final class ДомЖителя {
         double ближе = (double)даль * (double)даль;
         for (int cx = я.getX() - даль >> 4; cx <= я.getX() + даль >> 4; ++cx) {
             for (int cz = я.getZ() - даль >> 4; cz <= я.getZ() + даль >> 4; ++cz) {
-                WorldChunk кусок = мир.getChunkManager().getWorldChunk(cx, cz);
+                WorldChunk кусок = мир.getChunkManager().getWorldChunk(cx, cz, false);
                 if (кусок == null) continue;
                 for (BlockEntity ящикВМире : кусок.getBlockEntities().values()) {
-                    Inventory ящик;
                     Structures.Постройка чья;
                     if (!(ящикВМире instanceof ChestBlockEntity)) continue;
                     BlockPos p = ящикВМире.getPos();
                     double d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p));
                     if (Math.abs(p.getY() - я.getY()) > 4 || d > ближе || недостать.containsKey(p.asLong()) || net.donila.friend.box.Box.trapped((World)мир, p) || дом != null && BoryaBed.вДоме(дом, p) || !who.шахта().можноТуда(who, p) || !Structures.естьЧасть(мир, p) || (чья = Structures.какая(мир, p)) == null || !"деревня".equals(чья.группа()) || ДомЖителя.злыеРядом(мир, Vec3d.ofCenter((Vec3i)p))) continue;
-                    if (ящикВМире instanceof LootableInventory) {
-                        LootableInventory добыча = (LootableInventory)ящикВМире;
-                        добыча.generateLoot(null);
-                    }
-                    if ((ящик = net.donila.friend.box.Box.at((World)мир, p)) == null || !net.donila.friend.box.Box.has(ящик, Поесть::можноСамому)) continue;
+                    if (!ChestKnowledge.possible(who, мир, p, Поесть::можноСамому)) continue;
                     лучший = new Сундук(p.toImmutable(), поставлено.есть(p));
                     ближе = d;
                 }
