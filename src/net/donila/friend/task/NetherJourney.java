@@ -30,7 +30,7 @@ public final class NetherJourney {
     private boolean confirmed;
     private BlockPos approach;
     private boolean threshold;
-    private boolean afraid;
+    private boolean afraid, fearSpoken;
     private static final int TIMEOUT = 600;
 
     private TeleportTarget authorized;
@@ -131,7 +131,7 @@ public final class NetherJourney {
     public void clear() {
         source = null; destination = null; portal = null; exit = null; owner = null;
         confirmed = false; authorized = null; nextAttempt = 0;
-        approach=null; threshold=false; afraid=false;
+        approach=null; threshold=false; afraid=false; fearSpoken=false;
     }
     public boolean authorizes(TeleportTarget target) { return authorized != null && authorized == target; }
     public boolean authorizesWorld(World world) { return authorized != null && authorized.world() == world; }
@@ -142,11 +142,10 @@ public final class NetherJourney {
         Vec3d centre=Vec3d.ofBottomCenter(portal);
         if(approach==null || !safe(source,approach,who.getWidth(),who.getHeight(),who,Heat.of(source))) {
             // Search dry threshold cells at the portal's foot, not its upper centre.
-            approach=landing(source,centre,who.getWidth(),who.getHeight(),who,3,0.8,
-                p -> p.getY()==portal.getY() && p.getManhattanDistance(portal)==1
-                    && visible(source,who,Vec3d.ofBottomCenter(p).add(0,0.8,0),centre.add(0,0.8,0)));
+            approach=approachCell(source,portal,who);
         }
-        boolean inside=touchingPortal(source,who)!=null;
+        boolean inside=touchingPortal(source,who)!=null && who.getPos().subtract(centre).horizontalLengthSquared()<0.36
+                && Math.abs(who.getY()-centre.y)<0.8;
         if(!inside && (approach==null || who.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(approach))>1.0)) {
             threshold=false;
             if(source.getTime()>=nextAttempt) {
@@ -156,7 +155,10 @@ public final class NetherJourney {
             return;
         }
         if(!threshold) { who.stop(); threshold=true; }
-        if(afraid) return;
+        if(afraid) {
+            if(!fearSpoken) fearSpoken=net.donila.friend.talk.Remark.сказать(who,McFriend.id("nether_portal_fear"),null);
+            return;
+        }
         // Portal blocks are excluded from normal pathfinding. Walk the last block
         // using ordinary collision-aware movement instead of requesting the same route.
         if(!inside) {
@@ -184,6 +186,21 @@ public final class NetherJourney {
         } finally { clear(); }
     }
 
+    private static BlockPos approachCell(ServerWorld world, BlockPos portal, BoryaEntity who) {
+        BlockPos best=null;
+        double score=Double.MAX_VALUE;
+        Heat heat=Heat.of(world);
+        Vec3d centre=Vec3d.ofBottomCenter(portal).add(0,0.9,0);
+        // A frame built on top of the ground has its interior one block higher.
+        for(Direction side:Direction.Type.HORIZONTAL) for(int dy=-1;dy<=1;dy++) {
+            BlockPos p=portal.offset(side).up(dy);
+            if(!safe(world,p,who.getWidth(),who.getHeight(),who,heat)
+                    || !visible(world,who,Vec3d.ofBottomCenter(p).add(0,1.4,0),centre)) continue;
+            double distance=who.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(p))+Math.abs(dy)*0.5;
+            if(distance<score) {score=distance;best=p;}
+        }
+        return best;
+    }
     private static boolean portalFloorSafe(ServerWorld world, BlockPos p, BoryaEntity who) {
         if(!loaded(world,p) || !loaded(world,p.down()) || !loaded(world,p.up())) return false;
         if(!world.getBlockState(p.down()).isSideSolidFullSquare(world,p.down(),Direction.UP)

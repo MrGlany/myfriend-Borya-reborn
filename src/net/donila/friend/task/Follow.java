@@ -531,7 +531,7 @@ implements Task {
     private void finishPortalRoute(BoryaEntity who) {
         if (!portalRoute) return;
         portalRoute = false;
-        who.stop();
+        if(!who.ordered() && !who.fleeing() && !who.выбирается()) who.stop();
         who.пешком(false);
         who.безЛопаты(false);
     }
