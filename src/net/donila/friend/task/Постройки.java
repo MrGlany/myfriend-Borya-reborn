@@ -984,7 +984,7 @@ public final class Постройки {
         }
         who.смотретьПокаГоворит(Vec3d.ofCenter((Vec3i)где), this);
         boolean bl = дом = who.дом().дом() != null;
-        boolean сказал = край ? Remark.сказать(who, Lines.ШАХТА_ПОРТАЛ_КРАЙ, this, дом ? Set.of("дом") : Set.of()) : Remark.сказать(who, Lines.ШАХТА_ПОРТАЛ_АД, this);
+        boolean сказал = край ? Remark.сказать(who, Lines.ШАХТА_ПОРТАЛ_КРАЙ, this, дом ? Set.of("дом") : Set.of()) : Remark.сказать(who, who.getWorld().getRegistryKey().equals(net.minecraft.world.World.OVERWORLD) ? McFriend.id("nether_portal_ready") : Lines.ШАХТА_ПОРТАЛ_АД, this);
         McFriend.LOGGER.info("Боря: портал {} открылся у {} — {}", new Object[]{край ? "в Край" : "в ад", где.toShortString(), сказал ? "сказал" : "не сказал"});
     }
 

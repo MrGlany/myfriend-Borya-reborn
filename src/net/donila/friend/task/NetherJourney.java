@@ -1,0 +1,159 @@
+package net.donila.friend.task;
+
+import java.util.UUID;
+import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.entity.ModEntities;
+import net.donila.friend.McFriend;
+import net.donila.friend.move.Heat;
+import net.donila.friend.move.Terrain;
+import net.minecraft.block.Blocks;
+import net.minecraft.entity.Entity;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.minecraft.server.world.ServerWorld;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.hit.HitResult;
+import net.minecraft.world.RaycastContext;
+import net.minecraft.world.TeleportTarget;
+import net.minecraft.world.World;
+
+/** The portal phase of the existing Follow task. No separate scheduler or blind teleport. */
+public final class NetherJourney {
+    private ServerWorld source, destination;
+    private BlockPos portal;
+    private Vec3d exit;
+    private UUID owner;
+    private long expires, nextAttempt;
+    private boolean confirmed;
+    private TeleportTarget authorized;
+
+    static boolean pair(World from, World to) {
+        return from.getRegistryKey().equals(World.OVERWORLD) && to.getRegistryKey().equals(World.NETHER)
+            || from.getRegistryKey().equals(World.NETHER) && to.getRegistryKey().equals(World.OVERWORLD);
+    }
+    public static boolean allowedTask(Task task) {
+        return task instanceof Follow || task instanceof Fallen || task instanceof Faint
+            || task instanceof Fight || task instanceof Foe || task instanceof Тушится
+            || task instanceof Поесть || task instanceof ПроситКусочек || task instanceof Pickup
+            || task instanceof Вернуть || task instanceof Получил || task instanceof ДержитЦенное
+            || task instanceof ДержитРыбу || task instanceof NothingToDo || task instanceof Оффлайн
+            || task instanceof Ashore || task instanceof Boom || task instanceof Grumble;
+    }
+    private static boolean eligible(BoryaEntity who) {
+        return who.isAlive() && !who.погиб() && !who.вОбмороке() && !who.isSleeping()
+            && !who.ordered() && !who.fleeing() && !who.выбирается()
+            && !who.кровать().несёт() && who.стройки().первый() == null
+            && !who.заказДобычи().активен() && !who.свояШахта().вПоходе()
+            && who.switched("ходить за мной") && who.хозяин() != null;
+    }
+    public static void capture(ServerWorld source, ServerPlayerEntity player, BlockPos portal, TeleportTarget target) {
+        if (!pair(source,target.world()) || !source.getBlockState(portal).isOf(Blocks.NETHER_PORTAL)
+                || player.isSpectator() || !player.isAlive()) return;
+        for (BoryaEntity who : source.getEntitiesByType(ModEntities.BORYA,
+                b -> player.getUuid().equals(b.хозяин()) && eligible(b) && b.squaredDistanceTo(player) <= 1024)) {
+            NetherJourney j = who.другойМир().netherJourney();
+            j.source = source; j.destination = target.world(); j.portal = portal.toImmutable();
+            j.exit = target.pos(); j.owner = player.getUuid(); j.expires = source.getTime()+600;
+            j.nextAttempt = 0; j.confirmed = false;
+        }
+    }
+    public void confirm(BoryaEntity who, ServerPlayerEntity player, ServerWorld from, ServerWorld to) {
+        if (source == null) return;
+        if (who.getWorld() != source || from != source || to != destination || !player.getUuid().equals(owner)
+                || player.getPos().squaredDistanceTo(exit) > 16) { clear(); return; }
+        confirmed = true;
+        who.другойМир().cancelLegacyReturn(who);
+    }
+    public boolean active(BoryaEntity who) {
+        if (!confirmed || source == null) return false;
+        var player = source.getServer().getPlayerManager().getPlayer(owner);
+        if (who.getWorld() != source || source.getTime() > expires || !eligible(who)
+                || !owner.equals(who.хозяин()) || player == null || !player.isAlive() || player.isSpectator()
+                || player.getWorld() != destination || !loaded(source,portal)
+                || !source.getBlockState(portal).isOf(Blocks.NETHER_PORTAL)) {
+            clear(); return false;
+        }
+        return true;
+    }
+    public void clear() {
+        source = null; destination = null; portal = null; exit = null; owner = null;
+        confirmed = false; authorized = null; nextAttempt = 0;
+    }
+    public boolean authorizes(TeleportTarget target) { return authorized != null && authorized == target; }
+    public boolean authorizesWorld(World world) { return authorized != null && authorized.world() == world; }
+    public boolean enteringNether() { return authorized != null && authorized.world().getRegistryKey().equals(World.NETHER); }
+
+    public void tick(BoryaEntity who) {
+        if (!active(who) || source.getTime() < nextAttempt) return;
+        nextAttempt = source.getTime()+20;
+        // Walk to the actual portal's threshold; the navigation graph rejects portal blocks.
+        Vec3d centre = Vec3d.ofCenter(portal);
+        if (who.getPos().squaredDistanceTo(centre) > 5.0
+                || source.raycast(new RaycastContext(who.getEyePos(), centre, RaycastContext.ShapeType.COLLIDER,
+                        RaycastContext.FluidHandling.NONE, who)).getType() != HitResult.Type.MISS) {
+            BlockPos approach = landing(source, centre, who.getWidth(), who.getHeight(), who, 3, 0.3);
+            if (approach != null) {
+                who.строить(false);
+                who.WalkTo(approach);
+            }
+            return;
+        }
+        var player = source.getServer().getPlayerManager().getPlayer(owner);
+        if (player == null || player.getPos().squaredDistanceTo(exit) > 100) return;
+        BlockPos feet = landing(destination, player.getPos(), who.getWidth(), who.getHeight(), who, 5, 1.5);
+        if (feet == null || Vec3d.ofBottomCenter(feet).squaredDistanceTo(exit) > 144) return;
+        who.stop();
+        authorized = new TeleportTarget(destination, Vec3d.ofBottomCenter(feet), Vec3d.ZERO,
+                player.getYaw(), 0, TeleportTarget.NO_OP);
+        try {
+            Entity result = who.teleportTo(authorized);
+            if (result instanceof BoryaEntity arrived && arrived.getWorld() == destination) {
+                arrived.portalArrived();
+                McFriend.LOGGER.info("Боря: прошёл через портал в {}", destination.getRegistryKey().getValue());
+            }
+        } finally { clear(); }
+    }
+
+    private static boolean loaded(ServerWorld world, BlockPos p) {
+        return world.isInBuildLimit(p) && world.getWorldBorder().contains(p)
+            && world.isChunkLoaded(p.getX() >> 4,p.getZ() >> 4);
+    }
+    public static boolean safe(ServerWorld world, BlockPos feet, double width, double height, Entity except, Heat heat) {
+        if (!loaded(world,feet) || !loaded(world,feet.down()) || !loaded(world,feet.up())) return false;
+        if (!world.getBlockState(feet.down()).isSideSolidFullSquare(world,feet.down(),Direction.UP)) return false;
+        if (world.getBlockState(feet.down()).isOf(Blocks.MAGMA_BLOCK)) return false;
+        if (!Terrain.standable(world,feet,height) || heat.body(feet)<3) return false;
+        for (int dy=-1; dy<=Math.ceil(height); dy++) {
+            BlockPos p=feet.up(dy);
+            if (!loaded(world,p) || !world.getFluidState(p).isEmpty()) return false;
+            var state=world.getBlockState(p);
+            if (state.isOf(Blocks.FIRE)||state.isOf(Blocks.SOUL_FIRE)||state.isOf(Blocks.CAMPFIRE)
+                    ||state.isOf(Blocks.SOUL_CAMPFIRE)||state.isOf(Blocks.MAGMA_BLOCK)||state.isOf(Blocks.CACTUS)
+                    ||state.isOf(Blocks.NETHER_PORTAL)||state.isOf(Blocks.END_PORTAL)
+                    ||state.isOf(Blocks.POWDER_SNOW)||state.isOf(Blocks.POINTED_DRIPSTONE)) return false;
+        }
+        for (Direction side : Direction.Type.HORIZONTAL) {
+            BlockPos p=feet.offset(side);
+            if (!loaded(world,p) || !loaded(world,p.down())) return false;
+            if (Terrain.burning(world,p)||Terrain.burning(world,p.down())) return false;
+        }
+        double x=feet.getX()+0.5,z=feet.getZ()+0.5,r=width/2;
+        Box body=new Box(x-r,feet.getY(),z-r,x+r,feet.getY()+height,z+r);
+        return world.isSpaceEmpty(null,body) && world.getOtherEntities(except,body,e->e.isAlive()&&!e.isSpectator()).isEmpty();
+    }
+    public static BlockPos landing(ServerWorld world, Vec3d centre, double width, double height, Entity except, int radius, double min) {
+        Heat heat=Heat.of(world);
+        BlockPos origin=BlockPos.ofFloored(centre), best=null;
+        double score=Double.MAX_VALUE;
+        for(int dx=-radius;dx<=radius;dx++) for(int dz=-radius;dz<=radius;dz++) for(int dy=-2;dy<=2;dy++) {
+            BlockPos p=origin.add(dx,dy,dz);
+            double distance=Vec3d.ofBottomCenter(p).squaredDistanceTo(centre);
+            if(distance<min*min || distance>radius*radius || distance>=score) continue;
+            if(!safe(world,p,width,height,except,heat)) continue;
+            score=distance; best=p;
+        }
+        return best;
+    }
+}

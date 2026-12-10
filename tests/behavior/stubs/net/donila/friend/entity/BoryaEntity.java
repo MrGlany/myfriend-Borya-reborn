@@ -8,6 +8,7 @@ public final class BoryaEntity {
     public Tasks scheduler;
     public boolean ordered, fleeing, escaping, failBubble, failMovement;
     public int bubbles, releases, movements;
+    public boolean allowsTask(Task task) { return true; }
     public boolean ordered() { return ordered; }
     public boolean fleeing() { return fleeing; }
     public boolean выбирается() { return escaping; }

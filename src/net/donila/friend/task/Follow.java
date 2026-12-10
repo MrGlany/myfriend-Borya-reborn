@@ -379,6 +379,7 @@ implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
+        if (who.другойМир().netherJourney().active(who)) return true;
         this.look(who);
         if (this.player == null) {
             return false;
@@ -447,7 +448,7 @@ implements Task {
         this.глядитДо = 0;
         this.отсталС = -1L;
         this.глянулКуда = null;
-        if (this.догнать) {
+        if (this.догнать && this.player != null) {
             McFriend.LOGGER.info("Боря: догоняю тебя — ты в {} бл", String.format("%.0f", Float.valueOf(who.distanceTo((Entity)this.player))));
         } else {
             McFriend.LOGGER.info("Боря: иду за тобой");
@@ -460,6 +461,7 @@ implements Task {
      */
     @Override
     public boolean done(BoryaEntity who) {
+        if (who.другойМир().netherJourney().active(who)) return false;
         if (who.ведётДомойИзШахты() || !validPlayer(who) || who.стройки().первый() != null || who.заказДобычи().активен()) return true;
         if (who.шахта().нельзяЗаТобой()) {
             return true;
@@ -526,6 +528,14 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
+        var journey = who.другойМир().netherJourney();
+        if (journey.active(who)) {
+            if (this.mine(who)) who.stop();
+            this.trip = -1;
+            this.walking = false;
+            journey.tick(who);
+            return;
+        }
         this.look(who);
         if (this.movementTarget != this.player) {
             if (this.mine(who)) who.stop();
@@ -554,10 +564,10 @@ implements Task {
         if (this.отпустить(who)) {
             return;
         }
-        if (!this.догнать && Wood.помочьПоКнопке(who)) {
+        if (!who.netherExpedition() && !this.догнать && Wood.помочьПоКнопке(who)) {
             return;
         }
-        if (!this.вперёдВТоннеле(who)) {
+        if (who.netherExpedition() || !this.вперёдВТоннеле(who)) {
             this.ноги(who);
         }
         this.заметить(who);
@@ -1013,7 +1023,7 @@ implements Task {
             this.тыШёлТик = who.age - 1000;
         }
         this.тыНаВоде = this.player != null && this.водаНадТобой(who) != null;
-        boolean bl = this.подЗемлёй = this.player != null && Теснота.подЗемлёй(who.getWorld(), this.player.getBlockPos());
+        boolean bl = this.подЗемлёй = !who.netherExpedition() && this.player != null && Теснота.подЗемлёй(who.getWorld(), this.player.getBlockPos());
         if (this.player != null) {
             Vec3d где = this.player.getPos();
             if (this.тыБыл != null && где.distanceTo(this.тыБыл) > 0.5) {

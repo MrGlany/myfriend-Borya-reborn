@@ -185,6 +185,7 @@ implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
+        if (!who.getWorld().getDimension().bedWorks()) return false;
         World world;
         if (who.isSleeping()) {
             return true;
@@ -298,6 +299,7 @@ implements Task {
     }
 
     public static boolean естьГдеЛечь(BoryaEntity who) {
+        if (!who.getWorld().getDimension().bedWorks()) return false;
         ServerWorld мир;
         World world = who.getWorld();
         return world instanceof ServerWorld && Sleep.кудаЛечь(мир = (ServerWorld)world, who) != null;
@@ -415,6 +417,7 @@ implements Task {
     }
 
     public static boolean пораСпать(BoryaEntity who) {
+        if (!who.getWorld().getDimension().bedWorks()) return false;
         ServerWorld мир;
         block3: {
             block2: {

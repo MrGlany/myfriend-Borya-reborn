@@ -309,6 +309,12 @@ Speaks {
     private final Постройки постройки = new Постройки();
     private final ДругойМир другойМир = new ДругойМир();
     private boolean изЗаписи;
+    private final net.donila.friend.task.NetherMemory netherMemory = new net.donila.friend.task.NetherMemory();
+    private final net.donila.friend.task.NetherRemarks netherRemarks = new net.donila.friend.task.NetherRemarks();
+    public boolean netherExpedition() { return getWorld().getRegistryKey().equals(World.NETHER) && netherMemory.authorized(); }
+    public boolean allowsTask(Task task) { return !netherExpedition() || net.donila.friend.task.NetherJourney.allowedTask(task); }
+    public void portalArrived() { netherRemarks.arrived(this); }
+
     private final Инвентарь инвентарь = new Инвентарь();
     private final ЗапасБлоков запасБлоков = new ЗапасБлоков();
     private final ЗапасДерева запасДерева = new ЗапасДерева();
@@ -1955,10 +1961,12 @@ Speaks {
     }
 
     public boolean canTeleportBetween(World from, World to) {
-        return ДругойМир.верхний(to);
+        return ДругойМир.верхний(to) || this.другойМир.netherJourney().authorizesWorld(to);
     }
 
     public Entity teleportTo(TeleportTarget teleportTarget) {
+        if (this.другойМир.netherJourney().authorizes(teleportTarget)) return super.teleportTo(teleportTarget);
+        if (netherExpedition() && teleportTarget.world() != this.getWorld()) return null;
         if (!ДругойМир.верхний((World)teleportTarget.world())) {
             McFriend.LOGGER.info("Боря: в {} меня не перенести — порталы и переносы в другой мир на меня не работают", teleportTarget.world().getRegistryKey().getValue().getPath());
             return null;
@@ -1969,7 +1977,7 @@ Speaks {
     private boolean неВСвоёмМире() {
         ServerWorld мир;
         World world = this.getWorld();
-        if (!(world instanceof ServerWorld) || ДругойМир.верхний((World)(мир = (ServerWorld)world))) {
+        if (!(world instanceof ServerWorld) || netherExpedition() || ДругойМир.верхний((World)(мир = (ServerWorld)world))) {
             return false;
         }
         if (!this.изЗаписи) {
@@ -2533,7 +2541,7 @@ Speaks {
     }
 
     public void освободился() {
-        this.уДомаПроверить();
+        if (!netherExpedition()) this.уДомаПроверить();
     }
 
     public String дроваОтказ() {
@@ -2738,21 +2746,21 @@ Speaks {
         this.уши().небо((Entity)this);
         this.уши().взрывы((Entity)this);
         this.watched.tick(this);
-        this.погода.tick(this);
+        if (!netherExpedition()) this.погода.tick(this);
         this.укрытие.tick(this);
         WeatherPanel.боря(this);
-        if (this.дом.tick(this)) {
+        if (!netherExpedition() && this.дом.tick(this)) {
             this.событияДома.проверить(this, this.дом.игрок(), this.дом.последние());
             this.кровать.проверить(this);
         }
-        if (this.age % 20 == 0) {
+        if (!netherExpedition() && this.age % 20 == 0) {
             this.кровать.глядеть(this);
         }
-        if (this.age % 20 == 0) {
+        if (!netherExpedition() && this.age % 20 == 0) {
             this.кровать.сказатьПроНовую(this);
         }
-        behaviorTicks.run(Stage.SHAFT, () -> this.шахта.tick(this));
-        behaviorTicks.run(Stage.OWN_SHAFT, () -> this.свояШахта.tick(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.SHAFT, () -> this.шахта.tick(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.OWN_SHAFT, () -> this.свояШахта.tick(this));
         this.разлука.tick(this);
         behaviorTicks.run(Stage.HUNGER, () -> this.голод.tick(this));
         this.послеСмертиПроверить();
@@ -2786,17 +2794,18 @@ Speaks {
         // Departure can discard this entity from inside the active task.
         if (this.isRemoved()) return;
         behaviorTicks.run(Stage.FOOD_REACTIONS, () -> this.tasks.observeNeeds(this));
-        behaviorTicks.run(Stage.TELEPORT, () -> Teleport.tick(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.TELEPORT, () -> Teleport.tick(this));
         behaviorTicks.run(Stage.LONG_RUN, () -> this.долгийБег.tick(this));
         behaviorTicks.run(Stage.EQUIPMENT, () -> this.снаряжение.тик(this));
-        behaviorTicks.run(Stage.BLOCKS, () -> this.запасБлоков.тик(this));
-        behaviorTicks.run(Stage.WOOD, () -> this.запасДерева.тик(this));
-        behaviorTicks.run(Stage.IRON, () -> this.запасЖелеза.тик(this));
-        behaviorTicks.run(Stage.GROVE, () -> this.роща.тик(this));
-        behaviorTicks.run(Stage.BUILDINGS, () -> this.постройки.tick(this));
-        behaviorTicks.run(Stage.UNDERGROUND, () -> this.подЗемлёй.tick(this));
-        behaviorTicks.run(Stage.PICKAXE, () -> this.кирка.tick(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.BLOCKS, () -> this.запасБлоков.тик(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.WOOD, () -> this.запасДерева.тик(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.IRON, () -> this.запасЖелеза.тик(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.GROVE, () -> this.роща.тик(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.BUILDINGS, () -> this.постройки.tick(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.UNDERGROUND, () -> this.подЗемлёй.tick(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.PICKAXE, () -> this.кирка.tick(this));
         behaviorTicks.run(Stage.DIMENSION, () -> this.другойМир.tick(this));
+        netherRemarks.tick(this);
         this.щитЗамедляет();
         if (this.isSleeping() && !(this.tasks.current() instanceof Sleep)) {
             this.wakeUp();
@@ -2808,7 +2817,7 @@ Speaks {
             });
         }
         behaviorTicks.run(Stage.WATER, () -> this.вода.tick(this));
-        behaviorTicks.run(Stage.RAIN_TALK, () -> this.оДожде.tick(this));
+        if (!netherExpedition()) behaviorTicks.run(Stage.RAIN_TALK, () -> this.оДожде.tick(this));
         behaviorTicks.run(Stage.TIRED_TALK, () -> this.обУсталости.tick(this));
         if (Panel.running() && ++this.sinceShown >= 5) {
             this.sinceShown = 0;
@@ -2862,6 +2871,8 @@ Speaks {
     }
 
     public void flip(String name, boolean on) {
+        if (ЗА_МНОЙ.equals(name) && on) this.другойМир.cancelLegacyReturn(this);
+        if (ЗА_МНОЙ.equals(name) && !on) this.другойМир.netherJourney().clear();
         if (ЗА_МНОЙ.equals(name) && on && this.caveHomeGuide) {
             this.caveHomeGuide = false;
             this.домойПоКнопке = false;
@@ -3558,6 +3569,7 @@ Speaks {
 
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
+        nbt = netherMemory.read(nbt, getWorld());
         super.readCustomDataFromNbt(nbt);
         foodRequest.read(nbt, this.getWorld().getTime());
         pickups.clear();
@@ -3763,6 +3775,7 @@ Speaks {
             mine.putBoolean(one.getKey(), one.getValue().booleanValue());
         }
         nbt.put("Выключатели", (NbtElement)mine);
+        netherMemory.write(nbt, getWorld(), this.другойМир.netherJourney().enteringNether());
     }
 
     static {

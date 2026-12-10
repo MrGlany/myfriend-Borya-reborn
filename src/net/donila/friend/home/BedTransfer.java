@@ -65,7 +65,7 @@ public final class BedTransfer {
     }
 
     public static boolean canSleep(BoryaEntity who, ServerWorld world, BlockPos head) {
-        if (!WorldAccess.available(world, head)) return false;
+        if (!world.getDimension().bedWorks() || !WorldAccess.available(world, head)) return false;
         var state = world.getBlockState(head);
         if (!(state.getBlock() instanceof BedBlock)) return false;
         BlockPos foot = state.get(BedBlock.PART) == BedPart.HEAD

@@ -32,6 +32,17 @@ public final class ДругойМир {
     static final double ДОШЁЛ = 5.0;
     static final int ДЕРЖАТЬ = 1;
     private boolean домойПешком;
+    private final NetherJourney netherJourney = new NetherJourney();
+    public NetherJourney netherJourney() { return netherJourney; }
+
+    /** Cancel only the obsolete dimension-return task, not combat or other work. */
+    public void cancelLegacyReturn(BoryaEntity who) {
+        if (!домойПешком) return;
+        домойПешком = false;
+        тыВернулся = false;
+        куда = null;
+        if (who.tasks().current() instanceof ДомойПешком) who.tasks().прервать(who, "владелец позвал за собой");
+    }
     private BlockPos куда;
     private boolean тыВернулся;
     // Historical coordinates are retained for administrators. Vanilla forced chunks
@@ -44,6 +55,7 @@ public final class ДругойМир {
     public static boolean ТЫ_ВНЕ_ДЛЯ_СТЕНДА;
 
     public void clearOwnerEvents() {
+        netherJourney.clear();
         pendingDestination = null;
         pendingOwner = null;
         this.домойПешком = false;
@@ -67,9 +79,10 @@ public final class ДругойМир {
     public static void подключить() {
         ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((ты, откуда, куда) -> {
             for (ServerWorld мир : ты.server.getWorlds()) {
-                if (!ДругойМир.верхний((World)мир)) continue;
+                if (!ДругойМир.верхний((World)мир) && !мир.getRegistryKey().equals(World.NETHER)) continue;
                 for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && ты.getUuid().equals(б.хозяин()))) {
-                    боря.другойМир().тыПерешёл(боря, Мир.какой((World)откуда), Мир.какой((World)куда));
+                    боря.другойМир().netherJourney.confirm(боря, ты, откуда, куда);
+                    if (ДругойМир.верхний((World)мир)) боря.другойМир().тыПерешёл(боря, Мир.какой((World)откуда), Мир.какой((World)куда));
                 }
             }
         });
@@ -94,8 +107,8 @@ public final class ДругойМир {
             pendingDestination = null;
             pendingOwner = null;
             if (this.домойПешком && откуда != Мир.ВЕРХ) {
-                this.тыВернулся = true;
-                McFriend.LOGGER.info("Боря: ты вернулся из {}, я иду домой — догонишь, пойду с тобой", (откуда == Мир.АД ? "ада" : "Края"));
+                cancelLegacyReturn(who);
+                who.flip("ходить за мной", true);
             }
             return;
         }
@@ -136,6 +149,10 @@ public final class ДругойМир {
     }
 
     private void перейти(BoryaEntity who, Мир куда) {
+        if (куда == Мир.АД) {
+            // A confirmed real portal journey is handled by Follow, otherwise stay here.
+            return;
+        }
         boolean провожали;
         boolean кнопка = who.switched("ходить за мной");
         boolean вместеВШахте = who.шахта().заперта();

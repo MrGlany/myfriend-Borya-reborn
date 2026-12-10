@@ -80,4 +80,22 @@ public final class DialogueGameTests implements FabricGameTest {
         c.assertTrue(normal.куски().getFirst().пауза() == 5 && normal.куски().getFirst().взгляд() == 3, "presentation metadata lost");
         c.complete();
     }
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "netherMemory")
+    public void netherMemoryKeepsHomeButNotOldInventory(TestContext c) {
+        var memory = new net.donila.friend.task.NetherMemory();
+        var original = new net.minecraft.nbt.NbtCompound();
+        original.putString("Дом", "overworld-house");
+        original.putInt("Инвентарь", 7);
+        memory.write(original, "minecraft:overworld", true);
+        var away = new net.donila.friend.task.NetherMemory();
+        var nether = away.read(original, "minecraft:the_nether");
+        c.assertTrue(away.authorized() && !nether.contains("Дом"), "Overworld coordinates leaked");
+        nether.putInt("Инвентарь", 19);
+        away.write(nether, "minecraft:the_nether", false);
+        var restored = new net.donila.friend.task.NetherMemory().read(nether, "minecraft:overworld");
+        c.assertTrue(restored.getString("Дом").equals("overworld-house"), "home lost");
+        c.assertTrue(restored.getInt("Инвентарь")==19, "inventory rolled back");
+        c.complete();
+    }
+
 }

@@ -15,6 +15,7 @@
 		"MobTargetsBorya",
 		"TargetGoalSwitch",
 		"MobVoice",
+		"NetherPortalJourney",
 		"SynchedEntityDataAccess",
 		"FallingBlockAccess",
 		"HangingAccess",

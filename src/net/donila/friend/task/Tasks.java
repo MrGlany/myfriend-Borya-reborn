@@ -158,6 +158,7 @@ public final class Tasks {
 
     private void select(BoryaEntity who, Task ended) {
         for (Task candidate : all) {
+            if (!who.allowsTask(candidate)) continue;
             if (who.ordered() || who.fleeing() || who.выбирается()) return;
             Task running = current;
             if (running != null && candidate.rank(who) <= running.rank(who)) continue;
