@@ -84,6 +84,13 @@ implements ClientModInitializer {
     private static KeyBinding openMark;
     private static KeyBinding lowGraphicsKey;
     private static KeyBinding revealSkillsKey;
+    private static ClientSession mineOpening;
+
+    /** Do not dispatch queued packets from a former player/world/connection into its successor. */
+    private static void dispatch(MinecraftClient client,Runnable action) {
+        var session=new ClientSession(client.player,client.world,client.getNetworkHandler());
+        client.execute(()->{if(session.live(client.player,client.world,client.getNetworkHandler()))action.run();});
+    }
 
     /**
      * Раньше команда «/показать_навыки» и клавиша P открывали все ступени
@@ -134,24 +141,26 @@ implements ClientModInitializer {
         lowGraphicsKey = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.low_graphics", InputUtil.Type.KEYSYM, 71, "category.mcfriend"));
         revealSkillsKey = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.reveal_skills", InputUtil.Type.KEYSYM, 80, "category.mcfriend"));
         ОкноБориКлиент.register();
-        ClientPlayNetworking.registerGlobalReceiver(ОкноШахты.TYPE, (payload, context) -> context.client().execute(() -> {
+        ClientPlayNetworking.registerGlobalReceiver(ОкноШахты.TYPE, (payload, context) -> dispatch(context.client(), () -> {
+            var client=context.client();
+            mineOpening=new ClientSession(client.player,client.world,client.getNetworkHandler());
             SkillsScreen.шахтуСразу = true;
         }));
-        ClientPlayNetworking.registerGlobalReceiver(WheelShow.TYPE, (payload, context) -> context.client().execute(() -> {
+        ClientPlayNetworking.registerGlobalReceiver(WheelShow.TYPE, (payload, context) -> dispatch(context.client(), () -> {
             if (context.client().currentScreen == null) {
                 context.client().setScreen((Screen)new WheelScreen((WheelShow)payload));
             }
         }));
-        ClientPlayNetworking.registerGlobalReceiver(PathReport.TYPE, (payload, context) -> context.client().execute(() -> PathDebugRenderer.accept(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(RouteReport.TYPE, (payload, context) -> context.client().execute(() -> RouteDebugRenderer.accept(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(ChiselMode.TYPE, (payload, context) -> context.client().execute(() -> ChiselRenderer.showing(payload.on())));
-        ClientPlayNetworking.registerGlobalReceiver(TraceMode.TYPE, (payload, context) -> context.client().execute(() -> Tracer.set(context.client(), payload.on())));
-        ClientPlayNetworking.registerGlobalReceiver(BoxReport.TYPE, (payload, context) -> context.client().execute(() -> BoxRenderer.accept(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(PlacedMarks.TYPE, (payload, context) -> context.client().execute(() -> PlacedRenderer.accept(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(BoryaBeds.TYPE, (payload, context) -> context.client().execute(() -> BedPawRenderer.accept(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(ВерстакПоказ.TYPE, (payload, context) -> context.client().execute(() -> ВерстакПризрак.показ(payload.on(), payload.печка())));
-        ClientPlayNetworking.registerGlobalReceiver(HomeZones.TYPE, (payload, context) -> context.client().execute(() -> PlacedRenderer.accept(payload)));
-        ClientPlayNetworking.registerGlobalReceiver(HoldKeys.TYPE, (payload, context) -> context.client().execute(() -> {
+        ClientPlayNetworking.registerGlobalReceiver(PathReport.TYPE, (payload, context) -> dispatch(context.client(), () -> PathDebugRenderer.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(RouteReport.TYPE, (payload, context) -> dispatch(context.client(), () -> RouteDebugRenderer.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(ChiselMode.TYPE, (payload, context) -> dispatch(context.client(), () -> ChiselRenderer.showing(payload.on())));
+        ClientPlayNetworking.registerGlobalReceiver(TraceMode.TYPE, (payload, context) -> dispatch(context.client(), () -> Tracer.set(context.client(), payload.on())));
+        ClientPlayNetworking.registerGlobalReceiver(BoxReport.TYPE, (payload, context) -> dispatch(context.client(), () -> BoxRenderer.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(PlacedMarks.TYPE, (payload, context) -> dispatch(context.client(), () -> PlacedRenderer.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(BoryaBeds.TYPE, (payload, context) -> dispatch(context.client(), () -> BedPawRenderer.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(ВерстакПоказ.TYPE, (payload, context) -> dispatch(context.client(), () -> ВерстакПризрак.показ(payload.on(), payload.печка())));
+        ClientPlayNetworking.registerGlobalReceiver(HomeZones.TYPE, (payload, context) -> dispatch(context.client(), () -> PlacedRenderer.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(HoldKeys.TYPE, (payload, context) -> dispatch(context.client(), () -> {
             MinecraftClient client = context.client();
             // A remote server must not force local input unless explicitly enabled for diagnostics.
             if (!client.isInSingleplayer() && !Boolean.getBoolean("mcfriend.debugControls")) return;
@@ -173,6 +182,7 @@ implements ClientModInitializer {
             Tracer.set(client, false);
             КамераПовтора.reset();
             ВерстакПризрак.forget();
+            mineOpening=null;
             SkillsScreen.resetInput();
             WheelScreen.resetInput();
             net.donila.friend.client.skills.ClientSkillSync.reset();
@@ -215,6 +225,10 @@ implements ClientModInitializer {
             }
             if (client.currentScreen == null && client.player != null && client.getServer()!=null) {
                 MineProgress.вИгре();
+            }
+            if (SkillsScreen.шахтуСразу && (mineOpening==null || !mineOpening.live(client.player,client.world,client.getNetworkHandler()))) {
+                SkillsScreen.шахтуСразу=false;
+                mineOpening=null;
             }
             if (SkillsScreen.шахтуСразу && client.player != null) {
                 if (!net.donila.friend.client.skills.ClientSkillSync.canOpen(client)) SkillsScreen.шахтуСразу=false;

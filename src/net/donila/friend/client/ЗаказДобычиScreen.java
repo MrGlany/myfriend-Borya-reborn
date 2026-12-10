@@ -30,16 +30,17 @@ public final class ЗаказДобычиScreen extends HandledScreen<Заказ
 
     @Override
     public void init() {
+        String previousBlock=блокПоле==null?"stone":блокПоле.getText();
+        String previousCount=число==null?"64":число.getText();
         super.init();
         this.блокПоле = new TextFieldWidget(this.textRenderer, this.x + 8, this.y + 20, 64, 16, Text.literal(net.donila.friend.talk.Язык.т("блок")));
         this.блокПоле.setMaxLength(48);
-        this.блокПоле.setText("stone");
+        this.блокПоле.setText(previousBlock);
         this.addDrawableChild(this.блокПоле);
         this.число = new TextFieldWidget(this.textRenderer, this.x + 8, this.y + 45, 60, 16, Text.literal(net.donila.friend.talk.Язык.т("количество")));
         this.число.setMaxLength(4);
-        this.число.setText("64");
+        this.число.setText(previousCount);
         this.addDrawableChild(this.число);
-        this.изСлота = "";
     }
 
     @Override
@@ -81,6 +82,9 @@ public final class ЗаказДобычиScreen extends HandledScreen<Заказ
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if(button!=0)return super.mouseClicked(mouseX,mouseY,button);
+        if(client==null || client.currentScreen!=this || client.player==null || client.player.currentScreenHandler!=handler
+                || !ClientPlayNetworking.canSend(ЗаказДобычиПакет.TYPE))return false;
         int kx = this.x + 8;
         int ky = this.y + 70;
         int kx2 = this.x + 92;

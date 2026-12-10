@@ -60,6 +60,7 @@ extends Screen {
     private static final int ВЫХОД = 0;
     private static final int ВХОД = 1;
     private final WheelShow колесо;
+    private final net.donila.friend.client.ClientSession session;
     private final List<Кнопка> кнопки = new ArrayList<Кнопка>();
     private String папка = "";
     private final List<Кнопка> уходят = new ArrayList<Кнопка>();
@@ -100,6 +101,8 @@ extends Screen {
     public WheelScreen(WheelShow колесо) {
         super((Text)Text.literal((String)net.donila.friend.talk.Язык.т(колесо.вопрос())));
         this.колесо = колесо;
+        var game=MinecraftClient.getInstance();
+        this.session=new net.donila.friend.client.ClientSession(game.player,game.world,game.getNetworkHandler());
         this.клавишаОтпущена = !клавишаНажата(MinecraftClient.getInstance());
     }
 
@@ -551,8 +554,12 @@ extends Screen {
         }
     }
 
+    private boolean live() {
+        return client!=null && client.currentScreen==this && session.live(client.player,client.world,client.getNetworkHandler());
+    }
+
     private void выбрать(Кнопка к) {
-        if (this.client == null || this.client.player == null || !ClientPlayNetworking.canSend(WheelPick.TYPE)) {
+        if (!live() || !ClientPlayNetworking.canSend(WheelPick.TYPE)) {
             this.close();
             return;
         }
@@ -566,6 +573,7 @@ extends Screen {
     }
 
     public void tick() {
+        if(!live()){if(client!=null && client.currentScreen==this)client.setScreen(null);return;}
         long сейчас = Util.getMeasuringTimeMs();
         if (this.выбранВ >= 0L && !this.уходит && сейчас - this.выбранВ >= 140L) {
             this.уйти();

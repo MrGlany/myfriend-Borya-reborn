@@ -15,7 +15,9 @@ import net.minecraft.util.Util;
 
 /** Integrated worlds keep their existing local profile; remote worlds use detached server snapshots. */
 public final class ClientSkillSync {
-    private record Pending(int sequence,Screen screen,Consumer<Boolean> result,long deadline) {}
+    private record Pending(int sequence,Screen screen,Consumer<Boolean> result,long deadline,net.donila.friend.client.ClientSession session) {
+        boolean live(MinecraftClient client){return client.currentScreen==screen && session.live(client.player,client.world,client.getNetworkHandler());}
+    }
     private static ClientPlayNetworkHandler connection;
     private static UUID owner;
     private static WorldSkills view;
@@ -38,7 +40,7 @@ public final class ClientSkillSync {
             if(pending!=null && pending.sequence==packet.sequence()) {
                 Pending done=pending;
                 pending=null;
-                if(client.currentScreen==done.screen) done.result.accept(packet.purchased());
+                if(done.live(client)) done.result.accept(packet.purchased());
             }
         });
     }
@@ -77,10 +79,11 @@ public final class ClientSkillSync {
             nextQuery=ticks+40;
             ClientPlayNetworking.send(new SkillNetwork.Request(SkillNetwork.QUERY,0,"",""));
         }
+        if(pending!=null && !pending.session.live(client.player,client.world,client.getNetworkHandler()))pending=null;
         if(pending!=null && Util.getMeasuringTimeMs()>=pending.deadline) {
             Pending expired=pending;
             pending=null;
-            if(client.currentScreen==expired.screen) expired.result.accept(false);
+            if(expired.live(client)) expired.result.accept(false);
         }
         boolean mine=client.currentScreen instanceof MineScreen;
         if(channel() && mine && !mineWasOpen)
@@ -104,9 +107,10 @@ public final class ClientSkillSync {
             result.accept(SkillPurchaseRules.purchase(branch,node));
             return;
         }
-        if(!received || !channel() || pending!=null) {result.accept(false);return;}
+        if(!received || !channel() || pending!=null || connection!=client.getNetworkHandler() || !client.player.getUuid().equals(owner)) {result.accept(false);return;}
         if(++nextSequence<=0) nextSequence=1;
-        pending=new Pending(nextSequence,client.currentScreen,result,Util.getMeasuringTimeMs()+5000);
+        pending=new Pending(nextSequence,client.currentScreen,result,Util.getMeasuringTimeMs()+5000,
+                new net.donila.friend.client.ClientSession(client.player,client.world,client.getNetworkHandler()));
         ClientPlayNetworking.send(new SkillNetwork.Request(SkillNetwork.BUY,nextSequence,branch,node));
     }
 }

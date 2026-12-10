@@ -4,21 +4,18 @@ package net.donila.friend.client.okno;
  * The initial state chooses the entity; later frames cannot silently replace it.
  */
 final class PreviewSession {
-    private final Object handler, player, world, connection;
+    private final Object handler;
+    private final net.donila.friend.client.ClientSession session;
     private Integer entity;
     private boolean closed;
 
     PreviewSession(Object handler, Object player, Object world, Object connection) {
         this.handler = handler;
-        this.player = player;
-        this.world = world;
-        this.connection = connection;
+        this.session = new net.donila.friend.client.ClientSession(player,world,connection);
     }
 
     boolean live(Object handler, Object player, Object world, Object connection) {
-        return !closed && this.handler != null && this.player != null && this.world != null
-                && this.connection != null && this.handler == handler && this.player == player
-                && this.world == world && this.connection == connection;
+        return !closed && this.handler != null && this.handler == handler && session.live(player,world,connection);
     }
 
     boolean state(int id) {
