@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.donila.friend.meter.Meter;
-import net.donila.friend.nodes.built.Belts;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 
@@ -30,9 +29,9 @@ public final class Meters {
 
     public static Meters forBorya(double satietyPerMinute, double attentionPerMinute, double energyPerMinute) {
         Meters meters = new Meters();
-        meters.add(new Meter(СЫТОСТЬ, 0.0, 10.0, 10.0, satietyPerMinute, Belts.of(СЫТОСТЬ)));
-        meters.add(new Meter(ОТНОШЕНИЯ, 0.0, 10.0, 5.0, 0.0, Belts.of(ОТНОШЕНИЯ)));
-        meters.add(new Meter(ВНИМАНИЕ, 0.0, 10.0, 0.0, -attentionPerMinute, Belts.of(ВНИМАНИЕ)));
+        meters.add(new Meter(СЫТОСТЬ, 0.0, 10.0, 10.0, satietyPerMinute, 3.0, 5.0, 7.0));
+        meters.add(new Meter(ОТНОШЕНИЯ, 0.0, 10.0, 5.0, 0.0, 1.0, 4.0, 6.0, 8.0));
+        meters.add(new Meter(ВНИМАНИЕ, 0.0, 10.0, 0.0, -attentionPerMinute));
         meters.add(new Meter(ЭНЕРГИЯ, 0.0, 10.0, 10.0, energyPerMinute, 1.0, 3.0, 5.0));
         return meters;
     }
