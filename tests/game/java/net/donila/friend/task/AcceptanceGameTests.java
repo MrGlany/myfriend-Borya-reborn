@@ -2050,8 +2050,15 @@ public final class AcceptanceGameTests implements FabricGameTest {
         tag.put("Дом",home);
         who.дом().load(tag);
         who.хозяин(p.getUuid());
-        who.домой();
+        who.flip("ходить за мной", false);
         c.assertTrue(world.spawnEntity(who),"home companion spawn");
+        var wheel = net.donila.friend.wheel.Wheel.ответы(p, who, null, null);
+        c.assertTrue(wheel.stream().filter(a -> a.id().equals(net.donila.friend.wheel.Wheel.ДОМОЙ)).count() == 1
+                && wheel.stream().anyMatch(a -> a.id().equals(net.donila.friend.wheel.Wheel.ДОМОЙ) && a.можно()),
+                "home order missing when explicit follow is off");
+        c.assertTrue(net.donila.friend.wheel.Wheel.selectForScenario(p, net.donila.friend.wheel.Wheel.ДОМОЙ),
+                "owner could not order home from wheel");
+        c.assertTrue(who.домойПоКнопке() && !Маршрут.canTravel(who), "home order did not suppress automatic long follow");
         boolean[] beforeDeparture={false},whileAway={false},afterReturn={false};
         c.runAtTick(10,()->{
             beforeDeparture[0]=who.домойПоКнопке() && who.уДома();

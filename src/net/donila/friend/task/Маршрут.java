@@ -77,6 +77,8 @@ public final class Маршрут implements Task {
         who.вплавь(true);
         who.вплавьДо(who.getWorld().getTime() + 40L);
         navigation.tick(who, player);
+        // Like regular Follow, notice/hear enemies without interrupting the route.
+        Foe.заметилНаБегу(who, this);
     }
 
     @Override

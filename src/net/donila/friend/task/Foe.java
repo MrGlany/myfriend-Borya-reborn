@@ -375,7 +375,8 @@ implements Task {
         if (враги.шипит(who, 8.0) != null || Foe.вызыватель(who) != null || Foe.бежатьОт(who) != null || who.ранен() && враги.ближний(who, 16.0) != null) {
             return true;
         }
-        if (Follow.наХоду(who)) {
+        // Both follow tasks can observe non-immediate danger without dropping their route.
+        if (Follow.наХоду(who) || who.tasks().current() instanceof Маршрут) {
             return false;
         }
         return враги.новый(who) != null || враги.услышан(who) != null && !ПодЗемлёй.слушаетСам(who) && !СамВШахту.слушаетСам(who) || Foe.пятиться(who) != null;
@@ -957,7 +958,9 @@ implements Task {
                 return;
             }
             враги.сторонится(м);
-        } else if (ты && м != null && м.isAlive()) {
+        } else if (Threat.present(who, м)) {
+            // The retreat has become unnecessary. Remember it even away from the owner,
+            // otherwise the same approaching mob can restart this task every tick.
             враги.сторонится(м);
         }
         this.кончить(who);
