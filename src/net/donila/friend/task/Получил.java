@@ -34,6 +34,7 @@ implements Task {
     private int смотритС;
     private boolean кончил;
     private Снаряжение.Получено показ;
+    private long revision;
 
     static boolean можно(BoryaEntity who) {
         return Цветы.свободен(who) || Follow.самСтоит(who) || who.tasks().current() instanceof Wood || who.tasks().current() instanceof Получил;
@@ -60,6 +61,10 @@ implements Task {
         if (дали == null) {
             return false;
         }
+        if (!GiftReaction.donor(who, дали.от()) || who.getWorld().getTime() < дали.когда()) {
+            who.снаряжение().забытьПолученное();
+            return false;
+        }
         if (who.getWorld().getTime() - дали.когда() > 60L) {
             who.снаряжение().забытьПолученное();
             who.ответить(дали.вид(), дали.от(), дали.метки());
@@ -72,13 +77,12 @@ implements Task {
     public void begin(BoryaEntity who) {
         Снаряжение.Получено дали = who.снаряжение().получено();
         this.шаг = Шаг.СМОТРИТ;
-        this.кончил = дали == null;
+        revision = who.giftReactionRevision();
+        this.кончил = дали == null || !GiftReaction.donor(who, дали.от());
         this.ты = null;
         this.рука = null;
         this.показ = дали;
-        if (дали == null) {
-            return;
-        }
+        if (this.кончил) return;
         who.stop();
         this.ты = дали.от();
         this.взялВ = who.age;
@@ -98,6 +102,7 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
+        if (done(who)) return;
         if (this.шаг == Шаг.ГОВОРИТ) {
             if (this.ты != null) {
                 Gaze.глазами(who, (Entity)this.ты);
@@ -134,11 +139,16 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.шаг == Шаг.ГОВОРИТ && !who.bubble().моя(this);
+        return this.кончил || !GiftReaction.active(who, revision, ты, false)
+                || (this.шаг == Шаг.СМОТРИТ ? who.снаряжение().получено() != показ : !who.bubble().моя(this));
     }
 
     @Override
     public void end(BoryaEntity who) {
+        if (!GiftReaction.active(who, revision, ты, false)) {
+            who.bubble().оборвать(this);
+            if (who.снаряжение().получено() == показ) who.снаряжение().забытьПолученное();
+        }
         who.clearOffhand(this);
         this.показ = null;
         Gaze.отпустить(who, this.рука);

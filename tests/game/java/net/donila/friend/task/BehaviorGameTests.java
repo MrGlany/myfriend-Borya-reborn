@@ -111,6 +111,59 @@ public final class BehaviorGameTests implements FabricGameTest {
 
 
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditToolGiftReturn")
+    public void toolGiftPresentationCannotStealReservedDropOrTransferReturn(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BoryaEntity who = companion(context,1,1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var reserved = new net.minecraft.entity.ItemEntity(world,who.getX(),who.getY(),who.getZ(),new ItemStack(Items.WOODEN_AXE));
+        try {
+            var pos=who.getBlockPos();
+            owner.refreshPositionAndAngles(pos.getX()+1.5,pos.getY(),pos.getZ()+0.5,0,0);
+            guest.refreshPositionAndAngles(pos.getX()+2.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            var gear=who.снаряжение();
+            for (int i=0;i<who.bag().size();i++) who.bag().setStack(i,new ItemStack(Items.COBBLESTONE,64));
+            reserved.setThrower(owner);
+            reserved.setOwner(guest.getUuid());
+            reserved.setPickupDelay(0);
+            context.assertTrue(world.spawnEntity(reserved),"reserved tool fixture failed");
+            who.age=5;
+            gear.инструменты().тик(who);
+            context.assertTrue(reserved.isAlive() && gear.returns().snapshot().isEmpty(),"overflow tool scan stole reserved item");
+            who.bag().setStack(0,new ItemStack(Items.ARROW,7));
+            context.assertTrue(gear.подержатьИВернуть(who,new ItemStack(Items.ARROW,3),owner),"return reservation failed");
+            var returning=who.tasks().find(Вернуть.class);
+            returning.begin(who);
+            context.assertTrue(who.shownOffhand().isOf(Items.ARROW),"return preview missing");
+            who.хозяин(guest.getUuid());
+            context.assertTrue(returning.done(who),"old return presentation survived owner transfer");
+            returning.end(who);
+            var pending=gear.returns().snapshot();
+            context.assertTrue(pending.size()==1 && pending.get(0).recipient().equals(owner.getUuid())
+                    && pending.get(0).stack().getCount()==3 && who.bag().getStack(0).getCount()==4,
+                    "owner change lost, duplicated or reassigned real return");
+            context.assertTrue(who.shownOffhand().isEmpty(),"stale return display remained");
+            context.assertTrue(gear.показать(who,new ItemStack(Items.WOODEN_SWORD),guest,net.donila.friend.talk.Lines.БОЙ_ВЗЯЛ,java.util.Set.of()),"new gear preview rejected");
+            var received=who.tasks().find(Получил.class);
+            received.begin(who);
+            who.хозяин(owner.getUuid());
+            context.assertTrue(received.done(who),"old gear preview survived transfer");
+            context.assertTrue(gear.показать(who,new ItemStack(Items.STONE_SWORD),owner,net.donila.friend.talk.Lines.БОЙ_ВЗЯЛ,java.util.Set.of()),"replacement gear preview rejected");
+            received.end(who);
+            context.assertTrue(gear.получено()!=null && gear.получено().от()==owner,"old gear preview erased replacement");
+            context.complete();
+        } finally {
+            reserved.discard();
+            who.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditGiftReactions")
     public void giftReactionsKeepDonorAndDoNotClearReplacement(TestContext context) {
         floor(context);

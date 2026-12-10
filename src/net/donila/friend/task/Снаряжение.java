@@ -536,6 +536,15 @@ public final class Снаряжение {
         this.просить(who, сейчас);
     }
 
+    /** Drop only reaction/presentation references. Reserved real returns keep their original UUID. */
+    public void clearPendingReactions(BoryaEntity who) {
+        this.получено = null;
+        this.обратно = null;
+        this.виделПодарок = who.подобрал();
+        this.ждётС = -1L;
+        this.инструменты.clearPending();
+    }
+
     Получено получено() {
         return this.получено;
     }
@@ -545,7 +554,7 @@ public final class Снаряжение {
     }
 
     public boolean показать(BoryaEntity who, ItemStack что, PlayerEntity от, Identifier вид, Set<String> метки) {
-        if (!Получил.можно(who) || this.получено != null) {
+        if (!GiftReaction.donor(who, от) || что.isEmpty() || !Получил.можно(who) || this.получено != null) {
             return false;
         }
         this.получено = new Получено(что.copy(), от, вид, Set.copyOf(метки), who.getWorld().getTime());
@@ -557,6 +566,7 @@ public final class Снаряжение {
     }
 
     public void подарок(BoryaEntity who, ItemStack что, PlayerEntity от) {
+        if (!GiftReaction.donor(who, от) || что.isEmpty()) return;
         boolean умеет;
         if (МешокБори.лопатаНеПоСилам(что)) {
             return;
@@ -681,7 +691,8 @@ public final class Снаряжение {
         Обратно о = this.обратно;
         if (о != null) {
             this.вернутьСейчас(who);
-            who.ответить(Снаряжение.неУмею(о.что()), о.от(), о.метки());
+            if (GiftReaction.donor(who, о.от()))
+                who.ответить(Снаряжение.неУмею(о.что()), о.от(), о.метки());
         }
     }
 
@@ -708,7 +719,7 @@ public final class Снаряжение {
         if (this.ждётС >= 0L) {
             if (сейчас - this.ждётС >= 600L) {
                 this.ждётС = -1L;
-                PlayerEntity ты = who.getWorld().getClosestPlayer((Entity)who, -1.0);
+                PlayerEntity ты = Threat.companionPlayer(who, -1.0);
                 if (!this.ждётБроню && ты != null && who.canSee((Entity)ты)) {
                     Remark.сказать(who, Lines.БОЙ_КУЛАКАМИ, null, Set.of("меч"));
                 }
@@ -718,7 +729,7 @@ public final class Снаряжение {
         if (who.age % 40 != 0 || !(who.tasks().current() instanceof NothingToDo) && !(who.tasks().current() instanceof Follow)) {
             return;
         }
-        PlayerEntity ты = who.getWorld().getClosestPlayer((Entity)who, 8.0);
+        PlayerEntity ты = Threat.companionPlayer(who, 8.0);
         if (!(ты instanceof ServerPlayerEntity) || ты.isSpectator() || !who.canSee((Entity)ты)) {
             return;
         }

@@ -130,7 +130,7 @@ public final class Инструменты {
 
     private boolean наПерерыве(Род род, long сейчас) {
         Long было = this.фразаВ.get(род);
-        return было != null && сейчас - было < 1200L;
+        return было != null && сейчас >= было && сейчас - было < 1200L;
     }
 
     public void безПерерыва() {
@@ -139,12 +139,43 @@ public final class Инструменты {
 
     public void подобрал(BoryaEntity who, Drops.Taken взято) {
         Род род = Инструменты.род(взято.what());
-        if (род == null || взято.from() == null || Инструменты.ждётТопор(who)) {
+        if (род == null || !GiftReaction.donor(who, взято.from()) || Инструменты.ждётТопор(who)) {
             return;
         }
         long сейчас = who.getWorld().getTime();
-        this.ждут.add(new Подарок(взято.what().copyWithCount(1), род, взято.from(), сейчас - (long)взято.возраст(), сейчас, false));
+        enqueue(who, new Подарок(взято.what().copyWithCount(1), род, взято.from(), сейчас - (long)взято.возраст(), сейчас, false));
         McFriend.LOGGER.info("Боря: инструмент {} от тебя — поднял", взято.what().getItem());
+    }
+
+    /** These maps are presentation links; PendingReturns owns the actual stacks. */
+    void clearPending() {
+        ждут.clear();
+        некуда.clear();
+        waitingReturns.clear();
+        занятВ = -4611686018427387904L;
+    }
+
+    private void prune(BoryaEntity who) {
+        long now = who.getWorld().getTime();
+        ждут.removeIf(gift -> {
+            boolean invalid = !GiftReaction.donor(who, gift.от()) || now < gift.взял();
+            if (invalid && gift.некуда()) некуда.remove(gift.что());
+            return invalid;
+        });
+    }
+
+    private void enqueue(BoryaEntity who, Подарок gift) {
+        prune(who);
+        if (ждут.size() >= 128) {
+            Подарок old = ждут.remove(0);
+            if (old.некуда()) некуда.remove(old.что());
+        }
+        ждут.add(gift);
+    }
+
+    boolean startsWith(BoryaEntity who, Подарок gift) {
+        prune(who);
+        return gift != null && !ждут.isEmpty() && ждут.get(0) == gift;
     }
 
     public void тик(BoryaEntity who) {
@@ -161,6 +192,7 @@ public final class Инструменты {
         }
         this.некуда.entrySet().removeIf(entry -> !who.снаряжение().returns().contains(entry.getValue()));
         this.waitingReturns.entrySet().removeIf(entry -> !who.снаряжение().returns().contains(entry.getValue()));
+        prune(who);
         this.делоЗапомнить(who);
         if (who.age % 10 == 5) {
             this.некудаИскать(who);
@@ -190,6 +222,7 @@ public final class Инструменты {
     }
 
     boolean ждётРуку(BoryaEntity who) {
+        prune(who);
         if (this.ждут.isEmpty() || Инструменты.молча(who) || Инструменты.ждётТопор(who)) {
             return false;
         }
@@ -218,10 +251,7 @@ public final class Инструменты {
 
     void безРуки(BoryaEntity who, Режим режим) {
         Выбор выбор = this.выбрать(who, режим);
-        if (выбор == null) {
-            this.ждут.clear();
-            return;
-        }
+        if (выбор == null) return;
         this.принять(who, выбор, режим);
         this.кинуть(who, выбор);
         if (выбор.вид() != null) {
@@ -235,7 +265,7 @@ public final class Инструменты {
         }
         long сейчас = who.getWorld().getTime();
         double рука = Settings.get().pickupReach();
-        for (ItemEntity e : who.getWorld().getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(рука, 0.5, рука), в -> в.isAlive() && Drops.ОТЛЕЖАВШЕЕСЯ.test((ItemEntity)в) && Drops.notFrom((Entity)who).test((ItemEntity)в) && в.getOwner() instanceof PlayerEntity && Инструменты.род(в.getStack()) != null && !who.цветокМусор((ItemEntity)в))) {
+        for (ItemEntity e : who.getWorld().getEntitiesByClass(ItemEntity.class, who.getBoundingBox().expand(рука, 0.5, рука), в -> Drops.availableTo(who, в) && Drops.ОТЛЕЖАВШЕЕСЯ.test((ItemEntity)в) && Drops.notFrom((Entity)who).test((ItemEntity)в) && в.getOwner() instanceof PlayerEntity && Инструменты.род(в.getStack()) != null && !who.цветокМусор((ItemEntity)в))) {
             SimpleInventory мешок;
             ItemStack лежит = e.getStack();
             Род род = Инструменты.род(лежит);
@@ -244,13 +274,14 @@ public final class Инструменты {
             Entity владелец = e.getOwner();
             if (влезет || this.наПерерыве(род, сейчас) || !(владелец instanceof PlayerEntity)) continue;
             PlayerEntity от = (PlayerEntity)владелец;
+            if (!GiftReaction.donor(who, от)) continue;
             ItemStack взял = лежит.copy();
             PendingReturns.Entry entry = who.снаряжение().returns().accept(взял, от.getUuid(), who.age + 120);
             if (entry == null) continue;
             who.sendPickup((Entity)e, взял.getCount());
             e.discard();
             this.некуда.put(взял, entry);
-            this.ждут.add(new Подарок(взял, род, от, сейчас - (long)e.getItemAge(), сейчас, true));
+            enqueue(who, new Подарок(взял, род, от, сейчас - (long)e.getItemAge(), сейчас, true));
             McFriend.LOGGER.info("Боря: инструмент {} от тебя — класть некуда, мешок полон: подержу и верну", взял.getItem());
         }
     }
@@ -277,6 +308,7 @@ public final class Инструменты {
     }
 
     Выбор выбрать(BoryaEntity who, Режим режим) {
+        prune(who);
         if (this.ждут.isEmpty()) {
             return null;
         }

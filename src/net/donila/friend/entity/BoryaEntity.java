@@ -565,6 +565,7 @@ Speaks {
         this.цветы.забыть();
         this.ценности.clearPending();
         this.рыба.сброс();
+        this.снаряжение.clearPendingReactions(this);
     }
 
     public void хозяин(UUID кто) {

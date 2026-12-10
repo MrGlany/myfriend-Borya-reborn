@@ -27,6 +27,8 @@ implements Task {
     private boolean кинул;
     private boolean кончил;
     private Инструменты.Выбор выбор;
+    private Инструменты.Подарок anchor;
+    private long revision;
 
     @Override
     public String name() {
@@ -56,6 +58,8 @@ implements Task {
     public void begin(BoryaEntity who) {
         Инструменты м = who.снаряжение().инструменты();
         this.шаг = Шаг.СМОТРИТ;
+        revision = who.giftReactionRevision();
+        anchor = null;
         this.кончил = false;
         this.кинул = false;
         this.выбор = null;
@@ -69,6 +73,7 @@ implements Task {
         }
         who.stop();
         this.ты = пока.от();
+        anchor = пока.пачка().get(0);
         this.взялВ = who.age;
         this.смотритС = -1;
         this.вРуку(who, пока.вРуке());
@@ -90,6 +95,7 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
+        if (done(who)) return;
         if (this.шаг == Шаг.ГОВОРИТ) {
             if (this.выбор.держи() && !this.кинул && (who.bubble().чья() == this && Инструмент.кусокСДержи(who) || !who.bubble().моя(this))) {
                 this.кинуть(who);
@@ -118,7 +124,9 @@ implements Task {
     private void сказать(BoryaEntity who) {
         Инструменты м = who.снаряжение().инструменты();
         this.выбор = м.выбрать(who, Инструменты.Режим.РУКА);
-        if (this.выбор == null) {
+        if (this.выбор == null || this.выбор.пачка().get(0) != anchor
+                || this.выбор.от() != this.ты) {
+            this.выбор = null;
             this.кончил = true;
             return;
         }
@@ -160,11 +168,15 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил || this.шаг == Шаг.ГОВОРИТ && !who.bubble().моя(this);
+        return this.кончил || !GiftReaction.active(who, revision, ты, false)
+                || (this.шаг == Шаг.СМОТРИТ
+                    ? !who.снаряжение().инструменты().startsWith(who, anchor)
+                    : !who.bubble().моя(this));
     }
 
     @Override
     public void end(BoryaEntity who) {
+        if (!GiftReaction.active(who, revision, ты, false)) who.bubble().оборвать(this);
         if (!this.кинул && this.выбор != null) {
             this.кинуть(who);
         }
@@ -174,6 +186,7 @@ implements Task {
         this.ты = null;
         this.рука = null;
         this.выбор = null;
+        anchor = null;
     }
 
     private static enum Шаг {
