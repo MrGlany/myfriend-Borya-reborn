@@ -177,7 +177,14 @@ public final class Роща {
         for (Срубленное с : this.срубленные) {
             if (с.заходов() == 0 || !мир.canSetBlock(с.низ())) continue;
             Box р = с.рамка();
+            // An unknown chunk is not evidence that the leaves have decayed.
+            for (int x = MathHelper.floor(р.minX) >> 4; x <= (MathHelper.ceil(р.maxX)-1) >> 4; x++) {
+                for (int z = MathHelper.floor(р.minZ) >> 4; z <= (MathHelper.ceil(р.maxZ)-1) >> 4; z++) {
+                    if (!мир.isChunkLoaded(x,z)) return true;
+                }
+            }
             for (BlockPos p : BlockPos.iterate((int)MathHelper.floor((double)р.minX), (int)MathHelper.floor((double)р.minY), (int)MathHelper.floor((double)р.minZ), (int)(MathHelper.ceil((double)р.maxX) - 1), (int)(MathHelper.ceil((double)р.maxY) - 1), (int)(MathHelper.ceil((double)р.maxZ) - 1))) {
+                if (!мир.canSetBlock(p)) continue;
                 BlockState s = мир.getBlockState(p);
                 if (!(s.getBlock() instanceof LeavesBlock) || ((Boolean)s.get(LeavesBlock.PERSISTENT)).booleanValue() || (Integer)s.get(LeavesBlock.DISTANCE) < 7) continue;
                 return true;
@@ -770,7 +777,7 @@ public final class Роща {
         int[] pos = {base.getX(), base.getY(), base.getZ()};
         for (int i = 0; i < 3; i++) {
             if (a[i] > pos[i] || a[i+3] < pos[i] + 1.0
-                    || a[i+3] - a[i] > 128.0) return false;
+                    || a[i+3] - a[i] > (i == 1 ? 128.0 : 33.0)) return false;
         }
         return true;
     }

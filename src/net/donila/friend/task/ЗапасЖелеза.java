@@ -288,6 +288,7 @@ public final class ЗапасЖелеза {
         this.сломана = null;
         this.сЗемли = 0;
         this.сЗемлиТоплива = 0;
+        this.сЗемлиБыло = 0;
         this.сломалКто = null;
     }
 
@@ -313,7 +314,8 @@ public final class ЗапасЖелеза {
         }
         List<ItemEntity> лежит = мир.getEntitiesByClass(ItemEntity.class, new Box(this.сломана).expand(5.0),
                 item -> net.donila.friend.drop.Drops.availableTo(who, item));
-        int сам = Math.max(0, ЖелезныеВещи.слитковУНего(who) + ЖелезныеВещи.сырьяУНего(who) - this.сЗемлиБыло);
+        // Legacy saves lack a baseline: do not infer a pickup from pre-existing iron.
+        int сам = this.сЗемлиБыло < 0 ? 0 : Math.max(0, ЖелезныеВещи.слитковУНего(who) + ЖелезныеВещи.сырьяУНего(who) - this.сЗемлиБыло);
         int железа = Math.max(0, this.сЗемли - сам);
         int топлива = this.сЗемлиТоплива;
         boolean печка = false;
@@ -349,7 +351,7 @@ public final class ЗапасЖелеза {
         }
         McFriend.LOGGER.info("Боря: железо — подобрал у сломанной печки: железа {} из {} (сам по дороге {}), топлива {} из {}, печку {}", new Object[]{this.сЗемли - железа, this.сЗемли, сам, this.сЗемлиТоплива - топлива, this.сЗемлиТоплива, печка});
         PlayerEntity кто = this.сломалКто(мир);
-        if (железа > 0 && кто != null && кто.isAlive()) {
+        if (железа > 0 && this.сЗемлиБыло >= 0 && Threat.present(who, кто)) {
             this.долг = железа;
             this.долгЧто = Что.РУДА;
             this.долгКто = кто.getUuid();
@@ -485,7 +487,8 @@ public final class ЗапасЖелеза {
             this.снять(мир);
             return;
         }
-        boolean continuous=lastFurnaceObservation!=Long.MIN_VALUE && мир.getTime()-lastFurnaceObservation<=2;
+        boolean continuous=lastFurnaceObservation!=Long.MIN_VALUE && мир.getTime()>=lastFurnaceObservation
+                && мир.getTime()-lastFurnaceObservation<=2;
         lastFurnaceObservation=мир.getTime();
         int руды = Печка.руды(печь);
         int слитков = Печка.слитков(печь);
@@ -593,6 +596,7 @@ public final class ЗапасЖелеза {
             t.putBoolean("ЖелезоСломанаСвоя", this.сломанаСвоя);
             t.putInt("ЖелезоСЗемли", this.сЗемли);
             t.putInt("ЖелезоСЗемлиТоплива", this.сЗемлиТоплива);
+            if (this.сЗемлиБыло >= 0) t.putInt("ЖелезоСЗемлиБыло", this.сЗемлиБыло);
             t.putString("ЖелезоТопливо", Registries.ITEM.getId(this.былоТопливо).toString());
             if (this.сломалКто != null) {
                 t.putUuid("ЖелезоСломалКто", this.сломалКто);
@@ -634,6 +638,8 @@ public final class ЗапасЖелеза {
         this.сломанаСвоя = t.getBoolean("ЖелезоСломанаСвоя");
         this.сЗемли = count(t, "ЖелезоСЗемли");
         this.сЗемлиТоплива = count(t, "ЖелезоСЗемлиТоплива");
+        this.сЗемлиБыло = t.contains("ЖелезоСЗемлиБыло", net.minecraft.nbt.NbtElement.INT_TYPE)
+                ? count(t, "ЖелезоСЗемлиБыло") : -1;
         this.былоТопливо = ЗапасЖелеза.вещь(t.getString("ЖелезоТопливо"));
         this.сломалКто = this.сломана != null && t.containsUuid("ЖелезоСломалКто") ? t.getUuid("ЖелезоСломалКто") : null;
         if (this.плавит == null) {

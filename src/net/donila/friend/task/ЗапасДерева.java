@@ -40,6 +40,14 @@ public final class ЗапасДерева {
     private Direction лесенкаКуда = Direction.NORTH;
     private int лесенкаГлубже;
     final List<BlockPos> безКамня = new ArrayList<BlockPos>();
+    static final int MAX_FAILED_STONE_SITES = 128;
+
+    void запомнитьБезКамня(BlockPos pos) {
+        if (pos == null) return;
+        this.безКамня.remove(pos);
+        this.безКамня.add(pos.toImmutable());
+        if (this.безКамня.size() > MAX_FAILED_STONE_SITES) this.безКамня.remove(0);
+    }
     private PlayerEntity тыСтоишь;
     private Vec3d тыГде;
     private long тыСтоишьС;

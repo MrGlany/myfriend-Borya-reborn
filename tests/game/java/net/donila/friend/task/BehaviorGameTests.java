@@ -1611,6 +1611,31 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditResourceLimits")
+    public void failedStoneSitesAndBrokenFurnaceBaselineSurviveSafely(TestContext context) {
+        var wood = new ЗапасДерева();
+        for (int i=0;i<200;i++) wood.запомнитьБезКамня(new BlockPos(i,64,0));
+        context.assertTrue(wood.безКамня.size()==ЗапасДерева.MAX_FAILED_STONE_SITES
+                && !wood.безКамня.contains(new BlockPos(0,64,0)), "failed sites grew without bound");
+        wood.запомнитьБезКамня(new BlockPos(199,64,0));
+        context.assertTrue(wood.безКамня.size()==ЗапасДерева.MAX_FAILED_STONE_SITES,"duplicate failed site added");
+        NbtCompound old = new NbtCompound();
+        old.putLong("ЖелезоСломана",new BlockPos(5,64,5).asLong());
+        old.putInt("ЖелезоСЗемли",7);
+        var iron = new ЗапасЖелеза();
+        iron.прочитать(old);
+        NbtCompound saved = new NbtCompound();
+        iron.сохранить(saved);
+        context.assertTrue(!saved.contains("ЖелезоСЗемлиБыло"), "legacy unknown baseline became a real observation");
+        old.putInt("ЖелезоСЗемлиБыло",42);
+        iron.прочитать(old);
+        saved = new NbtCompound();
+        iron.сохранить(saved);
+        context.assertTrue(saved.getInt("ЖелезоСЗемлиБыло")==42
+                && saved.getInt("ЖелезоСЗемли")==7, "broken furnace baseline lost on reload");
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditResourceMemory")
     public void resourceMemoriesBoundMalformedNbtAndPreserveValidRecords(TestContext context) {
         long now = 100000L;

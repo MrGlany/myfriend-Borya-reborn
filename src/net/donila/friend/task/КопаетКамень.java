@@ -90,6 +90,8 @@ implements Task {
     private int надо;
     private Vec3d идуОткуда;
     private long рядомСказалВ = -600L;
+    private ServerWorld workWorld;
+    private long workRevision;
 
     @Override
     public String name() {
@@ -143,7 +145,7 @@ implements Task {
         ЗапасДерева з = who.запасДерева();
         if (who.дом().дом() == null) {
             this.ты = з.камняРядом() ? з.тыСтоишь() : null;
-            return this.ты != null;
+            return Threat.validCompanionRecipient(who, this.ты, 16.0);
         }
         if (з.копатьКамня() <= 0) {
             return false;
@@ -161,6 +163,8 @@ implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
+        this.workWorld = who.getWorld() instanceof ServerWorld world ? world : null;
+        this.workRevision = who.interactionRevision();
         this.кончил = false;
         this.номер = 0;
         this.цель = null;
@@ -232,7 +236,7 @@ implements Task {
                 return true;
             }
             McFriend.LOGGER.info("Боря: камень — своя лесенка {} больше не годится ({}), ищу другое место", б.toShortString(), !загружена ? "не загружена" : (!неУДома ? "у дома" : (!план ? "план не вышел: " + this.почемуНет : "всё выкопано, клеток " + this.клетки.size())));
-            з.безКамня.add(б);
+            з.запомнитьБезКамня(б);
             з.лесенка(null, Direction.NORTH, 0);
         }
         if ((место = who.запасБлоков().место(who, мир, дом)) != null && this.попробовать(мир, who, дом, КопаетКамень.верх(мир, место.центр.getX(), место.центр.getZ()))) {
@@ -271,7 +275,7 @@ implements Task {
             з.лесенка(в, d, this.ступеней);
             return true;
         }
-        з.безКамня.add(в);
+        з.запомнитьБезКамня(в);
         return false;
     }
 
@@ -447,6 +451,10 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
+        if (!validWork(who)) {
+            this.кончил = true;
+            return;
+        }
         ServerWorld мир;
         block21: {
             block20: {
@@ -488,7 +496,7 @@ implements Task {
             }
             if (this.номер >= this.клетки.size()) {
                 McFriend.LOGGER.info("Боря: камень — лесенка {} кончилась: выкопал камня {}", this.верх.toShortString(), this.камняВыкопал);
-                who.запасДерева().безКамня.add(this.верх);
+                who.запасДерева().запомнитьБезКамня(this.верх);
                 if (this.ты == null) {
                     who.запасДерева().лесенка(null, Direction.NORTH, 0);
                 }
@@ -564,7 +572,7 @@ implements Task {
             who.запасДерева().камняРядомПусто();
             return;
         }
-        who.запасДерева().безКамня.add(this.верх);
+        who.запасДерева().запомнитьБезКамня(this.верх);
         who.запасДерева().лесенка(null, Direction.NORTH, 0);
     }
 
@@ -594,8 +602,14 @@ implements Task {
         }
     }
 
+    private boolean validWork(BoryaEntity who) {
+        return workWorld != null && who.getWorld() == workWorld && who.interactionRevision() == workRevision
+                && who.isAlive() && (this.ты == null || Threat.validCompanionRecipient(who, this.ты, 24.0));
+    }
+
     @Override
     public boolean done(BoryaEntity who) {
+        if (!validWork(who)) return true;
         World world;
         if (this.кончил || !((world = who.getWorld()) instanceof ServerWorld)) {
             return true;
@@ -618,10 +632,10 @@ implements Task {
         if (this.trip >= 0 && who.trip() == this.trip) {
             who.stop();
         }
-        if (this.цель != null) {
+        if (this.цель != null && workWorld == who.getWorld()) {
             who.getWorld().setBlockBreakingInfo(who.getId(), this.цель, -1);
         }
-        if (this.ты != null && this.ты.isAlive() && (double)who.distanceTo((Entity)this.ты) <= 24.0 && this.тыДалеко(who)) {
+        if (validWork(who) && this.ты != null && this.тыДалеко(who)) {
             who.ответить(Lines.КАМЕНЬ_УБЕЖАЛ, this.ты);
         }
         if (this.выкопал > 0) {
@@ -634,6 +648,7 @@ implements Task {
         this.цель = null;
         this.ты = null;
         this.шаг = null;
+        this.workWorld = null;
     }
 
     private static enum Шаг {
