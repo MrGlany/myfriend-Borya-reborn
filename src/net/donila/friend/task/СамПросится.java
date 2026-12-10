@@ -21,7 +21,6 @@ import net.donila.friend.task.Task;
 import net.donila.friend.wheel.Wheel;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -58,8 +57,20 @@ public final class СамПросится {
         return this.оповещение;
     }
 
+    void clearPending() {
+        this.просится = false;
+        this.ждётОтвета = false;
+        this.ждётОтветаС = -1L;
+        this.проситсяДраться = false;
+    }
+
+    void clearOwnerRequest() {
+        clearPending();
+        this.ночьПросьбы = -1L;
+    }
+
     void оповестить(BoryaEntity who, PlayerEntity ты, String какое) {
-        if (!(ты instanceof ServerPlayerEntity)) {
+        if (!(ты instanceof ServerPlayerEntity) || !Threat.validCompanionRecipient(who, ты, -1.0)) {
             return;
         }
         ServerPlayerEntity игрок = (ServerPlayerEntity)ты;
@@ -86,7 +97,7 @@ public final class СамПросится {
         if (вместеВШахте) {
             this.деньВШахте = СамПросится.день(мир);
         }
-        if (Sleep.ночь(мир) && who.tasks().current() instanceof Fight && this.ночьДраки != СамПросится.день(мир) && who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 32.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive()) != null) {
+        if (Sleep.ночь(мир) && who.tasks().current() instanceof Fight && this.ночьДраки != СамПросится.день(мир) && Threat.companionPlayer(who, 32.0) != null) {
             this.ночьДраки = СамПросится.день(мир);
             McFriend.LOGGER.info("Боря: ночью дерусь, а ты рядом — дрались вместе: этой и следующей ночью тренироваться не прошусь");
         }
@@ -191,8 +202,8 @@ public final class СамПросится {
         return this.просится && this.ждётОтвета;
     }
 
-    private static PlayerEntity тыРядом(BoryaEntity who) {
-        PlayerEntity ты = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), 16.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+    static PlayerEntity тыРядом(BoryaEntity who) {
+        PlayerEntity ты = Threat.companionPlayer(who, 16.0);
         return ты != null && !ты.isSleeping() ? ты : null;
     }
 

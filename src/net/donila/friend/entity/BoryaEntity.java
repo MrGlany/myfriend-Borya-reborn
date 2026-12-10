@@ -559,6 +559,8 @@ Speaks {
     private long giftReactionRevision;
 
     public long giftReactionRevision() { return giftReactionRevision; }
+    /** Shared lifetime of temporary player-bound interactions; changes on owner switch or NBT reload. */
+    public long interactionRevision() { return giftReactionRevision; }
 
     private void invalidateGiftReactions() {
         ++giftReactionRevision;
@@ -576,6 +578,8 @@ Speaks {
             this.дом.invalidateObservation();
             this.событияДома.clearPending();
             this.подЗемлёй.invalidateObservation();
+            this.шахта.clearOwnerObservation();
+            this.голод.clearPendingRequests();
             invalidateGiftReactions();
             sneakGreeting.reset(this);
         }

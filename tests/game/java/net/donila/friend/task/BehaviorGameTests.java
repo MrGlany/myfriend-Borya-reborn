@@ -112,6 +112,71 @@ public final class BehaviorGameTests implements FabricGameTest {
 
 
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditOwnerRequests")
+    public void mineAndSnackRequestsNeverSwitchToGuest(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BoryaEntity who = companion(context,1,1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            var pos=who.getBlockPos();
+            owner.refreshPositionAndAngles(pos.getX()+3.5,pos.getY(),pos.getZ()+0.5,0,0);
+            guest.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            context.assertTrue(Шахта.observedPlayer(who)==owner && СамПросится.тыРядом(who)==owner
+                    && ПроситсяВШахту.ближний(who)==owner && ПроситсяДнём.ближний(who)==owner
+                    && ПроситсяНочью.ближний(who)==owner,"nearby guest stole mine request");
+            guest.setStackInHand(net.minecraft.util.Hand.MAIN_HAND,new ItemStack(Items.BREAD));
+            guest.setCurrentHand(net.minecraft.util.Hand.MAIN_HAND);
+            context.assertTrue(Поесть.тыЕшь(guest),"guest food fixture failed");
+            context.assertTrue(ПроситКусочек.кто(who,world)==null,"guest eating triggered owner snack request");
+            var sam=who.шахта().сам();
+            var day=who.tasks().find(ПроситсяДнём.class);
+            day.begin(who);
+            sam.попросился();
+            context.assertTrue(sam.ждётОтветаВШахту() && !day.done(who),"day request fixture failed");
+            who.голод().ждать(owner.getUuid());
+            who.голод().кусочек(owner.getUuid(),world.getTime());
+            var entrance=pos.north(3);
+            NbtCompound saved=new NbtCompound();
+            saved.putLong("ШахтаВход",entrance.asLong());
+            saved.putBoolean("ШахтаВместе",true);
+            who.шахта().load(saved);
+            owner.changeGameMode(net.minecraft.world.GameMode.SPECTATOR);
+            context.assertTrue(owner.isSpectator(),"owner spectator fixture failed");
+            context.assertTrue(Шахта.observedPlayer(who)==null && ПроситсяДнём.ближний(who)==null
+                    && ПроситсяНочью.ближний(who)==null && СамПросится.тыРядом(who)==null,
+                    "absent owner replaced by guest");
+            who.age=10;
+            who.шахта().tick(who);
+            context.assertTrue(entrance.equals(who.шахта().вход()),"guest changed remembered cave entrance");
+            owner.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+            day.begin(who);
+            sam.попросился();
+            who.хозяин(guest.getUuid());
+            context.assertTrue(day.done(who) && !sam.ждётОтветаВШахту() && !who.шахта().заперта()
+                    && who.шахта().вход()==null,"owner switch retained mine state");
+            context.assertTrue(!who.голод().ждётОтвета() && !who.голод().кусочекЖдёт(world.getTime()),
+                    "owner switch retained food request");
+            sam.начал(); sam.попросился();
+            day.end(who);
+            context.assertTrue(sam.ждётОтветаВШахту(),"stale task ended new owner's request");
+            var night=who.tasks().find(ПроситсяНочью.class);
+            night.begin(who);
+            context.assertFalse(night.done(who),"night request fixture failed");
+            who.хозяин(owner.getUuid());
+            context.assertTrue(night.done(who) && !sam.проситсяДраться(),"night request survived owner switch");
+            night.end(who);
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditToolGiftReturn")
     public void toolGiftPresentationCannotStealReservedDropOrTransferReturn(TestContext context) {
         floor(context);

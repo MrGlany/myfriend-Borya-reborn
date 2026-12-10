@@ -29,7 +29,8 @@ implements Task {
     static final int ПОСЛЕ = 30;
     private PlayerEntity ты;
     private int неЕшьС = -1;
-    private boolean идёт;
+    private int trip = -1;
+    private long revision;
     private BlockPos куда;
     private int послалВ;
 
@@ -70,8 +71,8 @@ implements Task {
         return Поесть.просилБыКусочек(who, Поесть.сытость(who)) && ПроситКусочек.кто(who, мир) != null;
     }
 
-    private static PlayerEntity кто(BoryaEntity who, ServerWorld мир) {
-        PlayerEntity ты = мир.getClosestPlayer((Entity)who, 8.0);
+    static PlayerEntity кто(BoryaEntity who, ServerWorld мир) {
+        PlayerEntity ты = who.getWorld() == мир ? Threat.companionPlayer(who, 8.0) : null;
         if (ты == null || ты.isSpectator() || !ты.isAlive() || !Поесть.тыЕшь(ты) || !who.canSee((Entity)ты)) {
             return null;
         }
@@ -81,11 +82,12 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         ServerWorld мир = (ServerWorld)who.getWorld();
+        revision = who.interactionRevision();
         this.ты = ПроситКусочек.кто(who, мир);
         this.неЕшьС = -1;
-        this.идёт = false;
+        this.trip = -1;
         this.куда = null;
-        this.послалВ = 0;
+        this.послалВ = who.age - 10;
         if (this.ты == null) {
             return;
         }
@@ -99,7 +101,7 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         World world;
-        if (this.ты == null || !((world = who.getWorld()) instanceof ServerWorld)) {
+        if (!validRecipient(who) || !((world = who.getWorld()) instanceof ServerWorld)) {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
@@ -113,21 +115,27 @@ implements Task {
         double до = who.distanceTo((Entity)this.ты);
         if (до > 3.0 && !подКрышей) {
             BlockPos где = this.ты.getBlockPos();
-            if (!this.идёт || who.age - this.послалВ >= 10 && где.getSquaredDistance((Vec3i)this.куда) > 2.25) {
-                this.идёт = who.WalkTo(где);
+            boolean walking = this.trip >= 0 && who.trip() == this.trip && who.цельХода() != null;
+            if (!walking && who.age - this.послалВ >= 10 || walking && who.age - this.послалВ >= 10
+                    && (this.куда == null || где.getSquaredDistance((Vec3i)this.куда) > 2.25)) {
+                this.trip = who.WalkTo(где) ? who.trip() : -1;
                 this.куда = где;
                 this.послалВ = who.age;
             }
-        } else if (this.идёт && (до <= 2.5 || подКрышей)) {
+        } else if (this.trip >= 0 && who.trip() == this.trip && (до <= 2.5 || подКрышей)) {
             who.stop();
-            this.идёт = false;
+            this.trip = -1;
             this.куда = null;
         }
     }
 
+    private boolean validRecipient(BoryaEntity who) {
+        return revision == who.interactionRevision() && Threat.validCompanionRecipient(who, ты, 16.0);
+    }
+
     @Override
     public boolean done(BoryaEntity who) {
-        if (this.ты == null || !this.ты.isAlive() || this.ты.isSpectator() || this.ты.getWorld() != who.getWorld()) {
+        if (!validRecipient(who)) {
             return true;
         }
         if (who.голод().кусочекДали() != null || who.голод().ждётОтвета()) {
@@ -141,10 +149,9 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
-        if (this.идёт) {
-            who.stop();
-            this.идёт = false;
-        }
+        if (this.trip >= 0 && who.trip() == this.trip) who.stop();
+        this.trip = -1;
+        if (!validRecipient(who)) who.bubble().оборвать(this);
         Gaze.отпустить(who, this.ты);
         this.ты = null;
         this.куда = null;

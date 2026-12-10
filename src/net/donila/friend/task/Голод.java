@@ -58,6 +58,12 @@ public final class Голод {
     private long виделДо = Long.MIN_VALUE;
     static final double ПОЛОСКА = 10.0;
 
+    public void clearPendingRequests() {
+        неЖдать();
+        this.кусочекОт = null;
+        this.кусочекДали = null;
+    }
+
     public void tick(BoryaEntity who) {
         World world = who.getWorld();
         if (!(world instanceof ServerWorld)) {
@@ -65,9 +71,9 @@ public final class Голод {
         }
         ServerWorld мир = (ServerWorld)world;
         if (this.кусочекОт != null && (!кусочекЖдёт(мир.getTime())
-                || who.хозяин() != null && !who.хозяин().equals(this.кусочекОт))) this.кусочекОт = null;
-        if (this.кусочекДали != null && (!Threat.present(who, this.кусочекДали.от())
-                || !who.мой(this.кусочекДали.от()) || мир.getTime() - this.кусочекДали.когда() > КУСОЧЕК_ЖДЁТ)) this.кусочекДали = null;
+                || !Threat.validCompanionRecipient(who, мир.getPlayerByUuid(this.кусочекОт), -1.0))) this.кусочекОт = null;
+        if (this.кусочекДали != null && (!Threat.validCompanionRecipient(who, this.кусочекДали.от(), -1.0)
+                || мир.getTime() < this.кусочекДали.когда() || мир.getTime() - this.кусочекДали.когда() > КУСОЧЕК_ЖДЁТ)) this.кусочекДали = null;
         BoryaEntity.Подобрал подобрал = who.подобрал();
         if (подобрал != null && подобрал.когда() > this.виделДо) {
             ArrayList<BoryaEntity.Подобрал> новое = new ArrayList<BoryaEntity.Подобрал>();
@@ -315,6 +321,8 @@ public final class Голод {
     }
 
     public void load(NbtCompound tag, long сейчас) {
+        clearPendingRequests();
+        this.виделДо = Long.MIN_VALUE;
         this.просилВ = tag.contains("ГолодПросилВ") ? Math.min(tag.getLong("ГолодПросилВ"), сейчас) : -1L;
         this.сообщил = tag.getBoolean("ГолодСообщил");
         this.безТебяС = tag.contains("ГолодБезТебяС") && tag.getLong("ГолодБезТебяС") >= 0L ? Math.min(tag.getLong("ГолодБезТебяС"), сейчас) : -1L;

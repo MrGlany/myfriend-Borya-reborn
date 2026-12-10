@@ -12,7 +12,6 @@ import net.donila.friend.task.Task;
 import net.donila.friend.task.СамПросится;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3i;
@@ -25,6 +24,7 @@ implements Task {
     static final int НЕ_ДОЙТИ = 200;
     static final int СКАЗАТЬ_ПРОБУЕТ = 40;
     private PlayerEntity ты;
+    private long revision;
     private int trip = -1;
     private BlockPos куда;
     private int послалВ;
@@ -54,15 +54,20 @@ implements Task {
             return false;
         }
         СамПросится сам = who.шахта().сам();
-        return сам.проситсяДраться() || сам.пораДраться(who);
+        return ближний(who) != null && (сам.проситсяДраться() || сам.пораДраться(who));
     }
 
-    private static PlayerEntity ближний(BoryaEntity who) {
-        return who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+    static PlayerEntity ближний(BoryaEntity who) {
+        return Threat.companionPlayer(who, -1.0);
+    }
+
+    private boolean validRecipient(BoryaEntity who) {
+        return revision == who.interactionRevision() && Threat.validCompanionRecipient(who, ты, -1.0);
     }
 
     @Override
     public void begin(BoryaEntity who) {
+        revision = who.interactionRevision();
         this.ты = ПроситсяНочью.ближний(who);
         this.trip = -1;
         this.куда = null;
@@ -79,13 +84,7 @@ implements Task {
     public void tick(BoryaEntity who) {
         boolean недойти;
         СамПросится сам = who.шахта().сам();
-        if (this.ты == null || !this.ты.isAlive() || this.ты.getWorld() != who.getWorld()) {
-            this.ты = ПроситсяНочью.ближний(who);
-        }
-        if (this.ты == null) {
-            сам.неПопросилсяНочью(who, "тебя нет");
-            return;
-        }
+        if (!validRecipient(who)) return;
         double до = who.distanceTo((Entity)this.ты);
         if (до > 40.0) {
             сам.неПопросилсяНочью(who, "ты ушёл, пока я шёл к тебе");
@@ -136,13 +135,19 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return !who.шахта().сам().проситсяДраться();
+        return !who.шахта().сам().проситсяДраться() || !validRecipient(who);
     }
 
     @Override
     public void end(BoryaEntity who) {
         this.стоять(who);
         Gaze.отпустить(who, this.ты);
+        if (!validRecipient(who)) {
+            who.bubble().оборвать(this);
+            if (revision == who.interactionRevision() && who.шахта().сам().проситсяДраться()) who.шахта().сам.неПопросилсяНочью(who, "тебя нет");
+            this.ты = null;
+            return;
+        }
         if (who.шахта().сам().проситсяДраться() && who.tasks().вытесняет() != null) {
             who.шахта().сам().проситьНочьюСнова();
             McFriend.LOGGER.info("Боря: просился тренироваться — перебили ({}), потом попрошусь снова", who.tasks().вытесняет().name());

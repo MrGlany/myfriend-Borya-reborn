@@ -49,7 +49,7 @@ public final class Скука extends NothingToDo {
         if (!(world instanceof ServerWorld)) {
             return false;
         }
-        PlayerEntity ты = world.getClosestPlayer((Entity)who, 14.0);
+        PlayerEntity ты = Threat.companionPlayer(who, 14.0);
         return ты != null && !ты.isSpectator() && who.tasks().безДела();
     }
 

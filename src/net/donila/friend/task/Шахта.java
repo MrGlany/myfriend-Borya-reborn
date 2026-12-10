@@ -22,7 +22,6 @@ import net.donila.friend.task.Теснота;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.predicate.entity.EntityPredicates;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
@@ -63,6 +62,22 @@ public final class Шахта {
     private final СамПросится сам = new СамПросится();
     private long ждётОтветаС = -1L;
     static final long НЕ_ОТВЕТИЛ_ЗА = 400L;
+
+    /** The entrance and underground lock describe the old owner's movements, not a new owner. */
+    public void clearOwnerObservation() {
+        выходПоПросьбе();
+        this.онПодЗемлёй = false;
+        this.онГлубоко = false;
+        this.вход = null;
+        this.рядомПриСпуске = false;
+        this.занятПриСпуске = false;
+        this.ждётОтветаС = -1L;
+        this.сам.clearOwnerRequest();
+    }
+
+    static PlayerEntity observedPlayer(BoryaEntity who) {
+        return Threat.companionPlayer(who, -1.0);
+    }
 
     public СамПросится сам() {
         return this.сам;
@@ -277,7 +292,14 @@ public final class Шахта {
             this.просится = false;
             this.ждётОтвета = false;
         }
-        if ((ты = мир.getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive())) == null) {
+        if ((ты = observedPlayer(who)) == null) {
+            // Do not infer the owner's exit from a guest. Keep the physical cave state,
+            // but a pending conversation cannot remain answerable while its owner is absent.
+            this.подряд = 0;
+            this.просится = false;
+            this.ждётОтвета = false;
+            this.ждётОтветаС = -1L;
+            this.сам.clearPending();
             return;
         }
         BlockPos ноги = ты.getBlockPos();
@@ -442,6 +464,10 @@ public final class Шахта {
     }
 
     public void load(NbtCompound tag) {
+        this.подряд = 0;
+        this.онПодЗемлёй = false;
+        this.онГлубоко = false;
+        this.ждётОтветаС = -1L;
         this.внизу = tag.getBoolean("ШахтаВнизу");
         this.спустилсяВ = tag.getLong("ШахтаСпустилсяВ");
         this.ждатьДо = tag.contains("ШахтаЖдатьДо") ? tag.getLong("ШахтаЖдатьДо") : -1L;
