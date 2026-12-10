@@ -626,8 +626,8 @@ public final class ЗапасЖелеза {
         this.lastFurnaceObservation=Long.MIN_VALUE;
         this.долг = t.containsUuid("ЖелезоДолгКто") ? count(t, "ЖелезоДолг") : 0;
         int debtType = t.getInt("ЖелезоДолгЧто");
-        if (!t.contains("ЖелезоДолгЧто", net.minecraft.nbt.NbtElement.INT_TYPE)
-                || debtType < 0 || debtType >= Что.values().length) {
+        if (t.contains("ЖелезоДолгЧто") && (!t.contains("ЖелезоДолгЧто", net.minecraft.nbt.NbtElement.INT_TYPE)
+                || debtType < 0 || debtType >= Что.values().length)) {
             this.долг = 0;
             debtType = 0;
         }
