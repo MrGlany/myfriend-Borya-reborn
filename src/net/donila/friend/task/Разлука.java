@@ -35,7 +35,7 @@ public final class Разлука {
         if (who.getWorld().isClient() || who.age % 20 != 0) {
             return;
         }
-        PlayerEntity ты = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> кто instanceof PlayerEntity player && EntityPredicates.EXCEPT_SPECTATOR.test(player) && player.isAlive() && who.мой(player));
+        PlayerEntity ты = Threat.companionPlayer(who, -1.0);
         if (ты == null) {
             this.рядомС = -1L;
             return;

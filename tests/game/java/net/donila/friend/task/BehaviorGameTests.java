@@ -113,6 +113,63 @@ public final class BehaviorGameTests implements FabricGameTest {
 
 
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditWakeAndOwnerEvents")
+    public void wakeReturnAndOwnerEventsAreBoundToOriginalPlayer(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BoryaEntity who = companion(context,1,1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            var pos=who.getBlockPos();
+            owner.refreshPositionAndAngles(pos.getX()+12.5,pos.getY(),pos.getZ()+0.5,0,0);
+            guest.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            var head=pos.east(2);
+            var foot=head.west();
+            world.setBlockState(head.down(),Blocks.STONE.getDefaultState(),3);
+            world.setBlockState(foot.down(),Blocks.STONE.getDefaultState(),3);
+            context.assertTrue(net.donila.friend.home.BedTransfer.place(who,world,Blocks.RED_BED,head,net.minecraft.util.math.Direction.EAST),"red bed fixture failed");
+            who.bag().setStack(0,new ItemStack(Items.BLUE_BED));
+            who.кирка().проснулсяВШахте(who,world,head);
+            var task=who.tasks().find(ПослеСна.class);
+            context.assertTrue(task.claims(who),"wake task not claimed");
+            task.begin(who);
+            var returns=who.снаряжение().returns();
+            context.assertTrue(world.getBlockState(head).isAir() && world.getBlockState(foot).isAir()
+                    && returns.snapshot().size()==1 && returns.snapshot().get(0).stack().isOf(Items.RED_BED)
+                    && returns.snapshot().get(0).recipient().equals(owner.getUuid())
+                    && who.bag().getStack(0).isOf(Items.BLUE_BED),"wrong bed reserved");
+            who.другойМир().тыПерешёл(who,ДругойМир.Мир.ВЕРХ,ДругойМир.Мир.АД);
+            who.долгийБег().поставить(2400,0,true);
+            who.разлука().врозь(12000);
+            who.хозяин(guest.getUuid());
+            context.assertTrue(task.done(who),"old wake task survived transfer");
+            task.end(who);
+            context.assertTrue(returns.snapshot().size()==1 && returns.snapshot().get(0).recipient().equals(owner.getUuid())
+                    && who.bag().getStack(0).isOf(Items.BLUE_BED),"bed return redirected or lost");
+            NbtCompound saved=new NbtCompound();
+            who.writeCustomDataToNbt(saved);
+            context.assertTrue(!saved.getCompound("mcfriend_другой_мир").contains("pendingDestination")
+                    && who.долгийБег().бег()==0 && who.разлука().врозь()==0,"old owner event survived");
+            who.readCustomDataFromNbt(saved);
+            context.assertTrue(returns.snapshot().size()==1 && returns.snapshot().get(0).stack().isOf(Items.RED_BED)
+                    && returns.snapshot().get(0).recipient().equals(owner.getUuid()),"exact bed return lost on reload");
+            РудуТебе.нажал(who,owner);
+            context.assertTrue(who.кирка().рудуТебеВ<0,"foreign ore request accepted");
+            РудуТебе.нажал(who,guest);
+            context.assertTrue(who.кирка().рудуТебе(who)==guest,"owner ore request rejected");
+            who.хозяин(owner.getUuid());
+            context.assertTrue(who.кирка().рудуТебеВ<0 && who.кирка().рудуТебе(who)==null,"old ore request survived transfer");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditOwnerRequests")
     public void mineAndSnackRequestsNeverSwitchToGuest(TestContext context) {
         floor(context);

@@ -56,7 +56,7 @@ public final class Threat {
     }
 
     /** Validate the original recipient without silently switching to another nearby player. */
-    static boolean validCompanionRecipient(BoryaEntity who, PlayerEntity player, double range) {
+    public static boolean validCompanionRecipient(BoryaEntity who, PlayerEntity player, double range) {
         return present(who, player) && !player.isSpectator() && who.мой(player)
                 && (range < 0 || player.squaredDistanceTo(who) <= range * range);
     }

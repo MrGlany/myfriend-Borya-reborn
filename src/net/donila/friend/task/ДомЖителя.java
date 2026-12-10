@@ -87,7 +87,7 @@ final class ДомЖителя {
     }
 
     static void кТебе(BoryaEntity who) {
-        PlayerEntity ты = who.getWorld().getClosestPlayer(who.getX(), who.getY(), who.getZ(), -1.0, кто -> EntityPredicates.EXCEPT_SPECTATOR.test(кто) && кто.isAlive());
+        PlayerEntity ты = Threat.companionPlayer(who, -1.0);
         if (ты != null && (double)who.distanceTo((Entity)ты) > 32.0 && Teleport.поближе(who, ты)) {
             McFriend.LOGGER.info("Боря: в деревне злой, а ты далеко — к тебе, незаметно");
         }

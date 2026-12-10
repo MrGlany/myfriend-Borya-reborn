@@ -182,6 +182,16 @@ public final class ДолгийБег {
         this.второй = false;
     }
 
+    public void clearOwnerObservation() {
+        сначала("сменился хозяин");
+        this.тыБыл.clear();
+        this.чей = null;
+        this.sampleWorld = null;
+        this.записан = Long.MIN_VALUE / 2;
+        this.ждёт = "";
+        this.ждётВ = Long.MIN_VALUE / 2;
+    }
+
     public void save(NbtCompound tag) {
         tag.putLong("ДолгийБег", this.бег);
         tag.putLong("ДолгийБегСтоим", this.стоим);

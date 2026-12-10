@@ -37,6 +37,7 @@ implements Task {
     private final Посылка посылка = new Посылка();
     private int trip = -1;
     private boolean кончил;
+    private long revision;
 
     @Override
     public String name() {
@@ -56,14 +57,15 @@ implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         if (who.tasks().current() == this) {
-            return !this.кончил;
+            return !done(who);
         }
         Кирка к = who.кирка();
-        return к.рудуТебеВ >= 0L && who.getWorld().getTime() - к.рудуТебеВ <= 600L && !who.isSleeping() && !who.вОбмороке() && к.рудуТебе(who) != null;
+        return к.рудуТебеВ >= 0L && who.getWorld().getTime() >= к.рудуТебеВ && who.getWorld().getTime() - к.рудуТебеВ <= 600L && !who.isSleeping() && !who.вОбмороке() && к.рудуТебе(who) != null;
     }
 
     @Override
     public void begin(BoryaEntity who) {
+        revision = who.interactionRevision();
         this.ты = who.кирка().рудуТебе(who);
         this.с = who.age;
         this.посылка.сброс();
@@ -84,7 +86,7 @@ implements Task {
         }
         boolean bl = долго = who.age - this.с > 300;
         if ((double)who.distanceTo((Entity)this.ты) <= 2.5 || долго && (double)who.distanceTo((Entity)this.ты) <= 5.0) {
-            who.stop();
+            if (trip >= 0 && who.trip() == trip) who.stop();
             Gaze.at((MobEntity)who, this.ты.getEyePos());
             this.кинуть(who);
             this.кончил = true;
@@ -134,8 +136,7 @@ implements Task {
     }
 
     private boolean validRecipient(BoryaEntity who) {
-        return this.ты != null && this.ты.isAlive() && !this.ты.isSpectator()
-                && this.ты.getWorld() == who.getWorld();
+        return revision == who.interactionRevision() && Threat.validCompanionRecipient(who, ты, 64.0);
     }
 
     @Override
@@ -149,6 +150,7 @@ implements Task {
     }
 
     public static void нажал(BoryaEntity who, PlayerEntity ты) {
+        if (!Threat.validCompanionRecipient(who, ты, 64.0)) return;
         if (who.плохоОтносится()) {
             Remark.сказать(who, Lines.ОТНОШЕНИЯ_ПЛОХО, null);
             return;

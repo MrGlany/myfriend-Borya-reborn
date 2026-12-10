@@ -124,7 +124,10 @@ public final class Кирка {
     BlockPos кроватьПослеСна;
     boolean тыБылТут;
     long проснулсяВ = -1L;
-    boolean несётКровать;
+    boolean несётКровать; // legacy flag only; an unidentifiable carried bed is left in the bag
+    private UUID wakeOwner;
+    private String wakeWorld = "";
+    String wakeBedType = "";
     public BlockPos поблагодарилЗа;
     private boolean сказалНетВторой;
 
@@ -1076,7 +1079,7 @@ public final class Кирка {
 
     PlayerEntity рудуТебе(BoryaEntity who) {
         PlayerEntity ты = this.рудуТебеКому == null ? null : who.getWorld().getPlayerByUuid(this.рудуТебеКому);
-        return ты != null && ты.isAlive() && !ты.isSpectator() && (double)who.distanceTo((Entity)ты) <= 64.0 ? ты : null;
+        return Threat.validCompanionRecipient(who, ты, 64.0) ? ты : null;
     }
 
     static boolean естьХозяйкина(BoryaEntity who) {
@@ -1141,9 +1144,31 @@ public final class Кирка {
         return null;
     }
 
+    public void clearOwnerRequests() {
+        this.рудуТебеВ = -1L;
+        this.рудуТебеКому = null;
+        this.проснулсяВ = -1L;
+        this.кроватьПослеСна = null;
+        this.wakeOwner = null;
+        this.wakeWorld = "";
+        this.wakeBedType = "";
+        this.несётКровать = false;
+    }
+
+    boolean validWake(BoryaEntity who, ServerWorld world) {
+        return wakeOwner != null && wakeOwner.equals(who.хозяин())
+                && wakeWorld.equals(world.getRegistryKey().getValue().toString())
+                && проснулсяВ >= 0 && world.getTime() >= проснулсяВ && world.getTime() - проснулсяВ <= КРОВАТЬ_СВЕЖАЯ;
+    }
+
     public void проснулсяВШахте(BoryaEntity who, ServerWorld мир, BlockPos кровать) {
         PlayerEntity ты = Кирка.ты(мир, who, 512.0);
         this.кроватьПослеСна = кровать == null ? null : кровать.toImmutable();
+        wakeOwner = who.хозяин();
+        wakeWorld = мир.getRegistryKey().getValue().toString();
+        wakeBedType = кровать != null && net.donila.friend.home.BedTransfer.available(мир, кровать)
+                && мир.getBlockState(кровать).getBlock() instanceof BedBlock
+                ? Registries.BLOCK.getId(мир.getBlockState(кровать).getBlock()).toString() : "";
         this.тыБылТут = ты != null && (double)who.distanceTo((Entity)ты) <= 8.0;
         this.проснулсяВ = мир.getTime();
         McFriend.LOGGER.info("Боря: сон в шахте — выспался до 7, ты {}", (ты == null ? "далеко" : String.format(Locale.ROOT, "в %.0f бл", Float.valueOf(who.distanceTo((Entity)ты)))));
@@ -1190,11 +1215,15 @@ public final class Кирка {
         }
         tag.putBoolean("КиркаТыБылТут", this.тыБылТут);
         tag.putLong("КиркаПроснулся", this.проснулсяВ);
-        tag.putBoolean("КиркаНесётКровать", this.несётКровать);
+        tag.putBoolean("КиркаНесётКровать", false);
+        if (wakeOwner != null) tag.putUuid("КиркаКомуКровать", wakeOwner);
+        tag.putString("КиркаМирСна", wakeWorld);
+        tag.putString("КиркаТипКровати", wakeBedType);
     }
 
     public void load(NbtCompound tag) {
         NbtCompound к;
+        clearOwnerRequests();
         this.своя.clear();
         this.тыСломал.clear();
         this.мои.clear();
@@ -1227,7 +1256,11 @@ public final class Кирка {
         this.кроватьПослеСна = tag.contains("КиркаКроватьСна") ? BlockPos.fromLong((long)tag.getLong("КиркаКроватьСна")) : null;
         this.тыБылТут = tag.getBoolean("КиркаТыБылТут");
         this.проснулсяВ = tag.contains("КиркаПроснулся") ? tag.getLong("КиркаПроснулся") : -1L;
-        this.несётКровать = tag.getBoolean("КиркаНесётКровать");
+        // Legacy carried-bed records have no exact item or recipient; do not guess.
+        this.несётКровать = false;
+        wakeOwner = tag.containsUuid("КиркаКомуКровать") ? tag.getUuid("КиркаКомуКровать") : null;
+        wakeWorld = tag.getString("КиркаМирСна");
+        wakeBedType = tag.getString("КиркаТипКровати");
     }
 
     static {

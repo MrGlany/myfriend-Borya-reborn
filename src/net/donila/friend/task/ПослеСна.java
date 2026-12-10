@@ -50,6 +50,8 @@ implements Task {
     private int trip = -1;
     private int retryAfter;
     private boolean кончил;
+    private long revision;
+    private PendingReturns.Entry bedReturn;
 
     @Override
     public String name() {
@@ -71,23 +73,26 @@ implements Task {
         boolean проснулся;
         World world;
         if (who.tasks().current() == this) {
-            return !this.кончил;
+            return !done(who);
         }
         if (who.age - retryAfter < 0 || who.isSleeping() || who.вОбмороке() || !((world = who.getWorld()) instanceof ServerWorld)) {
             return false;
         }
         ServerWorld мир = (ServerWorld)world;
         Кирка к = who.кирка();
-        boolean bl = проснулся = к.проснулсяВ >= 0L && мир.getTime() - к.проснулсяВ <= 2400L;
+        boolean bl = проснулся = к.validWake(who, мир);
         if (!проснулся && к.проснулсяВ >= 0L) {
             к.проснулсяВ = -1L;
         }
-        return (к.несётКровать && ПослеСна.естьКровать(who) || проснулся) && Кирка.ты(мир, who, 512.0) != null;
+        return проснулся && Кирка.ты(мир, who, 512.0) != null;
     }
 
     @Override
     public void begin(BoryaEntity who) {
         this.кончил = false;
+        revision = who.interactionRevision();
+        bedReturn = null;
+        this.ты = null;
         this.с = who.age;
         this.посылка.сброс();
         this.trip = -1;
@@ -99,22 +104,19 @@ implements Task {
         ServerWorld мир = (ServerWorld)world;
         Кирка к = who.кирка();
         this.ты = Кирка.ты(мир, who, 512.0);
-        if (!к.несётКровать) {
-            к.проснулсяВ = -1L;
-            if (к.тыБылТут || this.ты == null) {
-                if (this.ты != null) {
-                    Remark.сказать(who, Lines.СОН_ТЫ_ТУТ, null);
-                }
-                McFriend.LOGGER.info("Боря: сон в шахте — проснулся, ты рядом: кровать оставил");
-                this.кончил = true;
-                return;
-            }
-            if (!this.снять(who, мир, к.кроватьПослеСна)) {
-                McFriend.LOGGER.info("Боря: сон в шахте — проснулся, тебя нет, а кровати уже нет: иду к тебе");
-                this.кончил = true;
-                return;
-            }
-            к.несётКровать = true;
+        if (!к.validWake(who, мир) || !validRecipient(who)) {
+            this.кончил = true;
+            return;
+        }
+        к.проснулсяВ = -1L;
+        if (к.тыБылТут) {
+            Remark.сказать(who, Lines.СОН_ТЫ_ТУТ, null);
+            this.кончил = true;
+            return;
+        }
+        if (!this.снять(who, мир, к.кроватьПослеСна)) {
+            this.кончил = true;
+            return;
         }
         this.показать(who);
         McFriend.LOGGER.info("Боря: сон в шахте — несу тебе кровать, ты в {} бл", String.format(Locale.ROOT, "%.0f", Float.valueOf(who.distanceTo((Entity)this.ты))));
@@ -137,7 +139,9 @@ implements Task {
 
     private boolean снять(BoryaEntity who, ServerWorld мир, BlockPos где) {
         SimpleInventory мешок;
-        if (!net.donila.friend.home.BedTransfer.available(мир, где) || !(мир.getBlockState(где).getBlock() instanceof BedBlock)) {
+        if (где == null || !validRecipient(who) || !net.donila.friend.home.BedTransfer.available(мир, где)
+                || !(мир.getBlockState(где).getBlock() instanceof BedBlock)
+                || !net.minecraft.registry.Registries.BLOCK.getId(мир.getBlockState(где).getBlock()).toString().equals(who.кирка().wakeBedType)) {
             return false;
         }
         BlockState s = мир.getBlockState(где);
@@ -153,20 +157,21 @@ implements Task {
             return false;
         }
         who.swingHand(Hand.MAIN_HAND);
-        if (!who.снаряжение().returns().hasRoom() || !net.donila.friend.home.BedTransfer.remove(who, мир, голова)) return false;
-        who.снаряжение().returns().storeProduced(who, кровать);
+        var returns = who.снаряжение().returns();
+        // Reserve this exact produced bed, never a different bed in the bag.
+        bedReturn = returns.accept(кровать, ты.getUuid(), who.age + 600);
+        if (bedReturn == null) return false;
+        if (!net.donila.friend.home.BedTransfer.remove(who, мир, голова)) {
+            returns.discard(bedReturn);
+            bedReturn = null;
+            return false;
+        }
         McFriend.LOGGER.info("Боря: сон в шахте — снял кровать {}, несу тебе", голова.toShortString());
         return true;
     }
 
     private void показать(BoryaEntity who) {
-        for (int i = 0; i < who.bag().size(); i++) {
-            ItemStack s = who.bag().getStack(i);
-            if (s.getItem() instanceof BedItem) {
-                who.showOffhand(this, s);
-                return;
-            }
-        }
+        if (who.снаряжение().returns().contains(bedReturn)) who.showOffhand(this, bedReturn.stack());
     }
 
     private void убрать(BoryaEntity who) {
@@ -175,15 +180,13 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.кончил || this.ты == null) {
-            return;
-        }
-        if (!this.ты.isAlive() || this.ты.isSpectator() || this.ты.getWorld() != who.getWorld()) {
+        if (this.кончил) return;
+        if (!validRecipient(who) || !who.снаряжение().returns().contains(bedReturn) || who.age - this.с > 600) {
             this.кончил = true;
             return;
         }
         if ((double)who.distanceTo((Entity)this.ты) <= 3.0) {
-            who.stop();
+            if (trip >= 0 && who.trip() == trip) who.stop();
             Gaze.at((MobEntity)who, this.ты.getEyePos());
             Remark.сказать(who, Lines.СОН_ТЫ_НЕДАЛЕКО, null);
             this.кинуть(who);
@@ -200,6 +203,7 @@ implements Task {
     }
 
     private boolean перенестись(BoryaEntity who) {
+        if (!validRecipient(who)) return false;
         if (!Teleport.заСпину(who, this.ты, 6.0) && !Teleport.поближе(who, this.ты)) {
             return false;
         }
@@ -212,22 +216,17 @@ implements Task {
 
     private void кинуть(BoryaEntity who) {
         this.убрать(who);
-        for (int i = 0; i < who.bag().size(); ++i) {
-            ItemStack s = who.bag().getStack(i);
-            if (!(s.getItem() instanceof BedItem)) continue;
-            ItemEntity лежит = Toss.returnTo(who, s.copyWithCount(1), this.ты.getPos(), this.ты.getUuid());
-            if (лежит == null) { this.retryAfter = who.age + 20; this.кончил = true; return; }
-            who.bag().removeStack(i, 1);
-            McFriend.LOGGER.info("Боря: сон в шахте — кинул тебе кровать {}", лежит.getBlockPos().toShortString());
-            break;
-        }
-        who.кирка().несётКровать = false;
+        if (validRecipient(who)) who.снаряжение().returns().release(who, bedReturn);
         this.кончил = true;
+    }
+
+    private boolean validRecipient(BoryaEntity who) {
+        return revision == who.interactionRevision() && Threat.validCompanionRecipient(who, ты, 512.0);
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил;
+        return this.кончил || !validRecipient(who) || !who.снаряжение().returns().contains(bedReturn);
     }
 
     @Override
@@ -236,6 +235,9 @@ implements Task {
             who.stop();
         }
         this.убрать(who);
+        // Interrupted delivery remains a real UUID-bound return, including after reload.
+        who.снаряжение().returns().release(who, bedReturn);
+        bedReturn = null;
         Gaze.отпустить(who, this.ты != null ? this.ты.getEyePos() : null);
         this.ты = null;
         this.trip = -1;

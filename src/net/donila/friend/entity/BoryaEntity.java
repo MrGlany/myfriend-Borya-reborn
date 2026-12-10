@@ -564,10 +564,24 @@ Speaks {
 
     private void invalidateGiftReactions() {
         ++giftReactionRevision;
+        clearPlayerRemarks();
         this.цветы.забыть();
         this.ценности.clearPending();
         this.рыба.сброс();
         this.снаряжение.clearPendingReactions(this);
+    }
+
+    private void clearPlayerRemarks() {
+        if (this.отвечаю != null) this.bubble.оборвать(this.ответ);
+        if (this.ворчитНа != null) this.bubble.оборвать(this.ворчание);
+        this.отвечаю = null;
+        this.ворчитНа = null;
+        this.подойдёшьВид = null;
+        this.подойдёшьКому = null;
+        this.тебеФраза = null;
+        this.тебеКто = null;
+        this.послеДракиКто = null;
+        this.послеДракиСказать = false;
     }
 
     public void хозяин(UUID кто) {
@@ -580,6 +594,10 @@ Speaks {
             this.подЗемлёй.invalidateObservation();
             this.шахта.clearOwnerObservation();
             this.голод.clearPendingRequests();
+            this.кирка.clearOwnerRequests();
+            this.другойМир.clearOwnerEvents();
+            this.долгийБег.clearOwnerObservation();
+            this.разлука.врозь(0);
             invalidateGiftReactions();
             sneakGreeting.reset(this);
         }
@@ -1319,7 +1337,7 @@ Speaks {
             return;
         }
         PlayerEntity ты = this.подойдёшьКому;
-        if (this.getWorld().getTime() > this.подойдёшьДо || ты == null || !ты.isAlive() || ты.getWorld() != this.getWorld()) {
+        if (this.getWorld().getTime() > this.подойдёшьДо || !Threat.validCompanionRecipient(this, ты, -1.0)) {
             this.подойдёшьВид = null;
             this.подойдёшьКому = null;
             return;
@@ -1454,7 +1472,7 @@ Speaks {
         }
         long сейчас = this.getWorld().getTime();
         PlayerEntity ты = this.тебеКто;
-        if (this.bubble.фразаСейчас() != this.тебеФраза || ты == null || !ты.isAlive() || ты.getWorld() != this.getWorld() || this.isSleeping() || this.вОбмороке() || this.смотрюЧья != null && this.bubble.чья() == this.смотрюЧья) {
+        if (this.bubble.фразаСейчас() != this.тебеФраза || !Threat.validCompanionRecipient(this, ты, -1.0) || this.isSleeping() || this.вОбмороке() || this.смотрюЧья != null && this.bubble.чья() == this.смотрюЧья) {
             this.тебеФраза = null;
             this.тебеКто = null;
             return;
@@ -1514,7 +1532,7 @@ Speaks {
             this.послеДракиДоехал = -1L;
             return;
         }
-        if (!ты.isAlive() || ты.getWorld() != this.getWorld() || this.isSleeping() || this.вОбмороке() || (double)ты.distanceTo((Entity)this) > 24.0) {
+        if (!Threat.validCompanionRecipient(this, ты, 24.0) || this.isSleeping() || this.вОбмороке()) {
             McFriend.LOGGER.info("Боря: после драки глядеть не вышло — {}", (!ты.isAlive() ? "тебя нет" : (this.isSleeping() ? "спит" : (this.вОбмороке() ? "в обмороке" : "ты далеко"))));
             this.послеДракиКто = null;
             return;
@@ -1592,7 +1610,7 @@ Speaks {
         }
         boolean bl2 = ждёт = this.отвечаюС < 0L && this.bubble.моя(this.ответ) && сейчас - this.отвечаюВ <= 200L;
         хватит = !this.безДела() && (this.отвечаюДоехал >= 0L ? сейчас - this.отвечаюДоехал >= 20L : сейчас - this.отвечаюС >= 40L);
-        if (!ждёт && (!звучит || хватит) || !this.отвечаю.isAlive() || this.отвечаю.getWorld() != this.getWorld() || this.isSleeping() || this.вОбмороке()) {
+        if (!ждёт && (!звучит || хватит) || !this.отвечаю.isAlive() || this.отвечаю.isRemoved() || this.отвечаю.isSpectator() || this.отвечаю.getWorld() != this.getWorld() || this.isSleeping() || this.вОбмороке()) {
             this.отвечаю = null;
             return;
         }

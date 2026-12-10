@@ -43,6 +43,15 @@ public final class ДругойМир {
     private boolean драконПобеждён;
     public static boolean ТЫ_ВНЕ_ДЛЯ_СТЕНДА;
 
+    public void clearOwnerEvents() {
+        pendingDestination = null;
+        pendingOwner = null;
+        this.домойПешком = false;
+        this.куда = null;
+        this.тыВернулся = false;
+        this.драконПобеждён = false;
+    }
+
     public boolean домойПешком() {
         return this.домойПешком;
     }
@@ -91,6 +100,7 @@ public final class ДругойМир {
             return;
         }
         if (откуда != Мир.ВЕРХ && pendingDestination == null) return;
+        if (who.хозяин() == null) return;
         pendingDestination = куда;
         pendingOwner = who.хозяин();
     }
@@ -104,7 +114,7 @@ public final class ДругойМир {
 
     private void applyPending(ServerWorld world, BoryaEntity who) {
         if (pendingDestination == null) return;
-        if (pendingOwner != null && !pendingOwner.equals(who.хозяин())) {
+        if (pendingOwner == null || !pendingOwner.equals(who.хозяин())) {
             pendingDestination = null;
             pendingOwner = null;
             return;
@@ -112,7 +122,7 @@ public final class ДругойМир {
         if (pendingOwner != null) {
             ServerPlayerEntity owner = world.getServer().getPlayerManager().getPlayer(pendingOwner);
             if (owner == null) return;
-            if (Мир.какой(owner.getWorld()) != pendingDestination) {
+            if (!owner.isAlive() || owner.isRemoved() || owner.isSpectator() || Мир.какой(owner.getWorld()) != pendingDestination) {
                 pendingDestination = null;
                 pendingOwner = null;
                 return;
@@ -198,7 +208,7 @@ public final class ДругойМир {
         if (who.isSleeping() || who.вОбмороке() || who.погиб() || who.ordered() || who.fleeing() || who.выбирается()) {
             return;
         }
-        PlayerEntity ты = who.свойРядом(10.0);
+        PlayerEntity ты = Threat.companionPlayer(who, 10.0);
         if (ты == null || ты.isSpectator() || !ты.isAlive() || !who.canSee((Entity)ты)) {
             return;
         }
@@ -227,7 +237,7 @@ public final class ДругойМир {
         if (!this.тыВернулся) {
             return;
         }
-        PlayerEntity ты = who.свойРядом(10.0);
+        PlayerEntity ты = Threat.companionPlayer(who, 10.0);
         if (ты == null || ты.isSpectator() || !ты.isAlive() || !who.canSee((Entity)ты)) {
             return;
         }
@@ -267,7 +277,10 @@ public final class ДругойМир {
     }
 
     public void load(NbtCompound tag) {
-        if (!tag.contains("mcfriend_другой_мир")) {
+        clearOwnerEvents();
+        legacyForced.clear();
+        legacyReported = false;
+        if (!tag.contains("mcfriend_другой_мир", NbtElement.COMPOUND_TYPE)) {
             return;
         }
         NbtCompound моё = tag.getCompound("mcfriend_другой_мир");
@@ -288,6 +301,8 @@ public final class ДругойМир {
         if (pendingDestination != null && моё.containsUuid("pendingOwner")) {
             pendingOwner = моё.getUuid("pendingOwner");
         }
+        if (pendingOwner == null) pendingDestination = null;
+        if (this.куда == null) { this.домойПешком = false; this.тыВернулся = false; }
     }
 
     public static enum Мир {
