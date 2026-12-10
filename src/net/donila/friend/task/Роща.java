@@ -89,6 +89,28 @@ public final class Роща {
     private int[] верх;
     private boolean сажал;
     private boolean досадить;
+    public static final long PLANTING_PAUSE_TICKS = 24000L;
+    private long plantingPausedUntil;
+
+    public boolean plantingPaused(long now) {
+        return now >= 0L && now < plantingPausedUntil;
+    }
+
+    public void pausePlanting(long now) {
+        plantingPausedUntil = Math.min(now, Long.MAX_VALUE - PLANTING_PAUSE_TICKS) + PLANTING_PAUSE_TICKS;
+        // Let the normal storage task return unused saplings even away from home.
+        this.держать(now);
+    }
+
+    public void resumePlanting() {
+        plantingPausedUntil = 0L;
+    }
+
+    public static boolean plantingActive(BoryaEntity who) {
+        Task current = who.tasks().current();
+        return current instanceof СажаетРощу planting && planting.plantingPhase()
+                || current instanceof ЗаСаженцами collecting && collecting.plantingPhase();
+    }
     private final List<Срубленное> срубленные = new ArrayList<Срубленное>();
     private long держитДо = -4611686018427387904L;
     private long искалВ = -4611686018427387904L;
@@ -234,6 +256,7 @@ public final class Роща {
     }
 
     boolean пораСажать(ServerWorld мир, BoryaEntity who) {
+        if (plantingPaused(мир.getTime())) return false;
         HomeMemory.Дом дом = who.дом().дом();
         if (дом == null || !Роща.можноИдти(мир, who)) {
             return false;
@@ -246,7 +269,7 @@ public final class Роща {
     }
 
     boolean досадитьЕщё(ServerWorld мир) {
-        return this.досадить && this.угол != null && this.надо(мир) > 0;
+        return !plantingPaused(мир.getTime()) && this.досадить && this.угол != null && this.надо(мир) > 0;
     }
 
     boolean рядом(BoryaEntity who) {
@@ -540,7 +563,7 @@ public final class Роща {
 
     List<Лунка> план(ServerWorld мир, BoryaEntity who, Random случай) {
         ArrayList<Лунка> план = new ArrayList<Лунка>();
-        if (this.угол == null) {
+        if (this.угол == null || plantingPaused(мир.getTime())) {
             return план;
         }
         ArrayList<int[]> свободные = new ArrayList<int[]>();
@@ -638,7 +661,7 @@ public final class Роща {
     }
 
     boolean посадить(ServerWorld мир, BoryaEntity who, Лунка л) {
-        if (л.где().isEmpty() || !(л.что() instanceof BlockItem item)) return false;
+        if (plantingPaused(мир.getTime()) || л.где().isEmpty() || !(л.что() instanceof BlockItem item)) return false;
         BlockState s = item.getBlock().getDefaultState();
         ItemStack material = new ItemStack(л.что());
         for (BlockPos p : л.где()) {
@@ -734,6 +757,7 @@ public final class Роща {
         }
         tag.putBoolean("РощаСажал", this.сажал);
         tag.putBoolean("РощаДосадить", this.досадить);
+        tag.putLong("GrovePlantingPausedUntil", plantingPausedUntil);
         NbtList плохие = new NbtList();
         for (Плохое п : this.плохие) {
             NbtCompound t = new NbtCompound();
@@ -787,6 +811,9 @@ public final class Роща {
         this.верх = null;
         this.держитДо = this.искалВ = -4611686018427387904L;
         this.ответилНа = null;
+        long pause = tag.contains("GrovePlantingPausedUntil", NbtElement.LONG_TYPE)
+                ? tag.getLong("GrovePlantingPausedUntil") : 0L;
+        plantingPausedUntil = сейчас >= 0L && pause > сейчас && pause - сейчас <= PLANTING_PAUSE_TICKS ? pause : 0L;
         if (tag.contains("РощаУгол", NbtElement.LONG_TYPE)
                 && tag.contains("РощаВерх", NbtElement.INT_ARRAY_TYPE)) {
             int[] heights = tag.getIntArray("РощаВерх");

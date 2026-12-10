@@ -72,8 +72,16 @@ implements Task {
         return 1;
     }
 
+    public boolean plantingPhase() {
+        return !this.кончил && (this.шаг == Шаг.ВЗЯТЬ || this.шаг == Шаг.ИДТИ || this.шаг == Шаг.САЖАТЬ);
+    }
+
     @Override
     public boolean claims(BoryaEntity who) {
+        if (who.getWorld() instanceof ServerWorld world && who.роща().plantingPaused(world.getTime())) {
+            this.решено = null;
+            return false;
+        }
         ServerWorld мир;
         block7: {
             block6: {
@@ -163,6 +171,7 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         Роща роща = who.роща();
+        if (plantingPhase() && роща.plantingPaused(мир.getTime())) return;
         switch (this.шаг.ordinal()) {
             case 0: {
                 ДоСундука.Итог итог = this.сундук.тик(мир, who, ящик -> Роща.взять(who, ящик, роща.надо(мир) - Роща.клетокВМешке(who)));
@@ -295,6 +304,7 @@ implements Task {
             return true;
         }
         ServerWorld мир = (ServerWorld)world;
+        if (plantingPhase() && who.роща().plantingPaused(мир.getTime())) return true;
         if (this.шаг == Шаг.ИДТИ || this.шаг == Шаг.САЖАТЬ) {
             return Роща.пораБросить(мир, who) || Роща.льёт(мир, who.роща().середина());
         }

@@ -55,6 +55,8 @@ public final class Wheel {
     public static final String ИДИ = "иди";
     public static final String НЕ_ХОДИ = "не_ходи";
     public static final String ДОМОЙ = "домой";
+    public static final String GROVE_PAUSE = "grove_pause";
+    public static final String GROVE_RESUME = "grove_resume";
     public static final String КРОВАТЬ = "кровать";
     public static final String РАЗБУДИТЬ = "разбудить";
     public static final String ДЕРЕВО = "дерево";
@@ -148,6 +150,13 @@ public final class Wheel {
             ответы.add(new WheelShow.Ответ(ИДИ_К_БЛОКУ, "Иди к этому блоку", true, ""));
         }
         var current = боря.tasks().current();
+        if (net.donila.friend.net.BoryaAccess.owns(игрок, боря)) {
+            if (боря.роща().plantingPaused(игрок.getServerWorld().getTime())) {
+                ответы.add(new WheelShow.Ответ(GROVE_RESUME, "Можешь снова сажать деревья", true, ""));
+            } else if (net.donila.friend.task.Роща.plantingActive(боря)) {
+                ответы.add(new WheelShow.Ответ(GROVE_PAUSE, "Пока не сажай деревья", true, ""));
+            }
+        }
         boolean recall = боря.идтиК() != null || боря.рудуПросили() || боря.лутатьДанж()
                 || current instanceof net.donila.friend.task.Добывает
                 || current instanceof net.donila.friend.task.ПодбираетРуду
@@ -575,6 +584,20 @@ public final class Wheel {
         if (ЗАСЫПЬ_ЯМУ.equals(ответ.id())) return repair.request(боря,игрок,цель);
         if (ответ.id().startsWith("crater_")) return repair.answer(боря, игрок, ответ.id());
         switch (ответ.id()) {
+            case GROVE_PAUSE: {
+                if (!net.donila.friend.task.Роща.plantingActive(боря)) return false;
+                боря.роща().pausePlanting(игрок.getServerWorld().getTime());
+                боря.tasks().прервать(боря, "попросили пока не сажать деревья");
+                боря.said().забыть(Lines.GROVE_PAUSE);
+                боря.ответить(Lines.GROVE_PAUSE, (PlayerEntity)игрок);
+                return true;
+            }
+            case GROVE_RESUME: {
+                боря.роща().resumePlanting();
+                боря.said().забыть(Lines.GROVE_RESUME);
+                боря.ответить(Lines.GROVE_RESUME, (PlayerEntity)игрок);
+                return true;
+            }
             case ЛУТАЙ_ДАНЖ: {
                 if (боря.плохоОтносится()) {
                     боря.ответить(Lines.ОТНОШЕНИЯ_ПЛОХО, (PlayerEntity)игрок);

@@ -68,6 +68,11 @@ final class Сажалка {
 
     boolean тик(ServerWorld мир, BoryaEntity who, Роща роща) {
         Vec3d куда;
+        if (роща.plantingPaused(мир.getTime())) {
+            this.стоп(who);
+            this.сброс();
+            return true;
+        }
         if (this.пауза > 0) {
             --this.пауза;
             return false;

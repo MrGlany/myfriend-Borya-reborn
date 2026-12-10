@@ -1224,6 +1224,39 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "grovePause")
+    public void grovePausePreventsPlantingAndSurvivesSave(TestContext context) {
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(2, 1, 2));
+        world.setBlockState(at.down(), Blocks.DIRT.getDefaultState());
+        world.setBlockState(at, Blocks.AIR.getDefaultState());
+        who.bag().setStack(0, new ItemStack(Items.OAK_SAPLING, 2));
+        Роща grove = who.роща();
+        long now = world.getTime();
+        grove.pausePlanting(now);
+        context.assertTrue(grove.plantingPaused(now) && grove.plantingPaused(now + 23999L)
+                && !grove.plantingPaused(now + 24000L), "grove pause expiry");
+        context.assertFalse(new Роща().plantingPaused(now), "pause leaked to another grove");
+        var hole = new Роща.Лунка(java.util.List.of(at), Items.OAK_SAPLING);
+        context.assertFalse(grove.посадить(world, who, hole), "paused grove planted");
+        context.assertTrue(world.getBlockState(at).isAir() && who.bag().getStack(0).getCount() == 2,
+                "paused grove changed world or consumed sapling");
+        context.assertFalse(new СажаетРощу().claims(who), "paused planting task accepted");
+        NbtCompound saved = new NbtCompound();
+        grove.сохранить(saved);
+        Роща loaded = new Роща();
+        loaded.прочитать(saved, now + 100L);
+        context.assertTrue(loaded.plantingPaused(now + 100L) && !loaded.plantingPaused(now + 24000L), "pause did not survive load");
+        saved.putLong("GrovePlantingPausedUntil", Long.MAX_VALUE);
+        loaded.прочитать(saved, now);
+        context.assertFalse(loaded.plantingPaused(now), "corrupt pause accepted");
+        grove.resumePlanting();
+        context.assertTrue(grove.посадить(world, who, hole), "manual resume did not allow planting");
+        context.assertTrue(who.bag().getStack(0).getCount() == 1, "resume did not conserve saplings");
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPendingReturn")
     public void pendingReturnReservesExactItemsAndSurvivesRejection(TestContext context) {
         BoryaEntity who = companion(context, 1, 1);

@@ -5,6 +5,7 @@ APPROVED_DIALOGUE_ADDITIONS = {
     for directory in ("lines", "lines_en")
     for kind in (
         "garden_repair_hoe", "garden_repair_seed",
+        "grove_pause", "grove_resume",
         "crater_offer", "crater_missing", "crater_done",
         "pit_accept", "pit_refuse", "pit_done",
         "pit_busy", "pit_changed", "pit_need_dirt", "pit_need_deep", "pit_need_both",

@@ -56,6 +56,10 @@ implements Task {
         return 1;
     }
 
+    public boolean plantingPhase() {
+        return !this.кончил && this.шаг == Шаг.САЖАТЬ;
+    }
+
     @Override
     public boolean claims(BoryaEntity who) {
         ServerWorld мир;
@@ -123,6 +127,12 @@ implements Task {
         ServerWorld мир = (ServerWorld)world;
         switch (this.шаг.ordinal()) {
             case 1: {
+                if (who.роща().plantingPaused(мир.getTime())) {
+                    this.сажалка.стоп(who);
+                    this.сажалка.сброс();
+                    this.дальше(мир, who);
+                    break;
+                }
                 if (!this.сажалка.тик(мир, who, who.роща())) break;
                 McFriend.LOGGER.info("Боря: роща — посадил у срубленного {}, саженцев с собой {}", this.сажалка.посадил(), Роща.вМешке(who));
                 this.дальше(мир, who);
@@ -146,7 +156,7 @@ implements Task {
                     who.stop();
                 }
                 McFriend.LOGGER.info("Боря: роща — собрал у деревьев ({}), саженцев с собой {}{}", new Object[]{this.цель.size(), Роща.вМешке(who), лежит.isEmpty() ? "" : ", остальное не достал"});
-                if (this.цель.stream().anyMatch(Роща.Срубленное::вРоще) && Роща.вМешке(who) > 0) {
+                if (!who.роща().plantingPaused(мир.getTime()) && this.цель.stream().anyMatch(Роща.Срубленное::вРоще) && Роща.вМешке(who) > 0) {
                     this.сажалка.начать(мир, who, who.роща());
                     if (!this.сажалка.пусто()) {
                         this.шаг = Шаг.САЖАТЬ;
