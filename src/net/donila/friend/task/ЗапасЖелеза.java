@@ -463,16 +463,18 @@ public final class ЗапасЖелеза {
         int ушло;
         if (this.плавит==null || !BehaviorMining.canChange(мир, this.плавит)
                 || !FarmApproach.reachable(who,мир,Vec3d.ofCenter(this.плавит),this.плавит)
-                || !(who.tasks().current() instanceof ДелаетВещи)
-                || !net.donila.friend.net.WorldAccess.autonomous(who,мир,this.плавит,net.donila.friend.net.WorldAccess.Action.CONTAINER)
-                || !net.donila.friend.net.WorldAccess.containerAllowed(мир,this.плавит,who.хозяин())) {
+                ) {
             return;
         }
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, this.плавит);
         if (печь == null) {
-            this.печкуСломали(who, мир);
+            // A missing block has no inventory or lock. Observe the break locally.
+            if(Sights.видноВКлетке(who,this.плавит))this.печкуСломали(who, мир);
             return;
         }
+        if (!(who.tasks().current() instanceof ДелаетВещи)
+                || !net.donila.friend.net.WorldAccess.autonomous(who,мир,this.плавит,net.donila.friend.net.WorldAccess.Action.CONTAINER)
+                || !net.donila.friend.net.WorldAccess.containerAllowed(мир,this.плавит,who.хозяин())) return;
         if (this.былоРуды < 0) {
             this.снять(мир);
             return;
@@ -604,6 +606,7 @@ public final class ЗапасЖелеза {
         this.чужого = t.getInt("ЖелезоЧужого");
         this.сказалУПечки = t.getBoolean("ЖелезоСказалУПечки");
         this.былоРуды = -1;
+        this.lastFurnaceObservation=Long.MIN_VALUE;
         this.долг = t.containsUuid("ЖелезоДолгКто") ? t.getInt("ЖелезоДолг") : 0;
         this.долгЧто = Что.values()[Math.floorMod(t.getInt("ЖелезоДолгЧто"), Что.values().length)];
         this.долгКто = t.containsUuid("ЖелезоДолгКто") ? t.getUuid("ЖелезоДолгКто") : null;

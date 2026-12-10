@@ -15,6 +15,8 @@ public final class КБлоку implements Task {
     private int начал;
     private static final int HOLD_TICKS = 400;
     private int arrived;
+    private net.minecraft.world.World sessionWorld;
+    private long revision;
     private Vec3d ownerAtArrival;
     private final Посылка route = new Посылка();
 
@@ -36,6 +38,8 @@ public final class КБлоку implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.цель = who.идтиК();
+        sessionWorld=who.getWorld();
+        revision=who.interactionRevision();
         this.начал = who.age;
         this.arrived = -1;
         this.ownerAtArrival = null;
@@ -44,6 +48,7 @@ public final class КБлоку implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
+        if(!valid(who))return;
         BlockPos requested = who.идтиК();
         if (requested == null) return;
         if (!requested.equals(цель)) {
@@ -84,8 +89,10 @@ public final class КБлоку implements Task {
 
     @Override public String doing() { return arrived >= 0 ? "ждёт у указанного места" : ""; }
 
+    private boolean valid(BoryaEntity who){return sessionWorld==who.getWorld() && revision==who.interactionRevision();}
+
     @Override public boolean done(BoryaEntity who) {
-        return who.идтиК() == null || (цель != null && цель.equals(who.идтиК())
+        return !valid(who) || who.идтиК() == null || (цель != null && цель.equals(who.идтиК())
                 && (ownerLeft(who) || arrived >= 0 && who.age - arrived >= HOLD_TICKS || who.age - начал > 1000));
     }
 
@@ -93,7 +100,7 @@ public final class КБлоку implements Task {
     public void end(BoryaEntity who) {
         if (route.идёт(who)) who.stop();
         route.сброс();
-        if (done(who) && цель != null && цель.equals(who.идтиК())) {
+        if (valid(who) && done(who) && цель != null && цель.equals(who.идтиК())) {
             if (ownerLeft(who)) who.отозватьКСебе();
             else who.закончитьИдти();
         }

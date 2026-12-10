@@ -28,6 +28,8 @@ implements Task {
     public static final String СПРЯТАЛСЯ = "спрятался от дождя";
     private Shelter.Место место;
     private int trip = -1;
+    private World sessionWorld;
+    private long revision;
     private int шёл;
     private boolean кончил;
     private int дошагивал;
@@ -108,6 +110,8 @@ implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
+        sessionWorld=who.getWorld();
+        revision=who.interactionRevision();
         this.место = who.укрытие().место();
         this.шёл = 0;
         this.кончил = false;
@@ -129,7 +133,7 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (this.кончил || this.место == null) {
+        if (done(who) || this.место == null) {
             return;
         }
         if (!who.getWorld().isRaining()) {
@@ -149,6 +153,7 @@ implements Task {
             return;
         }
         if (!this.идёт(who)) {
+            if(who.цельХода()!=null){this.кончил=true;return;}
             double даль = Math.sqrt(who.getBlockPos().getSquaredDistance((Vec3i)this.место.где()));
             if (даль <= 2.0 && this.дошагивал < 2 && who.WalkTo(this.место.где())) {
                 ++this.дошагивал;
@@ -195,11 +200,11 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил;
+        return this.кончил || sessionWorld!=who.getWorld() || revision!=who.interactionRevision();
     }
 
     private boolean идёт(BoryaEntity who) {
-        return this.trip >= 0 && who.trip() == this.trip;
+        return this.trip >= 0 && who.trip() == this.trip && who.цельХода()!=null;
     }
 
     static boolean дошёл(BoryaEntity who, BlockPos где) {

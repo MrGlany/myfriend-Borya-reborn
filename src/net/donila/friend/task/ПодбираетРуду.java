@@ -20,6 +20,8 @@ implements Task {
     static final int ДОЛЬШЕ = 300;
     private ItemEntity что;
     private java.util.UUID recipient;
+    private long revision;
+    private net.minecraft.world.World sessionWorld;
 
     java.util.UUID recipient() { return recipient; }
     boolean matchesPickup(java.util.UUID entityId) { return что != null && что.getUuid().equals(entityId); }
@@ -54,6 +56,7 @@ implements Task {
     public void begin(BoryaEntity who) {
         this.что = who.подЗемлёй().обронил();
         this.recipient = who.подЗемлёй().candidateRecipient();
+        revision=who.interactionRevision();sessionWorld=who.getWorld();
         this.с = who.age;
         this.посылка.сброс();
         if (!Drops.availableTo(who, this.что)) {
@@ -67,7 +70,7 @@ implements Task {
 
     @Override
     public void tick(BoryaEntity who) {
-        if (!Drops.availableTo(who, this.что)) {
+        if (!valid(who) || !Drops.availableTo(who, this.что)) {
             return;
         }
         Gaze.глазами(who, (Entity)this.что);
@@ -78,9 +81,11 @@ implements Task {
         this.посылка.к(who, this.что.getBlockPos(), this.что.getPos(), 1.5);
     }
 
+    private boolean valid(BoryaEntity who){return sessionWorld==who.getWorld() && revision==who.interactionRevision();}
+
     @Override
     public boolean done(BoryaEntity who) {
-        return who.идтиК() != null || FollowMovement.mustLeaveOre(who, false)
+        return !valid(who) || who.идтиК() != null || FollowMovement.mustLeaveOre(who, false)
                 || !Drops.availableTo(who, this.что) || who.age - this.с > 300;
     }
 
@@ -91,7 +96,7 @@ implements Task {
         who.неХочу("твоя руда");
         if (this.что != null) {
             Gaze.отпустить(who, this.что);
-            if (this.что.isAlive() && who.age - this.с > 300) {
+            if (valid(who) && this.что.isAlive() && who.age - this.с > 300) {
                 who.подЗемлёй().недостал(this.что);
                 McFriend.LOGGER.info("Боря: под землёй — твою руду не достать, оставляю: {}", this.что.getBlockPos().toShortString());
             }

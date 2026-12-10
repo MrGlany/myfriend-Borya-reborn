@@ -8,10 +8,7 @@ final class FollowMovement {
     private FollowMovement() {}
 
     static PlayerEntity target(BoryaEntity who) {
-        PlayerEntity player = who.хозяин() == null ? who.свойРядом(-1.0)
-                : who.getWorld().getPlayerByUuid(who.хозяин());
-        return player != null && player.isAlive() && !player.isSpectator()
-                && player.getWorld() == who.getWorld() ? player : null;
+        return Threat.companionPlayer(who, -1.0);
     }
 
     static final double MINE_NEAR_SQ = 8.0 * 8.0;

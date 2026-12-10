@@ -22,6 +22,8 @@ implements Task {
     static final int ПРОВЕРЯТЬ = 4;
     static final int ВСЛЕД = 20;
     private Entity кто;
+    private long revision;
+    private int unseen;
     private boolean сказал;
     private int вслед;
     private boolean кончилось = true;
@@ -65,6 +67,8 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.кто = Afar.кого(who);
+        this.revision=who.interactionRevision();
+        this.unseen=0;
         this.сказал = false;
         this.вслед = 20;
         boolean bl = this.кончилось = this.кто == null;
@@ -96,6 +100,12 @@ implements Task {
             this.кончилось = true;
             return;
         }
+        if (!Sights.видно(who,кто)) {
+            Gaze.отпустить(who,кто);
+            if(++unseen>=20)кончилось=true;
+            return;
+        }
+        unseen=0;
         who.eyes().смотреть(this.кто);
         if (who.bubble().говорит()) {
             return;
@@ -107,14 +117,14 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
-        who.eyes().отпустить();
+        Gaze.отпустить(who,кто);
         this.кто = null;
         this.кончилось = true;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончилось;
+        return this.кончилось || revision!=who.interactionRevision() || !Threat.present(who,кто);
     }
 
     static Entity кого(BoryaEntity who) {
@@ -124,7 +134,7 @@ implements Task {
         double ближе = 1024.0;
         for (MobEntity кто2 : рядом) {
             double даль = кто2.squaredDistanceTo((Entity)who);
-            if (!(даль <= ближе) || !Sights.видно((Entity)who, (Entity)кто2)) continue;
+            if (!(даль <= ближе) || !Sights.видит(who,кто2)) continue;
             ближе = даль;
             ближний = кто2;
         }

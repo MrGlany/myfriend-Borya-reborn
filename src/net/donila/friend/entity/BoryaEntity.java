@@ -587,6 +587,8 @@ Speaks {
         if (this.ворчитНа != null) this.bubble.оборвать(this.ворчание);
         this.отвечаю = null;
         this.ворчитНа = null;
+        this.сдачиКому = null;
+        this.сдачиДогоняетС = -1L;
         this.подойдёшьВид = null;
         this.подойдёшьКому = null;
         this.тебеФраза = null;
@@ -1848,13 +1850,13 @@ Speaks {
             return;
         }
         PlayerEntity кому = this.сдачиКому;
-        if (!кому.isAlive() || кому.getWorld() != this.getWorld()) {
+        if (!кому.isAlive() || кому.isRemoved() || кому.isSpectator() || кому.getWorld() != this.getWorld()) {
             this.сдачиКому = null;
             this.сдачиДогоняетС = -1L;
             return;
         }
         double даль = кому.distanceTo((Entity)this);
-        if (даль > 3.5) {
+        if (даль > 3.5 || !this.canSee(кому)) {
             long сейчас = this.getWorld().getTime();
             if (this.сдачиДогоняетС < 0L) {
                 this.сдачиДогоняетС = сейчас;

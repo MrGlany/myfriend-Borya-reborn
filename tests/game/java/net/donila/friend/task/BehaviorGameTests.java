@@ -3922,4 +3922,48 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.complete();
         } finally {who.discard();other.discard();}
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditRareAutonomy")
+    public void oldWalkTaskCannotConsumeNewOwnersSameDestination(TestContext context) {
+        floor(context);
+        var who=companion(context,2,2);
+        try {
+            var owner=UUID.randomUUID();
+            who.хозяин(owner);
+            var pos=who.getBlockPos();
+            who.попроситьИдти(pos);
+            var task=who.tasks().find(КБлоку.class);
+            task.begin(who);
+            task.tick(who);
+            context.assertTrue(!task.done(who),"fresh request unexpectedly ended");
+            who.хозяин(UUID.randomUUID());
+            who.хозяин(owner);
+            who.попроситьИдти(pos);
+            context.assertTrue(task.done(who),"old task revived for same coordinates");
+            task.end(who);
+            context.assertTrue(pos.equals(who.идтиК()),"old cleanup consumed new walk request");
+            task.begin(who);
+            context.assertFalse(task.done(who),"new walk request rejected");
+            task.end(who);
+            context.complete();
+        } finally {who.discard();}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditFurnaceBreakObservation")
+    public void brokenOwnFurnaceCanBeNoticedWithoutInventoryAccess(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var who=companion(context,2,2);
+        var pos=who.getBlockPos().south();
+        try {
+            world.setBlockState(pos,Blocks.FURNACE.getDefaultState(),3);
+            who.запасЖелеза().начать(world,pos);
+            who.запасЖелеза().положилРуды(world,3);
+            world.setBlockState(pos,Blocks.AIR.getDefaultState(),3);
+            who.запасЖелеза().проверить(who,world);
+            context.assertTrue(who.запасЖелеза().плавит()==null && pos.equals(who.запасЖелеза().сломана()),
+                    "missing furnace was hidden by inventory authorization");
+            context.complete();
+        } finally {who.discard();}
+    }
 }

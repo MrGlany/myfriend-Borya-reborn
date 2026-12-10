@@ -220,9 +220,7 @@ public final class BedShelter {
                 return рядом.toImmutable();
             }
         }
-        if (BedShelter.пусто(мир, голова.up()) && BedShelter.пусто(мир, голова.up(2))) {
-            return голова.toImmutable();
-        }
+        // No standing inside the future bed followed by a position correction.
         return null;
     }
 

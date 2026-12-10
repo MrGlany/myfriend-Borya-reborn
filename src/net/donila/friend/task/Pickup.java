@@ -23,10 +23,10 @@ implements Task {
     static final int ПЕРЕПОСЛАТЬ = 20;
     private ItemEntity что;
     private int с;
-    private int послалВ;
     private boolean дотянулся;
-    private BlockPos куда;
-    private int trip = -1;
+    private final Посылка route = new Посылка();
+    private net.minecraft.world.World sessionWorld;
+    private long revision;
     private final NearbyDropPickup loose = new NearbyDropPickup((who,item) -> Drops.ownMiningDrop(who,item)
             || !who.подЗемлёй().playerOre(item), true);
     private boolean looseMode, looseFinished;
@@ -72,14 +72,13 @@ implements Task {
         looseFinished=false;
         if (looseMode) loose.scanNow();
         this.с = who.age;
-        this.послалВ = -1073741824;
         this.дотянулся = false;
-        this.куда = null;
-        this.trip = -1;
+        sessionWorld=who.getWorld();revision=who.interactionRevision();route.сброс();
     }
 
     @Override
     public void tick(BoryaEntity who) {
+        if(!valid(who))return;
         if (looseMode) {
             looseFinished = !(who.getWorld() instanceof net.minecraft.server.world.ServerWorld world)
                     || !loose.tick(who,world,()->{});
@@ -94,34 +93,32 @@ implements Task {
                 this.дотянулся = true;
                 McFriend.LOGGER.info("Боря: дотянулся до {} — жду, когда можно поднять", this.что.getStack().getName().getString());
             }
-            if (trip >= 0 && who.trip() == trip) who.stop();
-            trip = -1;
+            if (route.идёт(who)) who.stop();
+            route.сброс();
             return;
         }
-        if (who.age - this.послалВ >= 20 && (trip < 0 || who.trip() != trip || who.цельХода() == null || this.куда == null || this.что.getBlockPos().getSquaredDistance((Vec3i)this.куда) > 2.25)) {
-            this.куда = this.что.getBlockPos();
-            boolean пошёл = who.WalkTo(this.куда);
-            this.trip = пошёл ? who.trip() : -1;
-            this.послалВ = who.age;
-            McFriend.LOGGER.info("Боря: иду за {}, до неё {} бл{}", new Object[]{this.что.getStack().getName().getString(), String.format(Locale.ROOT, "%.1f", Float.valueOf(this.что.distanceTo((Entity)who))), пошёл ? "" : " — ноги не пошли"});
-        }
+        if (who.цельХода()==null || route.идёт(who))
+            route.к(who,что.getBlockPos(),что.getPos(),1.5);
     }
 
     @Override
     public void end(BoryaEntity who) {
         if (looseMode) { loose.suspend(who); looseMode=false; return; }
-        if (trip >= 0 && who.trip() == trip) who.stop();
-        trip = -1;
+        if (route.идёт(who)) who.stop();
+        route.сброс();
         Gaze.отпустить(who, this.что);
-        if (this.что != null && this.что.isAlive() && who.age - this.с > 200) {
+        if (valid(who) && this.что != null && this.что.isAlive() && who.age - this.с > 200) {
             McFriend.LOGGER.info("Боря: за {} не дошёл за 10 с (до неё {} бл{}), бросаю", new Object[]{this.что.getStack().getName().getString(), String.format(Locale.ROOT, "%.1f", Float.valueOf(this.что.distanceTo((Entity)who))), this.дотянулся ? ", дотягивался" : ""});
             who.броски().недойти(this.что);
         }
         this.что = null;
     }
 
+    private boolean valid(BoryaEntity who){return sessionWorld==who.getWorld() && revision==who.interactionRevision();}
+
     @Override
     public boolean done(BoryaEntity who) {
+        if(!valid(who))return true;
         if (looseMode) return looseFinished || !mayCollectLoose(who) || who.age-this.с > ДОЛЬШЕ;
         return !Drops.availableTo(who, this.что) || who.age - this.с > 200 || (double)this.что.distanceTo((Entity)who) > 12.0;
     }

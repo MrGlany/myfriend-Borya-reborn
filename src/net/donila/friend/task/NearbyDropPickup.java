@@ -37,6 +37,7 @@ class NearbyDropPickup {
     private static final int MAX_RETRIES = 128;
     private final Map<UUID, Integer> retryAfter = new HashMap<>();
     private ServerWorld world;
+    private long revision;
     private int nextScan;
     private int nextRoute;
     private int targetSince;
@@ -65,9 +66,10 @@ class NearbyDropPickup {
 
     /** True only while pursuing a real item. Empty space never stalls the wood task. */
     boolean tick(BoryaEntity who, ServerWorld world, Runnable beforeTravel) {
-        if (this.world != world) {
+        if (this.world != world || revision!=who.interactionRevision()) {
             clear(who);
             this.world = world;
+            this.revision=who.interactionRevision();
         }
         int now = who.age;
         if (target != null) {

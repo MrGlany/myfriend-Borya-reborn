@@ -38,6 +38,8 @@ implements Task {
     private boolean ищет;
     private boolean кончил;
     private int trip = -1;
+    private World sessionWorld;
+    private long revision;
     private int шёл;
     private int попыток;
 
@@ -63,6 +65,8 @@ implements Task {
 
     @Override
     public void begin(BoryaEntity who) {
+        sessionWorld=who.getWorld();
+        revision=who.interactionRevision();
         BlockPos встать;
         this.кончил = false;
         this.ищет = false;
@@ -119,7 +123,7 @@ implements Task {
     @Override
     public void tick(BoryaEntity who) {
         World world;
-        if (this.кончил || !((world = who.getWorld()) instanceof ServerWorld)) {
+        if (done(who) || !((world = who.getWorld()) instanceof ServerWorld)) {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
@@ -147,6 +151,7 @@ implements Task {
             }
             Vec3d цель = BoryaBed.середина(this.место.голова(), this.место.смотрит());
             Gaze.глазами(who, цель);
+            who.eyes().workAt(цель,8,true);
             this.взгляд = who.eyes().точка();
             if (++this.ставит >= 6 && (Gaze.вбокДо((MobEntity)who, цель) <= 15.0 || this.ставит >= 30)) {
                 this.поставить(who, мир);
@@ -172,7 +177,9 @@ implements Task {
 
     private void поставить(BoryaEntity who, ServerWorld мир) {
         BedShelter.Место м = this.место;
-        if (BedShelter.годится(мир, м.голова(), м.смотрит(), who.getHeight()) == null || !BoryaBed.никого(мир, who, м.голова(), м.ноги())) {
+        if (who.getBoundingBox().intersects(new Box(м.голова()).union(new Box(м.ноги())))
+                || !FarmApproach.reachablePlacement(who,мир,м.голова()) || !FarmApproach.reachablePlacement(who,мир,м.ноги())
+                || BedShelter.годится(мир, м.голова(), м.смотрит(), who.getHeight()) == null || !BoryaBed.никого(мир, who, м.голова(), м.ноги())) {
             this.неДошёл(who, мир, "место заняли");
             return;
         }
@@ -187,9 +194,6 @@ implements Task {
             return;
         }
         who.кровать().поставил(who, м.голова(), "под навес");
-        if (who.getBoundingBox().intersects(new Box(м.голова()).union(new Box(м.ноги())))) {
-            who.setPosition((double)м.голова().getX() + 0.5, (double)м.голова().getY() + 0.5625, (double)м.голова().getZ() + 0.5);
-        }
         this.кончил = true;
     }
 
@@ -233,11 +237,11 @@ implements Task {
 
     @Override
     public boolean done(BoryaEntity who) {
-        return this.кончил;
+        return this.кончил || sessionWorld!=who.getWorld() || revision!=who.interactionRevision() || !who.кровать().несёт();
     }
 
     private boolean идёт(BoryaEntity who) {
-        return this.trip >= 0 && who.trip() == this.trip;
+        return this.trip >= 0 && who.trip() == this.trip && who.цельХода()!=null;
     }
 }
 

@@ -15,9 +15,15 @@ public final class Grumble
 implements Task {
     static final int RANK = 1;
     private PlayerEntity кто;
-    private boolean догоняет;
-    private BlockPos куда;
-    private int послалВ;
+    private final Посылка route = new Посылка();
+    private net.minecraft.world.World world;
+    private long revision;
+    private boolean hurrying;
+
+    private static PlayerEntity target(BoryaEntity who) {
+        PlayerEntity player=who.ворчитНа()!=null ? who.ворчитНа() : who.сдачиКому();
+        return Threat.present(who,player) && !player.isSpectator() && player.squaredDistanceTo(who)<=256 ? player : null;
+    }
 
     @Override
     public String name() {
@@ -31,55 +37,47 @@ implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
-        return (who.ворчитНа() != null || who.сдачиЖдут()) && !who.isSleeping();
+        return target(who)!=null && !who.isSleeping() && !who.вОбмороке();
     }
 
     @Override
     public void begin(BoryaEntity who) {
-        this.кто = who.ворчитНа();
-        who.stop();
+        this.кто=target(who);
+        this.world=who.getWorld();
+        this.revision=who.interactionRevision();
+        route.сброс();
+        hurrying=false;
     }
 
     @Override
     public void tick(BoryaEntity who) {
-        PlayerEntity ты;
-        PlayerEntity playerEntity = ты = who.ворчитНа() != null ? who.ворчитНа() : who.сдачиКому();
-        if (ты != null) {
-            this.кто = ты;
-            Gaze.глазами(who, (Entity)ты);
-        }
-        if (who.сдачиДогоняет() && ты != null && !who.шахта().нельзяЗаТобой()) {
-            BlockPos где = ты.getBlockPos();
-            if (!this.догоняет || who.age - this.послалВ >= 10 && где.getSquaredDistance((Vec3i)this.куда) > 2.25) {
-                who.hurry(true);
-                this.догоняет = who.WalkTo(где);
-                this.куда = где;
-                this.послалВ = who.age;
-            }
-        } else if (this.догоняет) {
-            this.стоп(who);
-        }
+        if(done(who))return;
+        if(!who.canSee(кто)){стоп(who);Gaze.отпустить(who,кто);return;}
+        Gaze.глазами(who,кто);
+        if(who.сдачиДогоняет() && who.сдачиКому()==кто && !who.шахта().нельзяЗаТобой()) {
+            if(who.цельХода()!=null && !route.идёт(who))return;
+            route.кТебе(who,кто.getBlockPos(),кто.getPos(),1.5);
+            if(route.идёт(who)){who.hurry(true);hurrying=true;}
+        } else стоп(who);
     }
 
     private void стоп(BoryaEntity who) {
-        who.hurry(false);
-        who.stop();
-        this.догоняет = false;
-        this.куда = null;
+        if(route.идёт(who))who.stop();
+        if(hurrying)who.hurry(false);
+        hurrying=false;route.сброс();
     }
 
     @Override
     public void end(BoryaEntity who) {
-        if (this.догоняет) {
-            this.стоп(who);
-        }
-        Gaze.отпустить(who, this.кто);
-        this.кто = null;
+        стоп(who);
+        Gaze.отпустить(who,кто);
+        кто=null;world=null;
     }
 
     @Override
     public boolean done(BoryaEntity who) {
-        return who.ворчитНа() == null && !who.сдачиЖдут();
+        return world!=who.getWorld() || revision!=who.interactionRevision()
+                || кто==null || target(who)!=кто || who.isSleeping() || who.вОбмороке();
     }
 }
 
