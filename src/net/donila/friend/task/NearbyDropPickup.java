@@ -25,7 +25,8 @@ class NearbyDropPickup {
         return Sights.видноТочку(who,who.getEyePos(),item.getBoundingBox().getCenter());
     }
     private boolean visible(BoryaEntity who, ItemEntity item) {
-        return clearToItem(who,item) && (!inFront || Sights.видитЧастьСпереди(who, item));
+        return clearToItem(who,item) && (!inFront || (Sights.видитЧастьСпереди(who,item)
+                && (who.squaredDistanceTo(item)<=6.25 || Sights.передГлазами(who,item.getBoundingBox().getCenter()))));
     }
     static final int RADIUS = 8;
     private static final int SCAN_INTERVAL = 5;
@@ -40,6 +41,7 @@ class NearbyDropPickup {
     private int nextRoute;
     private int targetSince;
     private int lastProgress;
+    private int hiddenSince = -1;
     private double bestDistance;
     private int trip = -1;
     private ItemEntity target;
@@ -75,7 +77,13 @@ class NearbyDropPickup {
                 if (!who.притянуть(target)) defer(target, now);
                 finishTarget(who);
                 scanNow();
+            } else if (!clearToItem(who,target)) {
+                // Continue the last observed route briefly, never replan to a hidden live position.
+                if(hiddenSince<0)hiddenSince=now;
+                if(now-hiddenSince>=20){defer(target,now);finishTarget(who);}
+                else return true;
             } else {
+                hiddenSince=-1;
                 double distance = target.squaredDistanceTo(who);
                 if (Math.sqrt(distance) + 0.25 < Math.sqrt(bestDistance)) {
                     bestDistance = distance;
@@ -114,6 +122,7 @@ class NearbyDropPickup {
             if (target == null && visible(who,item)) target = item;
         }
         if (target == null) return false;
+        hiddenSince=-1;
         targetSince = lastProgress = now;
         bestDistance = target.squaredDistanceTo(who);
         nextRoute = now + ROUTE_INTERVAL;
@@ -178,6 +187,7 @@ class NearbyDropPickup {
     private void finishTarget(BoryaEntity who) {
         stopRoute(who);
         target = null;
+        hiddenSince=-1;
     }
 
     void clear(BoryaEntity who) {

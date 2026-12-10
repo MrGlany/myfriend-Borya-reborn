@@ -30,6 +30,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Box;
 import net.minecraft.world.World;
 
@@ -163,6 +164,7 @@ public final class ЗапасЖелеза {
 
     void начать(ServerWorld мир, BlockPos где) {
         this.плавит = где.toImmutable();
+        this.lastFurnaceObservation = Long.MIN_VALUE;
         this.положил = 0;
         this.забрал = 0;
         this.чужого = 0;
@@ -201,6 +203,7 @@ public final class ЗапасЖелеза {
         this.забрал = 0;
         this.чужого = 0;
         this.былоРуды = -1;
+        this.lastFurnaceObservation = Long.MIN_VALUE;
         this.сказалУПечки = false;
         this.топливаЗабрали = 0;
         this.пересчитать();

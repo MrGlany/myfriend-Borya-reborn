@@ -117,11 +117,12 @@ final class Плавильня {
                 boolean всё;
                 ++this.тиков;
                 if(тиков%40<12)who.eyes().workAt(центр,8,false);
+                else Gaze.отпустить(who,центр);
                 if (this.тиков == 30 && !ж.сказалУПечки()) {
                     ж.сказалУПечки(true);
                     Remark.сказать(who, Lines.ПЕЧКА_ЖДЁТ, чья);
                 }
-                if (this.тиков % 10 != 0) {
+                if (this.тиков % 40 != 10) {
                     return false;
                 }
                 if (ж.топливаЗабрали() > 0) {

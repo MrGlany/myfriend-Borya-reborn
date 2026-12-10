@@ -3897,4 +3897,29 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.complete();
         } finally {who.discard();other.discard();}
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "realismFurnaceObservation")
+    public void furnaceSelectionDoesNotReadUnvisitedSlots(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var who=companion(context,2,2);
+        var other=companion(context,1,1);
+        var at=context.getAbsolutePos(new BlockPos(2,1,3));
+        try {
+            world.setBlockState(at,Blocks.FURNACE.getDefaultState(),3);
+            var furnace=(net.minecraft.inventory.Inventory)world.getBlockEntity(at);
+            furnace.setStack(0,new ItemStack(Items.RAW_IRON,4));
+            context.assertTrue(Печка.possible(who,world,at,true),"unvisited furnace contents already known");
+            var visit=FurnaceVisit.open(world,at,true);
+            context.assertTrue(visit!=null && !visit.inspectFree(who),"occupied furnace accepted after inspection");
+            context.assertTrue(!Печка.possible(who,world,at,true),"busy observation not retained");
+            context.assertTrue(Печка.possible(other,world,at,true),"busy knowledge leaked to another companion");
+            furnace.setStack(0,ItemStack.EMPTY);
+            context.assertTrue(!Печка.possible(who,world,at,true),"remote empty transition leaked");
+            world.setBlockState(at,Blocks.AIR.getDefaultState(),3);
+            world.setBlockState(at,Blocks.FURNACE.getDefaultState(),3);
+            context.assertTrue(Печка.possible(who,world,at,true),"replacement inherited busy observation");
+            context.complete();
+        } finally {who.discard();other.discard();}
+    }
 }

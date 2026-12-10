@@ -57,7 +57,7 @@ final class ДоСундука {
             if (!approach.ready(who,мир,aim,сундук,null,null)) return Итог.ИДЁТ;
             if (!visit.open(who)) return Итог.НЕ_ДОШЁЛ;
             this.шаг=1;
-            this.пауза=ПАУЗА;
+            this.пауза=8+who.getRandom().nextInt(7);
             return Итог.ИДЁТ;
         }
         if (!FarmApproach.reachable(who,мир,aim,сундук)) { закрыть(мир); return Итог.НЕ_ДОШЁЛ; }
@@ -78,7 +78,7 @@ final class ДоСундука {
             who.bag().markDirty();
             who.swingHand(Hand.MAIN_HAND);
             this.шаг = 2;
-            this.пауза = 10;
+            this.пауза = 7+who.getRandom().nextInt(6);
             return Итог.ИДЁТ;
         }
         visit.close();

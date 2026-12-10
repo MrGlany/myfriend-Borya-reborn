@@ -26,6 +26,7 @@ final class FarmApproach {
     private int started;
     private int nextPlan;
     private int aimTicks;
+    private int settleVariation;
     private Vec3d gaze;
     private final java.util.Set<BlockPos> attempted = new java.util.HashSet<>();
     private boolean impossible;
@@ -105,6 +106,10 @@ final class FarmApproach {
                 && (second == null || reachable(who, world, second, secondHit,reachSq))) {
             if (route.идёт(who)) who.stop();
             route.сброс();
+            if (gaze==null || gaze.squaredDistanceTo(target)>0.25) {
+                aimTicks=0;
+                settleVariation=who.getRandom().nextInt(4);
+            }
             gaze = target;
             Gaze.глазами(who, target);
             who.eyes().workAt(target, 8, second == null && allowedHit != null);
@@ -112,7 +117,7 @@ final class FarmApproach {
                 aimTicks = 0;
                 return false;
             }
-            return ++aimTicks >= settleTicks;
+            return ++aimTicks >= settleTicks + settleVariation;
         }
         aimTicks = 0;
         if (who.age - nextPlan < 0 || route.идёт(who) || expired(who)) return false;

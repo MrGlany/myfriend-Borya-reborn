@@ -36,6 +36,7 @@ final class Следит {
     private long перевёлВ = -4611686018427387904L;
     private final LongArrayList блоки = new LongArrayList();
     private boolean видно;
+    private boolean blockVisible;
     private boolean смотрит;
     private boolean присел;
     private boolean сел;
@@ -71,6 +72,7 @@ final class Следит {
             this.блоки.add(сейчас);
             if (сейчас - this.перевёлВ < 10L) continue;
             this.блок = звук.где();
+            this.blockVisible = Sights.видноВКлетке(who,net.minecraft.util.math.BlockPos.ofFloored(блок));
             this.перевёлВ = сейчас;
         }
         while (!this.блоки.isEmpty() && сейчас - this.блоки.getLong(0) > 200L) {
@@ -88,8 +90,11 @@ final class Следит {
         } else if (who.age % 10 == 0) {
             this.видно = who.canSee((Entity)ты);
         }
-        boolean наБлок = сейчас - this.блокВ < 30L;
-        boolean работаешь = сейчас - this.блокВ < 80L && (this.присел || this.блоки.size() >= 3);
+        if(who.age%10==0 && блок!=null && сейчас-блокВ<80L)
+            blockVisible=Sights.видноВКлетке(who,net.minecraft.util.math.BlockPos.ofFloored(блок));
+        // Hearing a block through a wall is not the same as seeing someone build.
+        boolean наБлок = blockVisible && сейчас - this.блокВ < 30L;
+        boolean работаешь = рядом && this.видно && blockVisible && сейчас - this.блокВ < 80L && (this.присел || this.блоки.size() >= 3);
         boolean bl2 = наТебя = рядом && this.видно && сейчас - this.двигалсяВ < 40L;
         if (!можно || this.надоело || !наБлок && !работаешь && !наТебя) {
             this.перестать(who, глазаМои);
@@ -162,6 +167,7 @@ final class Следит {
         this.перевёлВ = Long.MIN_VALUE / 2;
         this.блоки.clear();
         this.видно = false;
+        this.blockVisible = false;
     }
 
     private static boolean твойБлок(BoryaEntity who, PlayerEntity player, Ears.Звук з) {

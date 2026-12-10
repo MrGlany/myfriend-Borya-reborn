@@ -215,7 +215,8 @@ implements Task {
             case ЖДУ: {
                 // Look at the fire only when checking progress, not throughout the entire wait.
                 if ((сейчас-this.ждёмС)%40L<12L) who.eyes().workAt(Vec3d.ofCenter(this.печка),8,false);
-                if ((сейчас - this.ждёмС) % 10L != 0L) {
+                else Gaze.отпустить(who,Vec3d.ofCenter(this.печка));
+                if ((сейчас - this.ждёмС) % 40L != 10L) {
                     break;
                 }
                 ItemStack вход = печь.getStack(0);

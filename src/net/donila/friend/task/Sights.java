@@ -75,7 +75,7 @@ public final class Sights {
         if (длина < 0.01) {
             return true;
         }
-        return who.getRotationVec(1.0f).dotProduct(до) / длина >= Math.cos(Math.toRadians(ПОЛЕ));
+        return Vec3d.fromPolar(who.getPitch(),who.getHeadYaw()).dotProduct(до) / длина >= Math.cos(Math.toRadians(ПОЛЕ));
     }
 
     static boolean видит(Entity who, Entity кого) {
