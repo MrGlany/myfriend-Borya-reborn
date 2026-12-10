@@ -72,6 +72,7 @@ public final class Tasks {
         finally {
             try {
                 who.clearOffhand(task);
+                who.eyes().clearWork(task);
             } finally {
                 try { who.finishMovement(task); }
                 finally { ending = previous; }

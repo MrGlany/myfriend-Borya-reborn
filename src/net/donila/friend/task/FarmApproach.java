@@ -107,6 +107,7 @@ final class FarmApproach {
             route.сброс();
             gaze = target;
             Gaze.глазами(who, target);
+            who.eyes().workAt(target, 8, second == null && allowedHit != null);
             if (!faceAction(who, target)) {
                 aimTicks = 0;
                 return false;
@@ -159,13 +160,16 @@ final class FarmApproach {
         double dx = target.x - who.getX();
         double dz = target.z - who.getZ();
         who.getLookControl().lookAt(target.x, target.y, target.z);
-        if (dx * dx + dz * dz < 1.0E-4) return true;
+        float pitch = net.donila.friend.face.Eyes.workPitch(who.getEyePos(), target);
+        who.setPitch(turnToward(who.getPitch(), pitch, HEAD_TURN_STEP));
+        boolean pitchReady = Math.abs(pitch-who.getPitch()) <= ACTION_ANGLE;
+        if (dx * dx + dz * dz < 1.0E-4) return pitchReady;
         float desired = (float)Math.toDegrees(Math.atan2(dz, dx)) - 90.0f;
         float body = turnToward(who.bodyYaw, desired, BODY_TURN_STEP);
         who.setBodyYaw(body);
         who.setYaw(body);
         who.setHeadYaw(turnToward(who.getHeadYaw(), desired, HEAD_TURN_STEP));
-        return Math.abs(MathHelper.wrapDegrees(desired - who.bodyYaw)) <= ACTION_ANGLE
+        return pitchReady && Math.abs(MathHelper.wrapDegrees(desired - who.bodyYaw)) <= ACTION_ANGLE
                 && Math.abs(MathHelper.wrapDegrees(desired - who.getHeadYaw())) <= ACTION_ANGLE;
     }
 

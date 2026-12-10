@@ -3840,4 +3840,25 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.complete();
         } finally {who.discard();}
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "workFocusRealism")
+    public void physicalWorkPitchAndLifetime(TestContext context) {
+        floor(context);
+        var who=companion(context,2,2);
+        try {
+            var target=who.getEyePos().add(0.5,-2,0);
+            float pitch=net.donila.friend.face.Eyes.workPitch(who.getEyePos(),target);
+            context.assertTrue(pitch>65 && pitch<90,"steep work pitch limited to idle head angle");
+            who.eyes().workAt(target,8,true);
+            context.assertTrue(target.equals(who.eyes().workTarget()),"work gaze not retained");
+            for(int i=0;i<8;i++)who.eyes().tick();
+            context.assertTrue(who.getPitch()>55,"head not actually lowered toward work");
+            who.age+=8;
+            context.assertTrue(who.eyes().workTarget()==null && !who.eyes().workCrouching(),"work pose did not expire");
+            who.eyes().workAt(target,8,true);
+            who.хозяин(UUID.randomUUID());
+            context.assertTrue(who.eyes().workTarget()==null,"owner switch retained work focus");
+            context.complete();
+        } finally {who.discard();}
+    }
 }

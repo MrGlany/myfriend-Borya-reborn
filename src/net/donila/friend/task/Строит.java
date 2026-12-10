@@ -33,6 +33,8 @@ public final class Строит implements Task {
     private long идтиДо = -1L;
     private long спросилВ = -4611686018427387904L;
     private final ConstructionMaterialSearch supply = new ConstructionMaterialSearch();
+    private final FarmApproach workAim = new FarmApproach(600);
+    private BlockPos workCell;
     private List<BlockPos> homeStores = List.of();
     private long refreshHomeAt = -1L;
     private long nextCraftAt;
@@ -81,6 +83,7 @@ public final class Строит implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.active = who.стройки().первый();
+        workCell=null; workAim.begin(who);
         this.refreshHomeAt = -1L;
         this.homeStores = List.of();
         this.следующая = -1L;
@@ -97,6 +100,7 @@ public final class Строит implements Task {
     @Override
     public void end(BoryaEntity who) {
         this.active = null;
+        workAim.stop(who); workCell=null;
         supply.stop(who);
         this.homeStores = List.of();
         who.строить(false);
@@ -163,7 +167,9 @@ public final class Строит implements Task {
         }
         // Fetch materials before walking to the target, so two routes do not compete.
         if (э.ресурс() != null && !materialReady(who, мир, проект, э.ресурс())) return;
-        if (!approach(who, мир, проект, где, 20.25)) return;
+        if (!где.equals(workCell)) { workCell=где.toImmutable(); workAim.begin(who); }
+        if (workAim.expired(who)) { if (!проект.retryRoute()) failProject(who,мир,проект,"Боря не смог подойти к блоку постройки."); else pause(who); return; }
+        if (!workAim.readyPlacement(who,мир,где,6)) return;
         if (сейчас < this.следующая) return;
         this.следующая = сейчас + BuildSkills.placementTicks(who);
         if (!placeElement(мир, где, э, who.bag())) {

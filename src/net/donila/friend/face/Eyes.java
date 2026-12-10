@@ -42,6 +42,12 @@ public final class Eyes {
     private String откудаВзгляда;
     private String откудаЛица;
     private Vec3d ноги;
+    private Vec3d workPoint;
+    private int workUntil;
+    private long workRevision;
+    private net.donila.friend.task.Task workOwner;
+    private net.minecraft.world.World workWorld;
+    private boolean workCrouch;
     private boolean ногиРабота;
     private int ногиТик = Integer.MIN_VALUE;
     private Vec3d вздрогнулКуда;
@@ -241,6 +247,41 @@ public final class Eyes {
             this.ведёмГолову = false;
             this.косоТиков = 0;
         }
+    }
+
+    /** Task-specific physical focus. No permanent look or crouch survives interruption. */
+    public void workAt(Vec3d point, int ticks, boolean crouch) {
+        if (!(who instanceof BoryaEntity b) || point == null || who.getWorld().isClient) return;
+        workPoint = point;
+        workUntil = who.age + Math.max(1, Math.min(20, ticks));
+        workOwner = b.tasks().current();
+        workRevision = b.interactionRevision();
+        workWorld = who.getWorld();
+        workCrouch = crouch && point.y < who.getY()+0.6
+                && Math.floorMod(net.minecraft.util.math.BlockPos.ofFloored(point).hashCode() ^ who.getUuid().hashCode(), 4) == 0;
+    }
+
+    public Vec3d workTarget() {
+        if (!(who instanceof BoryaEntity b) || workPoint == null || who.age-workUntil >= 0
+                || who.getWorld()!=workWorld || b.interactionRevision()!=workRevision
+                || b.tasks().current()!=workOwner || !who.isAlive() || who.isSleeping()
+                || b.вОбмороке() || b.ordered() || b.fleeing() || b.выбирается()
+                || b.цельХода()!=null) return null;
+        return workPoint;
+    }
+
+    public boolean workCrouching() {
+        return workCrouch && workTarget()!=null && who.isOnGround() && !who.isTouchingWater()
+                && who.getVelocity().horizontalLengthSquared()<0.015;
+    }
+
+    public void clearWork(net.donila.friend.task.Task owner) {
+        if (workOwner == owner) { workPoint=null; workOwner=null; workCrouch=false; }
+    }
+
+    public static float workPitch(Vec3d eye, Vec3d target) {
+        double dx=target.x-eye.x, dz=target.z-eye.z;
+        return (float)Math.toDegrees(Math.atan2(eye.y-target.y, Math.hypot(dx,dz)));
     }
 
     public void ноги(Vec3d куда, boolean работа) {
@@ -461,7 +502,8 @@ public final class Eyes {
             }
         }
         this.вздрогнулСейчас = false;
-        Vec3d работа = this.ногиСейчас(true);
+        Vec3d physical = workTarget();
+        Vec3d работа = physical != null ? physical : this.ногиСейчас(true);
         if (this.вздрогнулТиков > 0) {
             --this.вздрогнулТиков;
             if (цель == null && this.вздрогнулКуда != null && (работа == null || this.вздрогнулСрочно)) {
@@ -770,6 +812,18 @@ public final class Eyes {
         if (!this.наклонЗаведён) {
             this.наклонСейчас = this.who.getPitch();
             this.наклонЗаведён = true;
+        }
+        Vec3d work = workTarget();
+        if (work != null && work.equals(цель)) {
+            float desired = workPitch(who.getEyePos(), work);
+            this.наклонСейчас = Eyes.кЦелиУгол(this.who.getPitch(), desired, 12.0f);
+            this.ведёмГолову = true;
+            this.последнийУгол = Math.abs(desired-this.наклонСейчас);
+            this.ставитГолову = true;
+            try { Gaze.at(who,work); }
+            finally { this.ставитГолову=false; }
+            who.setPitch(this.наклонСейчас);
+            return;
         }
         float[] углы = this.углыОтГлаз(цель, this.наклонСейчас, лицо);
         float предел = this.пределНаклона();

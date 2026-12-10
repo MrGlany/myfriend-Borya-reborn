@@ -157,7 +157,9 @@ public final class Земледелие implements Task {
             return;
         }
         BlockPos actionPos = harvesting ? цель : цель.up();
-        if (!approach.ready(who, мир, Vec3d.ofCenter(actionPos), actionPos, null, null)) return;
+        Vec3d aim = harvesting ? Vec3d.ofCenter(actionPos).add(0,-0.25,0)
+                : Vec3d.ofCenter(цель).add(0,0.44,0);
+        if (!approach.ready(who, мир, aim, harvesting ? actionPos : цель, null, null)) return;
         boolean убрал = false;
         if (state.getBlock() instanceof CropBlock && ((CropBlock)state.getBlock()).isMature(state)) {
             var loot = new java.util.LinkedHashMap<net.minecraft.item.Item, Integer>();

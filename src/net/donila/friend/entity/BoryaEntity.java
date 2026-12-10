@@ -784,7 +784,7 @@ Speaks {
 
     @Override
     protected boolean присесть() {
-        if (this.крадётся || this.постройки.присев()) {
+        if (this.крадётся || this.постройки.присев() || (this.eyes != null && this.eyes.workCrouching())) {
             return true;
         }
         if (this.присел && this.гдеПрисел != null && this.getPos().squaredDistanceTo(this.гдеПрисел) > 0.25) {

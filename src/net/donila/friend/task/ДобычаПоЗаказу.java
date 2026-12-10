@@ -198,6 +198,7 @@ public final class ДобычаПоЗаказу implements Task {
             this.сброситьУдар(who);
             return;
         }
+        who.eyes().workAt(Vec3d.ofCenter(цель), 8, true);
         who.копаетДелом();
         if (this.взмах++ % 6 == 0) {
             who.swingHand(Hand.MAIN_HAND);

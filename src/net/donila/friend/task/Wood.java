@@ -1910,6 +1910,7 @@ implements Task {
         }
         this.смотреть(who, куда);
         who.eyes().ноги(куда, true);
+        who.eyes().workAt(куда,8,false);
         if (this.взмах++ % 5 == 0) {
             who.swingHand(Hand.MAIN_HAND);
             BlockSoundGroup звук = s.getSoundGroup();

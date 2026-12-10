@@ -190,7 +190,8 @@ public final class GardenRepair implements Task, Мастерит {
         }
         BlockPos action = dirt ? target : target.up();
         if (approach.expired(who)) { retry(); return; }
-        if (!approach.ready(who, world, Vec3d.ofCenter(action), action, null, null)) return;
+        Vec3d aim = Vec3d.ofCenter(target).add(0,0.49,0);
+        if (!approach.ready(who, world, aim, target, null, null)) return;
         if (dirt) {
             ItemStack hoe = mainHoe ? held : who.bag().getStack(slot);
             if (!till(who, world, target, hoe)) { retry(); return; }
