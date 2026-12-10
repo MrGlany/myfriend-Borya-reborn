@@ -421,11 +421,9 @@ public final class CraterRepair implements Task {
         if (n.total == 0) { terrainDone(who); return; }
         int dirt = who.howMany(Items.DIRT), stone = who.howMany(Items.COBBLESTONE);
         if (enough(n.total, n.surface, dirt, stone)) { transition(who, Phase.FILL); return; }
-        if (!checkedHome) for (BlockPos pos : ДеревянныеВещи.сундукиДома(who, workWorld)) {
+        if (!checkedHome) for (BlockPos pos : ChestKnowledge.candidates(who,workWorld,ДеревянныеВещи.сундукиДома(who, workWorld),
+                s -> s.isOf(Items.DIRT) || dirt >= n.surface && s.isOf(Items.COBBLESTONE))) {
             if (triedChests.size() >= 8 || triedChests.contains(pos)) continue;
-            var inv = net.donila.friend.box.Box.autonomousAt(who, workWorld, pos);
-            if (inv == null || !net.donila.friend.box.Box.has(inv, s -> s.isOf(Items.DIRT)
-                    || dirt >= n.surface && s.isOf(Items.COBBLESTONE))) continue;
             triedChests.add(pos);
             chest.начать(who, pos);
             phase = Phase.CHEST;
@@ -603,10 +601,8 @@ public final class CraterRepair implements Task {
             var chain=BuildSkills.procurement(who)?ConstructionRecipes.needs(who,workWorld,item)
                     :List.of(new ConstructionRecipes.Need(item,1));
             for(var need:chain) {
-                for(BlockPos pos:ДеревянныеВещи.сундукиДома(who,workWorld)) {
+                for(BlockPos pos:ChestKnowledge.candidates(who,workWorld,ДеревянныеВещи.сундукиДома(who,workWorld),s->ConstructionRecipes.plain(s,need.item()))) {
                     if(triedChests.size()>=16 || triedChests.contains(pos)) continue;
-                    var inv=net.donila.friend.box.Box.autonomousAt(who,workWorld,pos);
-                    if(inv==null || !net.donila.friend.box.Box.has(inv,s->ConstructionRecipes.plain(s,need.item()))) continue;
                     structureSupply.stop(who);
                     triedChests.add(pos);stockItem=need.item();chest.начать(who,pos);phase=Phase.REBUILD_CHEST;return;
                 }

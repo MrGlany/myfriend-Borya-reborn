@@ -26,7 +26,7 @@ public final class TaskRegistry {
                 new BedCarry(), new Grumble(), new Tell(), new Hide(), new Wood(), new СамВШахту(),
                 new Afar(), new Разобрать(), new Разгрузка(), new РудаВСундук(), new ЗаСаженцами(),
                 new СажаетРощу(), new СаженцыВСундук(), new КопаетКамень(), new Блоки(),
-                new ДелаетВещи(), new Скука(), new Оффлайн(), new HomeIdle(), new УВхода(), new NothingToDo()));
+                new ДелаетВещи(), new StockSurvey(), new Скука(), new Оффлайн(), new HomeIdle(), new УВхода(), new NothingToDo()));
         // Built.all() currently contains only the legacy Poest graph.
         // The Java Поесть above implements the active hunger/food-order behavior.
         // Keep the graph available to tooling, but do not schedule two eating tasks.

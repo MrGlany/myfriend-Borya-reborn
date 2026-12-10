@@ -11,6 +11,8 @@ public final class Tasks {
     private static final int URGENT_RETRY_TICKS = 10;
     private static final int UNINTERRUPTIBLE_RANK = 60;
     private final TaskBackoff<Task> backoff = new TaskBackoff<>();
+    private final ChestKnowledge chestKnowledge = new ChestKnowledge();
+    ChestKnowledge chestKnowledge() { return chestKnowledge; }
     private final List<Task> all;
     private Task current;
     private Task ending;

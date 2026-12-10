@@ -22,6 +22,9 @@ final class ContainerVisit {
     private final BlockState otherState;
     private final BlockEntity otherEntity;
     private boolean opened;
+    private BoryaEntity visitor;
+    private long revision;
+    private java.util.function.Supplier<Inventory> authorized;
 
     private ContainerVisit(ServerWorld world, BlockPos pos, BlockState state, BlockEntity entity,
                            BlockPos other, BlockState otherState, BlockEntity otherEntity) {
@@ -40,7 +43,11 @@ final class ContainerVisit {
     }
 
     static ContainerVisit capture(ServerWorld world, BlockPos pos, BoryaEntity who) {
-        if (Box.autonomousAt(who, world, pos) == null) return null;
+        return capture(world,pos,who,null);
+    }
+
+    static ContainerVisit capture(ServerWorld world, BlockPos pos, BoryaEntity who, java.util.function.Supplier<Inventory> authorized) {
+        if ((authorized == null ? Box.autonomousAt(who, world, pos) : authorized.get()) == null) return null;
         BlockState state = world.getBlockState(pos);
         BlockEntity entity = world.getBlockEntity(pos);
         if (entity == null || entity.isRemoved()) return null;
@@ -55,7 +62,11 @@ final class ContainerVisit {
             if (otherEntity == null || otherEntity.isRemoved()) return null;
         }
         if (Box.at(world, pos) == null) return null;
-        return new ContainerVisit(world, pos, state, entity, other, otherState, otherEntity);
+        var visit=new ContainerVisit(world, pos, state, entity, other, otherState, otherEntity);
+        visit.visitor=who;
+        visit.revision=who.interactionRevision();
+        visit.authorized=authorized;
+        return visit;
     }
 
     private boolean same(BlockPos at, BlockState expected, BlockEntity original) {
@@ -68,20 +79,31 @@ final class ContainerVisit {
     }
 
     boolean open(BoryaEntity who) {
-        if (inventory(who) == null) return false;
+        if (resolve(who) == null) return false;
+        who.eyes().workAt(Vec3d.ofCenter(pos),8,false);
         Box.open(world, pos);
         opened = true;
         return true;
     }
 
+    private Inventory resolve(BoryaEntity who) {
+        if (who != visitor || who.interactionRevision()!=revision || who.getWorld() != world || !who.isAlive()
+                || !FarmApproach.reachable(who,world,Vec3d.ofCenter(pos),pos) || !intact()) return null;
+        return authorized == null ? Box.autonomousAt(who, world, pos) : authorized.get();
+    }
+
     Inventory inventory(BoryaEntity who) {
-        if (who.getWorld() != world || !who.isAlive() || who.getPos().squaredDistanceTo(Vec3d.ofCenter(pos)) > 16.0
-                || !intact()) return null;
-        return Box.autonomousAt(who, world, pos);
+        Inventory inv = opened ? resolve(who) : null;
+        if(inv!=null) { who.eyes().workAt(Vec3d.ofCenter(pos),8,false); who.tasks().chestKnowledge().remember(who,world,pos,inv); }
+        return inv;
     }
 
     void close() {
-        if (opened && intact()) Box.close(world, pos);
+        if (opened && intact()) {
+            Inventory inv=resolve(visitor);
+            if(inv!=null) visitor.tasks().chestKnowledge().remember(visitor,world,pos,inv);
+            Box.close(world, pos);
+        }
         opened = false;
     }
 }

@@ -219,10 +219,8 @@ public final class GardenRepair implements Task, Мастерит {
     private boolean startChest(BoryaEntity who, Predicate<ItemStack> need) { return startChest(who, need, 1); }
 
     private boolean startChest(BoryaEntity who, Predicate<ItemStack> need, int count) {
-        for (BlockPos pos : ДеревянныеВещи.сундукиДома(who, world)) {
+        for (BlockPos pos : ChestKnowledge.candidates(who,world,ДеревянныеВещи.сундукиДома(who, world),need)) {
             if (triedChests.contains(pos) || triedChests.size() >= 8) continue;
-            var inventory = net.donila.friend.box.Box.autonomousAt(who, world, pos);
-            if (inventory == null || !net.donila.friend.box.Box.has(inventory, need)) continue;
             triedChests.add(pos);
             wanted = need;
             wantedCount = Math.max(1, Math.min(8, count));

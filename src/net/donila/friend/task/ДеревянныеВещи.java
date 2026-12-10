@@ -412,7 +412,7 @@ public final class ДеревянныеВещи {
         int cz = (int)Math.floor(дом.z());
         for (int кx = ChunkSectionPos.getSectionCoord((int)(cx - 24)); кx <= ChunkSectionPos.getSectionCoord((int)(cx + 24)); ++кx) {
             for (int кz = ChunkSectionPos.getSectionCoord((int)(cz - 24)); кz <= ChunkSectionPos.getSectionCoord((int)(cz + 24)); ++кz) {
-                WorldChunk кусок = мир.getChunkManager().getWorldChunk(кx, кz);
+                WorldChunk кусок = мир.getChunkManager().getWorldChunk(кx, кz, false);
                 if (кусок == null) continue;
                 for (BlockEntity be : кусок.getBlockEntities().values()) {
                     BlockPos p2 = be.getPos();
@@ -492,7 +492,7 @@ public final class ДеревянныеВещи {
         int даль = 32;
         for (int кx = ChunkSectionPos.getSectionCoord((int)(где.getX() - даль)); кx <= ChunkSectionPos.getSectionCoord((int)(где.getX() + даль)); ++кx) {
             for (int кz = ChunkSectionPos.getSectionCoord((int)(где.getZ() - даль)); кz <= ChunkSectionPos.getSectionCoord((int)(где.getZ() + даль)); ++кz) {
-                WorldChunk кусок = мир.getChunkManager().getWorldChunk(кx, кz);
+                WorldChunk кусок = мир.getChunkManager().getWorldChunk(кx, кz, false);
                 if (кусок == null) continue;
                 ChunkSection[] части = кусок.getSectionArray();
                 for (int ч = 0; ч < части.length; ++ч) {

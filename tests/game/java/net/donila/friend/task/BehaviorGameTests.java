@@ -3861,4 +3861,33 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.complete();
         } finally {who.discard();}
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "chestObservationRealism")
+    public void chestMemoryIsObservedNotLiveAndIsolated(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var who=companion(context,2,2);
+        var other=companion(context,1,1);
+        var pos=who.getBlockPos().south();
+        try {
+            world.setBlockState(pos,Blocks.CHEST.getDefaultState(),3);
+            var contents=(net.minecraft.inventory.Inventory)world.getBlockEntity(pos);
+            contents.setStack(0,new ItemStack(Items.DIRT,5));
+            var captured=ContainerVisit.capture(world,pos,who);
+            context.assertTrue(captured!=null && captured.inventory(who)==null,"read before opening");
+            context.assertTrue(ChestKnowledge.remembered(who,world,pos)==null,"unseen chest known");
+            context.assertTrue(captured.open(who) && captured.inventory(who)!=null,"physical inspection failed");
+            captured.close();
+            contents.setStack(0,new ItemStack(Items.DIRT,19));
+            var remembered=ChestKnowledge.remembered(who,world,pos);
+            context.assertTrue(remembered!=null && remembered.getStack(0).getCount()==5,"remote inventory update leaked into knowledge");
+            context.assertTrue(ChestKnowledge.remembered(other,world,pos)==null,"other companion inherited observation");
+            remembered.getStack(0).setCount(1);
+            context.assertTrue(ChestKnowledge.remembered(who,world,pos).getStack(0).getCount()==5,"mutable snapshot leaked");
+            world.setBlockState(pos,Blocks.AIR.getDefaultState(),3);
+            world.setBlockState(pos,Blocks.CHEST.getDefaultState(),3);
+            context.assertTrue(ChestKnowledge.remembered(who,world,pos)==null,"replacement inherited observed contents");
+            context.complete();
+        } finally {who.discard();other.discard();}
+    }
 }

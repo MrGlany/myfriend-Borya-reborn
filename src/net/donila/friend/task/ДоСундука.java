@@ -26,20 +26,22 @@ final class ДоСундука {
     private int шаг;
     private int пауза;
     private int начал;
-    private final Посылка посылка = new Посылка();
+    private final FarmApproach approach = new FarmApproach(1200);
 
     ДоСундука() {
     }
 
-    void начать(BoryaEntity who, BlockPos сундук) {
+    void начать(BoryaEntity who, BlockPos сундук) { начать(who,сундук,null); }
+
+    void начать(BoryaEntity who, BlockPos сундук, java.util.function.Supplier<Inventory> authorized) {
         this.сундук = сундук;
         if (visit != null) visit.close();
         this.chestWorld = who.getWorld();
-        this.visit = chestWorld instanceof ServerWorld world ? ContainerVisit.capture(world, сундук, who) : null;
+        this.visit = chestWorld instanceof ServerWorld world ? ContainerVisit.capture(world, сундук, who, authorized) : null;
         this.шаг = 0;
         this.пауза = 0;
         this.начал = who.age;
-        this.посылка.сброс();
+        approach.begin(who);
     }
 
     BlockPos сундук() {
@@ -49,31 +51,18 @@ final class ДоСундука {
     Итог тик(ServerWorld мир, BoryaEntity who, Consumer<Inventory> дело) {
         if (this.сундук == null || visit == null || this.chestWorld != мир || who.getWorld() != мир
                 || !BehaviorMining.canChange(мир, this.сундук)) return Итог.НЕ_ДОШЁЛ;
-        if (this.шаг != 0 && (who.getPos().squaredDistanceTo(Vec3d.ofCenter(this.сундук)) > 12.25
-                || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock))) {
-            закрыть(мир);
-            return Итог.НЕ_ДОШЁЛ;
-        }
+        Vec3d aim = Vec3d.ofCenter(сундук);
         if (this.шаг == 0) {
-            double dz;
-            double dx = who.getX() - ((double)this.сундук.getX() + 0.5);
-            if (Math.hypot(dx, dz = who.getZ() - ((double)this.сундук.getZ() + 0.5)) <= 1.8 && Math.abs(who.getY() - (double)this.сундук.getY()) < 2.5) {
-                this.стоп(who);
-                if (!(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock) || !visit.open(who)) {
-                    return Итог.НЕ_ДОШЁЛ;
-                }
-                Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
-                this.шаг = 1;
-                this.пауза = 10;
-                return Итог.ИДЁТ;
-            }
-            if (who.age - this.начал > 1200) {
-                return Итог.НЕ_ДОШЁЛ;
-            }
-            this.посылка.к(who, this.сундук, Vec3d.ofCenter((Vec3i)this.сундук), 1.5);
+            if (approach.expired(who)) return Итог.НЕ_ДОШЁЛ;
+            if (!approach.ready(who,мир,aim,сундук,null,null)) return Итог.ИДЁТ;
+            if (!visit.open(who)) return Итог.НЕ_ДОШЁЛ;
+            this.шаг=1;
+            this.пауза=ПАУЗА;
             return Итог.ИДЁТ;
         }
-        Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
+        if (!FarmApproach.reachable(who,мир,aim,сундук)) { закрыть(мир); return Итог.НЕ_ДОШЁЛ; }
+        Gaze.глазами(who,aim);
+        who.eyes().workAt(aim,8,false);
         if (this.пауза > 0) {
             --this.пауза;
             return Итог.ИДЁТ;
@@ -103,11 +92,7 @@ final class ДоСундука {
         this.шаг = 0;
     }
 
-    void стоп(BoryaEntity who) {
-        if (this.посылка.идёт(who)) {
-            who.stop();
-        }
-    }
+    void стоп(BoryaEntity who) { approach.stop(who); }
 
     static enum Итог {
         ИДЁТ,
