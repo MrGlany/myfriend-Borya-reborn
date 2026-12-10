@@ -20,9 +20,14 @@ final class CompanionFoodRequest {
     void clearIfForeign(UUID currentOwner) {
         if (owner != null && !owner.equals(currentOwner)) set(null, 0L, false);
     }
-    void read(NbtCompound nbt) {
-        set(nbt.containsUuid("НайдиЕды") ? nbt.getUuid("НайдиЕды") : null,
-                nbt.getLong("НайдиЕдыС"), nbt.getBoolean("НайдиЕдыЗаМной"));
+    void read(NbtCompound nbt, long now) {
+        double time = nbt.getDouble("НайдиЕдыС");
+        if (!nbt.containsUuid("НайдиЕды") || !nbt.contains("НайдиЕдыС", net.minecraft.nbt.NbtElement.NUMBER_TYPE)
+                || !Double.isFinite(time) || time < 0 || nbt.getLong("НайдиЕдыС") < 0) {
+            set(null,0,false);
+            return;
+        }
+        set(nbt.getUuid("НайдиЕды"), Math.min(now,nbt.getLong("НайдиЕдыС")), nbt.getBoolean("НайдиЕдыЗаМной"));
     }
     void write(NbtCompound nbt) {
         if (owner == null) return;

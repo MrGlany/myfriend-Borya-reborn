@@ -151,11 +151,11 @@ public final class Said {
     }
 
     public boolean паузаБоя(long сейчас) {
-        return сейчас - this.бой < 200L;
+        return сейчас >= this.бой && сейчас - this.бой >= 0L && сейчас - this.бой < 200L;
     }
 
     public boolean паузаДраки(long сейчас) {
-        return сейчас - this.бой < 100L;
+        return сейчас >= this.бой && сейчас - this.бой >= 0L && сейчас - this.бой < 100L;
     }
 
     public void сказалВБою(long сейчас) {
@@ -164,7 +164,7 @@ public final class Said {
 
     public boolean можно(Identifier вид, long сейчас) {
         Long было = this.когда.get(вид);
-        return было == null || сейчас - было >= Said.срок(вид);
+        return было == null || сейчас < было || сейчас - было < 0L || сейчас - было >= Said.срок(вид);
     }
 
     public void молчит(boolean да) {
@@ -184,9 +184,7 @@ public final class Said {
 
     public long ждать(Identifier вид, long сейчас) {
         Long было = this.когда.get(вид);
-        if (было == null) {
-            return 0L;
-        }
+        if (было == null || сейчас < было || сейчас - было < 0L) return 0L;
         return Math.max(0L, Said.срок(вид) - (сейчас - было));
     }
 
@@ -211,12 +209,14 @@ public final class Said {
         this.забыть();
         this.молчит = false;
         NbtCompound когда = tag.getCompound("Молчание");
+        int scanned = 0;
         for (String вид : когда.getKeys()) {
-            Identifier кто = Identifier.tryParse((String)вид);
-            if (кто == null) continue;
-            if (когда.contains(вид, NbtElement.NUMBER_TYPE) && когда.getLong(вид) >= 0L) {
+            if (++scanned > 32768) break;
+            Identifier кто = вид.length() <= 8192 ? Identifier.tryParse(вид) : null;
+            if (кто == null || !когда.contains(вид, NbtElement.NUMBER_TYPE)) continue;
+            double time = когда.getDouble(вид);
+            if (Double.isFinite(time) && time >= 0 && когда.getLong(вид) >= 0L)
                 this.когда.put(кто, Math.min(когда.getLong(вид), сейчас));
-            }
         }
     }
 }

@@ -56,14 +56,14 @@ final class CompanionExperience {
     }
 
     void read(NbtCompound nbt) {
-        combat = EntityNbtValues.boundedFloat(nbt, "БойОпыт", COMBAT_THRESHOLD, combat);
-        healthLevel = EntityNbtValues.boundedLevel(nbt, "УровеньХп", healthLevel);
-        endurance = EntityNbtValues.boundedFloat(nbt, "ВынОпыт", ENDURANCE_THRESHOLD, endurance);
-        enduranceLevel = EntityNbtValues.boundedLevel(nbt, "УровеньВын", enduranceLevel);
-        food = EntityNbtValues.boundedFloat(nbt, "ЕдаОпыт", FOOD_THRESHOLD, food);
-        foodLevel = EntityNbtValues.boundedLevel(nbt, "УровеньЕды", foodLevel);
-        ranged = EntityNbtValues.boundedFloat(nbt, "ДальнийОпыт", RANGED_THRESHOLD, ranged);
-        rangedLevel = EntityNbtValues.boundedLevel(nbt, "ДальнийУровень", rangedLevel);
+        combat = EntityNbtValues.boundedFloat(nbt, "БойОпыт", COMBAT_THRESHOLD, 0.0f);
+        healthLevel = EntityNbtValues.boundedLevel(nbt, "УровеньХп", 0);
+        endurance = EntityNbtValues.boundedFloat(nbt, "ВынОпыт", ENDURANCE_THRESHOLD, 0.0f);
+        enduranceLevel = EntityNbtValues.boundedLevel(nbt, "УровеньВын", 0);
+        food = EntityNbtValues.boundedFloat(nbt, "ЕдаОпыт", FOOD_THRESHOLD, 0.0f);
+        foodLevel = EntityNbtValues.boundedLevel(nbt, "УровеньЕды", 0);
+        ranged = EntityNbtValues.boundedFloat(nbt, "ДальнийОпыт", RANGED_THRESHOLD, 0.0f);
+        rangedLevel = EntityNbtValues.boundedLevel(nbt, "ДальнийУровень", 0);
     }
 
     void write(NbtCompound nbt) {

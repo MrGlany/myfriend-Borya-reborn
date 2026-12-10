@@ -115,6 +115,69 @@ public final class BehaviorGameTests implements FabricGameTest {
 
 
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditNbtAndBedIdentity")
+    public void oldSaveFieldsAndReplacementBedDoNotBecomeLiveActions(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        BoryaEntity who = companion(context,1,1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            var pos=who.getBlockPos();
+            owner.refreshPositionAndAngles(pos.getX()+12.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            var head=pos.east(2);
+            var foot=head.west();
+            world.setBlockState(head.down(),Blocks.STONE.getDefaultState(),3);
+            world.setBlockState(foot.down(),Blocks.STONE.getDefaultState(),3);
+            context.assertTrue(net.donila.friend.home.BedTransfer.place(who,world,Blocks.RED_BED,head,net.minecraft.util.math.Direction.EAST),"bed fixture failed");
+            who.кирка().проснулсяВШахте(who,world,head);
+            context.assertTrue(net.donila.friend.home.BedTransfer.remove(who,world,head),"original bed removal failed");
+            context.assertTrue(net.donila.friend.home.BedTransfer.place(who,world,Blocks.RED_BED,head,net.minecraft.util.math.Direction.EAST),"replacement fixture failed");
+            var task=who.tasks().find(ПослеСна.class);
+            task.begin(who);
+            context.assertTrue(task.done(who) && world.getBlockState(head).isOf(Blocks.RED_BED)
+                    && who.снаряжение().returns().snapshot().isEmpty(),"new identical bed was stolen");
+            task.end(who);
+            NbtCompound saved=new NbtCompound();
+            who.writeCustomDataToNbt(saved);
+            saved.putInt("УровеньЕды",8);
+            saved.putFloat("Уважение",9);
+            saved.putInt("ЗадумалсяОсталось",Integer.MAX_VALUE);
+            saved.putUuid("НайдиЕды",owner.getUuid());
+            saved.putLong("НайдиЕдыС",world.getTime()+100000);
+            who.readCustomDataFromNbt(saved);
+            context.assertTrue(who.уровеньЕды()==8 && who.уважение()==9 && who.найдиЕдыС()==world.getTime(),"valid fields or bounded request time lost");
+            context.assertTrue(who.задумался(),"bounded pause was not restored");
+            NbtCompound roundtrip=new NbtCompound();
+            who.writeCustomDataToNbt(roundtrip);
+            context.assertTrue(roundtrip.getInt("ЗадумалсяОсталось")<=1200,"restored pause is unbounded");
+            saved.remove("УровеньЕды"); saved.remove("Уважение"); saved.remove("Хозяин");
+            saved.putString("ShelterBlocksV2","corrupt");
+            saved.putLongArray("НораОткрыть",new long[]{head.asLong()});
+            saved.putLongArray("НораВход",new long[]{foot.asLong()});
+            saved.remove("Выключатели");
+            who.flip("ходить за мной",true);
+            who.readCustomDataFromNbt(saved);
+            context.assertTrue(who.уровеньЕды()==0 && who.уважение()==5 && who.найдиЕды()==null
+                    && !who.switched("ходить за мной"),"partial load retained old entity state");
+            context.assertTrue(who.нораОткрыть().isEmpty() && who.нораВход().isEmpty(),"malformed shelter became legacy destructive plan");
+            var line=net.donila.friend.McFriend.id("audit_memory");
+            NbtCompound memory=new NbtCompound(), met=new NbtCompound(), counts=new NbtCompound();
+            counts.putLong(line.toString(),Long.MAX_VALUE);
+            counts.putDouble("mcfriend:bad",Double.NaN);
+            met.put("сколько",counts); memory.put("Встречи",met);
+            who.met().load(memory);
+            context.assertTrue(who.met().встреч(line)==Integer.MAX_VALUE && who.met().встреч(net.donila.friend.McFriend.id("bad"))==0,"dialogue memory count wrapped");
+            who.said().сказал(line,1000);
+            context.assertTrue(who.said().можно(line,900) && who.said().ждать(line,900)==0,"clock rollback retained future cooldown");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditPreviewSession")
     public void previewServerSessionCannotSurviveOwnerTransfer(TestContext context) {
         var world = context.getWorld();

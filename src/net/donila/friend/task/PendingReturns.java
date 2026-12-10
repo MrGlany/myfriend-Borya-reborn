@@ -132,8 +132,8 @@ final class PendingReturns {
     private boolean send(BoryaEntity who, Entry entry, boolean force) {
         if (!(who.getWorld() instanceof ServerWorld world)) return false;
         PlayerEntity player = entry.recipient == null ? null : world.getPlayerByUuid(entry.recipient);
-        boolean nearby = player != null && player.isAlive() && !player.isSpectator()
-                && player.squaredDistanceTo(who) <= 64;
+        boolean nearby = player != null && player.isAlive() && !player.isRemoved() && !player.isSpectator()
+                && player.getWorld() == world && player.squaredDistanceTo(who) <= 64;
         if (!force && entry.recipient != null && !nearby) return false;
         if ((entry.ownOre || entry.gardenLoot || entry.miningFind) && !force) {
             stowReserved(who, entry);

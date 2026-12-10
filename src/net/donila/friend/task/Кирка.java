@@ -128,6 +128,7 @@ public final class Кирка {
     private UUID wakeOwner;
     private String wakeWorld = "";
     String wakeBedType = "";
+    private UUID wakeHeadIdentity, wakeFootIdentity;
     public BlockPos поблагодарилЗа;
     private boolean сказалНетВторой;
 
@@ -1152,6 +1153,7 @@ public final class Кирка {
         this.wakeOwner = null;
         this.wakeWorld = "";
         this.wakeBedType = "";
+        this.wakeHeadIdentity = this.wakeFootIdentity = null;
         this.несётКровать = false;
     }
 
@@ -1159,6 +1161,18 @@ public final class Кирка {
         return wakeOwner != null && wakeOwner.equals(who.хозяин())
                 && wakeWorld.equals(world.getRegistryKey().getValue().toString())
                 && проснулсяВ >= 0 && world.getTime() >= проснулсяВ && world.getTime() - проснулсяВ <= КРОВАТЬ_СВЕЖАЯ;
+    }
+
+    boolean matchesWakeBed(ServerWorld world, BlockPos head) {
+        if (head == null || !net.donila.friend.home.BedTransfer.available(world, head)) return false;
+        BlockState state = world.getBlockState(head);
+        if (!(state.getBlock() instanceof BedBlock)
+                || state.get(BedBlock.PART) != net.minecraft.block.enums.BedPart.HEAD
+                || !Registries.BLOCK.getId(state.getBlock()).toString().equals(wakeBedType)) return false;
+        BlockPos foot = head.offset(state.get(BedBlock.FACING).getOpposite());
+        return net.donila.friend.home.BedTransfer.available(world, foot)
+                && Placed.of(world).matchesIdentity(head, wakeHeadIdentity)
+                && Placed.of(world).matchesIdentity(foot, wakeFootIdentity);
     }
 
     public void проснулсяВШахте(BoryaEntity who, ServerWorld мир, BlockPos кровать) {
@@ -1169,6 +1183,23 @@ public final class Кирка {
         wakeBedType = кровать != null && net.donila.friend.home.BedTransfer.available(мир, кровать)
                 && мир.getBlockState(кровать).getBlock() instanceof BedBlock
                 ? Registries.BLOCK.getId(мир.getBlockState(кровать).getBlock()).toString() : "";
+        wakeHeadIdentity = wakeFootIdentity = null;
+        if (!wakeBedType.isEmpty()) {
+            BlockPos head = ПослеСна.изголовье(кровать, мир.getBlockState(кровать));
+            if (net.donila.friend.home.BedTransfer.available(мир, head)
+                    && мир.getBlockState(head).getBlock() instanceof BedBlock) {
+                BlockState state = мир.getBlockState(head);
+                BlockPos foot = head.offset(state.get(BedBlock.FACING).getOpposite());
+                if (state.get(BedBlock.PART) == net.minecraft.block.enums.BedPart.HEAD
+                        && net.donila.friend.home.BedTransfer.available(мир, foot)
+                        && мир.getBlockState(foot).getBlock() == state.getBlock()
+                        && мир.getBlockState(foot).get(BedBlock.PART) == net.minecraft.block.enums.BedPart.FOOT
+                        && мир.getBlockState(foot).get(BedBlock.FACING) == state.get(BedBlock.FACING)) {
+                    wakeHeadIdentity = Placed.of(мир).trackIdentity(head);
+                    wakeFootIdentity = Placed.of(мир).trackIdentity(foot);
+                }
+            }
+        }
         this.тыБылТут = ты != null && (double)who.distanceTo((Entity)ты) <= 8.0;
         this.проснулсяВ = мир.getTime();
         McFriend.LOGGER.info("Боря: сон в шахте — выспался до 7, ты {}", (ты == null ? "далеко" : String.format(Locale.ROOT, "в %.0f бл", Float.valueOf(who.distanceTo((Entity)ты)))));
@@ -1219,6 +1250,8 @@ public final class Кирка {
         if (wakeOwner != null) tag.putUuid("КиркаКомуКровать", wakeOwner);
         tag.putString("КиркаМирСна", wakeWorld);
         tag.putString("КиркаТипКровати", wakeBedType);
+        if (wakeHeadIdentity != null) tag.putUuid("КиркаГоловаКровати", wakeHeadIdentity);
+        if (wakeFootIdentity != null) tag.putUuid("КиркаНогиКровати", wakeFootIdentity);
     }
 
     public void load(NbtCompound tag) {
@@ -1261,6 +1294,8 @@ public final class Кирка {
         wakeOwner = tag.containsUuid("КиркаКомуКровать") ? tag.getUuid("КиркаКомуКровать") : null;
         wakeWorld = tag.getString("КиркаМирСна");
         wakeBedType = tag.getString("КиркаТипКровати");
+        wakeHeadIdentity = tag.containsUuid("КиркаГоловаКровати") ? tag.getUuid("КиркаГоловаКровати") : null;
+        wakeFootIdentity = tag.containsUuid("КиркаНогиКровати") ? tag.getUuid("КиркаНогиКровати") : null;
     }
 
     static {

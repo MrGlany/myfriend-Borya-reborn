@@ -25,9 +25,9 @@ final class BoryaRelationships {
     void trust(float amount) { trust = increase(trust, amount); }
 
     void read(NbtCompound nbt) {
-        resentment = EntityNbtValues.boundedFloat(nbt, "Обида", 10.0f, resentment);
-        respect = EntityNbtValues.boundedFloat(nbt, "Уважение", 10.0f, respect);
-        trust = EntityNbtValues.boundedFloat(nbt, "Доверие", 10.0f, trust);
+        resentment = EntityNbtValues.boundedFloat(nbt, "Обида", 10.0f, 0.0f);
+        respect = EntityNbtValues.boundedFloat(nbt, "Уважение", 10.0f, 5.0f);
+        trust = EntityNbtValues.boundedFloat(nbt, "Доверие", 10.0f, 5.0f);
     }
 
     void write(NbtCompound nbt) {

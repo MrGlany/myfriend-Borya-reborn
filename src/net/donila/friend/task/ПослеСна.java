@@ -146,7 +146,7 @@ implements Task {
         }
         BlockState s = мир.getBlockState(где);
         BlockPos голова = ПослеСна.изголовье(где, s);
-        if (!net.donila.friend.home.BedTransfer.available(мир, голова)) return false;
+        if (!who.кирка().matchesWakeBed(мир, голова)) return false;
         BlockState г = мир.getBlockState(голова);
         if (!(г.getBlock() instanceof BedBlock) || голова.equals(who.кровать().где())) {
             return false;

@@ -19,6 +19,8 @@ public final class Met {
     private final Map<Identifier, Set<String>> колода = new LinkedHashMap<Identifier, Set<String>>();
     private final Map<Identifier, String> прошлая = new LinkedHashMap<Identifier, String>();
     private boolean молчит;
+    // Far above the shipped dialogue bank, but bounded for damaged/custom saves.
+    private static final int MAX_TYPES = 32768, MAX_LINES = 65536, MAX_TEXT = 8192;
 
     public Set<String> колода(Identifier вид) {
         return this.колода.computeIfAbsent(вид, любой -> new HashSet<>());
@@ -111,34 +113,47 @@ public final class Met {
         this.колода.clear();
         this.прошлая.clear();
         this.молчит = false;
-        if (!tag.contains("Встречи")) {
+        if (!tag.contains("Встречи", NbtElement.COMPOUND_TYPE)) {
             return;
         }
         NbtCompound всё = tag.getCompound("Встречи");
         NbtCompound встречи = всё.getCompound("сколько");
+        int scanned = 0;
         for (String вид : встречи.getKeys()) {
-            Identifier кто = Identifier.tryParse((String)вид);
-            if (кто == null) continue;
-            if (встречи.contains(вид, NbtElement.NUMBER_TYPE)) this.сколько.put(кто, Math.max(0, встречи.getInt(вид)));
+            if (++scanned > MAX_TYPES) break;
+            Identifier кто = вид.length() <= MAX_TEXT ? Identifier.tryParse(вид) : null;
+            if (кто == null || !встречи.contains(вид, NbtElement.NUMBER_TYPE)) continue;
+            double count = встречи.getDouble(вид);
+            if (Double.isFinite(count)) this.сколько.put(кто, (int)Math.max(0, Math.min(Integer.MAX_VALUE, count)));
         }
         NbtList раз = всё.getList("один раз", 8);
-        for (int i = 0; i < раз.size(); ++i) {
-            this.сказаноРаз.add(раз.getString(i));
+        for (int i = 0; i < Math.min(раз.size(), MAX_LINES); ++i) {
+            String line = раз.getString(i);
+            if (line.length() <= MAX_TEXT) this.сказаноРаз.add(line);
         }
         NbtCompound колоды = всё.getCompound("колода");
+        scanned = 0;
+        int remaining = MAX_LINES;
         for (String вид : колоды.getKeys()) {
-            Identifier кто = Identifier.tryParse((String)вид);
+            if (++scanned > MAX_TYPES || remaining <= 0) break;
+            Identifier кто = вид.length() <= MAX_TEXT ? Identifier.tryParse(вид) : null;
             if (кто == null) continue;
             NbtList сказано = колоды.getList(вид, 8);
-            for (int i = 0; i < сказано.size(); ++i) {
-                this.колода(кто).add(сказано.getString(i));
+            int size = Math.min(сказано.size(), remaining);
+            for (int i = 0; i < size; ++i) {
+                String line = сказано.getString(i);
+                if (line.length() <= MAX_TEXT) this.колода(кто).add(line);
             }
+            remaining -= size;
         }
         NbtCompound последние = всё.getCompound("прошлая");
+        scanned = 0;
         for (String вид : последние.getKeys()) {
-            Identifier кто = Identifier.tryParse((String)вид);
-            if (кто == null) continue;
-            this.прошлая.put(кто, последние.getString(вид));
+            if (++scanned > MAX_TYPES) break;
+            Identifier кто = вид.length() <= MAX_TEXT ? Identifier.tryParse(вид) : null;
+            if (кто == null || !последние.contains(вид, NbtElement.STRING_TYPE)) continue;
+            String line = последние.getString(вид);
+            if (line.length() <= MAX_TEXT) this.прошлая.put(кто, line);
         }
     }
 }

@@ -104,11 +104,12 @@ public final class ShelterMemory {
 
     public void load(NbtCompound root, World world, boolean oldExitPlan) {
         clear();
-        if (!root.contains(NBT_FIELD, NbtElement.COMPOUND_TYPE)) {
+        if (!root.contains(NBT_FIELD)) {
             dimension = dimension(world);
             legacyExit = oldExitPlan;
             return;
         }
+        if (!root.contains(NBT_FIELD, NbtElement.COMPOUND_TYPE)) return;
         NbtCompound tag = root.getCompound(NBT_FIELD);
         if (!dimension(world).equals(tag.getString("dimension"))) return;
         dimension = dimension(world);

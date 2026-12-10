@@ -22,11 +22,19 @@ final class CompanionGrievances {
     UUID target(long now) { return now < sulkUntil ? target : null; }
 
     void read(NbtCompound nbt, long now) {
-        angryUntil = nbt.contains("ОбиделсяДо") ? Math.min(nbt.getLong("ОбиделсяДо"), now + MAX_RESTORE_TICKS) : -1L;
+        angryUntil = deadline(nbt, "ОбиделсяДо", now);
         Arrays.fill(causes, -1L);
         if (nbt.getBoolean("ОбидаЗаСтену")) causes[Cause.WALL.ordinal()] = angryUntil;
         target = nbt.containsUuid("ДуетсяНа") ? nbt.getUuid("ДуетсяНа") : null;
-        sulkUntil = nbt.contains("ДуетсяДо") ? Math.min(nbt.getLong("ДуетсяДо"), now + MAX_RESTORE_TICKS) : -1L;
+        sulkUntil = deadline(nbt, "ДуетсяДо", now);
+        if (sulkUntil <= now) target = null;
+    }
+
+    private static long deadline(NbtCompound nbt, String key, long now) {
+        double value = nbt.getDouble(key);
+        if (!nbt.contains(key, net.minecraft.nbt.NbtElement.NUMBER_TYPE) || !Double.isFinite(value)
+                || nbt.getLong(key) <= now) return -1L;
+        return Math.min(nbt.getLong(key), Math.min(now, Long.MAX_VALUE - MAX_RESTORE_TICKS) + MAX_RESTORE_TICKS);
     }
 
     void write(NbtCompound nbt) {

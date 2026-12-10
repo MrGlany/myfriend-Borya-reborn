@@ -4,6 +4,7 @@ import net.minecraft.nbt.NbtCompound;
 
 /** Boredom, deliberate pauses and gaze history for one companion. */
 final class CompanionAttention {
+    private static final int MAX_PAUSE = 1200;
     private float boredom;
     private long pauseUntil;
     private long observedAt;
@@ -24,10 +25,12 @@ final class CompanionAttention {
     void observe(long time, float pitch) { observedAt = time; observedPitch = pitch; }
 
     void read(NbtCompound nbt, int age) {
-        boredom = EntityNbtValues.boundedFloat(nbt, "Скука", 100.0f, boredom);
+        boredom = EntityNbtValues.boundedFloat(nbt, "Скука", 100.0f, 0.0f);
         // Entity.age restarts on load. The historical absolute deadline cannot
         // reveal its remaining duration, so expire that transient legacy pause.
-        pauseUntil = (long)age + Math.max(0, nbt.getInt("ЗадумалсяОсталось"));
+        double remaining = nbt.getDouble("ЗадумалсяОсталось");
+        pauseUntil = (long)age + (nbt.contains("ЗадумалсяОсталось", net.minecraft.nbt.NbtElement.NUMBER_TYPE)
+                && Double.isFinite(remaining) ? (int)Math.max(0, Math.min(MAX_PAUSE, remaining)) : 0);
         observedAt = 0L;
         observedPitch = 0.0f;
     }

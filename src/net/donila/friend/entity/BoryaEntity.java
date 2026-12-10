@@ -3550,7 +3550,7 @@ Speaks {
     @Override
     public void readCustomDataFromNbt(NbtCompound nbt) {
         super.readCustomDataFromNbt(nbt);
-        foodRequest.read(nbt);
+        foodRequest.read(nbt, this.getWorld().getTime());
         pickups.clear();
         requests.clear();
         invalidateGiftReactions();
@@ -3574,12 +3574,13 @@ Speaks {
         this.обморокСохранён = nbt.getBoolean("Обморок");
         this.погиб = nbt.getBoolean("Погиб");
         attention.read(nbt, age);
+        int previousHealthLevel = progress.healthLevel();
         progress.read(nbt);
         relationships.read(nbt);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
         this.ownerLanguage = this.хозяин == null ? "ru_ru" : net.donila.friend.talk.Язык.normalize(nbt.getString("OwnerLanguage"));
-        if (this.хозяин != null) foodRequest.clearIfForeign(this.хозяин);
-        if (progress.healthLevel() > 0) {
+        foodRequest.clearIfForeign(this.хозяин);
+        if (previousHealthLevel > 0 || progress.healthLevel() > 0) {
             WorldSkills.под(this.хозяин);
             try {
                 this.применитьБонусХп();
@@ -3608,18 +3609,13 @@ Speaks {
         this.заМнойС = nbt.getLong("ЗаМнойС");
         sleepMemory.read(nbt, this.getWorld().getTime());
         grievances.read(nbt, this.getWorld().getTime());
-        ArrayList<BlockPos> нора = new ArrayList<BlockPos>();
-        for (long где : nbt.getLongArray("НораОткрыть")) {
-            нора.add(BlockPos.fromLong((long)где));
-        }
-        this.нораОткрыть = List.copyOf(нора);
-        this.нораСтоя = nbt.getBoolean("НораСтоя") && !нора.isEmpty();
-        ArrayList<BlockPos> вход = new ArrayList<BlockPos>();
-        for (long где : nbt.getLongArray("НораВход")) {
-            вход.add(BlockPos.fromLong((long)где));
-        }
-        this.нораВход = нора.isEmpty() ? List.of() : List.copyOf(вход);
-        this.shelterMemory.load(nbt, this.getWorld(), !нора.isEmpty());
+        boolean shelterWorld = !nbt.contains("ShelterBlocksV2")
+                || nbt.contains("ShelterBlocksV2", net.minecraft.nbt.NbtElement.COMPOUND_TYPE)
+                && this.getWorld().getRegistryKey().getValue().toString().equals(nbt.getCompound("ShelterBlocksV2").getString("dimension"));
+        this.нораОткрыть = shelterWorld ? readShelterPositions(nbt, "НораОткрыть") : List.of();
+        this.нораСтоя = nbt.getBoolean("НораСтоя") && !this.нораОткрыть.isEmpty();
+        this.нораВход = this.нораОткрыть.isEmpty() ? List.of() : readShelterPositions(nbt, "НораВход");
+        this.shelterMemory.load(nbt, this.getWorld(), !this.нораОткрыть.isEmpty());
         this.workshopBlocks.load(nbt.getCompound("WorkshopBlocksV1"));
         if (this.нораОткрыть.isEmpty() && !this.shelterMemory.positions(this.getWorld()).isEmpty()) {
             this.нораОткрыть = this.shelterMemory.positions(this.getWorld());
@@ -3656,13 +3652,21 @@ Speaks {
         this.голод.load(nbt, this.getWorld().getTime());
         this.постройка.load(nbt);
         this.дроваОтказ = nbt.getString("ДроваОтказ");
-        if (nbt.contains("Выключатели")) {
+        this.switches.replaceAll((name, value) -> false);
+        if (nbt.contains("Выключатели", net.minecraft.nbt.NbtElement.COMPOUND_TYPE)) {
             NbtCompound mine = nbt.getCompound("Выключатели");
             for (String name : this.switches.keySet()) {
                 if (!mine.contains(name)) continue;
                 this.switches.put(name, mine.getBoolean(name));
             }
         }
+    }
+
+    private static List<BlockPos> readShelterPositions(NbtCompound nbt, String key) {
+        long[] values = nbt.getLongArray(key);
+        java.util.LinkedHashSet<BlockPos> positions = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < Math.min(values.length,64); i++) positions.add(BlockPos.fromLong(values[i]));
+        return List.copyOf(positions);
     }
 
     @Override
