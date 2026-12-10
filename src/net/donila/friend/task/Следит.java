@@ -37,6 +37,10 @@ final class Следит {
     private final LongArrayList блоки = new LongArrayList();
     private boolean видно;
     private boolean blockVisible;
+    private long lastCue = Long.MIN_VALUE / 2;
+    private long nextCue = Long.MIN_VALUE / 2;
+    private long cueUntil = Long.MIN_VALUE / 2;
+    private Vec3d cuePoint;
     private boolean смотрит;
     private boolean присел;
     private boolean сел;
@@ -96,7 +100,26 @@ final class Следит {
         boolean наБлок = blockVisible && сейчас - this.блокВ < 30L;
         boolean работаешь = рядом && this.видно && blockVisible && сейчас - this.блокВ < 80L && (this.присел || this.блоки.size() >= 3);
         boolean bl2 = наТебя = рядом && this.видно && сейчас - this.двигалсяВ < 40L;
-        if (!можно || this.надоело || !наБлок && !работаешь && !наТебя) {
+        if (можно && !надоело && рядом && !работаешь && !наБлок && сейчас>=nextCue && who.age%5==0) {
+            Ears.Звук cue=who.уши().найти(сейчас,z -> z.когда()>lastCue && сейчас-z.когда()<=12
+                    && z.кто()==ты && Threat.present(who,ты) && z.где().squaredDistanceTo(who.getEyePos())<=36
+                    && (z.это(GameEvent.CONTAINER_OPEN) || z.это(GameEvent.BLOCK_OPEN) || z.это(GameEvent.EAT)));
+            if(cue!=null){
+                lastCue=cue.когда();
+                nextCue=сейчас+60+who.getRandom().nextInt(41);
+                cueUntil=сейчас+14+who.getRandom().nextInt(13);
+                // The sound is a direction cue, not permission to see an object behind a wall.
+                var at=net.minecraft.util.math.BlockPos.ofFloored(cue.где());
+                if (cue.это(GameEvent.EAT) && Sights.видно(who,ты)) cuePoint=ты.getEyePos();
+                else if(Sights.видноВКлетке(who,at))cuePoint=cue.где();
+                else {
+                    Vec3d delta=cue.где().subtract(who.getEyePos());
+                    cuePoint=who.getEyePos().add(delta.normalize().multiply(2.0));
+                }
+            }
+        }
+        boolean наДействие=рядом && cuePoint!=null && сейчас<cueUntil;
+        if (!можно || this.надоело || !наБлок && !работаешь && !наТебя && !наДействие) {
             this.перестать(who, глазаМои);
             this.убыло(1);
             return;
@@ -112,7 +135,7 @@ final class Следит {
             return;
         }
         if (!this.смотрит) {
-            McFriend.LOGGER.info("Боря: слежу за тобой — {}", (наБлок ? "твой блок" : (работаешь ? "ты строишь" : "ты бегаешь рядом")));
+            McFriend.LOGGER.info("Боря: слежу за тобой — {}", (наБлок ? "твой блок" : (работаешь ? "ты строишь" : (наДействие ? "услышал твоё действие" : "ты бегаешь рядом"))));
         }
         this.смотрит = true;
         if (работаешь != this.присел) {
@@ -121,9 +144,11 @@ final class Следит {
             who.присесть(работаешь);
             McFriend.LOGGER.info("Боря: {}", (работаешь ? "присел смотреть, как ты строишь" : "встал: ты больше не строишь"));
         }
-        if (наБлок || ты == null) {
+        if (наБлок) {
             who.eyes().смотреть(this.блок, false);
-        } else {
+        } else if (наДействие && !работаешь) {
+            who.eyes().смотреть(cuePoint,false);
+        } else if (ты != null) {
             who.eyes().смотреть((Entity)ты);
         }
     }
@@ -168,6 +193,8 @@ final class Следит {
         this.блоки.clear();
         this.видно = false;
         this.blockVisible = false;
+        this.cuePoint=null;
+        this.lastCue=this.nextCue=this.cueUntil=Long.MIN_VALUE/2;
     }
 
     private static boolean твойБлок(BoryaEntity who, PlayerEntity player, Ears.Звук з) {

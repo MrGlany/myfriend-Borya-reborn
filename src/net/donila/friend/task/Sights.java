@@ -160,7 +160,7 @@ public final class Sights {
         }
         World мир = who.getWorld();
         Boolean заслонило = (Boolean)BlockView.raycast((Vec3d)от, (Vec3d)до, ShapeContext.of((Entity)who), (тело, клетка) -> {
-            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null) return Boolean.TRUE;
+            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4, false) == null) return Boolean.TRUE;
             BlockState блок = мир.getBlockState(клетка);
             if (Sights.сквозной(блок)) {
                 return null;
@@ -183,7 +183,7 @@ public final class Sights {
             if (клетка.getY() >= верх || !мир.canSetBlock(клетка)) {
                 return Boolean.FALSE;
             }
-            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null) return Boolean.TRUE;
+            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4, false) == null) return Boolean.TRUE;
             BlockState блок = мир.getBlockState(клетка);
             if (Sights.сквозной(блок)) {
                 return null;
@@ -202,7 +202,7 @@ public final class Sights {
             if (клетка.getY() >= верх || !мир.canSetBlock(клетка)) {
                 return даль;
             }
-            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null) return от.distanceTo(Vec3d.ofCenter(клетка));
+            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4, false) == null) return от.distanceTo(Vec3d.ofCenter(клетка));
             BlockState блок = мир.getBlockState(клетка);
             if (Sights.сквозной(блок)) {
                 return null;
@@ -234,9 +234,9 @@ public final class Sights {
         }
         Boolean заслонило = (Boolean)BlockView.raycast((Vec3d)от, (Vec3d)до, ShapeContext.of((Entity)who), (тело, клетка) -> {
             if (клетка.equals(где)) {
-                return мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null;
+                return мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4, false) == null;
             }
-            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4) == null) return Boolean.TRUE;
+            if (мир.getChunkManager().getWorldChunk(клетка.getX() >> 4, клетка.getZ() >> 4, false) == null) return Boolean.TRUE;
             BlockState блок = мир.getBlockState(клетка);
             if (Sights.сквозной(блок)) {
                 return null;
@@ -285,7 +285,7 @@ public final class Sights {
         int maxY = Math.min(level.getTopY() - 1, centre.getY() + height);
         for (int cx = minX >> 4; cx <= maxX >> 4; ++cx) {
             for (int cz = minZ >> 4; cz <= maxZ >> 4; ++cz) {
-                WorldChunk worldChunk = level.getChunkManager().getWorldChunk(cx, cz);
+                WorldChunk worldChunk = level.getChunkManager().getWorldChunk(cx, cz, false);
                 if (worldChunk == null) continue;
                 for (int sy = minY >> 4; sy <= maxY >> 4; ++sy) {
                     ChunkSection section;
@@ -347,7 +347,7 @@ public final class Sights {
         int maxY = Math.min(level.getTopY() - 1, centre.getY() + height);
         for (int cx = minX >> 4; cx <= maxX >> 4; ++cx) {
             for (int cz = minZ >> 4; cz <= maxZ >> 4; ++cz) {
-                WorldChunk chunk = level.getChunkManager().getWorldChunk(cx, cz);
+                WorldChunk chunk = level.getChunkManager().getWorldChunk(cx, cz, false);
                 if (chunk == null) continue;
                 for (int sy = minY >> 4; sy <= maxY >> 4; ++sy) {
                     ChunkSection section;

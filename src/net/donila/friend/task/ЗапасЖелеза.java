@@ -463,7 +463,9 @@ public final class ЗапасЖелеза {
         int ушло;
         if (this.плавит==null || !BehaviorMining.canChange(мир, this.плавит)
                 || !FarmApproach.reachable(who,мир,Vec3d.ofCenter(this.плавит),this.плавит)
-                || !(who.tasks().current() instanceof ДелаетВещи)) {
+                || !(who.tasks().current() instanceof ДелаетВещи)
+                || !net.donila.friend.net.WorldAccess.autonomous(who,мир,this.плавит,net.donila.friend.net.WorldAccess.Action.CONTAINER)
+                || !net.donila.friend.net.WorldAccess.containerAllowed(мир,this.плавит,who.хозяин())) {
             return;
         }
         AbstractFurnaceBlockEntity печь = Печка.тут(мир, this.плавит);
@@ -494,7 +496,7 @@ public final class ЗапасЖелеза {
             this.чужого -= твоё;
             if ((ушло -= твоё) > 0) {
                 ServerPlayerEntity кто = continuous ? Печка.ктоУПечки(мир, this.плавит) : null;
-                if(кто!=null && !Sights.видно(who,кто))кто=null;
+                if(кто!=null && !Sights.видит(who,кто))кто=null;
                 ушло = Math.min(ушло, this.моёВПечке());
                 this.положил -= ушло;
                 if (кто != null && ушло > 0) {
@@ -519,7 +521,7 @@ public final class ЗапасЖелеза {
                 --ушло;
             }
             ServerPlayerEntity serverPlayerEntity = кто = ушло > 0 && continuous ? Печка.ктоУПечки(мир, this.плавит) : null;
-            if(кто!=null && !Sights.видно(who,кто))кто=null;
+            if(кто!=null && !Sights.видит(who,кто))кто=null;
             if (кто != null) {
                 this.топливаЗабрали += ушло;
                 this.топливоКто = кто.getUuid();
