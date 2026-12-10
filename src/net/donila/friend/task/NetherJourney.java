@@ -1,6 +1,7 @@
 package net.donila.friend.task;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.ModEntities;
 import net.donila.friend.McFriend;
@@ -39,12 +40,14 @@ public final class NetherJourney {
             || task instanceof Поесть || task instanceof ПроситКусочек || task instanceof Pickup
             || task instanceof Вернуть || task instanceof Получил || task instanceof ДержитЦенное
             || task instanceof ДержитРыбу || task instanceof NothingToDo || task instanceof Оффлайн
-            || task instanceof Ashore || task instanceof Boom || task instanceof Grumble;
+            || task instanceof Ashore || task instanceof Boom || task instanceof Grumble
+            || task instanceof Fear || task instanceof Tell || task instanceof ЗаПодарком || task instanceof Инструмент;
     }
     private static boolean eligible(BoryaEntity who) {
         return who.isAlive() && !who.погиб() && !who.вОбмороке() && !who.isSleeping()
             && !who.ordered() && !who.fleeing() && !who.выбирается()
-            && !who.кровать().несёт() && who.стройки().первый() == null
+            && !who.isOnFire() && !who.isInLava() && !who.hasVehicle() && !who.hasPassengers()
+            && who.нораОткрыть().isEmpty() && !who.кровать().несёт() && who.стройки().первый() == null
             && !who.заказДобычи().активен() && !who.свояШахта().вПоходе()
             && who.switched("ходить за мной") && who.хозяин() != null;
     }
@@ -93,7 +96,8 @@ public final class NetherJourney {
         if (who.getPos().squaredDistanceTo(centre) > 5.0
                 || source.raycast(new RaycastContext(who.getEyePos(), centre, RaycastContext.ShapeType.COLLIDER,
                         RaycastContext.FluidHandling.NONE, who)).getType() != HitResult.Type.MISS) {
-            BlockPos approach = landing(source, centre, who.getWidth(), who.getHeight(), who, 3, 0.3);
+            BlockPos approach = landing(source, centre, who.getWidth(), who.getHeight(), who, 3, 0.3,
+                    p -> visible(source, who, Vec3d.ofBottomCenter(p).add(0,who.getStandingEyeHeight(),0), centre));
             if (approach != null) {
                 who.строить(false);
                 who.WalkTo(approach);
@@ -102,7 +106,8 @@ public final class NetherJourney {
         }
         var player = source.getServer().getPlayerManager().getPlayer(owner);
         if (player == null || player.getPos().squaredDistanceTo(exit) > 100) return;
-        BlockPos feet = landing(destination, player.getPos(), who.getWidth(), who.getHeight(), who, 5, 1.5);
+        BlockPos feet = landing(destination, player.getPos(), who.getWidth(), who.getHeight(), who, 5, 1.5,
+                p -> visible(destination, player, player.getEyePos(), Vec3d.ofBottomCenter(p).add(0,who.getStandingEyeHeight(),0)));
         if (feet == null || Vec3d.ofBottomCenter(feet).squaredDistanceTo(exit) > 144) return;
         who.stop();
         authorized = new TeleportTarget(destination, Vec3d.ofBottomCenter(feet), Vec3d.ZERO,
@@ -114,6 +119,11 @@ public final class NetherJourney {
                 McFriend.LOGGER.info("Боря: прошёл через портал в {}", destination.getRegistryKey().getValue());
             }
         } finally { clear(); }
+    }
+
+    private static boolean visible(ServerWorld world, Entity viewer, Vec3d from, Vec3d to) {
+        return world.raycast(new RaycastContext(from,to,RaycastContext.ShapeType.COLLIDER,
+                RaycastContext.FluidHandling.NONE,viewer)).getType()==HitResult.Type.MISS;
     }
 
     private static boolean loaded(ServerWorld world, BlockPos p) {
@@ -144,6 +154,9 @@ public final class NetherJourney {
         return world.isSpaceEmpty(null,body) && world.getOtherEntities(except,body,e->e.isAlive()&&!e.isSpectator()).isEmpty();
     }
     public static BlockPos landing(ServerWorld world, Vec3d centre, double width, double height, Entity except, int radius, double min) {
+        return landing(world,centre,width,height,except,radius,min,p -> true);
+    }
+    private static BlockPos landing(ServerWorld world, Vec3d centre, double width, double height, Entity except, int radius, double min, Predicate<BlockPos> filter) {
         Heat heat=Heat.of(world);
         BlockPos origin=BlockPos.ofFloored(centre), best=null;
         double score=Double.MAX_VALUE;
@@ -151,7 +164,7 @@ public final class NetherJourney {
             BlockPos p=origin.add(dx,dy,dz);
             double distance=Vec3d.ofBottomCenter(p).squaredDistanceTo(centre);
             if(distance<min*min || distance>radius*radius || distance>=score) continue;
-            if(!safe(world,p,width,height,except,heat)) continue;
+            if(!safe(world,p,width,height,except,heat) || !filter.test(p)) continue;
             score=distance; best=p;
         }
         return best;

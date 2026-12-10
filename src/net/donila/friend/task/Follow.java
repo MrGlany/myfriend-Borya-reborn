@@ -241,7 +241,7 @@ implements Task {
     }
 
     private boolean вТоннеле(BoryaEntity who) {
-        return this.player != null && who.тесно() && (double)who.distanceTo((Entity)this.player) <= 16.0;
+        return !who.netherExpedition() && this.player != null && who.тесно() && (double)who.distanceTo((Entity)this.player) <= 16.0;
     }
 
     public boolean ведётВТоннеле(BoryaEntity who) {
@@ -507,6 +507,7 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        finishPortalRoute(who);
         if (this.mine(who)) {
             who.stop();
         }
@@ -526,15 +527,35 @@ implements Task {
         this.walking = false;
     }
 
+    private boolean portalRoute;
+    private void finishPortalRoute(BoryaEntity who) {
+        if (!portalRoute) return;
+        portalRoute = false;
+        who.пешком(false);
+        who.безЛопаты(false);
+    }
+
     @Override
     public void tick(BoryaEntity who) {
         var journey = who.другойМир().netherJourney();
         if (journey.active(who)) {
-            if (this.mine(who)) who.stop();
-            this.trip = -1;
-            this.walking = false;
+            if (!portalRoute) {
+                if (this.mine(who)) who.stop();
+                this.trip = -1;
+                this.walking = false;
+                portalRoute = true;
+                who.пешком(true);
+                who.безЛопаты(true);
+                who.строить(false);
+                who.строитьЕслиНет(false);
+                who.копатьЗаБлоками(false);
+            }
             journey.tick(who);
             return;
+        }
+        if (portalRoute) {
+            who.finishMovement(this);
+            finishPortalRoute(who);
         }
         this.look(who);
         if (this.movementTarget != this.player) {

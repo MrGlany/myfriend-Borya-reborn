@@ -18,7 +18,7 @@ public final class NetherMemory {
         "ЖелезоПлавит","ЖелезоПоложил","ЖелезоЗабрал","ЖелезоЧужого","ЖелезоСказалУПечки",
         "ЖелезоСломана","ЖелезоСломанаСвоя","ЖелезоСЗемли","ЖелезоСЗемлиТоплива","ЖелезоСЗемлиБыло",
         "ЖелезоТопливо","ЖелезоСломалКто","РощаУгол","РощаВерх","РощаСажал","РощаДосадить",
-        "РощаПлохие","РощаСрубленные","СвояШахта","mcfriend_постройки","Постройка","WorkBlocksV2",
+        "РощаПлохие","РощаСрубленные","Дрова","ДроваОтказ","СвояШахта","mcfriend_постройки","Постройка","WorkBlocksV2",
         "WorkshopBlocksV1","НораОткрыть","НораСтоя","НораВход","ShelterBlocksV2","ШахтаТемнота","КиркаПоказал");
     private static final Set<String> TRANSIENT = Set.of(
         "ШахтаВнизу","ШахтаСпустилсяВ","ШахтаЖдатьДо","ШахтаРядомПриСпуске","ШахтаЗанятПриСпуске",
@@ -52,15 +52,19 @@ public final class NetherMemory {
                 if (value != null) home.put(key, value.copy());
                 nbt.remove(key);
             }
-            TRANSIENT.forEach(nbt::remove);
+            if (nbt.containsUuid("Хозяин")) home.putUuid("Хозяин",nbt.getUuid("Хозяин"));
+            resetTransient(nbt);
             authorized = true;
             return nbt;
         }
         if (OVERWORLD.equals(current) && NETHER.equals(from)) {
             NbtCompound nbt = original.copy();
             SPATIAL.forEach(nbt::remove);
-            TRANSIENT.forEach(nbt::remove);
+            resetTransient(nbt);
             NbtCompound saved = original.getCompound(HOME);
+            boolean sameOwner = saved.containsUuid("Хозяин") == original.containsUuid("Хозяин")
+                && (!saved.containsUuid("Хозяин") || saved.getUuid("Хозяин").equals(original.getUuid("Хозяин")));
+            if (!sameOwner) return nbt;
             for (String key : SPATIAL) {
                 NbtElement value = saved.get(key);
                 if (value != null) nbt.put(key, value.copy());
@@ -68,6 +72,14 @@ public final class NetherMemory {
             return nbt;
         }
         return original;
+    }
+    private static void resetTransient(NbtCompound nbt) {
+        NbtCompound old = nbt.getCompound("mcfriend_другой_мир");
+        TRANSIENT.forEach(nbt::remove);
+        NbtCompound keep = new NbtCompound();
+        keep.putLongArray("держу",old.getLongArray("держу"));
+        keep.putBoolean("драконПобеждён",old.getBoolean("драконПобеждён"));
+        nbt.put("mcfriend_другой_мир",keep);
     }
     public void write(NbtCompound nbt, World world, boolean entering) {
         write(nbt, world.getRegistryKey().getValue().toString(), entering);

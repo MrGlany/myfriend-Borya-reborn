@@ -134,8 +134,9 @@ public final class Wheel {
         String пойти;
         ArrayList<WheelShow.Ответ> ответы = new ArrayList<WheelShow.Ответ>();
         String ждёшь = Wheel.ждёшь(боря);
-        boolean вДанже = net.donila.friend.diary.Where.вШахте(игрок.getServerWorld(), игрок.getBlockPos())
-            || net.donila.friend.home.Structures.какая(игрок.getServerWorld(), игрок.getBlockPos()) != null;
+        boolean вАду = боря.netherExpedition();
+        boolean вДанже = !вАду && (net.donila.friend.diary.Where.вШахте(игрок.getServerWorld(), игрок.getBlockPos())
+            || net.donila.friend.home.Structures.какая(игрок.getServerWorld(), игрок.getBlockPos()) != null);
         if (вДанже && !боря.плохоОтносится()) {
             ответы.add(new WheelShow.Ответ(ЛУТАЙ_ДАНЖ, "Лутай данж и неси лут", true, ""));
         }
@@ -171,7 +172,7 @@ public final class Wheel {
         }
         if (боря.switched("ходить за мной") && !recall && !боря.ведётДомойИзШахты()) {
             boolean заперта = боря.шахта().заперта();
-            boolean далеко = боря.заМнойДалеко();
+            boolean далеко = !вАду && боря.заМнойДалеко();
             if (далеко && !caveHome) {
                 boolean спит = боря.isSleeping();
                 boolean обморок = боря.вОбмороке();
@@ -252,6 +253,10 @@ public final class Wheel {
             String reason = !ждёшь.isEmpty() ? ждёшь : repair.canRequest(боря,игрок,цель) ? "" :
                     repair.activeFor(боря,игрок) ? "Боря уже засыпает яму" : "Посмотри на дно ямы";
             ответы.add(new WheelShow.Ответ(ЗАСЫПЬ_ЯМУ,"Засыпь эту яму",reason.isEmpty(),reason,ПОПРОСИТЬ));
+        }
+        if (вАду) {
+            ответы.removeIf(answer -> !java.util.Set.of(ИДИ,НЕ_ХОДИ,ПОКА_ТАК,ЕДА_НЕТ,ЭТО_ТЕБЕ).contains(answer.id()));
+            return ответы;
         }
         Wheel.дрова(боря, ответы, ждёшь);
         return ответы;

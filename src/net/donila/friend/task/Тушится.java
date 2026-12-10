@@ -70,6 +70,7 @@ implements Task {
 
     static BlockPos куда(BoryaEntity who) {
         World мир = who.getWorld();
+        if (мир.getDimension().ultrawarm()) return null;
         double рост = who.getHeight();
         boolean дождь = мир.isRaining();
         BlockPos старт = who.getBlockPos();

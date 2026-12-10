@@ -153,10 +153,7 @@ public final class ДругойМир {
             // A confirmed real portal journey is handled by Follow, otherwise stay here.
             return;
         }
-        boolean провожали;
         boolean кнопка = who.switched("ходить за мной");
-        boolean вместеВШахте = who.шахта().заперта();
-        boolean bl = провожали = who.проводить() != BoryaEntity.Проводить.НЕТ && Теснота.подЗемлёй(who.getWorld(), who.getBlockPos());
         if (кнопка) {
             who.flip("ходить за мной", false);
         }
@@ -173,17 +170,6 @@ public final class ДругойМир {
                 this.куда = домой;
             }
             return;
-        }
-        if (кнопка || вместеВШахте || провожали) {
-            this.домойПешком = true;
-            this.куда = домой;
-            this.тыВернулся = false;
-            who.проводить(BoryaEntity.Проводить.НЕТ);
-            who.tasks().прервать(who, "владелец ушёл в ад");
-            who.stop();
-            McFriend.LOGGER.info("Боря: ты ушёл в ад ({}) — иду {} пешком, {}", new Object[]{кнопка ? "с кнопкой" : (вместеВШахте ? "шахта вместе" : "проводы"), who.дом().дом() != null ? "домой" : "к точке появления", домой.toShortString()});
-        } else {
-            McFriend.LOGGER.info("Боря: ты ушёл в ад — живу, как жил");
         }
     }
 
