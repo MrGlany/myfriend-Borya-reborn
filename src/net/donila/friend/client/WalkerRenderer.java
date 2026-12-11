@@ -11,7 +11,6 @@ import net.minecraft.client.render.entity.EntityRendererFactory;
 import net.minecraft.client.render.entity.model.EntityModelLayers;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
@@ -39,13 +38,11 @@ extends BipedEntityRenderer<WalkerEntity, PlayerEntityModel<WalkerEntity>> {
         return this.skin;
     }
 
-    protected void setupRotations(WalkerEntity walker, MatrixStack stack, float bob, float bodyRot, float partial, float scale) {
-        float swim = walker.getLeaningPitch(partial);
-        if (swim <= 0.0f) {
-            super.setupTransforms(walker, stack, bob, bodyRot, partial, scale);
-            return;
-        }
+    @Override
+    protected void setupTransforms(WalkerEntity walker, MatrixStack stack, float bob, float bodyRot, float partial, float scale) {
         super.setupTransforms(walker, stack, bob, bodyRot, partial, scale);
+        float swim = walker.getLeaningPitch(partial);
+        if (swim <= 0.0f) return;
         float lie = walker.isTouchingWater() ? -90.0f - walker.getPitch(partial) : -90.0f;
         stack.multiply(RotationAxis.POSITIVE_X.rotationDegrees(MathHelper.lerp((float)swim, (float)0.0f, (float)lie)));
         if (walker.isInSwimmingPose()) {

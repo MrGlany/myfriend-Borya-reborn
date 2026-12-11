@@ -133,3 +133,27 @@ jobs:
             gh api --method DELETE "repos/$GH_REPO/actions/runs/$run_id"
             echo "Deleted completed development run $run_id."
           done <<< "$runs"
+
+  cleanup-owner-request:
+    # One-time explicit owner request, 2026-12-11. Preserve current build and CI 296.
+    if: ${{ success() && github.event_name == 'push' && startsWith(github.event.head_commit.message || '', '[owner-cleanup-20261211]') }}
+    needs: fabric
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Delete explicitly approved historical runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for id in 48839170490 48830443432 48826202185 48794065385 48781432017 48780723898 48774756885 48774496490 48772917216 48772697542 48770929246 48770551351 48755603962 48755134452 48752509425 48751985016 48748824173 48747336911 48745941920 48742816763 48742054984 48741455024 48738235328 48737946343 48654266400 48654139043 48650665010 48643441682 48643027323 48640192629 48630258234 48630061055 48628742551 48607794822 48607793556 48606863037 48595082821 48593922598 48591775858 48590400104 48589405781 48556014160 48552775363 48548756439 48545989849 48545452664 48541678430 48541552233 48539366101 48539061080 48538833175 48533437069 48532707194 48512358884 48511934617 48511643648 48510860513 48510272330 48509782185 48509591168 48509280403 48507221384 48506306712 48500354672 48428982389 48421491199 48419271753 48418619031 48417401752 48416594629 48416268884 48414230320 48412923070 48392654347 48389741642 48375410871; do
+            [[ "$id" != "$GITHUB_RUN_ID" && "$id" != "48845628511" ]] || exit 1
+            gh api --method DELETE "repos/$GH_REPO/actions/runs/$id"
+            echo "Deleted $id"
+          done
+          gh api --paginate "repos/$GH_REPO/actions/runs?per_page=100" --jq '.workflow_runs[] | [.id,.run_number,.status] | @tsv'
