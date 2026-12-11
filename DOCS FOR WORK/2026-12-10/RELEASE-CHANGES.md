@@ -60,13 +60,13 @@
 ## Проверенные сборки (исторические результаты)
 | CI | Код | GameTest | JUnit | Состояние |
 |---|---|---:|---:|---|
-| 276 (см. примечание) | ae3254b | 239 | 45 | SUCCESS по журналу |
+| [276](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48742816763) | ae3254b | 239 | 45 | SUCCESS |
 | [277](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48745941920) | e8e8c5c | 240 | 45 | SUCCESS |
 | [278](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48747336911) | 8e512ef | 240 | 45 | SUCCESS |
 | [279](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48748824173) | e29c716 | 241 | 45 | SUCCESS |
 | [281](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48752509425) | 493960d | 242 | 45 | SUCCESS |
 
-Последняя проверенная тестовая сборка: [JAR в ZIP, CI №281](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48752509425/artifacts/16503677721). Все 242 GameTest и 45 JUnit пройдены, без failure/error/skip. Автоматический тест не заменяет ручную приёмку. Примечание: прямой URL №276 в этом списке не подтверждён, его результат взят из журнала; №277 — отдельный запуск.
+Последняя проверенная тестовая сборка: [JAR в ZIP, CI №281](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48752509425/artifacts/16503677721). Все 242 GameTest и 45 JUnit пройдены, без failure/error/skip. Автоматический тест не заменяет ручную приёмку.
 
 ## Как обновлять этот файл
 - При каждом изменении игры/интерфейса/реплик/совместимости/производительности/документации добавить новый смысловой пункт либо дополнить существующий, если это продолжение того же изменения. Указывать дату, коммит, эффект для игрока, технические ограничения, подтверждённые проверки и оставшуюся ручную приёмку. Не дублировать исправления и не терять мелкие изменения.
