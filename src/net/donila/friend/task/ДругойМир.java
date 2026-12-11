@@ -191,6 +191,8 @@ public final class ДругойМир {
             legacyReported = true;
             McFriend.LOGGER.warn("Боря {}: {} исторических forced chunks; автоматическое снятие небезопасно, проверьте /forceload query", who.getUuid(), legacyForced.size());
         }
+        // Validate even while Follow is preempted; release bounded portal tickets on cancellation.
+        netherJourney.active(who);
         applyPending(мир, who);
         if (who.age % 10 == 0 && this.домойПешком) {
             this.дорогаДомой(мир, who);

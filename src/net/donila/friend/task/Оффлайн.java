@@ -43,6 +43,7 @@ public final class Оффлайн implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
+        if (who.другойМир().netherJourney().pendingCrossing(who)) return false;
         if (who.хозяин() == null || !who.isAlive() || who.isSleeping() || who.вОбмороке() || who.ordered()
                 || who.fleeing() || who.выбирается() || who.вПутиДомой() || игрокРядом(who)) {
             return false;
@@ -72,7 +73,8 @@ public final class Оффлайн implements Task {
     }
 
     private boolean valid(BoryaEntity who) {
-        return sessionWorld != null && who.getWorld() == sessionWorld && owner != null
+        return !who.другойМир().netherJourney().pendingCrossing(who)
+                && sessionWorld != null && who.getWorld() == sessionWorld && owner != null
                 && owner.equals(who.хозяин()) && revision == who.interactionRevision() && who.isAlive()
                 && !who.ordered() && !who.fleeing() && !who.выбирается()
                 && !who.вПутиДомой() && !who.isSleeping() && !who.вОбмороке() && !игрокРядом(who);

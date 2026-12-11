@@ -36,6 +36,13 @@ public final class NetherJourney {
     private long arrivalUntil;
     record PortalLanding(BlockPos portal, BlockPos step) {}
     private static final int TIMEOUT = 600;
+    // Confirmed owner crossings must outlive a long approach and short survival interruptions.
+    private static final int CONFIRMED_TIMEOUT = 2400;
+    private static final double CAPTURE_RANGE_SQUARED = 64.0 * 64.0;
+    private static final net.minecraft.server.world.ChunkTicketType<UUID> PORTAL_TICKET =
+        net.minecraft.server.world.ChunkTicketType.create("mcfriend_portal_journey", java.util.Comparator.<UUID>naturalOrder(), CONFIRMED_TIMEOUT);
+    private UUID ticketId;
+    private net.minecraft.util.math.ChunkPos sourceTicket, destinationTicket;
 
     private TeleportTarget authorized;
 
@@ -52,13 +59,15 @@ public final class NetherJourney {
             || task instanceof Ashore || task instanceof Boom || task instanceof Grumble
             || task instanceof Fear || task instanceof Tell || task instanceof ЗаПодарком || task instanceof Инструмент;
     }
+    private static boolean following(BoryaEntity who) {
+        return who.isAlive() && !who.погиб() && who.switched("ходить за мной") && who.хозяин() != null;
+    }
     private static boolean eligible(BoryaEntity who) {
-        return who.isAlive() && !who.погиб() && !who.вОбмороке() && !who.isSleeping()
+        return following(who) && !who.вОбмороке() && !who.isSleeping()
             && !who.ordered() && !who.fleeing()
             && !who.isOnFire() && !who.isInLava() && !who.hasVehicle() && !who.hasPassengers()
             && who.нораОткрыть().isEmpty() && !who.кровать().несёт() && who.стройки().первый() == null
-            && !who.заказДобычи().активен() && !who.свояШахта().вПоходе()
-            && who.switched("ходить за мной") && who.хозяин() != null;
+            && !who.заказДобычи().активен() && !who.свояШахта().вПоходе();
     }
     public static boolean mayEnter(BoryaEntity who) {
         return who.getWorld().getRegistryKey().equals(World.NETHER)
@@ -84,7 +93,7 @@ public final class NetherJourney {
         if (arrivalWorld != null || confirmed || !(who.getWorld() instanceof ServerWorld world) || !eligible(who)) return;
         if (!world.getRegistryKey().equals(World.OVERWORLD) && !world.getRegistryKey().equals(World.NETHER)) return;
         var player=world.getServer().getPlayerManager().getPlayer(who.хозяин());
-        if(player==null || player.getWorld()!=world || player.isSpectator() || !player.isAlive() || who.squaredDistanceTo(player)>1024) return;
+        if(player==null || player.getWorld()!=world || player.isSpectator() || !player.isAlive() || who.squaredDistanceTo(player)>CAPTURE_RANGE_SQUARED) return;
         BlockPos p=touchingPortal(world,player);
         if(p==null) return;
         if(source!=world || !p.equals(portal)) { clear(); source=world; portal=p; owner=player.getUuid(); }
@@ -95,7 +104,7 @@ public final class NetherJourney {
         if (!pair(source,target.world()) || !source.getBlockState(portal).isOf(Blocks.NETHER_PORTAL)
                 || player.isSpectator() || !player.isAlive()) return;
         for (BoryaEntity who : source.getEntitiesByType(ModEntities.BORYA,
-                b -> player.getUuid().equals(b.хозяин()) && eligible(b) && b.squaredDistanceTo(player) <= 1024)) {
+                b -> player.getUuid().equals(b.хозяин()) && following(b) && b.squaredDistanceTo(player) <= CAPTURE_RANGE_SQUARED)) {
             NetherJourney j = who.другойМир().netherJourney();
             BlockPos p=bottom(source,portal);
             if(j.source!=source || !p.equals(j.portal)) j.clear();
@@ -118,6 +127,13 @@ public final class NetherJourney {
         // Use the actual arrival position, including vanilla/mod portal adjustment.
         exit=player.getPos();
         confirmed = true;
+        expires = source.getTime()+CONFIRMED_TIMEOUT;
+        // Hold just the two actual portal neighbourhoods, not the owner's later position.
+        ticketId=who.getUuid();
+        sourceTicket=new net.minecraft.util.math.ChunkPos(portal);
+        destinationTicket=new net.minecraft.util.math.ChunkPos(BlockPos.ofFloored(exit));
+        source.getChunkManager().addTicket(PORTAL_TICKET,sourceTicket,2,ticketId);
+        destination.getChunkManager().addTicket(PORTAL_TICKET,destinationTicket,2,ticketId);
         McFriend.LOGGER.info("Боря: владелец прошёл через портал, жду входа в {} у {}",to.getRegistryKey().getValue(),exit);
         who.другойМир().cancelLegacyReturn(who);
     }
@@ -131,16 +147,25 @@ public final class NetherJourney {
         }
         if (source == null) return false;
         var player = source.getServer().getPlayerManager().getPlayer(owner);
-        if (who.getWorld() != source || source.getTime() > expires || !eligible(who)
+        if (who.getWorld() != source || source.getTime() > expires || !following(who)
                 || !owner.equals(who.хозяин()) || player == null || !player.isAlive() || player.isSpectator()
                 || (confirmed ? player.getWorld()!=destination : player.getWorld()!=source || touchingPortal(source,player)==null)
-                || !loaded(source,portal)
-                || !source.getBlockState(portal).isOf(Blocks.NETHER_PORTAL)) {
+                || (!confirmed && !loaded(source,portal))
+                || (loaded(source,portal) && !source.getBlockState(portal).isOf(Blocks.NETHER_PORTAL))) {
             clear(); return false;
         }
         return true;
     }
+    public boolean pendingCrossing(BoryaEntity who) {
+        return confirmed && active(who);
+    }
+
     public void clear() {
+        if(ticketId!=null) {
+            if(source!=null && sourceTicket!=null) source.getChunkManager().removeTicket(PORTAL_TICKET,sourceTicket,2,ticketId);
+            if(destination!=null && destinationTicket!=null) destination.getChunkManager().removeTicket(PORTAL_TICKET,destinationTicket,2,ticketId);
+        }
+        ticketId=null; sourceTicket=null; destinationTicket=null;
         source = null; destination = null; portal = null; exit = null; capturedExit=null; owner = null;
         confirmed = false; authorized = null; nextAttempt = 0; contactLogged=false; blockedLogged=false;
         approach=null; threshold=false; afraid=false; fearSpoken=false;
@@ -163,11 +188,12 @@ public final class NetherJourney {
     }
 
     public void tick(BoryaEntity who) {
-        if (!active(who) || who.выбирается()) return;
+        if (!active(who) || !eligible(who) || who.выбирается()) return;
         if (arrivalWorld != null) {
             leavePortal(who);
             return;
         }
+        if(!loaded(source,portal)) return;
         Vec3d centre=Vec3d.ofBottomCenter(portal);
         BlockPos contact=frameContact(source,portal,who);
         boolean inside=contact!=null;

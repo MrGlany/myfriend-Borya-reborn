@@ -4360,7 +4360,8 @@ public final class BehaviorGameTests implements FabricGameTest {
                             "Nether fixture portal block did not survive creation");
                 var ownerPos=net.minecraft.util.math.Vec3d.ofBottomCenter(base.add(1,1,0));
                 owner.refreshPositionAndAngles(ownerPos.x,ownerPos.y,ownerPos.z,0,0);
-                who.refreshPositionAndAngles(ownerPos.x+1,ownerPos.y,ownerPos.z+0.29,0,0);
+                // The owner enters first; Borya is outside the frame and must walk to it.
+                who.refreshPositionAndAngles(ownerPos.x+1,ownerPos.y-1,ownerPos.z+2.0,0,0);
                 who.setOnGround(true);
                 who.хозяин(owner.getUuid());
                 net.donila.friend.skills.WorldSkills.под(owner.getUuid());
@@ -4382,12 +4383,22 @@ public final class BehaviorGameTests implements FabricGameTest {
                         +" border="+destination.getWorldBorder().contains(remote));
                 var target=new net.minecraft.world.TeleportTarget(destination,exit,
                         net.minecraft.util.math.Vec3d.ZERO,0,0,net.minecraft.world.TeleportTarget.NO_OP);
+                // Capture also when the companion is beyond the old 32-block cutoff.
+                var approachStart=who.getPos();
+                who.refreshPositionAndAngles(ownerPos.x+40,ownerPos.y-1,ownerPos.z+2.0,0,0);
                 NetherJourney.capture(source,owner,base.add(1,1,0),target);
-                context.assertTrue(who.другойМир().netherJourney().protectsPortalFooting(who),
-                        "authorized portal contact was incorrectly treated as stuck");
+                who.refreshPositionAndAngles(approachStart.x,approachStart.y,approachStart.z,0,0);
+                context.assertTrue(NetherJourney.frameContact(source,base.add(1,1,0),who)==null,
+                        "delayed follower fixture must begin outside the portal");
                 owner.teleportTo(target);
                 context.assertTrue(owner.getWorld()==destination,"test owner did not change world");
-                context.assertTrue(who.другойМир().netherJourney().active(who),"confirmed journey was lost");
+                context.assertTrue(who.другойМир().netherJourney().pendingCrossing(who),"confirmed journey was lost");
+                who.setFireTicks(20);
+                context.assertTrue(who.другойМир().netherJourney().pendingCrossing(who),"temporary danger erased confirmed crossing");
+                who.setFireTicks(0);
+                context.assertFalse(who.tasks().find(Оффлайн.class).claims(who),"offline leisure displaced pending crossing");
+                context.assertTrue(who.tasks().find(Follow.class).claims(who),"Follow did not claim remembered portal after owner left");
+                context.assertTrue(who.switched("ходить за мной"),"explicit follow was reset");
                 context.assertTrue(NetherJourney.portalLanding(destination,exit,who)!=null,
                         "second portal column must be available with player occupying first");
                 // Observe actual Fabric dimension-change event, then let the server
@@ -4404,7 +4415,7 @@ public final class BehaviorGameTests implements FabricGameTest {
                         });
                 owner.resetPortalCooldown();
                 owner.refreshPositionAndAngles(remote.getX()+0.5,remote.getY(),remote.getZ()+2.5,0,0);
-                context.runAtTick(110, () -> {
+                context.runAtTick(170, () -> {
                     try {
                         BoryaEntity arrived=initial.get();
                         var entity=destination.getEntity(id);
