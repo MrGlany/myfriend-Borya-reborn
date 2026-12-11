@@ -5,9 +5,8 @@ package net.donila.friend.item;
 
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.Executor;
 import net.donila.friend.entity.WalkerEntity;
-import net.donila.friend.move.Surface;
+import net.donila.friend.move.CaveExitSearch;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -40,38 +39,17 @@ extends Item {
         walkers.sort(Comparator.comparingDouble(arg_0 -> ((PlayerEntity)user).squaredDistanceTo(arg_0)));
         WalkerEntity walker = (WalkerEntity)(walkers.get(0));
         BlockPos where = walker.getBlockPos();
-        if (Surface.outside((ServerWorld)world, where)) {
+        if (CaveExitSearch.openAir((ServerWorld)world,where,walker.getHeight())
+                && WalkerEntity.выбрался(world,where)) {
             Exit.say(user, "Он и так под открытым небом");
             return TypedActionResult.fail(held);
         }
-        Surface.Exit exit = Surface.near((ServerWorld)world, where);
-        if (exit != null) {
-            return Exit.go(walker, user, where, exit) ? TypedActionResult.success(held) : TypedActionResult.fail(held);
+        if (!walker.выбратьсяНаверх(user)) {
+            Exit.say(user, "Маршрут не принят: цель недоступна или Ходок занят");
+            return TypedActionResult.fail(held);
         }
-        Exit.say(user, "Рядом выхода нет — ищу сушу по карте мира…");
-        long revision = walker.navigationRevision();
-        Surface.farLater((ServerWorld)world, where).whenCompleteAsync((far, failure) -> {
-            if (!walker.isAlive() || walker.isRemoved() || user.isRemoved() || !user.isAlive() || user.isSpectator() || !user.hasPermissionLevel(2)
-                    || user.getWorld() != world || walker.getWorld() != world || walker.navigationRevision() != revision) {
-                return;
-            }
-            if (failure != null || far == null) {
-                Exit.say(user, "Выхода наверх не нашёл даже по карте мира — вокруг вода");
-                return;
-            }
-            Exit.go(walker, user, where, far);
-        }, (Executor)((ServerWorld)world).getServer());
+        Exit.say(user, "Ищу связный выход наверх");
         return TypedActionResult.success(held);
-    }
-
-    private static boolean go(WalkerEntity walker, PlayerEntity player, BlockPos where, Surface.Exit exit) {
-        BlockPos top = exit.feet();
-        if (!walker.WalkTo(top, player)) {
-            Exit.say(player, "Маршрут не принят: цель недоступна или Ходок занят");
-            return false;
-        }
-        Exit.say(player, "Наверх, до " + top.toShortString() + " (" + (top.getY() - where.getY()) + " блоков вверх, " + exit.how() + ")");
-        return true;
     }
 
     private static void say(PlayerEntity player, String text) {

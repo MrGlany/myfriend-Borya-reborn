@@ -23,10 +23,7 @@ public final class HomeIdle
 implements Task {
     static final int RANK = 0;
     public static final double ВОКРУГ = 32.0;
-    private static final int СТОЯТЬ_ОТ = 100;
-    private static final int СТОЯТЬ_ДО = 400;
     private int trip = -1;
-    private long стоитДо;
     private long идтиНеРаньше;
     private int неВышло;
     private String делает = "";
@@ -103,7 +100,6 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.trip = -1;
-        this.стоитДо = 0L;
         this.идтиНеРаньше = 0L;
         this.обходил = Set.of();
         this.обходилВ = who.getWorld().getTime();
@@ -124,7 +120,7 @@ implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
-        boolean идёт = this.trip >= 0 && who.trip() == this.trip;
+        boolean идёт = this.trip >= 0 && who.trip() == this.trip && who.цельХода()!=null;
         int способ = WalkerEntity.СПОСОБ_ЗЛЫЕ;
         if (способ >= 1 && who.ищетДорогу()) {
             this.обходилВ = мир.getTime();
@@ -155,7 +151,7 @@ implements Task {
                 who.вплавь(!Tiredness.устал(who));
                 this.обходил = HomeIdle.знаетЗлых(who);
                 this.обходилВ = мир.getTime();
-                int n = this.trip = who.WalkTo(куда) ? who.trip() : -1;
+                this.trip = who.WalkTo(куда) ? who.trip() : -1;
                 if (this.trip < 0) {
                     ++this.неВышло;
                 }

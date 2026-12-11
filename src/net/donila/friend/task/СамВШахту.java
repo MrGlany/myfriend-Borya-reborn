@@ -24,7 +24,7 @@ import net.donila.friend.home.Placed;
 import net.donila.friend.meter.Tiredness;
 import net.donila.friend.move.Breaking;
 import net.donila.friend.move.Heat;
-import net.donila.friend.move.Surface;
+import net.donila.friend.move.CaveExitSearch;
 import net.donila.friend.move.Terrain;
 import net.donila.friend.skills.MineProgress;
 import net.donila.friend.talk.Lines;
@@ -1292,7 +1292,7 @@ implements Task {
     }
 
     private boolean кЛестнице(BoryaEntity who, ServerWorld мир, СвояШахта ш) {
-        boolean наверху = Surface.outside(мир, who.getBlockPos());
+        boolean наверху = CaveExitSearch.openAir(мир,who.getBlockPos(),who.getHeight());
         if (this.выбираюсь && !наверху) {
             this.что = "выбирается наверх";
             if (!this.иду(who) && who.age - this.послалВ >= 20) {
@@ -2019,7 +2019,7 @@ implements Task {
             return;
         }
         int я = ш.гдеЯ(who);
-        if (я == 0 || Surface.outside(мир, who.getBlockPos()) && who.getBlockPos().isWithinDistance((Vec3i)ш.вход(), 6.0)) {
+        if (я == 0 || CaveExitSearch.openAir(мир,who.getBlockPos(),who.getHeight()) && who.getBlockPos().isWithinDistance((Vec3i)ш.вход(), 6.0)) {
             п.шаг = СвояШахта.Шаг.ОТДАТЬ;
             this.выбираюсь = false;
             McFriend.LOGGER.info("Боря: своя шахта — вышел наверх в {}", who.getBlockPos().toShortString());

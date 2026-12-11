@@ -569,7 +569,10 @@ extends PathAwareEntity {
     /*
      * WARNING - Removed try catching itself - possible behaviour change.
      */
-    public boolean выбратьсяНаверх() {
+    public boolean выбратьсяНаверх() { return выбратьсяНаверх((PlayerEntity)null); }
+
+    /** Explicit escape order uses the same revision-owned connected planner. */
+    public boolean выбратьсяНаверх(PlayerEntity owner) {
         BlockPos тут = this.getBlockPos();
         World level = this.getWorld();
         BlockPos верх = new BlockPos(тут.getX(), level.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, тут.getX(), тут.getZ()), тут.getZ());
@@ -581,11 +584,12 @@ extends PathAwareEntity {
                     BlockPos к = тут.offset(d);
                     край = Math.min(край, level.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, к.getX(), к.getZ()));
                 }
-                boolean bl = this.sendToExact(new BlockPos(тут.getX(), край, тут.getZ()));
-                return bl;
+                this.кЦелиЗаказ=true;
+                this.точно=true;
+                try {return this.sendTo(new BlockPos(тут.getX(), край, тут.getZ()),owner);}
+                finally {this.точно=false;this.кЦелиЗаказ=false;}
             }
-            boolean bl = this.sendTo(верх);
-            return bl;
+            return this.sendTo(верх,owner);
         }
         finally {
             this.наверхЗаказ = false;
@@ -1128,7 +1132,7 @@ extends PathAwareEntity {
         boolean outsideGoal=wantsSurface(world,goal);
         if(!outsideGoal && (!наверхПоход || наверхКЦели))return true;
         boolean underground=WalkerEntity.подЗемлёй(world,from) || !Router.surfacePassage(world,from);
-        if(underground || наверхПоход && !WalkerEntity.выбрался(world,from)){
+        if(underground || наверхПоход && !наверхКЦели && !WalkerEntity.выбрался(world,from)){
             resetSurfaceMotion();surfaceRequest.search(age);surfaceRemarkAt=age+60;
             surfaceReached(false);
             McFriend.LOGGER.info("Ходок: ищу связный выход из {} к цели {}",from.toShortString(),goal.toShortString());
@@ -1175,7 +1179,7 @@ extends PathAwareEntity {
             }
             return;
         }
-        if(!leaping && CaveExitSearch.openAir(world,at,getHeight()) && WalkerEntity.выбрался(world,at)){
+        if(!leaping && CaveExitSearch.openAir(world,at,getHeight())){
             finishSurfaceExit();return;
         }
         if(phase==WalkerSurfaceRequest.Phase.SEARCH){
@@ -1228,7 +1232,7 @@ extends PathAwareEntity {
     private boolean surfaceSegmentArrived(){
         if(!surfaceNavigationActive() || surfaceHomeRoute())return false;
         if(!(getWorld() instanceof ServerWorld world))return false;
-        if(CaveExitSearch.openAir(world,getBlockPos(),getHeight()) && WalkerEntity.выбрался(world,getBlockPos())){
+        if(CaveExitSearch.openAir(world,getBlockPos(),getHeight())){
             finishSurfaceExit();return true;
         }
         BlockPos endpoint=surfaceRequest.waypoint();
@@ -1620,7 +1624,7 @@ extends PathAwareEntity {
     }
 
     public boolean pondering() {
-        return this.thinking != null;
+        return this.thinking != null || surfaceRequest.busy();
     }
 
     private double away() {

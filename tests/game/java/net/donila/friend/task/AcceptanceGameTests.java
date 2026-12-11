@@ -344,6 +344,11 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.assertTrue(who.sendTo(target,owner),"ordinary surface request rejected");
         int trip=who.trip();
         c.assertTrue(who.surfaceNavigationActivity().equals("ищет естественный выход") && target.equals(who.цельХода()),"ordinary request bypassed shared search or lost destination");
+        for(int tick=1;tick<400;tick+=10)c.runAtTick(tick,()->{
+            if(who.цельХода()!=null && who.ordered()){
+                c.assertTrue(who.trip()==trip && target.equals(who.цельХода()),"exit changed final trip/goal");
+            }
+        });
         c.runAtTick(400,()->{
             try {
                 c.assertTrue(who.getBlockPos().getSquaredDistance(target)<=4,"ordinary route did not continue from exit to original destination");
