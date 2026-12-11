@@ -1,52 +1,44 @@
 package net.donila.friend.entity;
 
-import java.util.ArrayDeque;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;
-import net.donila.friend.move.Surface;
+import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class SurfaceRequestTest {
     @Test void cancelledOrLateResultCannotAffectNewRequest() {
-        var request = new WalkerSurfaceRequest();
-        var callbacks = new ArrayDeque<Runnable>();
-        var old = new CompletableFuture<Surface.Exit>();
-        var count = new AtomicInteger();
-        request.start(old, callbacks::add, () -> true, () -> 20, (exit,error) -> count.incrementAndGet());
-        old.complete(null);
-        request.invalidate();
-        var next = new CompletableFuture<Surface.Exit>();
-        request.start(next, callbacks::add, () -> true, () -> 20, (exit,error) -> count.incrementAndGet());
-        callbacks.remove().run();
-        assertTrue(request.busy());
-        assertEquals(0,count.get());
-        next.complete(null);
-        callbacks.remove().run();
-        assertEquals(1,count.get());
-        assertFalse(request.busy());
+        var cancelled=new ArrayList<Object>();
+        var request=new WalkerSurfaceRequest<Object>(cancelled::add);
+        Object old=new Object(), next=new Object();
+        request.search(0);request.start(old);
+        long revision=request.revision();
+        request.invalidate();request.search(1);request.start(next);
+        assertEquals(revision+1,request.revision());
+        assertEquals(java.util.List.of(old),cancelled);
+        assertFalse(request.accept(old));
+        assertSame(next,request.pending());
+        assertTrue(request.accept(next));
+        assertNull(request.pending());
     }
 
     @Test void rejectedWorkerRetriesAndInvalidationClearsRetry() {
-        var request = new WalkerSurfaceRequest();
-        var count = new AtomicInteger();
-        request.start(CompletableFuture.failedFuture(new RejectedExecutionException()), Runnable::run,
-                () -> true, () -> 30, (exit,error) -> count.incrementAndGet());
+        var request=new WalkerSurfaceRequest<Object>(job->{});
+        request.search(30);
         assertTrue(request.busy());
         assertFalse(request.retryDue(29));
         assertTrue(request.retryDue(30));
-        assertEquals(0,count.get());
         request.invalidate();
         assertFalse(request.busy());
+        assertFalse(request.retryDue(30));
     }
 
     @Test void invalidContextNeverAppliesCompletedResult() {
-        var request = new WalkerSurfaceRequest();
-        var count = new AtomicInteger();
-        request.start(CompletableFuture.completedFuture(null), Runnable::run,
-                () -> false, () -> 30, (exit,error) -> count.incrementAndGet());
-        assertEquals(0,count.get());
-        assertFalse(request.busy());
+        var cancelled=new ArrayList<Object>();
+        var request=new WalkerSurfaceRequest<Object>(cancelled::add);
+        Object old=new Object();
+        request.search(0);request.start(old);
+        request.invalidate();
+        assertFalse(request.accept(old));
+        assertEquals(java.util.List.of(old),cancelled);
+        assertFalse(request.active());
     }
 }

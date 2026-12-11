@@ -72,6 +72,8 @@ public final class ДелоСтрокой {
 
     public static Дело из(BoryaEntity б) {
         Task дело = б.tasks().current();
+        String navigation=б.surfaceNavigationActivity();
+        if(!navigation.isEmpty())return new Дело(Character.toUpperCase(navigation.charAt(0))+navigation.substring(1),new ItemStack(Items.COMPASS),0);
         if (!б.ordered() && дело instanceof net.donila.friend.task.HomeIdle home && home.returningHome()) {
             String phase = дело.doing().isBlank() ? "идёт домой" : дело.doing();
             return new Дело(Character.toUpperCase(phase.charAt(0))+phase.substring(1),

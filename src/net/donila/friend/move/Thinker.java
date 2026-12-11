@@ -61,7 +61,9 @@ public final class Thinker {
     private boolean ceiling;
     private volatile CaveResult caveResult;
 
-    public record CaveResult(BlockPos exit,BlockPos ascent,java.util.List<BlockPos> path,int expanded,boolean limited) {}
+    public record CaveResult(BlockPos exit,BlockPos ascent,Route route,int expanded,boolean limited) {
+        public java.util.List<BlockPos> path(){return route.moves().stream().map(Move::to).toList();}
+    }
 
     private Thinker(BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming,
                     Set<BlockPos> sticky, Set<Router.Leap> banned, Set<BlockPos> gone, Set<BlockPos> put, Set<BlockPos> dry) {
@@ -254,7 +256,7 @@ public final class Thinker {
             if (spent>=Math.max(3000,limits.longMillis*2)) search.finishLimited();
         }
         if (dropped || Thread.currentThread().isInterrupted()) return;
-        caveResult=new CaveResult(search.exit(),search.ascent(),search.exit()!=null?search.path():search.ascentPath(),search.expanded(),search.limited());
+        caveResult=new CaveResult(search.exit(),search.ascent(),search.route(),search.expanded(),search.limited());
         VISITED.add(search.expanded()); WORK_NANOS.add((long)(spent*1_000_000.0)); COMPLETED.increment();
         ready=true;
     }
@@ -266,8 +268,8 @@ public final class Thinker {
         Snapshot view=snapshot; CaveResult result=caveResult;
         if (!ready || view==null || result==null || !from.equals(current)) return false;
         if (!view.matches(live,from) || !view.matches(live,from.up()) || !view.matches(live,from.down())) return false;
-        if (result.path().isEmpty()) return true;
-        BlockPos first=result.path().getFirst();
+        if (result.route().isEmpty()) return true;
+        BlockPos first=result.route().move(0).to();
         return view.matches(live,first) && view.matches(live,first.up()) && view.matches(live,first.down());
     }
 

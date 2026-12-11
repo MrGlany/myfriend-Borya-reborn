@@ -1,37 +1,71 @@
 package net.donila.friend.entity;
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.Executor;
-import java.util.concurrent.RejectedExecutionException;
-import java.util.function.BiConsumer;
-import java.util.function.BooleanSupplier;
-import net.donila.friend.move.Surface;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.function.Consumer;
+import net.minecraft.util.math.BlockPos;
 
-/** One revision-owned surface search; late results and cancelled futures cannot change a new route. */
-final class WalkerSurfaceRequest {
+/** Per-route surface state, owned by Walker, never by a behavioral task.
+ * All mutations occur on the server thread. Worker results are polled by identity. */
+final class WalkerSurfaceRequest<T> {
+    enum Phase { NONE, SEARCH, WALK, DIG, SURFACE }
+    private final Consumer<T> cancel;
     private long revision;
-    private CompletableFuture<Surface.Exit> pending;
+    private Phase phase=Phase.NONE;
+    private T pending;
     private int retryAt=-1;
+    private BlockPos waypoint;
+    private boolean partial;
+    private int naturalFailures, digFailures, ascents;
+    private final Set<BlockPos> excluded=new LinkedHashSet<>(), blocked=new LinkedHashSet<>(), progress=new LinkedHashSet<>();
+    private int progressAt;
 
+    WalkerSurfaceRequest(Consumer<T> cancel) { this.cancel=cancel; }
     long revision(){return revision;}
-    boolean busy(){return pending!=null||retryAt>=0;}
+    Phase phase(){return phase;}
+    boolean active(){return phase!=Phase.NONE;}
+    boolean busy(){return phase==Phase.SEARCH || phase==Phase.DIG && waypoint==null;}
+    T pending(){return pending;}
+    BlockPos waypoint(){return waypoint;}
+    boolean partial(){return partial;}
+    Set<BlockPos> excluded(){return Set.copyOf(excluded);}
+    Set<BlockPos> blocked(){return Set.copyOf(blocked);}
+    boolean retryDue(int age){return busy() && pending==null && age>=retryAt;}
+    void cancelPending(){T old=pending;pending=null;if(old!=null)cancel.accept(old);}
     void invalidate(){
-        revision++;
-        var previous=pending;pending=null;retryAt=-1;
-        if(previous!=null)previous.cancel(false);
+        revision++;cancelPending();phase=Phase.NONE;retryAt=-1;waypoint=null;partial=false;
+        naturalFailures=digFailures=ascents=0;excluded.clear();blocked.clear();progress.clear();
     }
-    void start(CompletableFuture<Surface.Exit> future,Executor executor,BooleanSupplier valid,
-               java.util.function.IntSupplier retryTick,BiConsumer<Surface.Exit,Throwable> accepted) {
-        long requested=revision;
-        pending=future;
-        future.whenCompleteAsync((exit,failure)->{
-            if(requested!=revision||pending!=future)return;
-            pending=null;
-            if(!valid.getAsBoolean())return;
-            if(failure instanceof RejectedExecutionException){retryAt=retryTick.getAsInt();return;}
-            accepted.accept(exit,failure);
-        },executor);
+    void retarget(){revision++;}
+    void search(int age){cancelPending();phase=Phase.SEARCH;retryAt=age;waypoint=null;partial=false;}
+    void start(T request){cancelPending();pending=request;retryAt=-1;phase=Phase.SEARCH;}
+    boolean accept(T request){if(request==null || pending!=request)return false;pending=null;return true;}
+    void walk(BlockPos target,boolean ascent,int age,BlockPos origin){
+        phase=Phase.WALK;waypoint=target;partial=ascent;resetProgress(age,origin);
     }
-    boolean retryDue(int age){return retryAt>=0&&age>=retryAt;}
-    void consumeRetry(){retryAt=-1;}
+    void dig(int age){cancelPending();phase=Phase.DIG;waypoint=null;partial=false;retryAt=age;}
+    void digTo(BlockPos target,int age,BlockPos origin){phase=Phase.DIG;waypoint=target;resetProgress(age,origin);}
+    void surface(int age,BlockPos origin){cancelPending();phase=Phase.SURFACE;waypoint=null;partial=false;resetProgress(age,origin);}
+    void ascentReached(int age){if(++ascents>=2)dig(age);else search(age);}
+    boolean failed(BlockPos next,int age){
+        if(waypoint!=null)remember(excluded,waypoint);
+        if(phase==Phase.WALK){
+            if(next!=null)remember(blocked,next);
+            if(++naturalFailures>=4)dig(age+20);else search(age+20);
+            return true;
+        }
+        if(phase==Phase.DIG && ++digFailures<4){dig(age+20);return true;}
+        return false;
+    }
+    private static void remember(Set<BlockPos> set,BlockPos pos){
+        set.add(pos.toImmutable());if(set.size()>32)set.remove(set.iterator().next());
+    }
+    private void resetProgress(int age,BlockPos origin){progress.clear();progress.add(origin.toImmutable());progressAt=age;}
+    void progress(BlockPos pos,int age){
+        if(progress.add(pos.toImmutable()))progressAt=age;
+        // Bound memory even on a long surface route; do not reset on a tiny repeated loop.
+        if(progress.size()>4096)progress.remove(progress.iterator().next());
+    }
+    void pauseProgress(int age){progressAt=age;}
+    boolean stalled(int age){return age-progressAt>=240;}
 }

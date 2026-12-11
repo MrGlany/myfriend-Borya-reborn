@@ -130,7 +130,6 @@ implements ModInitializer {
         BoryaBedSync.register();
         ЗлыеВокругБори.register();
         net.donila.friend.move.Thinker.register();
-        net.donila.friend.move.Surface.register();
         PlayerTrace.register();
         ЛогБеты.подключить();
         Chops.register();

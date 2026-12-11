@@ -378,7 +378,6 @@ Speaks {
     private boolean уДома;
     private boolean домойПоКнопке;
     private boolean caveHomeGuide;
-    private boolean caveGuideDig;
     private boolean caveSurfaceReached;
     private boolean домойРазошлись;
     private boolean поздороваться;
@@ -449,8 +448,6 @@ Speaks {
     private boolean подЗемлёйКопает;
     private boolean пешком;
     private static final double ПОД_ЗЕМЛЁЙ_К_ТЕБЕ = 8.0;
-    private long наверхЖдуС;
-    private static final long НАВЕРХ_ЖДАТЬ = 600L;
     private int круговБезТолку;
     private long кругБлижеТик;
     private static final int ПРОСТОР = 64;
@@ -494,7 +491,6 @@ Speaks {
         this.постройка = new Постройка();
         this.вплавьДо = Long.MIN_VALUE;
         this.рыбачитьДо = Long.MIN_VALUE;
-        this.наверхЖдуС = -1L;
         this.кругБлижеТик = Long.MIN_VALUE;
     }
 
@@ -2484,19 +2480,28 @@ Speaks {
 
     public boolean caveSurfaceReached() { return caveSurfaceReached; }
     public void caveSurfaceReached(boolean reached) { caveSurfaceReached=reached; }
-    public void завершитьПутьИзШахты() { caveHomeGuide = false; caveGuideDig = false; caveSurfaceReached=false; }
-    @Override protected boolean surfaceHomeRoute() {
-        return taskOwnsSurfaceRoute() && caveSurfaceReached && !caveGuideDig;
-    }
-    public void guideDigging(boolean enabled) { caveGuideDig = enabled && taskOwnsSurfaceRoute(); }
+    public void завершитьПутьИзШахты() { caveHomeGuide=false;caveSurfaceReached=false; }
 
-    @Override protected boolean taskOwnsSurfaceRoute() {
-        return tasks != null && tasks.current() instanceof HomeIdle home
-                && (caveHomeGuide || home.ownsCaveRoute()) && !ordered() && !fleeing() && !выбирается();
+    @Override protected boolean surfaceIntent(BlockPos destination){
+        var home=this.дом.дом();
+        return home!=null && !ordered() && вПутиДомой()
+                && Math.hypot(destination.getX()+0.5-home.x(),destination.getZ()+0.5-home.z())<=12
+                && destination.getY()>=home.низ()-2 && destination.getY()<=home.верх()+2;
+    }
+    @Override protected BlockPos surfaceProtectedHome(){
+        var home=this.дом.дом();
+        return home==null?null:BlockPos.ofFloored(home.x(),home.низ(),home.z());
+    }
+    @Override protected boolean canExcavateSurface(){return естьКирка()||body().laying().allowed();}
+    @Override protected void surfaceReached(boolean reached){
+        if(цельХода()!=null && surfaceIntent(цельХода()))caveSurfaceReached=reached;
+    }
+    @Override protected void surfaceThinkingRemark(){
+        if(свойРядом(12.0)!=null && !bubble().говорит())
+            Remark.сказать(this,McFriend.id("cave_exit_think"),tasks.current());
     }
 
     public void домой() {
-        this.caveGuideDig = false;
         this.caveHomeGuide = false;
         this.caveSurfaceReached = false;
         this.домойПоКнопке = true;
@@ -3015,7 +3020,6 @@ Speaks {
         this.digging = false;
         this.подСебя = false;
         this.подЗемлёйКопает = false;
-        this.наверхЖдуС = -1L;
         this.присел = false;
         boolean accepted = super.sendTo(destination, owner);
         if (!accepted) this.stop();
@@ -3051,7 +3055,6 @@ Speaks {
         this.digging = false;
         this.подСебя = false;
         this.подЗемлёйКопает = false;
-        this.наверхЖдуС = -1L;
     }
 
     @Override
@@ -3151,9 +3154,9 @@ Speaks {
     public Moves.Body body() {
         Moves.Digging копать;
         Moves.Body body = super.body();
-        if (taskOwnsSurfaceRoute()) {
-            var digging = caveGuideDig ? body.digging().only(Moves.Only.GUIDE_UP).чужое(this.твоёРядом()) : Moves.Digging.NO;
-            return body.digging(digging).laying(caveGuideDig ? body.laying() : Moves.Laying.NO).afraidOfWater().danger(this.злыеРядом());
+        if (surfaceNavigationActive()) {
+            var digging = surfaceExcavating() ? body.digging().only(Moves.Only.GUIDE_UP).чужое(this.твоёРядом()) : Moves.Digging.NO;
+            return body.digging(digging).laying(surfaceExcavating() ? body.laying() : Moves.Laying.NO).afraidOfWater().danger(this.злыеРядом());
         }
         if (this.howMany(Items.OAK_DOOR) > 0 && this.howMany(Items.DIRT) > 0) body = body.digging(body.digging().withShaft());
         if (!this.craterExitCells.isEmpty() && !routeOwnership.ordered()) {
@@ -3240,8 +3243,8 @@ Speaks {
 
     @Override
     protected boolean routeMayBreak(BlockPos cell, BlockState state) {
-        if (taskOwnsSurfaceRoute()) {
-            if (!caveGuideDig || !Terrain.natural(state) || cell.getY() <= getBlockY()) return false;
+        if (surfaceNavigationActive()) {
+            if (!surfaceExcavating() || !Terrain.natural(state) || cell.getY() <= getBlockY()) return false;
             var home = this.дом.дом();
             if (home != null && cell.getY() >= home.низ()-3
                     && Math.hypot(cell.getX()+0.5-home.x(),cell.getZ()+0.5-home.z()) < 12.0) return false;
@@ -3252,9 +3255,9 @@ Speaks {
 
     @Override
     protected ItemStack routeBrick(BlockPos cell) {
-        if (taskOwnsSurfaceRoute()) {
+        if (surfaceNavigationActive()) {
             // GUIDE_UP permits only rising placements; the planner and executor must agree.
-            if (!caveGuideDig || cell.getY()<getBlockY()-1) return ItemStack.EMPTY;
+            if (!surfaceExcavating() || cell.getY()<getBlockY()-1) return ItemStack.EMPTY;
             var home=this.дом.дом();
             if (home!=null && cell.getY()>=home.низ()-3 && Math.hypot(cell.getX()+0.5-home.x(),cell.getZ()+0.5-home.z())<12.0) return ItemStack.EMPTY;
             return super.routeBrick(cell);
@@ -3368,33 +3371,6 @@ Speaks {
         return ты != null && ты.getBlockPos().getSquaredDistance(цель) <= 64.0;
     }
 
-    @Override
-    protected boolean наверхБезКирки(BlockPos from) {
-        World world;
-        if (this.caveHomeGuide || this.естьКирка() || !((world = this.getWorld()) instanceof ServerWorld)) {
-            return false;
-        }
-        ServerWorld мир = (ServerWorld)world;
-        long сейчас = мир.getTime();
-        if (this.наверхЖдуС >= 0L && сейчас - this.наверхЖдуС > 600L) {
-            return false;
-        }
-        int x = from.getX();
-        int z = from.getZ();
-        мир.getChunk(x >> 4, z >> 4);
-        BlockPos над = new BlockPos(x, мир.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-        if (Teleport.наверх(this, над)) {
-            this.наверхЖдуС = -1L;
-            McFriend.LOGGER.info("Боря: выбираюсь наверх, а кирки нет — камень рукой не ломаю: наверх над собой, в {}, дальше пешком", this.getBlockPos().toShortString());
-            return true;
-        }
-        if (this.наверхЖдуС < 0L) {
-            this.наверхЖдуС = сейчас;
-            McFriend.LOGGER.info("Боря: выбираюсь наверх, а кирки нет — наверх перенестись не вышло (ты видишь или места нет): жду");
-        }
-        return true;
-    }
-
     public boolean естьКирка() {
         if (BoryaEntity.кирка(this.getMainHandStack()) || BoryaEntity.кирка(this.getOffHandStack())) {
             return true;
@@ -3417,7 +3393,7 @@ Speaks {
 
     @Override
     protected boolean послеПоследней() {
-        if (taskOwnsSurfaceRoute()) return false;
+        if (surfaceNavigationActive()) return false;
         if (!this.подСебя) {
             return false;
         }
@@ -3442,7 +3418,7 @@ Speaks {
 
     @Override
     protected boolean tryHarder(String why) {
-        if (taskOwnsSurfaceRoute()) return false; // HomeIdle owns all escalation.
+        if (surfaceNavigationActive()) return false; // The shared surface planner owns escalation.
         ServerWorld мирПодЗемлёй;
         World world;
         // A short reachable pocket is not a successful escape from a blast crater.
@@ -3674,7 +3650,6 @@ Speaks {
         this.домойПоКнопке = nbt.getBoolean("ДомойПоКнопке");
         this.caveHomeGuide = this.домойПоКнопке && nbt.getBoolean("CaveHomeGuide");
         this.caveSurfaceReached = this.уДома && nbt.getBoolean("CaveSurfaceReached");
-        this.caveGuideDig = false;
         this.домойРазошлись = nbt.getBoolean("ДомойРазошлись");
         this.поздороваться = nbt.getBoolean("Поздороваться");
         this.здоровался = nbt.getBoolean("Здоровался");

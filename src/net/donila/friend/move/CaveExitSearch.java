@@ -37,7 +37,7 @@ public final class CaveExitSearch {
     private BlockPos ascent;
     private int ascentDepth=Integer.MAX_VALUE;
     private final ArrayList<Move> moves=new ArrayList<>(32);
-    private final Map<BlockPos, BlockPos> previous = new HashMap<>();
+    private final Map<BlockPos, Move> previous = new HashMap<>();
     private BlockPos exit;
     private boolean finished;
 
@@ -77,7 +77,7 @@ public final class CaveExitSearch {
     private int depth(BlockPos pos) {
         long key=((long)pos.getX()<<32) | (pos.getZ()&0xffffffffL);
         int top=surface.computeIfAbsent(key,k->topAt.applyAsInt(pos.getX(),pos.getZ()));
-        return Math.max(0,top-pos.getY());
+        return top==Integer.MIN_VALUE?Integer.MAX_VALUE:Math.max(0,top-pos.getY());
     }
 
     private void enqueue(BlockPos pos,double cost) {
@@ -95,10 +95,21 @@ public final class CaveExitSearch {
     public List<BlockPos> ascentPath() { return pathTo(ascent()); }
 
     private List<BlockPos> pathTo(BlockPos target) {
-        if (target==null) return List.of();
-        var path = new ArrayDeque<BlockPos>();
-        for (BlockPos at=target; at!=null && !at.equals(origin); at=previous.get(at)) path.addFirst(at);
-        return List.copyOf(path);
+        return routeTo(target).moves().stream().map(Move::to).toList();
+    }
+
+    /** Return the actual non-destructive moves, not a series of new route requests. */
+    public Route route() { return routeTo(exit!=null?exit:ascent()); }
+
+    private Route routeTo(BlockPos target) {
+        if(target==null)return Route.NONE;
+        var path=new ArrayDeque<Move>();
+        for(BlockPos at=target;!at.equals(origin);){
+            Move move=previous.get(at);
+            if(move==null)return Route.NONE;
+            path.addFirst(move);at=move.from();
+        }
+        return new Route(List.copyOf(path),true,expanded,!limited,0);
     }
 
     public void advance() {
@@ -117,7 +128,7 @@ public final class CaveExitSearch {
             if (!excluded.contains(at) && depth==0 && openAir(at)) {
                 exit=at; finished=true; pending.clear(); return;
             }
-            if (!excluded.contains(at) && at.getY()>=origin.getY()+4 && depth<=depth(origin)-4
+            if (!excluded.contains(at) && depth!=Integer.MAX_VALUE && at.getY()>=origin.getY()+4 && depth<=depth(origin)-4
                     && depth<ascentDepth && Terrain.standable(view,at,body.height())
                     && view.getFluidState(at).isEmpty()) {
                 ascent=at; ascentDepth=depth;
@@ -135,7 +146,7 @@ public final class CaveExitSearch {
                 double cost=node.cost()+move.cost()+body.danger().toll(to,body.walkCost());
                 if (!Double.isFinite(cost) || cost>=best.getOrDefault(to,Double.POSITIVE_INFINITY)) continue;
                 BlockPos cell=to.toImmutable();
-                previous.put(cell,at);
+                previous.put(cell,new Move(at.toImmutable(),cell,move.cost(),move.kind(),List.copyOf(move.breaks())));
                 enqueue(cell,cost);
             }
             if (System.nanoTime()-start>=SLICE_NS) break;

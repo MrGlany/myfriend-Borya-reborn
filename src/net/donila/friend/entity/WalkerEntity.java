@@ -37,7 +37,7 @@ import net.donila.friend.move.Moves;
 import net.donila.friend.move.Route;
 import net.donila.friend.move.Router;
 import net.donila.friend.move.Snapshot;
-import net.donila.friend.move.Surface;
+import net.donila.friend.move.CaveExitSearch;
 import net.donila.friend.move.Terrain;
 import net.donila.friend.move.Thinker;
 import net.donila.friend.move.Tools;
@@ -127,19 +127,17 @@ extends PathAwareEntity {
     private static final int MAX_FRUITLESS = 3;
     private static final int MAX_FRUITLESS_AIMED = 12;
     private BlockPos goal;
-    private BlockPos выходНаверх;
-    private final WalkerSurfaceRequest surfaceRequest = new WalkerSurfaceRequest();
+    private final WalkerSurfaceRequest<Thinker> surfaceRequest = new WalkerSurfaceRequest<>(Thinker::drop);
+    private int surfaceRemarkAt;
 
     public final long navigationRevision() { return surfaceRequest.revision(); }
     protected final boolean exactNavigationRequest() { return this.точно; }
 
     private void invalidateSurfaceSearch() {
         surfaceRequest.invalidate();
-        this.наверхПотом = false;
     }
     private boolean наверхПоход;
     private boolean наверхЗаказ;
-    private boolean выходаНет;
     private Route route = Route.NONE;
     private int step;
     private int stuck;
@@ -177,7 +175,6 @@ extends PathAwareEntity {
     protected static final long ДОЛГО_НЕ_БЛИЖЕ = 3600L;
     private boolean обычныйИсчерпан;
     private boolean стартОтНог;
-    private boolean наверхПотом;
     public static volatile boolean ПОСЛЕ_ПЕРЕНОСА_ИДЁТ;
     private BlockPos standInSaid;
     private int задержкаПоиска;
@@ -528,8 +525,6 @@ extends PathAwareEntity {
         this.rejoinAt = -1;
         this.ждуЗапасС = -1;
         this.goal = destination;
-        this.выходНаверх = null;
-        this.выходаНет = false;
         this.наверхПоход = this.наверхЗаказ;
         this.наверхКЦели = this.кЦелиЗаказ;
         this.closest = Double.MAX_VALUE;
@@ -618,20 +613,18 @@ extends PathAwareEntity {
         куда = this.cooler(куда);
         if (!validDestination(куда)) return false;
         this.заказЦель = destination.toImmutable();
-        boolean pendingExit = surfaceRequest.busy();
+        if (surfaceRequest.active()) {
+            if (this.getWorld() instanceof ServerWorld world && wantsSurface(world,куда)
+                    && surfaceRequest.phase()!=WalkerSurfaceRequest.Phase.SURFACE) {
+                this.goal=куда;surfaceRequest.retarget();return true;
+            }
+            boolean keepSurface=surfaceHomeRoute() && this.getWorld() instanceof ServerWorld world && wantsSurface(world,куда);
+            invalidateSurfaceSearch();resetSurfaceMotion();
+            this.goal=куда;
+            if(keepSurface)surfaceRequest.surface(age,getBlockPos());
+            return replan();
+        }
         invalidateSurfaceSearch();
-        if (pendingExit) {
-            this.goal = куда;
-            this.выходаНет = false;
-            return this.replan();
-        }
-        BlockPos тут = this.getBlockPos();
-        long dx = тут.getX() - куда.getX();
-        long dz = тут.getZ() - куда.getZ();
-        if (this.выходНаверх != null && dx * dx + dz * dz > 40000L && this.подЗемлёй(тут)) {
-            this.goal = куда;
-            return true;
-        }
         if (this.thinking != null && (this.route.isEmpty() || this.step >= this.route.size())) {
             this.goal = куда;
             this.closest = Double.MAX_VALUE;
@@ -650,8 +643,6 @@ extends PathAwareEntity {
             return true;
         }
         this.goal = куда;
-        this.выходНаверх = null;
-        this.выходаНет = false;
         this.closest = Double.MAX_VALUE;
         this.fruitless = 0;
         this.ближеТик = this.getWorld().getTime();
@@ -690,7 +681,6 @@ extends PathAwareEntity {
         this.retrySearchAt = -1;
         this.заказЦель = null;
         this.goal = null;
-        this.выходНаверх = null;
         this.наверхПоход = false;
         this.наверхКЦели = false;
         this.leaping = false;
@@ -724,7 +714,7 @@ extends PathAwareEntity {
     }
 
     public boolean ищетДорогу() {
-        return this.thinking != null || this.retrySearchAt >= 0 || surfaceRequest.busy() || this.наверхПотом;
+        return this.thinking != null || this.retrySearchAt >= 0 || surfaceRequest.busy();
     }
 
     public BlockPos цельХода() {
@@ -830,6 +820,7 @@ extends PathAwareEntity {
 
     /** Execution may choose the material appropriate for a particular repair cell. */
     protected ItemStack routeBrick(BlockPos cell) {
+        if(surfaceNavigationActive() && (!surfaceExcavating() || cell.getY()<getBlockY()-1))return ItemStack.EMPTY;
         return this.brick();
     }
 
@@ -955,7 +946,10 @@ extends PathAwareEntity {
     }
 
     public Moves.Body body() {
-        return this.body(this.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED), this.isSprinting());
+        Moves.Body raw=this.body(this.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED), this.isSprinting());
+        if(!surfaceNavigationActive())return raw;
+        return raw.digging(surfaceExcavating()?raw.digging().only(Moves.Only.GUIDE_UP):Moves.Digging.NO)
+                .laying(surfaceExcavating()?raw.laying():Moves.Laying.NO).afraidOfWater();
     }
 
     public static boolean runsFrom(double straight) {
@@ -968,7 +962,9 @@ extends PathAwareEntity {
 
     protected boolean tinyRoutePocket() { return this.route.tinyPocket(); }
 
-    protected boolean routeMayBreak(BlockPos cell, BlockState state) { return true; }
+    protected boolean routeMayBreak(BlockPos cell, BlockState state) {
+        return !surfaceNavigationActive() || surfaceExcavating() && Terrain.natural(state) && cell.getY()>getBlockY();
+    }
 
     protected boolean tryHarder(String why) {
         return false;
@@ -1088,94 +1084,159 @@ extends PathAwareEntity {
     }
 
     private void begin(boolean run, String why, boolean trial, boolean keep, BlockPos from) {
-        BlockPos target = this.standIn(this.goal);
-        if (!keep && target != this.goal && from.equals(target)) {
+        if(!keep && !prepareSurface(from))return;
+        if(surfaceRequest.busy())return;
+        BlockPos waypoint=surfaceRequest.waypoint();
+        BlockPos target=waypoint!=null?waypoint:this.standIn(this.goal);
+        if (!keep && waypoint==null && target != this.goal && from.equals(target)) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: в клетке цели {} не встать, стою у края в {} — дошёл", this.goal.toShortString(), target.toShortString());
-            this.stop();
-            return;
+            this.stop();return;
         }
-        if (!this.сначалаНаружу(from)) {
-            return;
-        }
-        this.begin(run, why, trial, keep, from, this.выходНаверх != null ? this.выходНаверх : target);
+        if(waypoint!=null){run=false;trial=false;}
+        this.begin(run,why,trial,keep,from,target);
     }
 
-    protected boolean taskOwnsSurfaceRoute() { return false; }
-    protected boolean surfaceHomeRoute() { return false; }
+    /** A task may declare an outdoor destination even when its room has a roof. */
+    protected boolean surfaceIntent(BlockPos destination){return false;}
+    protected BlockPos surfaceProtectedHome(){return null;}
+    protected boolean canExcavateSurface(){return body().digging().allowed()||body().laying().allowed();}
+    protected void surfaceReached(boolean reached){}
+    protected void surfaceThinkingRemark(){}
+    public final boolean surfaceNavigationActive(){return !fleeing && surfaceRequest.active();}
+    protected final boolean surfaceExcavating(){return surfaceNavigationActive() && surfaceRequest.phase()==WalkerSurfaceRequest.Phase.DIG;}
+    protected final boolean surfaceHomeRoute(){return surfaceNavigationActive() && surfaceRequest.phase()==WalkerSurfaceRequest.Phase.SURFACE;}
+    protected boolean выбираетсяНаружу(){return surfaceNavigationActive() && !surfaceHomeRoute() || this.наверхПоход;}
 
-    private boolean сначалаНаружу(BlockPos from) {
-        if (taskOwnsSurfaceRoute()) return true;
-        long dz;
-        ServerWorld server;
-        block12: {
-            block11: {
-                World world = this.getWorld();
-                if (!(world instanceof ServerWorld)) break block11;
-                server = (ServerWorld)world;
-                if (this.goal != null) break block12;
-            }
-            return true;
-        }
-        if (this.выходНаверх != null && !this.подЗемлёй(from)) {
-            McFriend.LOGGER.info(this.ярлык() + "Ходок: уже наверху ({}) — к цели {}", from.toShortString(), this.goal.toShortString());
-            this.выходНаверх = null;
-            this.closest = Double.MAX_VALUE;
-            this.fruitless = 0;
-        }
-        if (this.выходНаверх != null || this.выходаНет) {
-            return true;
-        }
-        if (this.наверхКЦели) {
-            return true;
-        }
-        long dx = from.getX() - this.goal.getX();
-        if (dx * dx + (dz = (long)(from.getZ() - this.goal.getZ())) * dz <= 40000L && !this.наверхПоход || !this.подЗемлёй(from)) {
-            return true;
-        }
-        BlockPos кудаШёл = this.goal;
-        if (this.наверхБезКирки(from)) {
-            if (ПОСЛЕ_ПЕРЕНОСА_ИДЁТ && this.goal == null) {
-                this.goal = кудаШёл;
-            }
-            this.наверхПотом = true;
+    public final String surfaceNavigationActivity(){
+        if(!surfaceNavigationActive())return "";
+        return switch(surfaceRequest.phase()){
+            case SEARCH -> "ищет естественный выход";
+            case WALK -> "идёт к выходу из шахты";
+            case DIG -> "прокладывает лестницу наверх";
+            default -> "";
+        };
+    }
+
+    private boolean wantsSurface(ServerWorld world,BlockPos destination){
+        return destination!=null && !world.getDimension().hasCeiling()
+                && (surfaceIntent(destination) || Router.surfacePassage(world,destination) && !WalkerEntity.подЗемлёй(world,destination));
+    }
+
+    private boolean prepareSurface(BlockPos from){
+        if(!(getWorld() instanceof ServerWorld world) || goal==null || fleeing || world.getDimension().hasCeiling())return true;
+        if(surfaceRequest.active())return !surfaceRequest.busy();
+        boolean outsideGoal=wantsSurface(world,goal);
+        if(!outsideGoal && (!наверхПоход || наверхКЦели))return true;
+        boolean underground=WalkerEntity.подЗемлёй(world,from) || !Router.surfacePassage(world,from);
+        if(underground || наверхПоход && !WalkerEntity.выбрался(world,from)){
+            resetSurfaceMotion();surfaceRequest.search(age);surfaceRemarkAt=age+60;
+            surfaceReached(false);
+            McFriend.LOGGER.info("Ходок: ищу связный выход из {} к цели {}",from.toShortString(),goal.toShortString());
             return false;
         }
-        if (surfaceRequest.busy()) {
-            return false;
+        if(surfaceIntent(goal))surfaceRequest.surface(age,getBlockPos());
+        return true;
+    }
+
+    /** Reset only the movement segment: final goal, owner and trip remain intact. */
+    private void resetSurfaceMotion(){
+        if(thinking!=null){thinking.drop();thinking=null;}
+        stopDigging();leaping=false;route=Route.NONE;next=Route.NONE;step=0;stuck=0;traced=0;
+        rejoinAt=-1;retrySearchAt=-1;ждуЗапасС=-1;сменуДорогиСбросить();
+        closest=Double.MAX_VALUE;fruitless=0;ближеТик=getWorld().getTime();hold(false);
+    }
+
+    private void finishSurfaceExit(){
+        McFriend.LOGGER.info("Ходок: вышел на поверхность в {}, продолжаю к {}",getBlockPos().toShortString(),goal.toShortString());
+        resetSurfaceMotion();surfaceRequest.surface(age,getBlockPos());surfaceReached(true);
+        if(наверхПоход && !наверхКЦели){stop();return;}
+        replan();
+    }
+
+    private boolean failSurfaceSegment(String why){
+        if(!surfaceNavigationActive() || surfaceHomeRoute())return false;
+        BlockPos blocked=step<route.size()?route.target(step):null;
+        if(blocked!=null && blocked.equals(getBlockPos()))blocked=null;
+        if(!surfaceRequest.failed(blocked,age))return false;
+        McFriend.LOGGER.info("Ходок: {} — меняю путь к выходу",why);
+        resetSurfaceMotion();return true;
+    }
+
+    private void tickSurface(){
+        if(!surfaceNavigationActive() || goal==null || !(getWorld() instanceof ServerWorld world) || выбирается())return;
+        var phase=surfaceRequest.phase();
+        BlockPos at=getBlockPos();
+        if(phase==WalkerSurfaceRequest.Phase.SURFACE){
+            if(!leaping && isOnGround() && !Router.surfacePassage(world,at)){
+                resetSurfaceMotion();surfaceRequest.search(age);surfaceReached(false);surfaceRemarkAt=age+60;
+            }else{
+                if(thinking!=null || retrySearchAt>=0)surfaceRequest.pauseProgress(age);
+                else {surfaceRequest.progress(at,age);if(surfaceRequest.stalled(age)){дорогиНет(goal);stop();}}
+            }
+            return;
         }
-        Surface.Exit близкий = Surface.near(server, from);
-        if (близкий != null) {
-            this.наВыход(близкий, from);
-            return true;
+        if(!leaping && CaveExitSearch.openAir(world,at,getHeight()) && WalkerEntity.выбрался(world,at)){
+            finishSurfaceExit();return;
         }
-        BlockPos target=this.goal;
-        McFriend.LOGGER.info(this.ярлык() + "Ходок: под землёй, цель далеко — ищу выход наверх по карте мира");
-        surfaceRequest.start(Surface.farLater(server,from),server.getServer(),
-                ()->!this.isRemoved()&&this.isAlive()&&this.getWorld()==server&&target.equals(this.goal),
-                ()->this.age+20+Math.floorMod(this.getId(),11),(exit,failure)->{
-                    if(failure!=null)McFriend.LOGGER.warn("Surface search failed",failure);
-                    if(failure!=null||exit==null){
-                        McFriend.LOGGER.info(this.ярлык()+"Ходок: выхода наверх нет и по карте — иду к цели как есть");
-                        this.выходаНет=true;
-                    }else this.наВыход(exit,this.getBlockPos());
-                    this.replan();
-                });
-        return false;
+        if(phase==WalkerSurfaceRequest.Phase.SEARCH){
+            if(surfaceRequest.retryDue(age)){
+                running=false;applyDefaultSpeed();
+                surfaceRequest.start(Thinker.startCave(world,at,body(),surfaceRequest.excluded(),banned(),surfaceRequest.blocked()));
+            }
+            Thinker job=surfaceRequest.pending();
+            if(job==null)return;
+            if(!job.ready()){
+                if(age>=surfaceRemarkAt){surfaceRemarkAt=age+160;surfaceThinkingRemark();}
+                return;
+            }
+            if(!surfaceRequest.accept(job))return;
+            var result=job.caveResult();
+            if(job.deferred()||result==null||!job.freshCave(world,at)){
+                surfaceRequest.search(age+20);return;
+            }
+            McFriend.LOGGER.info("Ходок: связный поиск выхода — {} клеток, {} мс, выход={}, подъём={}",
+                    result.expanded(),Math.round(job.spent()),result.exit(),result.ascent());
+            BlockPos endpoint=result.exit()!=null?result.exit():result.ascent();
+            if(endpoint==null || result.route().isEmpty()){
+                surfaceRequest.dig(age);return;
+            }
+            resetSurfaceMotion();
+            surfaceRequest.walk(endpoint,result.exit()==null,age,at);
+            // The search used the same Moves graph and walking body as this executor.
+            route=result.route();step=0;stuck=0;traced=0;
+            return;
+        }
+        if(phase==WalkerSurfaceRequest.Phase.DIG && surfaceRequest.waypoint()==null){
+            if(!surfaceRequest.retryDue(age))return;
+            BlockPos home=surfaceProtectedHome();
+            BlockPos target=CaveExitSearch.digTarget(world,at,home==null?Double.POSITIVE_INFINITY:home.getX()+0.5,
+                    home==null?Double.POSITIVE_INFINITY:home.getZ()+0.5,getHeight(),surfaceRequest.excluded());
+            if(target==null || !canExcavateSurface()){
+                McFriend.LOGGER.info("Ходок: естественного выхода в пределах поиска нет, а безопасный подъём недоступен");
+                дорогиНет(goal);stop();return;
+            }
+            surfaceRequest.digTo(target,age,at);
+            replan();return;
+        }
+        if(thinking!=null || retrySearchAt>=0){surfaceRequest.pauseProgress(age);return;}
+        surfaceRequest.progress(at,age);
+        if(surfaceRequest.stalled(age) && !leaping){
+            if(!failSurfaceSegment("нет прогресса к выходу")){дорогиНет(goal);stop();}
+        }
     }
 
-    protected boolean наверхБезКирки(BlockPos from) {
-        return false;
-    }
-
-    protected boolean выбираетсяНаружу() {
-        return this.выходНаверх != null || this.наверхПоход;
-    }
-
-    private void наВыход(Surface.Exit выход, BlockPos from) {
-        this.выходНаверх = выход.feet();
-        this.closest = Double.MAX_VALUE;
-        this.fruitless = 0;
-        McFriend.LOGGER.info(this.ярлык() + "Ходок: под землёй ({}), цель {} далеко — сперва наружу: {}, {}", new Object[]{from.toShortString(), this.goal.toShortString(), выход.how(), выход.feet().toShortString()});
+    private boolean surfaceSegmentArrived(){
+        if(!surfaceNavigationActive() || surfaceHomeRoute())return false;
+        if(!(getWorld() instanceof ServerWorld world))return false;
+        if(CaveExitSearch.openAir(world,getBlockPos(),getHeight()) && WalkerEntity.выбрался(world,getBlockPos())){
+            finishSurfaceExit();return true;
+        }
+        BlockPos endpoint=surfaceRequest.waypoint();
+        if(surfaceRequest.partial() && endpoint!=null && (getBlockPos().equals(endpoint)||reached(endpoint))){
+            resetSurfaceMotion();surfaceRequest.ascentReached(age);return true;
+        }
+        if(!failSurfaceSegment("дошёл до промежуточной точки, но ещё не на поверхности")){дорогиНет(goal);stop();}
+        return true;
     }
 
     private boolean подЗемлёй(BlockPos feet) {
@@ -1305,10 +1366,7 @@ extends PathAwareEntity {
     }
 
     private void ponder() {
-        if (surfaceRequest.retryDue(this.age) && !this.fleeing && !this.выбирается()) {
-            surfaceRequest.consumeRetry();
-            if (this.goal != null) this.replan();
-        }
+        tickSurface();
         if (retrySearchAt >= 0 && this.age >= retrySearchAt && !this.fleeing && !this.выбирается()) {
             retrySearchAt = -1;
             if (this.goal != null && !this.fleeing && !this.выбирается()) {
@@ -1467,7 +1525,7 @@ extends PathAwareEntity {
         if (!found.reached() && found.exhausted()) {
             found = RouteConstraints.безПодСебя(found);
         }
-        if (found.reached() && this.goal != null && this.thinkingGoal != null && !this.thinkingGoal.equals(this.goal) && this.выходНаверх == null) {
+        if (found.reached() && this.goal != null && this.thinkingGoal != null && !this.thinkingGoal.equals(this.goal) && surfaceRequest.waypoint() == null) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: досчитал к прежней цели {}, а цель уже {} — дойду и пойду дальше", this.thinkingGoal.toShortString(), this.goal.toShortString());
             found = new Route(found.moves(), false, found.visited(), found.exhausted(), found.clipped());
         }
@@ -1510,6 +1568,8 @@ extends PathAwareEntity {
             return;
         }
         if (this.route.isEmpty()) {
+            if(found.reached() && surfaceSegmentArrived())return;
+            if(failSurfaceSegment("дороги к выходу нет"))return;
             if (this.tryHarder("дороги нет")) {
                 this.begin(this.thinkingRun, "вторая попытка", false);
                 return;
@@ -1564,7 +1624,7 @@ extends PathAwareEntity {
     }
 
     private double away() {
-        BlockPos куда = this.выходНаверх != null ? this.выходНаверх : this.goal;
+        BlockPos куда = surfaceRequest.waypoint()!=null?surfaceRequest.waypoint():this.goal;
         return куда == null ? 0.0 : Math.sqrt(this.getBlockPos().getSquaredDistance((Vec3i)куда));
     }
 
@@ -1596,6 +1656,7 @@ extends PathAwareEntity {
             this.fruitless = 0;
             this.ближеТик = this.getWorld().getTime();
         } else if (++this.fruitless > patience) {
+            if(failSurfaceSegment(why))return;
             if (this.tryHarder("ближе не подобраться")) {
                 this.fruitless = 0;
                 this.begin(false, "вторая попытка", false);
@@ -1658,10 +1719,6 @@ extends PathAwareEntity {
     }
 
     public void tick() {
-        if (this.наверхПотом && !this.getWorld().isClient()) {
-            this.наверхПотом = false;
-            this.replan();
-        }
         super.tick();
         if (this.isRemoved()) return;
         this.swimLook();
@@ -1762,7 +1819,7 @@ extends PathAwareEntity {
             return;
         }
         if (!this.fleeing && surfaceHomeRoute() && !Router.surfacePassage(this.getWorld(),targetCell)) {
-            this.hold(false); this.carryOn("маршрут ведёт обратно под землю"); return;
+            resetSurfaceMotion();replan();return;
         }
         if (!this.leaping && this.isOnGround() && !this.isTouchingWater() && this.getY() < Terrain.footHeight((BlockView)this.getWorld(), move.from()) - 0.5 && this.getY() < Terrain.footHeight((BlockView)this.getWorld(), move.to()) - 0.5) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: ход {} начинается в {}, а я стою ниже ({}) — пересчитываю от себя", new Object[]{move.kind(), move.from().toShortString(), String.format(Locale.ROOT, "%.2f", this.getY())});
@@ -2909,7 +2966,7 @@ extends PathAwareEntity {
 
 
     private void lookAhead() {
-        if (this.route.isEmpty() || this.route.reached()) {
+        if (this.route.isEmpty() || this.route.reached() || surfaceRequest.busy()) {
             return;
         }
         if (this.thinking != null || retrySearchAt >= 0 || !this.next.isEmpty()) {
@@ -2950,14 +3007,7 @@ extends PathAwareEntity {
             return;
         }
         if (this.route.reached()) {
-            if (this.выходНаверх != null && !this.наверхПоход) {
-                McFriend.LOGGER.info(this.ярлык() + "Ходок: выбрался наверх в {} — теперь к цели {}", this.выходНаверх.toShortString(), (this.goal == null ? this.getBlockPos() : this.goal).toShortString());
-                this.выходНаверх = null;
-                this.closest = Double.MAX_VALUE;
-                this.fruitless = 0;
-                this.replan();
-                return;
-            }
+            if(surfaceSegmentArrived())return;
             McFriend.LOGGER.info(this.ярлык() + "Ходок: дошёл до {}", (this.goal == null ? this.getBlockPos() : this.goal).toShortString());
             this.stop();
             return;

@@ -76,7 +76,7 @@ public final class Teleport {
     }
 
     public static void tick(BoryaEntity who) {
-        if (who.ведётДомойИзШахты() || who.другойМир().netherJourney().active(who)) return;
+        if (who.ведётДомойИзШахты() || who.surfaceNavigationActive() || who.другойМир().netherJourney().active(who)) return;
         BlockPos куда;
         boolean наБегу;
         Follow следом;

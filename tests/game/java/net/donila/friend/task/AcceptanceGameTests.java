@@ -283,6 +283,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.assertTrue(scan.finished() && scan.exit()!=null && scan.exit().getX()>=pos.getX()+5,
                 "connected cave exit not found");
         c.assertTrue(!scan.path().isEmpty() && scan.path().getLast().equals(scan.exit()),"connected route discarded");
+        c.assertTrue(scan.route().reached() && scan.route().positions().getFirst().equals(pos),"actual moves not retained");
+        c.assertTrue(scan.route().moves().stream().allMatch(m->m.breaks().isEmpty() && net.donila.friend.move.Moves.placed(m)==null),"natural exit contains destructive moves");
         var prev=pos;
         for(var step:scan.path()) {
             c.assertTrue(step.getSquaredDistance(prev)<=16,"disconnected cave route");
@@ -324,6 +326,31 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.assertTrue(who.caveSurfaceReached(),"task interruption lost surface phase");
         who.домой(); c.assertFalse(who.caveSurfaceReached(),"new home command kept stale phase");
         who.discard(); c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 500, batchId = "sharedSurfaceRoute")
+    public void ordinaryRouteUsesConnectedExitWithoutHomeTask(TestContext c) {
+        var pos=base(c).up(12);var world=c.getWorld();
+        floor(c,pos,-2,14,-2,2);
+        for(int x=-2;x<=4;x++) for(int z=-2;z<=2;z++) {
+            world.setBlockState(pos.add(x,2,z),Blocks.STONE.getDefaultState(),18);
+            for(int y=3;y<=8;y++)world.setBlockState(pos.add(x,y,z),Blocks.STONE.getDefaultState(),18);
+            if(z!=0 || x==-2)for(int y=0;y<2;y++)world.setBlockState(pos.add(x,y,z),Blocks.STONE.getDefaultState(),18);
+        }
+        var who=companion(c,pos);var owner=player(c,pos.east(12));
+        who.хозяин(owner.getUuid());
+        c.assertTrue(world.spawnEntity(who),"ordinary route companion spawn");
+        var target=pos.east(12);
+        c.assertTrue(who.sendTo(target,owner),"ordinary surface request rejected");
+        int trip=who.trip();
+        c.assertTrue(who.surfaceNavigationActivity().equals("ищет естественный выход") && target.equals(who.цельХода()),"ordinary request bypassed shared search or lost destination");
+        c.runAtTick(400,()->{
+            try {
+                c.assertTrue(who.getBlockPos().getSquaredDistance(target)<=4,"ordinary route did not continue from exit to original destination");
+                c.assertTrue(!who.surfaceNavigationActive() && world.getBlockState(pos.up(2)).isOf(Blocks.STONE),"finished route retained cave state or mined roof");
+                c.complete();
+            } finally {who.discard();removePlayer(c,owner);}
+        });
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400, batchId = "caveWorker")
