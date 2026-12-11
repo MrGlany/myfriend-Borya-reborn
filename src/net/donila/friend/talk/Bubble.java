@@ -194,7 +194,7 @@ public final class Bubble {
         this.фразаСейчас = фраза;
         this.лицоСейчас = 0;
         this.вЛог("говорит", фраза, чья, место);
-        this.прозвучали.addFirst(new Прозвучала(фраза.текст(), this.who.getWorld().getTime(), место));
+        this.прозвучали.addFirst(new Прозвучала(this.who instanceof BoryaEntity ? speechStyle(фраза.текст()) : фраза.текст(), this.who.getWorld().getTime(), место));
         while (this.прозвучали.size() > 3) {
             this.прозвучали.removeLast();
         }
@@ -515,8 +515,14 @@ public final class Bubble {
         return this.лицоВедёт && this.звучит() ? this.лицоСейчас : 0;
     }
 
+    // Presentation only: keep catalog identities, conditions and voice timing intact.
+    static String speechStyle(String text) {
+        return text.toLowerCase(Locale.ROOT);
+    }
+
     private void положить(String текст) {
-        this.who.getDataTracker().set(this.КЛЮЧ, Bubble.сложить(текст, this.настроение, this.номер));
+        String shown = this.who instanceof BoryaEntity ? speechStyle(текст) : текст;
+        this.who.getDataTracker().set(this.КЛЮЧ, Bubble.сложить(shown, this.настроение, this.номер));
     }
 
     static int висеть(String кусок) {

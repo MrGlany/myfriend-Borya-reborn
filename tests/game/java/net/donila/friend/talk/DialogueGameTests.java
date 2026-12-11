@@ -5,6 +5,17 @@ import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 
 public final class DialogueGameTests implements FabricGameTest {
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "speechStyle")
+    public void boryaSpeechUsesLowercaseWithoutChangingPunctuation(TestContext c) {
+        c.assertTrue(Bubble.speechStyle("Ого... Мы в Аду! Правда?").equals("ого... мы в аду! правда?"), "Russian speech style");
+        c.assertTrue(Bubble.speechStyle("Wow! I am in the Nether.").equals("wow! i am in the nether."), "English speech style");
+        c.assertTrue(Bubble.speechStyle("").isEmpty(), "empty pause changed");
+        var phrase = Lines.parseDialogue("Привет! [пауза 0.5] Пошли.");
+        c.assertTrue(phrase.текст().equals("Привет! Пошли."), "catalog text must stay intact");
+        c.assertTrue(phrase.куски().get(1).пауза() == 10, "pause changed");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "dialoguePause")
     public void trailingAndFractionalPausesPreserveSpeech(TestContext c) {
         var phrase = Lines.parseDialogue("Oops. Well... let's go. [пауза 1] [взгляд испуг] [неуверенный] [пятится]");
