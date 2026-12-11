@@ -2688,6 +2688,56 @@ public final class BehaviorGameTests implements FabricGameTest {
         foreign.discard();
         context.complete();
     }
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "miningPlayerPickup")
+    public void playersCanPickUpMinedLootWithoutBreakingCompanionCredit(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var who = companion(context, 1, 1);
+        var other = companion(context, 2, 1);
+        var player = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var pos = who.getBlockPos();
+        var reserved = new net.minecraft.entity.ItemEntity(world, pos.getX()+0.5, pos.getY()+0.5,
+                pos.getZ()+0.5, new ItemStack(Items.DIAMOND));
+        try {
+            player.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+            player.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);
+            who.хозяин(player.getUuid());
+            net.donila.friend.drop.DeathReturns.mining(world,pos,new ItemStack(Items.RAW_IRON,3),who.getUuid(),true);
+            net.donila.friend.drop.DeathReturns.mining(world,pos,new ItemStack(Items.GOLDEN_APPLE),who.getUuid(),false);
+            var loot = world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,
+                    new net.minecraft.util.math.Box(pos).expand(1)).stream()
+                    .filter(e -> net.donila.friend.drop.Drops.ownMiningDrop(who,e)).toList();
+            context.assertTrue(loot.size()==2,"mining loot fixture missing");
+            for (var item : loot) {
+                var count = item.getStack().getCount();
+                var type = item.getStack().getItem();
+                context.assertFalse(net.donila.friend.drop.Drops.availableTo(other,item),"other companion can steal ore");
+                item.setPickupDelay(10);
+                item.onPlayerCollision(player);
+                context.assertTrue(item.isAlive() && player.getInventory().count(type)==0,"pickup delay bypassed");
+                item.setPickupDelay(0);
+                item.onPlayerCollision(player);
+                context.assertTrue(!item.isAlive() && player.getInventory().count(type)==count,"player cannot collect mining loot");
+                item.onPlayerCollision(player);
+                context.assertTrue(player.getInventory().count(type)==count,"repeated collision duplicated loot");
+            }
+            context.assertTrue(who.кирка().своя(who,Items.RAW_IRON)==0 && who.howMany(Items.RAW_IRON)==0,
+                    "player pickup credited companion");
+            reserved.setOwner(java.util.UUID.randomUUID());
+            reserved.setPickupDelay(0);
+            context.assertTrue(world.spawnEntity(reserved),"reserved return fixture failed");
+            reserved.onPlayerCollision(player);
+            context.assertTrue(reserved.isAlive() && player.getInventory().count(Items.DIAMOND)==0,"private return became public");
+            reserved.setOwner(player.getUuid());
+            reserved.onPlayerCollision(player);
+            context.assertTrue(!reserved.isAlive() && player.getInventory().count(Items.DIAMOND)==1,"ordinary recipient pickup broken");
+            context.complete();
+        } finally {
+            reserved.discard(); who.discard(); other.discard();
+            world.getServer().getPlayerManager().remove(player);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "navigationWork")
     public void navigationDoorConsumesOneAndRefundsOnlyItsOwnPair(TestContext context) {
         floor(context);

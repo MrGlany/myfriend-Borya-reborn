@@ -60,9 +60,15 @@ public final class Drops {
         return recipient == null || recipient.equals(who.getUuid());
     }
 
+    /** Natural mining loot is public to players; the UUID remains the
+     * companion's provenance for AI pickup and exact mining credit. */
+    public static boolean miningDrop(ItemEntity item) {
+        return item.getCommandTags().contains(MINED_ORE) || item.getCommandTags().contains(MINING_FIND);
+    }
+
     public static boolean ownMiningDrop(Entity who, ItemEntity item) {
         return availableTo(who, item) && who.getUuid().equals(((ItemAgeAccess)item).mcfriend$pickupRecipient())
-                && (item.getCommandTags().contains(MINED_ORE) || item.getCommandTags().contains(MINING_FIND));
+                && miningDrop(item);
     }
 
     public static Predicate<ItemEntity> notFrom(Entity who) {

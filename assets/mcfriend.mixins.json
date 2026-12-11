@@ -21,6 +21,7 @@
 		"HangingAccess",
 		"OrbAccess",
 		"ItemAgeAccess",
+		"MiningDropPlayerPickup",
 		"ServerLevelToWindow",
         "ChestWindowLid",
 		"SpawnNearBorya",
