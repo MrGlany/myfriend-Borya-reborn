@@ -64,13 +64,44 @@ public final class BedTransfer {
         return owner == null || owner.equals(who.хозяин());
     }
 
+    /** Physical access to either half, not merely distance through a wall. */
+    public static boolean reachable(BoryaEntity who, ServerWorld world, BlockPos head, net.minecraft.util.math.Vec3d feet) {
+        if (who.getWorld()!=world || !available(world,head)) return false;
+        var state=world.getBlockState(head);
+        if (!(state.getBlock() instanceof BedBlock) || state.get(BedBlock.PART)!=BedPart.HEAD) return false;
+        BlockPos foot=head.offset(state.get(BedBlock.FACING).getOpposite());
+        if (!available(world,foot)) return false;
+        var other=world.getBlockState(foot);
+        if (!other.isOf(state.getBlock()) || other.get(BedBlock.PART)!=BedPart.FOOT
+                || other.get(BedBlock.FACING)!=state.get(BedBlock.FACING)) return false;
+        for (BlockPos half : java.util.List.of(head,foot)) {
+            var target=net.minecraft.util.math.Vec3d.ofBottomCenter(half).add(0,0.56,0);
+            if (feet.subtract(target).horizontalLengthSquared()>1.4*1.4 || Math.abs(feet.y-half.getY())>0.8) continue;
+            // Both the eye and the lower body must have clear access; looking over a
+            // fence or through an opening above a wall is not sufficient to lie down.
+            var eye=feet.add(0,who.getEyeY()-who.getY(),0);
+            var low=feet.add(0,0.40,0);
+            if (clearToBed(who,world,eye,target,head,foot) && clearToBed(who,world,low,target,head,foot)) return true;
+        }
+        return false;
+    }
+
+    private static boolean clearToBed(BoryaEntity who,ServerWorld world,net.minecraft.util.math.Vec3d from,
+                                      net.minecraft.util.math.Vec3d to,BlockPos head,BlockPos foot) {
+        var hit=world.raycast(new net.minecraft.world.RaycastContext(from,to,
+                net.minecraft.world.RaycastContext.ShapeType.COLLIDER,net.minecraft.world.RaycastContext.FluidHandling.NONE,who));
+        return hit.getType()==net.minecraft.util.hit.HitResult.Type.MISS || head.equals(hit.getBlockPos()) || foot.equals(hit.getBlockPos());
+    }
+
     public static boolean canSleep(BoryaEntity who, ServerWorld world, BlockPos head) {
         if (!world.getDimension().bedWorks() || !WorldAccess.available(world, head)) return false;
         var state = world.getBlockState(head);
         if (!(state.getBlock() instanceof BedBlock)) return false;
         BlockPos foot = state.get(BedBlock.PART) == BedPart.HEAD
                 ? head.offset(state.get(BedBlock.FACING).getOpposite()) : head.offset(state.get(BedBlock.FACING));
-        return WorldAccess.autonomous(who, world, head, WorldAccess.Action.INTERACT)
+        return reachable(who,world,head,who.getPos())
+                && !state.get(BedBlock.OCCUPIED) && !world.getBlockState(foot).get(BedBlock.OCCUPIED)
+                && WorldAccess.autonomous(who, world, head, WorldAccess.Action.INTERACT)
                 && WorldAccess.autonomous(who, world, foot, WorldAccess.Action.INTERACT);
     }
 

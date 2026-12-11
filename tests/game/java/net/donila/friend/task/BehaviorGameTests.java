@@ -856,6 +856,32 @@ public final class BehaviorGameTests implements FabricGameTest {
         return head;
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "bedPhysicalApproach")
+    public void bedRequiresPhysicalAccessAndApproachCells(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        BlockPos head=bed(context);
+        BoryaEntity who=companion(context,0,2);
+        try {
+            // A wall between the companion and foot, but still inside the old 2-block radius.
+            BlockPos wall=head.west(2);
+            world.setBlockState(wall,Blocks.STONE.getDefaultState());
+            world.setBlockState(wall.up(),Blocks.STONE.getDefaultState());
+            context.assertFalse(Sleep.рядом(who,head),"bed accepted through wall");
+            who.sleep(head);
+            context.assertFalse(who.isSleeping(),"direct sleep bypassed physical access");
+            var approaches=Sleep.bedApproaches(who,world,head);
+            context.assertTrue(!approaches.isEmpty() && !approaches.contains(wall),"no safe alternative approach or wall chosen");
+            BlockPos open=head.south();
+            who.refreshPositionAndAngles(open.getX()+0.5,open.getY(),open.getZ()+0.5,0,0);
+            context.assertTrue(Sleep.рядом(who,head),"open side not accepted");
+            who.sleep(head);
+            context.assertTrue(who.isSleeping(),"physical approach did not permit sleep");
+            who.wakeUp();
+            context.complete();
+        } finally { if(who.isSleeping())who.wakeUp();who.discard(); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "bedLifecycle")
     public void sleepRestoresEnergyAndReleasesBed(TestContext context) {
         floor(context);

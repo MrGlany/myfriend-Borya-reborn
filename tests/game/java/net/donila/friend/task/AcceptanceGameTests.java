@@ -420,6 +420,9 @@ public final class AcceptanceGameTests implements FabricGameTest {
         var state=Blocks.RED_BED.getDefaultState().with(net.minecraft.block.BedBlock.FACING, net.minecraft.util.math.Direction.EAST);
         c.getWorld().setBlockState(head.west(),state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.FOOT));
         c.getWorld().setBlockState(head,state.with(net.minecraft.block.BedBlock.PART,net.minecraft.block.enums.BedPart.HEAD));
+        // Bedroom wall with one open doorway away from the straight line to the bed.
+        for(int z=-3;z<=3;z++) if(z!=2) for(int y=0;y<3;y++)
+            c.getWorld().setBlockState(pos.east(1).south(z).up(y),Blocks.STONE.getDefaultState());
         var who=companion(c,pos.west());
         var world=c.getWorld();
         long oldTime=world.getTimeOfDay();

@@ -114,6 +114,8 @@ implements Task {
     private boolean resumeAfterGardenRepair;
     private boolean кончил;
     private int trip = -1;
+    private final Set<BlockPos> triedBedApproaches = new HashSet<>();
+    private BlockPos approachedBed;
     private int шёл;
     private final Set<BlockPos> плохие = new HashSet<BlockPos>();
     private long плохиеДо = -1L;
@@ -226,6 +228,7 @@ implements Task {
         BlockPos куда = Sleep.кудаЛечь(мир, who);
         // пораПоВремени and order state were checked above. Reuse this bed
         // instead of repeating the same potentially expensive POI search.
+        if (куда != null && this.плохие(мир).contains(куда)) куда=this.любаяРядом(мир,who);
         if (куда == null || this.плохие(мир).contains(куда) || who.ordered()) {
             return false;
         }
@@ -478,6 +481,8 @@ implements Task {
         this.немогуЛечь = false;
         this.шёл = 0;
         this.trip = -1;
+        this.approachedBed = null;
+        this.triedBedApproaches.clear();
         this.ищет = false;
         this.ломал = -1;
         this.гонит = -1;
@@ -552,7 +557,7 @@ implements Task {
         }
         who.безЛопаты(true);
         who.вплавь(true);
-        if (!who.WalkTo(this.кровать)) {
+        if (!routeToBed(who,мир,this.кровать)) {
             this.неПройти(who, "ноги не взяли цель");
             return;
         }
@@ -748,6 +753,7 @@ implements Task {
             return;
         }
         if (!this.идёт(who)) {
+            if (validBed(мир,this.кровать) && routeToBed(who,мир,this.кровать)) return;
             this.неПройти(who, String.format(Locale.ROOT, "ноги встали в %.1f бл от кровати", who.getPos().distanceTo(Vec3d.ofBottomCenter((Vec3i)this.кровать))));
             return;
         }
@@ -891,7 +897,7 @@ implements Task {
         this.чужая = true;
         this.шёл = 0;
         who.кровать().замена(мир, куда);
-        if (!who.WalkTo(куда)) {
+        if (!routeToBed(who,мир,куда)) {
             return false;
         }
         this.trip = who.trip();
@@ -956,6 +962,11 @@ implements Task {
         this.неГлядеть(who);
         if (!(who.getWorld() instanceof ServerWorld worldNow) || !Sleep.свободна(worldNow, this.кровать)) {
             this.кончил = true;
+            return;
+        }
+        // A speech delay, fight or knockback may have moved us since the first arrival.
+        if (!рядом(who,this.кровать)) {
+            if (!routeToBed(who,worldNow,this.кровать)) this.неПройти(who,"потерял физический подход к кровати");
             return;
         }
         who.sleep(this.кровать);
@@ -1177,7 +1188,7 @@ implements Task {
         this.неГлядеть(who);
         BlockPos другая = мир.getPointOfInterestStorage().getNearestPosition(тип -> тип.matchesKey(PointOfInterestTypes.HOME), где -> !где.equals(была) && Sleep.свободна(мир, где) && who.кровать().доступна((BlockPos)где, мир) && !who.кровать().уступлена((BlockPos)где, сейчас) && !this.плохие(мир).contains(где), была, 48, PointOfInterestStorage.OccupationStatus.HAS_SPACE).orElse(null);
         McFriend.LOGGER.info("Боря: ты хочешь в кровать {}, где я сплю, — уступаю, {}", была.toShortString(), другая == null ? "другой нет, стою" : "иду в " + другая.toShortString());
-        if (другая == null || !who.WalkTo(другая)) {
+        if (другая == null || !routeToBed(who,мир,другая)) {
             this.кончил = true;
             return;
         }
@@ -1297,7 +1308,7 @@ implements Task {
     }
 
     private boolean идёт(BoryaEntity who) {
-        return this.trip >= 0 && who.trip() == this.trip;
+        return this.trip >= 0 && who.trip() == this.trip && who.цельХода()!=null;
     }
 
     private boolean ворчитСтоя(BoryaEntity who) {
@@ -1318,7 +1329,7 @@ implements Task {
         Gaze.отпустить(who, this.ворчалСтоя);
         this.ворчалСтоя = null;
         if (!this.идёт(who) && !Sleep.рядом(who, this.кровать)) {
-            if (!who.WalkTo(this.кровать)) {
+            if (!(who.getWorld() instanceof ServerWorld world) || !routeToBed(who,world,this.кровать)) {
                 this.неПройти(who, "договорил — а ноги не взяли цель");
                 return true;
             }
@@ -1337,7 +1348,7 @@ implements Task {
     BlockPos любаяРядом(ServerWorld мир, BoryaEntity who) {
         Set<BlockPos> игроков = BoryaBed.кроватиИгроков(мир);
         Set<BlockPos> не = this.плохие(мир);
-        return мир.getPointOfInterestStorage().getNearestPosition(тип -> тип.matchesKey(PointOfInterestTypes.HOME), где -> !игроков.contains(где) && !не.contains(где) && Sleep.свободна(мир, где), who.getBlockPos(), 48, PointOfInterestStorage.OccupationStatus.HAS_SPACE).orElse(null);
+        return мир.getPointOfInterestStorage().getNearestPosition(тип -> тип.matchesKey(PointOfInterestTypes.HOME), где -> !игроков.contains(где) && !не.contains(где) && Sleep.свободна(мир, где) && who.кровать().доступна(где,мир) && !who.кровать().уступлена(где,мир.getTime()), who.getBlockPos(), 48, PointOfInterestStorage.OccupationStatus.ANY).orElse(null);
     }
 
     static boolean занятаИгроком(ServerWorld мир, BlockPos где) {
@@ -1368,21 +1379,49 @@ implements Task {
     }
 
     static boolean рядом(BoryaEntity who, BlockPos кровать) {
-        if (Sleep.близко(who, кровать)) {
-            return true;
-        }
-        BlockState s = who.getWorld().getBlockState(кровать);
-        if (s.getBlock() instanceof BedBlock && s.contains(BedBlock.FACING)) {
-            return Sleep.близко(who, кровать.offset(((Direction)s.get(BedBlock.FACING)).getOpposite()));
-        }
-        return false;
+        if (!(who.getWorld() instanceof ServerWorld world) || кровать==null) return false;
+        // A missing remembered bed is only inspected nearby; it never grants sleep.
+        if (!validBed(world,кровать)) return who.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(кровать))<=1.4*1.4;
+        return net.donila.friend.home.BedTransfer.reachable(who,world,кровать,who.getPos());
     }
 
-    private static boolean близко(BoryaEntity who, BlockPos клетка) {
-        double dz;
-        Vec3d к = Vec3d.ofBottomCenter((Vec3i)клетка);
-        double dx = who.getX() - к.x;
-        return Math.sqrt(dx * dx + (dz = who.getZ() - к.z) * dz) <= 2.0 && Math.abs(who.getY() - к.y) <= 1.5;
+    static java.util.List<BlockPos> bedApproaches(BoryaEntity who, ServerWorld world, BlockPos head) {
+        if (!validBed(world,head)) return java.util.List.of();
+        BlockPos foot=head.offset(world.getBlockState(head).get(BedBlock.FACING).getOpposite());
+        Set<BlockPos> candidates=new java.util.LinkedHashSet<>();
+        for(BlockPos half:java.util.List.of(head,foot)) for(Direction side:Direction.Type.HORIZONTAL) {
+            BlockPos p=half.offset(side);
+            if(p.equals(head)||p.equals(foot)) continue;
+            for(int dy=-1;dy<=1;dy++) {
+                BlockPos feet=p.up(dy);
+                if (!FarmApproach.dryStanding(world,feet,who.getHeight())) continue;
+                Vec3d standing=FarmApproach.standingPosition(world,feet);
+                if (!world.isSpaceEmpty(who,who.getBoundingBox().offset(standing.subtract(who.getPos())))) continue;
+                if(net.donila.friend.home.BedTransfer.reachable(who,world,head,standing)) candidates.add(feet);
+            }
+        }
+        return candidates.stream().sorted(Comparator.comparingDouble(p -> who.getPos().squaredDistanceTo(FarmApproach.standingPosition(world,p)))).toList();
+    }
+
+    private boolean routeToBed(BoryaEntity who, ServerWorld world, BlockPos bed) {
+        if (!bed.equals(approachedBed)) {
+            approachedBed=bed.toImmutable();
+            triedBedApproaches.clear();
+        }
+        if (рядом(who,bed)) { trip=-1; return true; }
+        if (!validBed(world,bed)) {
+            if (!who.WalkTo(bed)) return false;
+            trip=who.trip();
+            return true;
+        }
+        for(BlockPos target:bedApproaches(who,world,bed)) {
+            if (!triedBedApproaches.add(target)) continue;
+            if (who.sendToExact(target)) {
+                trip=who.trip();
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean мирГроза(BoryaEntity who) {
