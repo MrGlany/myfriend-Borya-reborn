@@ -237,8 +237,9 @@ public final class NetherJourney {
                 arrived.resetPortalCooldown();
                 arrived.другойМир().netherJourney().beginExit(destination,landing);
                 arrived.portalArrived();
-                McFriend.LOGGER.info("Боря: прошёл через портал в {} — выход {}",
-                        destination.getRegistryKey().getValue(),landing.step().toShortString());
+                McFriend.LOGGER.info("Боря: прошёл через портал в {} — выход {}, UUID {} -> {}, старый удалён {}, новый удалён {}",
+                        destination.getRegistryKey().getValue(),landing.step().toShortString(),
+                        who.getUuid(),arrived.getUuid(),who.isRemoved(),arrived.isRemoved());
             } else {
                 McFriend.LOGGER.warn("Боря: перенос через портал не вернул сущность в нужном измерении");
             }

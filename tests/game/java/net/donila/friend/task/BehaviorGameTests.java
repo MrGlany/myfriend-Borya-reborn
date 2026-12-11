@@ -4333,6 +4333,7 @@ public final class BehaviorGameTests implements FabricGameTest {
             var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
             BoryaEntity who=companion(context,2,2);
             UUID id=who.getUuid();
+            boolean scheduled=false;
             try {
                 for(int x=0;x<=3;x++) for(int y=0;y<=4;y++) {
                     if(x==0||x==3||y==0||y==4)
@@ -4389,27 +4390,57 @@ public final class BehaviorGameTests implements FabricGameTest {
                 context.assertTrue(who.другойМир().netherJourney().active(who),"confirmed journey was lost");
                 context.assertTrue(NetherJourney.portalLanding(destination,exit,who)!=null,
                         "second portal column must be available with player occupying first");
-                // Run the real entity tick, including Walker, Tasks and Follow.
-                for(int tick=0;tick<5 && !who.isRemoved();tick++) who.tick();
-                var entity=destination.getEntity(id);
-                context.assertTrue(entity instanceof BoryaEntity && who.isRemoved(),
-                        "companion did not transfer from the real source portal");
-                BoryaEntity arrived=(BoryaEntity)entity;
-                context.assertTrue(arrived.netherExpedition() && owner.getUuid().equals(arrived.хозяин()),
-                        "dimension authorization or owner lost during actual transfer");
-                context.assertTrue(arrived.bag().getStack(0).isOf(Items.DIAMOND) && arrived.bag().getStack(0).getCount()==3,
-                        "inventory lost during actual transfer");
-                context.assertTrue(NetherJourney.frameContact(destination,remote.add(1,1,0),arrived)!=null,
-                        "actual arrival was not inside the destination portal");
-                context.assertTrue(arrived.другойМир().netherJourney().protectsPortalFooting(arrived),
-                        "arrival wrongly marked as stuck before exit");
-                context.complete();
+                // Observe actual Fabric dimension-change event, then let the server
+                // finish entity registration and movement in real world ticks.
+                var initial=new java.util.concurrent.atomic.AtomicReference<BoryaEntity>();
+                var arrivalPosition=new java.util.concurrent.atomic.AtomicReference<BlockPos>();
+                net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents.AFTER_ENTITY_CHANGE_WORLD.register(
+                        (oldEntity,newEntity,from,to) -> {
+                            if(from==source && to==destination && oldEntity.getUuid().equals(id)
+                                    && newEntity instanceof BoryaEntity moved) {
+                                initial.set(moved);
+                                arrivalPosition.set(NetherJourney.frameContact(destination,remote.add(1,1,0),moved));
+                            }
+                        });
+                owner.resetPortalCooldown();
+                owner.refreshPositionAndAngles(remote.getX()+0.5,remote.getY(),remote.getZ()+2.5,0,0);
+                context.runAtTick(110, () -> {
+                    try {
+                        BoryaEntity arrived=initial.get();
+                        var entity=destination.getEntity(id);
+                        context.assertTrue(arrived!=null,"Fabric never observed the actual companion dimension change");
+                        context.assertTrue(id.equals(arrived.getUuid()) && who.isRemoved(),
+                                "UUID or original removal lost: expected="+id+" arrived="+arrived.getUuid()+" removed="+who.isRemoved());
+                        context.assertTrue(arrived.getWorld()==destination && arrived.isAlive() && !arrived.isRemoved(),
+                                "arrived entity died or disappeared before exit");
+                        context.assertTrue(entity==arrived,"actual companion not indexed in destination after real ticks: "+entity);
+                        context.assertTrue(arrived.netherExpedition() && owner.getUuid().equals(arrived.хозяин()),
+                                "dimension authorization or owner lost during actual transfer");
+                        context.assertTrue(arrived.bag().getStack(0).isOf(Items.DIAMOND) && arrived.bag().getStack(0).getCount()==3,
+                                "inventory lost during actual transfer");
+                        context.assertTrue(arrivalPosition.get()!=null,"actual arrival was not inside the destination portal");
+                        context.assertTrue(NetherJourney.frameContact(destination,remote.add(1,1,0),arrived)==null
+                                        && !arrived.isInLava() && !arrived.isOnFire(),
+                                "companion did not safely leave the destination portal");
+                        context.complete();
+                    } finally {
+                        if(initial.get()!=null) initial.get().discard();
+                        if(destination.getEntity(id) instanceof BoryaEntity companion) companion.discard();
+                        who.discard();
+                        source.getServer().getPlayerManager().remove(owner);
+                        saved.forEach((p,state)->destination.setBlockState(p,state,18));
+                        if(added) destination.setChunkForced(cx,cz,false);
+                    }
+                });
+                scheduled=true;
             } finally {
-                if(destination.getEntity(id) instanceof BoryaEntity companion) companion.discard();
-                who.discard();
-                source.getServer().getPlayerManager().remove(owner);
-                saved.forEach((p,state)->destination.setBlockState(p,state,2));
-                if(added) destination.setChunkForced(cx,cz,false);
+                if(!scheduled) {
+                    if(destination.getEntity(id) instanceof BoryaEntity companion) companion.discard();
+                    who.discard();
+                    source.getServer().getPlayerManager().remove(owner);
+                    saved.forEach((p,state)->destination.setBlockState(p,state,18));
+                    if(added) destination.setChunkForced(cx,cz,false);
+                }
             }
         });
     }
