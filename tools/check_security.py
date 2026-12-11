@@ -11,12 +11,22 @@ from dialogue_inventory import ORIGINAL_DIALOGUE_COUNT, APPROVED_DIALOGUE_ADDITI
 root = Path(__file__).resolve().parent.parent
 src = root / "src"
 errors = []
+# Owner-provided, read-only reference archives. Only these exact Git blob IDs
+# are permitted; they are not Gradle dependencies or production resources.
+REFERENCE_ARCHIVES = {
+    "fabric-api-0.116.15+1.21.1.jar": "4f43baf2a4698bd2c2c1b081c15095cef6095b60",
+    "mcfriend-1.0.0.jar": "014fc52c26976d55cabb705d27e1dc2375df6ed7",
+}
 tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode().split("\0")
 for name in filter(None, tracked):
     if name.startswith("src-intermediary/"):
         errors.append("Historical source must not be committed: " + name)
-    if name.endswith((".jar", ".zip")) and name not in {"gradle/wrapper/gradle-wrapper.jar"}:
-        errors.append("Unexpected tracked archive: " + name)
+    if name.endswith((".jar", ".zip")) and name != "gradle/wrapper/gradle-wrapper.jar":
+        expected = REFERENCE_ARCHIVES.get(name)
+        if expected is None:
+            errors.append("Unexpected tracked archive: " + name)
+        elif subprocess.check_output(["git", "hash-object", "--", name], cwd=root).decode().strip() != expected:
+            errors.append("Reference archive changed: " + name)
 
 credential = re.compile(rb"\b(?:sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b")
 for name in filter(None, tracked):
@@ -93,6 +103,8 @@ if "--jar" in sys.argv:
     for jar in jars:
         with zipfile.ZipFile(jar) as archive:
             names = archive.namelist()
+            if any(Path(n).name in REFERENCE_ARCHIVES for n in names):
+                errors.append(f"{jar.name}: reference archive included in production JAR")
             # Every source asset in this namespace must reach the production JAR.
             expected_assets = {p.relative_to(asset_root).as_posix()
                                for p in namespace.rglob("*") if p.is_file()}
