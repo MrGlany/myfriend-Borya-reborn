@@ -1378,6 +1378,9 @@ extends PathAwareEntity {
         return failures.banned(this.getWorld().getTime());
     }
 
+    /** Read-only snapshot for task-owned connected route searches. */
+    public Set<Router.Leap> navigationBans() { return banned(); }
+
     private Set<BlockPos> stickyCells() {
         if (this.route.isEmpty() || this.step >= this.route.size()) {
             return Set.of();

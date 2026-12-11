@@ -3144,7 +3144,7 @@ Speaks {
         Moves.Body body = super.body();
         if (taskOwnsSurfaceRoute()) {
             var digging = caveGuideDig ? body.digging().only(Moves.Only.GUIDE_UP).чужое(this.твоёРядом()) : Moves.Digging.NO;
-            return body.digging(digging).laying(Moves.Laying.NO).afraidOfWater().danger(this.злыеРядом());
+            return body.digging(digging).laying(caveGuideDig ? body.laying() : Moves.Laying.NO).afraidOfWater().danger(this.злыеРядом());
         }
         if (this.howMany(Items.OAK_DOOR) > 0 && this.howMany(Items.DIRT) > 0) body = body.digging(body.digging().withShaft());
         if (!this.craterExitCells.isEmpty() && !routeOwnership.ordered()) {

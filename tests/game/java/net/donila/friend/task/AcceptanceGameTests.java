@@ -229,7 +229,10 @@ public final class AcceptanceGameTests implements FabricGameTest {
             var task=who.tasks().find(HomeIdle.class);
             c.assertTrue(!who.шахта().заперта() && who.ведётДомойИзШахты() && task.claims(who) && task.rank(who)>11,"guide cannot override mining/follow");
             c.assertFalse(HomeIdle.reachedHome(who,home),"horizontal-only arrival below home");
-            c.assertTrue(exit.equals(task.guideTarget(who,world,home)),"remembered entrance ignored");
+            owner.refreshPositionAndAngles(pos.getX()-24.5,pos.getY(),pos.getZ()+0.5,0,0);
+            task.begin(who); task.tick(who);
+            c.assertFalse(task.doing().contains("ждёт"),"home order waited for a distant owner");
+            task.end(who);
             c.assertFalse(Teleport.выбраться(who,home),"guide teleported away");
             who.flip("ходить за мной",true);
             c.assertFalse(who.ведётДомойИзШахты() || who.вПутиДомой(),"recall did not cancel guide");
@@ -286,6 +289,13 @@ public final class AcceptanceGameTests implements FabricGameTest {
             prev=step;
         }
         c.assertTrue(world.getBlockState(pos.up(2)).isOf(Blocks.STONE),"search modified the roof");
+        var moves=new java.util.ArrayList<net.donila.friend.move.Move>();
+        net.donila.friend.move.Moves.from(world,pos,WalkerEntity.defaultBody().digging(net.donila.friend.move.Moves.Digging.NO).laying(net.donila.friend.move.Moves.Laying.NO).afraidOfWater(),moves);
+        var bans=new java.util.HashSet<net.donila.friend.move.Router.Leap>();
+        for (var move:moves) bans.add(new net.donila.friend.move.Router.Leap(pos,move.to()));
+        var blocked=new net.donila.friend.move.CaveExitSearch(world,pos,WalkerEntity.defaultBody(),Set.of(),bans,Set.of());
+        blocked.advance();
+        c.assertTrue(blocked.finished() && blocked.exit()==null && blocked.expanded()==1,"connected search ignored walker edge bans");
         world.setBlockState(pos.east(4),Blocks.STONE.getDefaultState(),18);
         world.setBlockState(pos.east(4).up(),Blocks.STONE.getDefaultState(),18);
         var sealed=new net.donila.friend.move.CaveExitSearch(world,pos,WalkerEntity.defaultBody(),Set.of());

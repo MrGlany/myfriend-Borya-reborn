@@ -17,16 +17,18 @@ import net.minecraft.world.BlockView;
 /** Loaded-only connected cave search using the actual non-destructive movement graph.
  * Bounded per tick and in total; not a claim that every possible exit is known. */
 public final class CaveExitSearch {
-    private static final int RADIUS=128, MAX_CELLS=24000, PER_TICK=96;
-    private static final long SLICE_NS=2_000_000L;
-    public static final int MAX_SLICES=200;
-    private record Frontier(BlockPos pos,int steps,int priority,int order) {}
+    private static final int RADIUS=128, MAX_CELLS=48000, PER_TICK=96;
+    private static final long SLICE_NS=3_000_000L;
+    public static final int MAX_SLICES=1200;
+    private record Frontier(BlockPos pos,double cost,int order) {}
     private final ServerWorld world;
     private final BlockView view;
     private final BlockPos origin;
     private final Moves.Body body;
-    private final Set<BlockPos> excluded, seen=new HashSet<>();
-    private final PriorityQueue<Frontier> pending=new PriorityQueue<>(Comparator.comparingInt(Frontier::priority).thenComparingInt(Frontier::order));
+    private final Set<BlockPos> excluded, blocked, settled=new HashSet<>();
+    private final Set<Router.Leap> banned;
+    private final Map<BlockPos,Double> best=new HashMap<>();
+    private final PriorityQueue<Frontier> pending=new PriorityQueue<>(Comparator.comparingDouble(Frontier::cost).thenComparingInt(Frontier::order));
     private final Map<Long,Integer> surface=new HashMap<>();
     private int slices, expanded, order;
     private boolean limited;
@@ -38,10 +40,14 @@ public final class CaveExitSearch {
     private boolean finished;
 
     public CaveExitSearch(ServerWorld world,BlockPos origin,Moves.Body body,Set<BlockPos> excluded) {
+        this(world,origin,body,excluded,Set.of(),Set.of());
+    }
+
+    public CaveExitSearch(ServerWorld world,BlockPos origin,Moves.Body body,Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
         this.world=world; this.view=LoadedView.wrap(world); this.origin=origin.toImmutable();
         this.body=body.digging(Moves.Digging.NO).laying(Moves.Laying.NO).afraidOfWater();
-        this.excluded=Set.copyOf(excluded);
-        if (LoadedView.known(view,origin)) { enqueue(this.origin,0); seen.add(this.origin); }
+        this.excluded=Set.copyOf(excluded); this.banned=Set.copyOf(banned); this.blocked=Set.copyOf(blocked);
+        if (LoadedView.known(view,origin)) enqueue(this.origin,0.0);
     }
 
     public boolean finished() { return finished; }
@@ -58,10 +64,11 @@ public final class CaveExitSearch {
         return Math.max(0,top-pos.getY());
     }
 
-    private void enqueue(BlockPos pos,int steps) {
-        // Favor connected upward passages, while the path length keeps distant
-        // branches eligible. A detour down remains legal.
-        pending.add(new Frontier(pos,steps,steps+3*depth(pos),order++));
+    private void enqueue(BlockPos pos,double cost) {
+        // Dijkstra on the movement graph: the first settled open-air cell has
+        // the lowest accumulated movement and danger cost in the explored graph.
+        best.put(pos,cost);
+        pending.add(new Frontier(pos,cost,order++));
     }
 
     /** Keep the connected route, including detours away from the destination. */
@@ -82,9 +89,13 @@ public final class CaveExitSearch {
         if (finished) return;
         slices++;
         long start=System.nanoTime();
-        for(int i=0;i<PER_TICK && !pending.isEmpty() && seen.size()<MAX_CELLS;i++) {
+        for(int i=0;i<PER_TICK && !pending.isEmpty() && best.size()<MAX_CELLS;i++) {
             Frontier node=pending.remove();
             BlockPos at=node.pos();
+            if (node.cost()>best.getOrDefault(at,Double.POSITIVE_INFINITY) || !settled.add(at)) {
+                if (System.nanoTime()-start>=SLICE_NS) break;
+                continue;
+            }
             expanded++;
             int depth=depth(at);
             if (!excluded.contains(at) && depth==0 && openAir(world,at,body.height())) {
@@ -102,16 +113,18 @@ public final class CaveExitSearch {
                         || Moves.placed(move)!=null || !move.breaks().isEmpty()
                         || Math.abs(to.getX()-origin.getX())>RADIUS || Math.abs(to.getZ()-origin.getZ())>RADIUS
                         || !world.getWorldBorder().contains(to) || !LoadedView.known(view,to)
-                        || !LoadedView.known(view,to.up()) || seen.size()>=MAX_CELLS) continue;
-                if (seen.add(to.toImmutable())) {
-                    BlockPos cell=to.toImmutable();
-                    previous.put(cell,at);
-                    enqueue(cell,node.steps()+1);
-                }
+                        || !LoadedView.known(view,to.up()) || best.size()>=MAX_CELLS
+                        || settled.contains(to) || blocked.contains(to)
+                        || banned.contains(new Router.Leap(at,to))) continue;
+                double cost=node.cost()+move.cost()+body.danger().toll(to,body.walkCost());
+                if (!Double.isFinite(cost) || cost>=best.getOrDefault(to,Double.POSITIVE_INFINITY)) continue;
+                BlockPos cell=to.toImmutable();
+                previous.put(cell,at);
+                enqueue(cell,cost);
             }
             if (System.nanoTime()-start>=SLICE_NS) break;
         }
-        limited=!pending.isEmpty() && (seen.size()>=MAX_CELLS || slices>=MAX_SLICES);
+        limited=!pending.isEmpty() && (best.size()>=MAX_CELLS || slices>=MAX_SLICES);
         finished=pending.isEmpty() || limited;
     }
 

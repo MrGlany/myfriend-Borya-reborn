@@ -117,7 +117,7 @@ public final class Moves {
         if (body.digging().only() == Only.GUIDE_UP) {
             // A guide may use existing downward passages, but cannot excavate down or sideways.
             out.subList(was,out.size()).removeIf(move -> (move.kind()==Move.Kind.DIG || move.kind()==Move.Kind.DRY_SHAFT
-                    || !move.breaks().isEmpty()) && move.to().getY() <= at.getY());
+                    || !move.breaks().isEmpty() || Moves.placed(move)!=null) && move.to().getY() <= at.getY());
         }
         if (body.fearsWater()) {
             Moves.dry(level, at, out, was);
