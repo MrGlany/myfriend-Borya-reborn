@@ -4322,76 +4322,86 @@ public final class BehaviorGameTests implements FabricGameTest {
         var destination=source.getServer().getWorld(net.minecraft.world.World.NETHER);
         context.assertTrue(destination!=null,"real Nether world must be available");
         var base=context.getAbsolutePos(new BlockPos(0,1,2));
-        // The Nether roof is outside the normal generated terrain. Restore every
-        // edited cell after the test; no force-loaded chunks or permanent fixtures.
+        // A temporary test-only ticket: getChunk alone does not guarantee that
+        // the live loaded-only Heat view can see the destination immediately.
         var remote=new BlockPos(1000,130,1000);
+        int cx=remote.getX()>>4,cz=remote.getZ()>>4;
+        boolean added=destination.setChunkForced(cx,cz,true);
         destination.getChunk(remote);
-        var saved=new java.util.HashMap<BlockPos,net.minecraft.block.BlockState>();
-        var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
-        BoryaEntity who=companion(context,2,2);
-        BoryaEntity arrived=null;
-        UUID id=who.getUuid();
-        try {
-            for(int x=0;x<=3;x++) for(int y=0;y<=4;y++) {
-                if(x==0||x==3||y==0||y==4)
-                    source.setBlockState(base.add(x,y,0),Blocks.OBSIDIAN.getDefaultState(),2);
-            }
-            for(int x=1;x<=2;x++) for(int y=1;y<=3;y++)
-                source.setBlockState(base.add(x,y,0),Blocks.NETHER_PORTAL.getDefaultState()
-                        .with(net.minecraft.state.property.Properties.HORIZONTAL_AXIS,net.minecraft.util.math.Direction.Axis.X),2);
-            for(int x=-1;x<=4;x++) for(int z=-2;z<=2;z++) for(int y=-1;y<=5;y++) {
-                var p=remote.add(x,y,z);
-                saved.put(p,destination.getBlockState(p));
-                var state=y==-1?Blocks.STONE.getDefaultState():Blocks.AIR.getDefaultState();
-                if(z==0 && x>=0 && x<=3 && y>=0 && y<=4)
-                    state=(x==0||x==3||y==0||y==4)?Blocks.OBSIDIAN.getDefaultState():
-                            Blocks.NETHER_PORTAL.getDefaultState().with(net.minecraft.state.property.Properties.HORIZONTAL_AXIS,net.minecraft.util.math.Direction.Axis.X);
-                destination.setBlockState(p,state,2);
-            }
-            var ownerPos=net.minecraft.util.math.Vec3d.ofBottomCenter(base.add(1,1,0));
-            owner.refreshPositionAndAngles(ownerPos.x,ownerPos.y,ownerPos.z,0,0);
-            who.refreshPositionAndAngles(ownerPos.x+1,ownerPos.y,ownerPos.z+0.29,0,0);
-            who.setOnGround(true);
-            who.хозяин(owner.getUuid());
-            net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+        context.runAtTick(40, () -> {
+            var saved=new java.util.HashMap<BlockPos,net.minecraft.block.BlockState>();
+            var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
+            BoryaEntity who=companion(context,2,2);
+            UUID id=who.getUuid();
             try {
-                net.donila.friend.skills.OpenSkills.открыть("borya",net.donila.friend.skills.BoryaSkills.NETHER_TRAVEL);
-            } finally { net.donila.friend.skills.WorldSkills.назад(); }
-            who.bag().setStack(0,new ItemStack(Items.DIAMOND,3));
-            who.flip("ходить за мной",true);
-            context.assertTrue(source.spawnEntity(who),"companion spawn failed");
-            var exit=net.minecraft.util.math.Vec3d.ofBottomCenter(remote.add(1,1,0));
-            var target=new net.minecraft.world.TeleportTarget(destination,exit,
-                    net.minecraft.util.math.Vec3d.ZERO,0,0,net.minecraft.world.TeleportTarget.NO_OP);
-            NetherJourney.capture(source,owner,base.add(1,1,0),target);
-            context.assertTrue(who.другойМир().netherJourney().protectsPortalFooting(who),
-                    "authorized portal contact was incorrectly treated as stuck");
-            owner.teleportTo(target);
-            context.assertTrue(owner.getWorld()==destination,"test owner did not change world");
-            context.assertTrue(who.другойМир().netherJourney().active(who),"confirmed journey was lost");
-            // Run the actual entity tick, including Walker escape detection,
-            // Tasks selection, Follow and the production teleportTo override.
-            for(int i=0;i<5 && !who.isRemoved();i++) who.tick();
-            var entity=destination.getEntity(id);
-            if(entity instanceof BoryaEntity companion) arrived=companion;
-            context.assertTrue(arrived!=null && who.isRemoved(),
-                    "companion did not transfer from the real source portal");
-            context.assertTrue(arrived.netherExpedition() && owner.getUuid().equals(arrived.хозяин()),
-                    "dimension authorization or owner lost during actual transfer");
-            context.assertTrue(arrived.bag().getStack(0).isOf(Items.DIAMOND) && arrived.bag().getStack(0).getCount()==3,
-                    "inventory lost during actual transfer");
-            context.assertTrue(NetherJourney.frameContact(destination,remote.add(1,1,0),arrived)!=null,
-                    "actual arrival was not inside the destination portal");
-            context.assertTrue(arrived.другойМир().netherJourney().protectsPortalFooting(arrived),
-                    "arrival wrongly marked as stuck before exit");
-            context.complete();
-        } finally {
-            if(arrived!=null) arrived.discard();
-            else if(destination.getEntity(id) instanceof BoryaEntity companion) companion.discard();
-            who.discard();
-            source.getServer().getPlayerManager().remove(owner);
-            saved.forEach((p,state)->destination.setBlockState(p,state,2));
-        }
+                for(int x=0;x<=3;x++) for(int y=0;y<=4;y++) {
+                    if(x==0||x==3||y==0||y==4)
+                        source.setBlockState(base.add(x,y,0),Blocks.OBSIDIAN.getDefaultState(),2);
+                }
+                for(int x=1;x<=2;x++) for(int y=1;y<=3;y++)
+                    source.setBlockState(base.add(x,y,0),Blocks.NETHER_PORTAL.getDefaultState()
+                            .with(net.minecraft.state.property.Properties.HORIZONTAL_AXIS,net.minecraft.util.math.Direction.Axis.X),2);
+                for(int x=-1;x<=4;x++) for(int z=-2;z<=2;z++) for(int y=-1;y<=5;y++) {
+                    var p=remote.add(x,y,z);
+                    saved.put(p,destination.getBlockState(p));
+                    var state=y==-1?Blocks.STONE.getDefaultState():Blocks.AIR.getDefaultState();
+                    if(z==0 && x>=0 && x<=3 && y>=0 && y<=4)
+                        state=(x==0||x==3||y==0||y==4)?Blocks.OBSIDIAN.getDefaultState():
+                                Blocks.NETHER_PORTAL.getDefaultState().with(net.minecraft.state.property.Properties.HORIZONTAL_AXIS,net.minecraft.util.math.Direction.Axis.X);
+                    destination.setBlockState(p,state,2);
+                }
+                var ownerPos=net.minecraft.util.math.Vec3d.ofBottomCenter(base.add(1,1,0));
+                owner.refreshPositionAndAngles(ownerPos.x,ownerPos.y,ownerPos.z,0,0);
+                who.refreshPositionAndAngles(ownerPos.x+1,ownerPos.y,ownerPos.z+0.29,0,0);
+                who.setOnGround(true);
+                who.хозяин(owner.getUuid());
+                net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+                try {
+                    net.donila.friend.skills.OpenSkills.открыть("borya",net.donila.friend.skills.BoryaSkills.NETHER_TRAVEL);
+                } finally { net.donila.friend.skills.WorldSkills.назад(); }
+                who.bag().setStack(0,new ItemStack(Items.DIAMOND,3));
+                who.flip("ходить за мной",true);
+                context.assertTrue(source.spawnEntity(who),"companion spawn failed");
+                var exit=net.minecraft.util.math.Vec3d.ofBottomCenter(remote.add(1,1,0));
+                var step=remote.add(2,0,1);
+                var heat=net.donila.friend.move.Heat.of(destination);
+                context.assertTrue(NetherJourney.safe(destination,step,who.getWidth(),who.getHeight(),who,heat),
+                        "destination fixture exit unsafe: loaded="+destination.isChunkLoaded(cx,cz)
+                        +" heat="+heat.body(step)+" floor="+destination.getBlockState(step.down()));
+                context.assertTrue(NetherJourney.portalLanding(destination,exit,who)!=null,"empty destination fixture portal missing");
+                var target=new net.minecraft.world.TeleportTarget(destination,exit,
+                        net.minecraft.util.math.Vec3d.ZERO,0,0,net.minecraft.world.TeleportTarget.NO_OP);
+                NetherJourney.capture(source,owner,base.add(1,1,0),target);
+                context.assertTrue(who.другойМир().netherJourney().protectsPortalFooting(who),
+                        "authorized portal contact was incorrectly treated as stuck");
+                owner.teleportTo(target);
+                context.assertTrue(owner.getWorld()==destination,"test owner did not change world");
+                context.assertTrue(who.другойМир().netherJourney().active(who),"confirmed journey was lost");
+                context.assertTrue(NetherJourney.portalLanding(destination,exit,who)!=null,
+                        "second portal column must be available with player occupying first");
+                // Run the real entity tick, including Walker, Tasks and Follow.
+                for(int tick=0;tick<5 && !who.isRemoved();tick++) who.tick();
+                var entity=destination.getEntity(id);
+                context.assertTrue(entity instanceof BoryaEntity && who.isRemoved(),
+                        "companion did not transfer from the real source portal");
+                BoryaEntity arrived=(BoryaEntity)entity;
+                context.assertTrue(arrived.netherExpedition() && owner.getUuid().equals(arrived.хозяин()),
+                        "dimension authorization or owner lost during actual transfer");
+                context.assertTrue(arrived.bag().getStack(0).isOf(Items.DIAMOND) && arrived.bag().getStack(0).getCount()==3,
+                        "inventory lost during actual transfer");
+                context.assertTrue(NetherJourney.frameContact(destination,remote.add(1,1,0),arrived)!=null,
+                        "actual arrival was not inside the destination portal");
+                context.assertTrue(arrived.другойМир().netherJourney().protectsPortalFooting(arrived),
+                        "arrival wrongly marked as stuck before exit");
+                context.complete();
+            } finally {
+                if(destination.getEntity(id) instanceof BoryaEntity companion) companion.discard();
+                who.discard();
+                source.getServer().getPlayerManager().remove(owner);
+                saved.forEach((p,state)->destination.setBlockState(p,state,2));
+                if(added) destination.setChunkForced(cx,cz,false);
+            }
+        });
     }
 
 }
