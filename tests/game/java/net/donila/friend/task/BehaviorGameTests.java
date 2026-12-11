@@ -4345,11 +4345,18 @@ public final class BehaviorGameTests implements FabricGameTest {
                     var p=remote.add(x,y,z);
                     saved.put(p,destination.getBlockState(p));
                     var state=y==-1?Blocks.STONE.getDefaultState():Blocks.AIR.getDefaultState();
-                    if(z==0 && x>=0 && x<=3 && y>=0 && y<=4)
-                        state=(x==0||x==3||y==0||y==4)?Blocks.OBSIDIAN.getDefaultState():
-                                Blocks.NETHER_PORTAL.getDefaultState().with(net.minecraft.state.property.Properties.HORIZONTAL_AXIS,net.minecraft.util.math.Direction.Axis.X);
-                    destination.setBlockState(p,state,2);
+                    if(z==0 && x>=0 && x<=3 && y>=0 && y<=4 && (x==0||x==3||y==0||y==4))
+                        state=Blocks.OBSIDIAN.getDefaultState();
+                    destination.setBlockState(p,state,18);
                 }
+                // Finish the obsidian frame before inserting the portal plane:
+                // neighbour updates otherwise invalidate the partial portal.
+                for(int x=1;x<=2;x++) for(int y=1;y<=3;y++)
+                    destination.setBlockState(remote.add(x,y,0),Blocks.NETHER_PORTAL.getDefaultState()
+                            .with(net.minecraft.state.property.Properties.HORIZONTAL_AXIS,net.minecraft.util.math.Direction.Axis.X),18);
+                for(int x=1;x<=2;x++) for(int y=1;y<=3;y++)
+                    context.assertTrue(destination.getBlockState(remote.add(x,y,0)).isOf(Blocks.NETHER_PORTAL),
+                            "Nether fixture portal block did not survive creation");
                 var ownerPos=net.minecraft.util.math.Vec3d.ofBottomCenter(base.add(1,1,0));
                 owner.refreshPositionAndAngles(ownerPos.x,ownerPos.y,ownerPos.z,0,0);
                 who.refreshPositionAndAngles(ownerPos.x+1,ownerPos.y,ownerPos.z+0.29,0,0);
@@ -4368,7 +4375,10 @@ public final class BehaviorGameTests implements FabricGameTest {
                 context.assertTrue(NetherJourney.safe(destination,step,who.getWidth(),who.getHeight(),who,heat),
                         "destination fixture exit unsafe: loaded="+destination.isChunkLoaded(cx,cz)
                         +" heat="+heat.body(step)+" floor="+destination.getBlockState(step.down()));
-                context.assertTrue(NetherJourney.portalLanding(destination,exit,who)!=null,"empty destination fixture portal missing");
+                context.assertTrue(NetherJourney.portalLanding(destination,exit,who)!=null,"empty destination fixture portal missing: "
+                        +destination.getBlockState(remote.add(1,1,0))+" floor="+destination.getBlockState(remote.add(1,0,0))
+                        +" bodyEmpty="+destination.isSpaceEmpty(null,who.getBoundingBox().offset(exit.subtract(who.getPos())))
+                        +" border="+destination.getWorldBorder().contains(remote));
                 var target=new net.minecraft.world.TeleportTarget(destination,exit,
                         net.minecraft.util.math.Vec3d.ZERO,0,0,net.minecraft.world.TeleportTarget.NO_OP);
                 NetherJourney.capture(source,owner,base.add(1,1,0),target);
