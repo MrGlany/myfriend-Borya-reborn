@@ -89,6 +89,7 @@ final class КСундуку {
             return Итог.ИДЁТ;
         }
         Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
+        who.eyes().workAction(Vec3d.ofCenter(this.сундук), false);
         if (сейчас < this.паузаДо) {
             return Итог.ИДЁТ;
         }

@@ -619,7 +619,7 @@ implements Task {
         Gaze.глазами(who, середина);
         Gaze.at(who, середина);
         who.eyes().ноги(середина, true);
-        who.eyes().workAt(середина,8,true);
+        who.eyes().workAction(середина,true);
         who.копаетДелом();
         if (this.взмах++ % 6 == 0) {
             who.swingHand(Hand.MAIN_HAND);

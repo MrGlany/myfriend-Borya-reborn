@@ -30,7 +30,7 @@ final class FurnaceVisit {
 
     boolean inspectFree(BoryaEntity who) {
         if(resolve(who,true)==null)return false;
-        who.eyes().workAt(Vec3d.ofCenter(pos),8,false);
+        who.eyes().workAction(Vec3d.ofCenter(pos),false);
         boolean free=food?Печка.свободнаЕда(world,pos):Печка.свободна(world,pos);
         if(!free)who.tasks().chestKnowledge().furnaceBusy(who,world,pos);
         return free;

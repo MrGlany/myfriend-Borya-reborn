@@ -115,6 +115,7 @@ final class Мастерская {
             }
             case 1: {
                 Gaze.глазами(who, центр);
+                who.eyes().workAction(центр, false);
                 if (++this.тиков < 6 || !(Gaze.вбокДо((MobEntity)who, центр) <= 15.0) && this.тиков < 30) break;
                 this.шаг = Шаг.СТУЧАТЬ;
                 this.тиков = 0;
@@ -124,6 +125,7 @@ final class Мастерская {
             case 2: {
                 ItemStack вещь;
                 Gaze.глазами(who, центр);
+                who.eyes().workAction(центр, false);
                 if (this.тиков % 7 == 0 && this.стуков < 3) {
                     who.swingHand(Hand.MAIN_HAND);
                     мир.playSound(null, this.верстак, SoundEvents.BLOCK_WOOD_HIT, SoundCategory.BLOCKS, 0.7f, 0.85f + who.getRandom().nextFloat() * 0.2f);

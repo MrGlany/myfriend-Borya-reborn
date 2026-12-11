@@ -1985,6 +1985,8 @@ implements Task {
     private boolean удар(BoryaEntity who, ServerWorld мир, BlockPos где, BlockState s) {
         Vec3d середина = Vec3d.ofCenter((Vec3i)где);
         Gaze.глазами(who, середина);
+        who.eyes().ноги(середина, true);
+        who.eyes().workAction(середина, true);
         who.копаетДелом();
         if (this.взмах++ % 6 == 0) {
             who.swingHand(Hand.MAIN_HAND);
