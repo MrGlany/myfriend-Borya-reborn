@@ -261,6 +261,12 @@ public final class Eyes {
                 && Math.floorMod(net.minecraft.util.math.BlockPos.ofFloored(point).hashCode() ^ who.getUuid().hashCode(), 4) == 0;
     }
 
+    /** Keep a physical action in focus through short tool/placement pauses.
+     * Long, deliberate pauses can still specify their own lifetime via workAt. */
+    public void workAction(Vec3d point, boolean crouch) {
+        workAt(point, 20, crouch);
+    }
+
     public Vec3d workTarget() {
         if (!(who instanceof BoryaEntity b) || workPoint == null || who.age-workUntil >= 0
                 || who.getWorld()!=workWorld || b.interactionRevision()!=workRevision
@@ -814,9 +820,12 @@ public final class Eyes {
             this.наклонЗаведён = true;
         }
         Vec3d work = workTarget();
+        if (work == null) work = this.ногиСейчас(true);
         if (work != null && work.equals(цель)) {
             float desired = workPitch(who.getEyePos(), work);
-            this.наклонСейчас = Eyes.кЦелиУгол(this.who.getPitch(), desired, 12.0f);
+            // Vanilla LookControl may level the pitch between AI ticks. Use the
+            // last controlled angle, not that transient vanilla value.
+            this.наклонСейчас = Eyes.кЦелиУгол(this.наклонСейчас, desired, 12.0f);
             this.ведёмГолову = true;
             this.последнийУгол = Math.abs(desired-this.наклонСейчас);
             this.ставитГолову = true;

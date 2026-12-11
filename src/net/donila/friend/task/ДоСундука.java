@@ -62,7 +62,7 @@ final class ДоСундука {
         }
         if (!FarmApproach.reachable(who,мир,aim,сундук)) { закрыть(мир); return Итог.НЕ_ДОШЁЛ; }
         Gaze.глазами(who,aim);
-        who.eyes().workAt(aim,8,false);
+        who.eyes().workAction(aim, false);
         if (this.пауза > 0) {
             --this.пауза;
             return Итог.ИДЁТ;

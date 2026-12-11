@@ -80,7 +80,7 @@ final class ContainerVisit {
 
     boolean open(BoryaEntity who) {
         if (resolve(who) == null) return false;
-        who.eyes().workAt(Vec3d.ofCenter(pos),8,false);
+        who.eyes().workAction(Vec3d.ofCenter(pos), false);
         Box.open(world, pos);
         opened = true;
         return true;
@@ -94,7 +94,7 @@ final class ContainerVisit {
 
     Inventory inventory(BoryaEntity who) {
         Inventory inv = opened ? resolve(who) : null;
-        if(inv!=null) { who.eyes().workAt(Vec3d.ofCenter(pos),8,false); who.tasks().chestKnowledge().remember(who,world,pos,inv); }
+        if(inv!=null) { who.eyes().workAction(Vec3d.ofCenter(pos), false); who.tasks().chestKnowledge().remember(who,world,pos,inv); }
         return inv;
     }
 

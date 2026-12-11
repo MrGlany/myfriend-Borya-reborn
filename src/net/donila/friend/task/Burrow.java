@@ -569,7 +569,7 @@ public final class Burrow {
         }
         Vec3d середина = Vec3d.ofCenter((Vec3i)где);
         Gaze.глазами(who, середина);
-        who.eyes().workAt(середина, 8, true);
+        who.eyes().workAction(середина, true);
         if (ход.взмах++ % 6 == 0) {
             who.swingHand(Hand.MAIN_HAND);
             BlockSoundGroup звук = s.getSoundGroup();
@@ -638,7 +638,7 @@ public final class Burrow {
         мир.emitGameEvent(GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
         who.swingHand(Hand.MAIN_HAND);
         Gaze.глазами(who, Vec3d.ofCenter((Vec3i)где));
-        who.eyes().workAt(Vec3d.ofCenter(где), 8, true);
+        who.eyes().workAction(Vec3d.ofCenter(где), true);
         чем.decrement(1);
         return true;
     }

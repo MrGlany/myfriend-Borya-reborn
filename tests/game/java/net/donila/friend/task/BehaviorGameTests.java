@@ -4204,10 +4204,21 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.assertTrue(pitch>65 && pitch<90,"steep work pitch limited to idle head angle");
             who.eyes().workAt(target,8,true);
             context.assertTrue(target.equals(who.eyes().workTarget()),"work gaze not retained");
-            for(int i=0;i<8;i++)who.eyes().tick();
-            context.assertTrue(who.getPitch()>55,"head not actually lowered toward work");
+            for(int i=0;i<8;i++) {
+                who.setPitch(0); // Simulate vanilla LookControl's idle pitch reset.
+                who.eyes().tick();
+            }
+            context.assertTrue(who.getPitch()>55,"head not actually lowered toward work despite vanilla reset");
             who.age+=8;
             context.assertTrue(who.eyes().workTarget()==null && !who.eyes().workCrouching(),"work pose did not expire");
+            who.eyes().workAction(target,false);
+            who.age+=10;
+            who.setPitch(0);
+            who.eyes().tick();
+            context.assertTrue(target.equals(who.eyes().workTarget()) && who.getPitch()>55,
+                    "short construction/tool pause reset the work gaze");
+            who.age+=10;
+            context.assertTrue(who.eyes().workTarget()==null,"shared work action outlived its bounded hold");
             who.eyes().workAt(target,60,false);
             who.age+=30;
             context.assertTrue(target.equals(who.eyes().workTarget()),"work focus expired during action cooldown");

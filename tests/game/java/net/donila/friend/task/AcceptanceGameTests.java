@@ -1322,6 +1322,20 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(garden.surveyAllowed(now+7800),"garden rest never expired");
             world.setBlockState(bed.up(),Blocks.WHEAT.getDefaultState().with(net.minecraft.block.CropBlock.AGE,7),3);
             c.assertFalse(garden.claims(who),"garden immediately revisited during rest");
+            // A visible empty bed is not a full harvest survey.
+            who.bag().setStack(0,new ItemStack(Items.CARROT,2));
+            world.setBlockState(bed.up(),Blocks.AIR.getDefaultState(),3);
+            var neighbor=bed.south();
+            world.setBlockState(neighbor,Blocks.FARMLAND.getDefaultState(),3);
+            world.setBlockState(neighbor.up(),Blocks.CARROTS.getDefaultState(),3);
+            c.assertTrue(garden.claims(who),"visible empty bed ignored during survey rest");
+            garden.begin(who);
+            for(int i=0;i<30 && world.getBlockState(bed.up()).isAir();i++){who.age++;garden.tick(who);}
+            c.assertTrue(world.getBlockState(bed.up()).isOf(Blocks.CARROTS),"local empty bed was not planted");
+            c.assertTrue(who.howMany(Items.CARROT)==1,"local planting consumed incorrect amount");
+            garden.end(who);
+            c.assertFalse(garden.surveyAllowed(now+7799),"local planting cancelled full survey rest");
+            c.assertTrue(garden.surveyAllowed(now+7800),"local planting extended full survey rest");
             c.complete();
         } finally {world.setRainGradient(rain);who.discard();removePlayer(c,player);}
     }

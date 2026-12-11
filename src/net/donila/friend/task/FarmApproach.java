@@ -112,7 +112,7 @@ final class FarmApproach {
             }
             gaze = target;
             Gaze.глазами(who, target);
-            who.eyes().workAt(target, 8, second == null && allowedHit != null);
+            who.eyes().workAction(target, second == null && allowedHit != null);
             if (!faceAction(who, target)) {
                 aimTicks = 0;
                 return false;
@@ -155,6 +155,8 @@ final class FarmApproach {
             return false;
         }
         attempted.add(best.toImmutable());
+        // A new physical approach invalidates the previous work pose.
+        who.eyes().clearWork(who.tasks().current());
         route.к(who, best, standingPosition(world, best), 1.0);
         return false;
     }

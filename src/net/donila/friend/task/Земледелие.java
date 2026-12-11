@@ -29,6 +29,13 @@ public final class Земледелие implements Task {
     private static final int MAX_SESSION_TICKS = 6000;
     private static final int PARTIAL_REST_TICKS = 600;
     private static final int SESSION_REST_TICKS = (6 * 60 + 30) * 20; // 6m30s at 20 TPS
+    private static final int LOCAL_SCAN_INTERVAL = 40;
+    private static final int LOCAL_REST = 100;
+    private static final int LOCAL_RADIUS = 4;
+    private static final int LOCAL_MAX_ACTIONS = 8;
+    private long nextLocalSurvey;
+    private boolean localOnly;
+    private int localActions;
     private long nextSurvey;
     private long следующая;
     private int начал;
@@ -65,7 +72,7 @@ public final class Земледелие implements Task {
         ServerWorld мир = (ServerWorld)world;
         prepareWorld(who, мир);
         if (who.isTouchingWater() || Животноводство.yieldsTo(who.tasks().current())
-                || world.getTime() < this.следующая || !surveyAllowed(world.getTime())) return false;
+                || world.getTime() < this.следующая) return false;
         PlayerEntity ты = who.свойРядом(дальность());
         BlockPos центр;
         if (ты != null && !ты.isSpectator()) {
@@ -76,6 +83,17 @@ public final class Земледелие implements Task {
         } else {
             return false;
         }
+        localOnly = false;
+        // A full plot survey keeps its normal rest. A small, visible empty
+        // bed near Borya may still be noticed and planted in between surveys.
+        if (!surveyAllowed(world.getTime())) {
+            if (world.getTime() < nextLocalSurvey || семена(who) < 0) return false;
+            nextLocalSurvey = world.getTime() + LOCAL_SCAN_INTERVAL;
+            if (nearbyEmpty(мир, who) == null) return false;
+            localOnly = true;
+            surveyCenter = who.getBlockPos().toImmutable();
+            return true;
+        }
         surveyCenter = центр.toImmutable();
         harvestedThisSession.clear();
         if (garden.hasBeds() && drops.hasNearby(who, мир)) return true;
@@ -84,7 +102,7 @@ public final class Земледелие implements Task {
         if (this.найти(мир, who, центр, true) != null) {
             return true;
         }
-        if (this.семена(who) >= 0 && this.найти(мир, who, центр, false) != null) return true;
+        if (this.семена(who) >= 0 && (nearbyEmpty(мир, who) != null || this.найти(мир, who, центр, false) != null)) return true;
         nextSurvey = мир.getTime() + (failed.isEmpty() ? SESSION_REST_TICKS : PARTIAL_REST_TICKS);
         return false;
     }
@@ -112,6 +130,7 @@ public final class Земледелие implements Task {
         harvestedThisSession.clear();
         this.исчерпал = false;
         this.sessionExpired = false;
+        this.localActions = 0;
         target = null;
         approach.begin(who);
     }
@@ -132,25 +151,30 @@ public final class Земледелие implements Task {
         if (drops.tick(who, мир, () -> approach.begin(who))) return;
         if (мир.getTime() < this.следующая) return;
         if (target == null) {
-            target = garden.nearestReplant(who, мир, центр, radius(),
-                    bed -> !failed.containsKey(bed) && !who.tasks().find(GardenRepair.class).pending(мир, bed) && семена(who, garden.preferred(bed)) >= 0);
             harvesting = false;
-            if (target == null) {
-                target = найти(мир, who, центр, true);
-                harvesting = target != null;
+            if (localOnly) {
+                target = localActions < LOCAL_MAX_ACTIONS && семена(who) >= 0 ? nearbyEmpty(мир, who) : null;
+            } else {
+                target = garden.nearestReplant(who, мир, центр, radius(),
+                        bed -> !failed.containsKey(bed) && !who.tasks().find(GardenRepair.class).pending(мир, bed) && семена(who, garden.preferred(bed)) >= 0);
+                if (target == null && семена(who) >= 0) target = nearbyEmpty(мир, who);
+                if (target == null) {
+                    target = найти(мир, who, центр, true);
+                    harvesting = target != null;
+                }
+                if (target == null && семена(who) >= 0) target = найти(мир, who, центр, false);
             }
-            if (target == null && семена(who) >= 0) target = найти(мир, who, центр, false);
             if (target == null) {
                 исчерпал = true;
-                // An unreachable candidate is deferred, not proof the plot is finished.
-                nextSurvey = мир.getTime() + (failed.isEmpty() ? SESSION_REST_TICKS : PARTIAL_REST_TICKS);
+                // Opportunistic planting never restarts the full survey timer.
+                if (localOnly) nextLocalSurvey = мир.getTime() + LOCAL_REST;
+                else nextSurvey = мир.getTime() + (failed.isEmpty() ? SESSION_REST_TICKS : PARTIAL_REST_TICKS);
                 return;
             }
             approach.begin(who);
         }
         BlockPos цель = target;
-        int слот = harvesting ? -1 : семена(who, garden.preferred(цель));
-        if (!harvesting && слот < 0 && !garden.waitingForSeed(цель)) слот = семена(who);
+        int слот = harvesting ? -1 : plantingSlot(мир, who, цель);
         if (!BehaviorMining.canChange(мир, цель) || approach.expired(who)) {
             abandon(who, мир);
             return;
@@ -192,6 +216,7 @@ public final class Земледелие implements Task {
             return;
         }
         lastProgress = who.age;
+        if (localOnly) localActions++;
         who.swingHand(net.minecraft.util.Hand.MAIN_HAND);
         approach.stop(who);
         target = null;
@@ -229,6 +254,48 @@ public final class Земледелие implements Task {
     }
 
     private static int radius() { return 8 + уровень(); }
+
+    /** Short-range visual inspection; don't discover empty soil through a wall
+     * or take over a repair that already belongs to GardenRepair. */
+    private BlockPos nearbyEmpty(ServerWorld world, BoryaEntity who) {
+        BlockPos center = who.getBlockPos();
+        BlockPos best = null;
+        double nearest = 4.5 * 4.5;
+        Vec3d eye = who.getEyePos();
+        for (BlockPos bed : BlockPos.iterate(center.add(-LOCAL_RADIUS,-2,-LOCAL_RADIUS),
+                center.add(LOCAL_RADIUS,0,LOCAL_RADIUS))) {
+            if (!net.donila.friend.net.WorldAccess.available(world, bed)
+                    || !(world.getBlockState(bed).getBlock() instanceof FarmlandBlock)
+                    || !world.getBlockState(bed.up()).isAir()
+                    || failed.containsKey(bed) || who.tasks().find(GardenRepair.class).pending(world,bed)
+                    || plantingSlot(world,who,bed) < 0) continue;
+            Vec3d point = Vec3d.ofCenter(bed.up());
+            double d = eye.squaredDistanceTo(point);
+            if (d >= nearest || !Sights.видноТочку(who,eye,point)
+                    || !net.donila.friend.net.WorldAccess.autonomous(who,world,bed.up(),net.donila.friend.net.WorldAccess.Action.PLACE)) continue;
+            nearest = d;
+            best = bed.toImmutable();
+        }
+        return best;
+    }
+
+    private int plantingSlot(ServerWorld world, BoryaEntity who, BlockPos bed) {
+        Block preferred = garden.preferred(bed);
+        if (preferred != null) {
+            int slot = семена(who,preferred);
+            if (slot >= 0 || garden.waitingForSeed(bed)) return slot;
+        }
+        // Keep existing rows coherent where possible, otherwise use another
+        // available planting item rather than leaving the bed empty.
+        for (var dir : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            BlockPos neighbor = bed.offset(dir);
+            if (!net.donila.friend.net.WorldAccess.available(world, neighbor)
+                    || !(world.getBlockState(neighbor).getBlock() instanceof FarmlandBlock)) continue;
+            int slot = семена(who,world.getBlockState(neighbor.up()).getBlock());
+            if (slot >= 0) return slot;
+        }
+        return семена(who);
+    }
 
     BlockPos найти(ServerWorld мир, BoryaEntity who, BlockPos ноги, boolean спелые) {
         BlockPos best = null;
@@ -284,6 +351,8 @@ public final class Земледелие implements Task {
             workWorld = world;
             следующая = world.getTime();
             nextSurvey = world.getTime();
+            nextLocalSurvey = world.getTime();
+            localOnly = false;
         }
         failed.values().removeIf(until -> until <= world.getTime());
         garden.update(world);
@@ -344,8 +413,11 @@ public final class Земледелие implements Task {
         approach.stop(who);
         drops.suspend(who);
         target = null;
-        if (sessionExpired && who.getWorld() == workWorld)
-            nextSurvey = Math.max(nextSurvey, workWorld.getTime() + PARTIAL_REST_TICKS);
+        if (who.getWorld() == workWorld) {
+            if (localOnly) nextLocalSurvey = Math.max(nextLocalSurvey, workWorld.getTime() + LOCAL_REST);
+            else if (sessionExpired) nextSurvey = Math.max(nextSurvey, workWorld.getTime() + PARTIAL_REST_TICKS);
+        }
+        localOnly = false;
         sessionExpired = false;
         sessionCenter = null;
         harvestedThisSession.clear();
@@ -355,7 +427,7 @@ public final class Земледелие implements Task {
     public boolean done(BoryaEntity who) {
         // A productive session can finish its plot; yield on stalls or the hard cap.
         // A partial session gets a short continuation pause, not the full rest.
-        sessionExpired = who.age - начал >= MAX_SESSION_TICKS
+        sessionExpired = who.age - начал >= (localOnly ? 600 : MAX_SESSION_TICKS)
                 || who.age - lastProgress >= NO_PROGRESS_TICKS && !drops.active();
         return !who.isAlive() || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who) || исчерпал || sessionExpired;
     }
