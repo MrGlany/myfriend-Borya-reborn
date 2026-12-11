@@ -2340,6 +2340,14 @@ implements Task {
         }
         MobEntity от = who.враги().нацелился(who);
         McFriend.LOGGER.info("Боря: коробку пробили");
+        if (от == null && !злойУКоробки(who)) {
+            // A broken shelter without a nearby threat is an exit, not a reason
+            // to rebuild the same wall indefinitely.
+            this.покинулКоробкуВ = мир.getTime()+100L;
+            this.наШаг(Шаг.ВЫХОДИТ);
+            this.тиков=0;
+            return true;
+        }
         if (this.вКоробку(who, мир, от, false)) {
             return true;
         }

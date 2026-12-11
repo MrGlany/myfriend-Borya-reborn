@@ -50,7 +50,7 @@ public record RescueMarkers(Identifier dimension, List<Marker> markers) implemen
 
     public static Marker markerFor(ServerPlayerEntity player, BoryaEntity who) {
         if (!BoryaAccess.owns(player, who) || player.getWorld() != who.getWorld()) return null;
-        boolean faint = who.вОбмороке() || who.обморокСохранён();
+        boolean faint = who.погиб() || who.вОбмороке() || who.обморокСохранён();
         if (!faint && !(who.tasks().current() instanceof Foe foe && foe.hidingForRescue())) return null;
         return new Marker(who.getBlockPos().toImmutable(), faint);
     }

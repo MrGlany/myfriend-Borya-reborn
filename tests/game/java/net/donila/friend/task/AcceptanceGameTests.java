@@ -279,6 +279,12 @@ public final class AcceptanceGameTests implements FabricGameTest {
         for(int i=0;i<200 && !scan.finished();i++) scan.advance();
         c.assertTrue(scan.finished() && scan.exit()!=null && scan.exit().getX()>=pos.getX()+5,
                 "connected cave exit not found");
+        c.assertTrue(!scan.path().isEmpty() && scan.path().getLast().equals(scan.exit()),"connected route discarded");
+        var prev=pos;
+        for(var step:scan.path()) {
+            c.assertTrue(step.getSquaredDistance(prev)<=16,"disconnected cave route");
+            prev=step;
+        }
         c.assertTrue(world.getBlockState(pos.up(2)).isOf(Blocks.STONE),"search modified the roof");
         world.setBlockState(pos.east(4),Blocks.STONE.getDefaultState(),18);
         world.setBlockState(pos.east(4).up(),Blocks.STONE.getDefaultState(),18);

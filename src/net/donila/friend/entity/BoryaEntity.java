@@ -2482,11 +2482,11 @@ Speaks {
     }
 
     public void завершитьПутьИзШахты() { caveHomeGuide = false; caveGuideDig = false; }
-    public void guideDigging(boolean enabled) { caveGuideDig = enabled && caveHomeGuide; }
+    public void guideDigging(boolean enabled) { caveGuideDig = enabled && taskOwnsSurfaceRoute(); }
 
     @Override protected boolean taskOwnsSurfaceRoute() {
-        return caveHomeGuide && tasks != null && tasks.current() instanceof HomeIdle
-                && !ordered() && !fleeing() && !выбирается();
+        return tasks != null && tasks.current() instanceof HomeIdle home
+                && (caveHomeGuide || home.ownsCaveRoute()) && !ordered() && !fleeing() && !выбирается();
     }
 
     public void домой() {
@@ -3402,6 +3402,7 @@ Speaks {
 
     @Override
     protected boolean послеПоследней() {
+        if (taskOwnsSurfaceRoute()) return false;
         if (!this.подСебя) {
             return false;
         }

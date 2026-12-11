@@ -3,6 +3,9 @@ package net.donila.friend.move;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
@@ -21,6 +24,7 @@ public final class CaveExitSearch {
     private final Set<BlockPos> excluded, seen=new HashSet<>();
     private final ArrayDeque<BlockPos> pending=new ArrayDeque<>();
     private final ArrayList<Move> moves=new ArrayList<>(32);
+    private final Map<BlockPos, BlockPos> previous = new HashMap<>();
     private BlockPos exit;
     private boolean finished;
 
@@ -33,6 +37,14 @@ public final class CaveExitSearch {
 
     public boolean finished() { return finished; }
     public BlockPos exit() { return exit; }
+
+    /** Keep the connected route, including detours away from the destination. */
+    public List<BlockPos> path() {
+        if (exit == null) return List.of();
+        var path = new ArrayDeque<BlockPos>();
+        for (BlockPos at=exit; at!=null && !at.equals(origin); at=previous.get(at)) path.addFirst(at);
+        return List.copyOf(path);
+    }
 
     public void advance() {
         if (finished) return;
@@ -50,7 +62,11 @@ public final class CaveExitSearch {
                         || Math.abs(to.getX()-origin.getX())>RADIUS || Math.abs(to.getZ()-origin.getZ())>RADIUS
                         || !world.getWorldBorder().contains(to) || !LoadedView.known(view,to)
                         || !LoadedView.known(view,to.up()) || seen.size()>=MAX_CELLS) continue;
-                if (seen.add(to.toImmutable())) pending.addLast(to.toImmutable());
+                if (seen.add(to.toImmutable())) {
+                    BlockPos cell=to.toImmutable();
+                    previous.put(cell,at);
+                    pending.addLast(cell);
+                }
             }
             if (System.nanoTime()-start>=SLICE_NS) break;
         }
