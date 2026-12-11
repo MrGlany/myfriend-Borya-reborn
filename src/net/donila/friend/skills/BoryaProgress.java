@@ -61,7 +61,8 @@ public final class BoryaProgress {
     }
 
     public static int заработано() {
-        return SkillNumbers.earned(WorldSkills.get().прожито);
+        WorldSkills p=WorldSkills.get();
+        return SkillNumbers.add(SkillNumbers.earned(p.прожито),p.debugBoryaPoints);
     }
 
     public static float доля() {

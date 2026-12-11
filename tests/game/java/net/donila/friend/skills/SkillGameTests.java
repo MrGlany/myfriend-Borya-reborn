@@ -7,6 +7,45 @@ import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 
 public final class SkillGameTests implements FabricGameTest {
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "debugSkillCommands")
+    public void debugSkillCommandsMatchMenuGrantAndUnlockOnlyOwner(TestContext c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        var other=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        try {
+            var dispatcher=c.getWorld().getServer().getCommandManager().getDispatcher();
+            var source=player.getCommandSource().withLevel(2);
+            var skills=dispatcher.getRoot().getChild("боря").getChild("навыки");
+            var names=skills.getChildren().stream().map(n->n.getName()).collect(java.util.stream.Collectors.toSet());
+            c.assertTrue(names.equals(java.util.Set.of("боря","шахта","бой","садовничество","животноводство","дружба","строительство")),"wrong or duplicate command branch names");
+            c.assertFalse(skills.canUse(player.getCommandSource().withLevel(0)),"debug command exposed without OP");
+            WorldSkills.под(player.getUuid());
+            long lived;
+            try { lived=WorldSkills.get().прожито; } finally { WorldSkills.назад(); }
+            for(String name:names) c.assertTrue(dispatcher.execute("боря навыки "+name+" очки 3",source)==1,"grant failed: "+name);
+            WorldSkills.под(player.getUuid());
+            try {
+                c.assertTrue(BoryaProgress.очки()==3 && WorldSkills.get().прожито==lived,"Borya grant changed time or point count");
+                c.assertTrue(OpenSkills.бой() && FightProgress.очки()==3,"fight grant or unlock missing");
+                c.assertTrue(OpenSkills.шахта() && MineProgress.взят(MineProgress.КИРКА) && MineProgress.очки()==3,"mine grant or unlock missing");
+                c.assertTrue(net.donila.friend.build.BuildSkills.unlocked() && BranchPoints.очки("build")==3,"construction grant or unlock missing");
+                for(String id:java.util.List.of("garden","herd","friend")) c.assertTrue(BranchPoints.очки(id)==3,"wrong branch points: "+id);
+                c.assertTrue(SkillPurchaseRules.canPurchase("fight","м1") && SkillPurchaseRules.canPurchase("build","bricks"),"granted wallet cannot be spent");
+                c.assertTrue(!OpenSkills.открыт("borya",BoryaSkills.NETHER_TRAVEL),"grant automatically bought unrelated node");
+                c.assertTrue(!OpenSkills.открыт("build","bricks"),"grant spent points");
+                var restored=WorldSkills.remoteView(player.getUuid(),WorldSkills.selectedSnapshot(),null);
+                c.assertTrue(restored.debugBoryaPoints==3,"debug points lost in profile snapshot");
+            } finally { WorldSkills.назад(); }
+            WorldSkills.под(other.getUuid());
+            try {
+                c.assertTrue(BoryaProgress.очки()==0 && FightProgress.очки()==0 && MineProgress.очки()==0 && BranchPoints.очки("build")==0 && !OpenSkills.бой(),"debug grant leaked to another owner");
+            } finally { WorldSkills.назад(); }
+            c.complete();
+        } finally {
+            c.getWorld().getServer().getPlayerManager().remove(other);
+            c.getWorld().getServer().getPlayerManager().remove(player);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "profiles")
     public void legacyProfileMigration(TestContext context) {
         NbtCompound old = new NbtCompound();

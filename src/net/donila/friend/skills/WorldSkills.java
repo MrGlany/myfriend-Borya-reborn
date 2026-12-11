@@ -57,6 +57,7 @@ extends PersistentState {
     volatile boolean замокБояСломан;
     volatile long прожито = -1L;
     volatile long часыБыли = -1L;
+    volatile int debugBoryaPoints; // Operator grants, independent of lived time.
     volatile int очкиБориВзято;
     volatile int очкиБориПоказано;
     volatile Integer ступеньБориПоказана;
@@ -225,6 +226,7 @@ extends PersistentState {
         к.замокБояСломан = this.замокБояСломан;
         к.прожито = this.прожито;
         к.часыБыли = this.часыБыли;
+        к.debugBoryaPoints = this.debugBoryaPoints;
         к.очкиБориВзято = this.очкиБориВзято;
         к.очкиБориПоказано = this.очкиБориПоказано;
         к.ступеньБориПоказана = this.ступеньБориПоказана;
@@ -321,6 +323,7 @@ extends PersistentState {
         this.замокБояСломан = тег.getBoolean("замокБояСломан");
         this.прожито = тег.contains("прожито") ? тег.getLong("прожито") : -1L;
         this.часыБыли = тег.contains("часыБыли") ? тег.getLong("часыБыли") : -1L;
+        this.debugBoryaPoints = Math.max(0, тег.getInt("debugBoryaPoints"));
         this.очкиБориВзято = Math.max(0, тег.getInt("очкиБориВзято"));
         this.очкиБориПоказано = Math.max(0, тег.getInt("очкиБориПоказано"));
         this.ступеньБориПоказана = тег.contains("ступеньБориПоказана") ? Integer.valueOf(тег.getInt("ступеньБориПоказана")) : null;
@@ -394,6 +397,7 @@ extends PersistentState {
         nbt.putBoolean("замокБояСломан", this.замокБояСломан);
         nbt.putLong("прожито", this.прожито);
         nbt.putLong("часыБыли", this.часыБыли);
+        nbt.putInt("debugBoryaPoints", this.debugBoryaPoints);
         nbt.putInt("очкиБориВзято", this.очкиБориВзято);
         nbt.putInt("очкиБориПоказано", this.очкиБориПоказано);
         if (this.ступеньБориПоказана != null) {

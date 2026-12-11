@@ -3,7 +3,6 @@
  */
 package net.donila.friend.debug;
 
-import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
@@ -29,52 +28,45 @@ public final class SkillsCommand {
             LiteralArgumentBuilder<ServerCommandSource> навыки = CommandManager.literal("навыки")
                 .requires(кто -> кто.hasPermissionLevel(2));
 
-            // «/боря навыки уровень» исторически качал только Бой, хотя по названию
-            // выглядел общим. Оставляем как синоним Боя, но теперь у каждой
-            // ветки есть своя форма, и подсказка говорит, что именно изменилось.
-            навыки.then(SkillsCommand.бойУровни());
-
-            LiteralArgumentBuilder<ServerCommandSource> бой = CommandManager.literal("бой");
-            бой.then(SkillsCommand.бойУровни());
-            навыки.then(бой);
-
-            for (String[] ветка : new String[][]{
-                {"сад", "garden"}, {"садовничество", "garden"},
-                {"стадо", "herd"}, {"животноводство", "herd"},
-                {"дружба", "friend"}, {"стройка", "build"}, {"строительство", "build"}}) {
-                LiteralArgumentBuilder<ServerCommandSource> узел = CommandManager.literal(ветка[0]);
-                SkillsCommand.уровниВетки(узел, ветка[1]);
-                навыки.then(узел);
+            for (String branch : net.donila.friend.skills.SkillTiers.ВЕТКИ) {
+                var node=CommandManager.literal(BranchPoints.название(branch).toLowerCase(java.util.Locale.ROOT));
+                node.then(CommandManager.literal("очки")
+                        .executes(c -> grant(c.getSource(),branch,1))
+                        .then(CommandManager.argument("сколько",IntegerArgumentType.integer(1,100))
+                                .executes(c -> grant(c.getSource(),branch,IntegerArgumentType.getInteger(c,"сколько")))));
+                switch (branch) {
+                    case "fight" -> {
+                        node.then(бойУровни());
+                        node.then(CommandManager.literal("сброс").executes(c -> под(c.getSource(), () -> {
+                            FightProgress.сброс();
+                            return сказать(c.getSource());
+                        })));
+                    }
+                    case "mine" -> {
+                        node.then(CommandManager.literal("уровень")
+                                .executes(c -> уровниШахты(c.getSource(),1))
+                                .then(CommandManager.argument("сколько",IntegerArgumentType.integer(1,100))
+                                        .executes(c -> уровниШахты(c.getSource(),IntegerArgumentType.getInteger(c,"сколько")))));
+                        node.then(CommandManager.literal("опыт")
+                                .then(CommandManager.argument("сколько",IntegerArgumentType.integer(1,100000))
+                                        .executes(c -> под(c.getSource(), () -> {
+                                            net.donila.friend.skills.DebugSkillPoints.unlock("mine");
+                                            MineProgress.добавитьОпыт(IntegerArgumentType.getInteger(c,"сколько"));
+                                            return сказатьШахта(c.getSource());
+                                        }))));
+                        node.then(CommandManager.literal("сброс").executes(c -> под(c.getSource(), () -> {
+                            MineProgress.сброс();
+                            return сказатьШахта(c.getSource());
+                        })));
+                    }
+                    case "borya" -> { }
+                    default -> node.then(CommandManager.literal("сброс").executes(c -> под(c.getSource(), () -> {
+                        OpenSkills.закрытьВетку(branch);
+                        return сказатьВетку(c.getSource(),branch);
+                    })));
+                }
+                навыки.then(node);
             }
-
-            LiteralArgumentBuilder<ServerCommandSource> шахта = CommandManager.literal("шахта");
-            LiteralArgumentBuilder<ServerCommandSource> шахтаУровень = CommandManager.literal("уровень");
-            шахтаУровень.executes(c -> SkillsCommand.уровниШахты(c.getSource(), 1));
-            RequiredArgumentBuilder<ServerCommandSource, Integer> сколькоШахты =
-                CommandManager.argument("сколько", IntegerArgumentType.integer(1, 100));
-            сколькоШахты.executes(c -> SkillsCommand.уровниШахты(c.getSource(), IntegerArgumentType.getInteger(c, "сколько")));
-            шахтаУровень.then(сколькоШахты);
-            шахта.then(шахтаУровень);
-
-            LiteralArgumentBuilder<ServerCommandSource> шахтаОпыт = CommandManager.literal("опыт");
-            RequiredArgumentBuilder<ServerCommandSource, Integer> сколькоОпыта =
-                CommandManager.argument("сколько", IntegerArgumentType.integer(1, 100000));
-            сколькоОпыта.executes(c -> SkillsCommand.под(c.getSource(), () -> {
-                MineProgress.добавитьОпыт(IntegerArgumentType.getInteger(c, "сколько"));
-                return SkillsCommand.сказатьШахта(c.getSource());
-            }));
-            шахтаОпыт.then(сколькоОпыта);
-            шахта.then(шахтаОпыт);
-            шахта.then(CommandManager.literal("сброс").executes(c -> SkillsCommand.под(c.getSource(), () -> {
-                MineProgress.сброс();
-                return SkillsCommand.сказатьШахта(c.getSource());
-            })));
-            навыки.then(шахта);
-
-            навыки.then(CommandManager.literal("сброс").executes(c -> SkillsCommand.под(c.getSource(), () -> {
-                FightProgress.сброс();
-                return SkillsCommand.сказать(c.getSource());
-            })));
             BoryaCommand.registerBranch(dispatcher, навыки);
         });
     }
@@ -90,26 +82,9 @@ public final class SkillsCommand {
         return уровень;
     }
 
-    /**
-     * Добавляет узлы ветки. Для сада/стада/дружбы/стройки это очки ветки,
-     * потому что у них отдельный кошелёк.
-     */
-    private static void уровниВетки(LiteralArgumentBuilder<ServerCommandSource> родитель, String ветка) {
-        LiteralArgumentBuilder<ServerCommandSource> уровень = CommandManager.literal("уровень");
-        уровень.executes(c -> SkillsCommand.очкиВетки(c.getSource(), ветка, 1));
-        RequiredArgumentBuilder<ServerCommandSource, Integer> сколько =
-            CommandManager.argument("сколько", IntegerArgumentType.integer(1, 100));
-        сколько.executes(c -> SkillsCommand.очкиВетки(c.getSource(), ветка, IntegerArgumentType.getInteger(c, "сколько")));
-        уровень.then(сколько);
-        родитель.then(уровень);
-        родитель.then(CommandManager.literal("сброс").executes(c -> SkillsCommand.под(c.getSource(), () -> {
-            OpenSkills.закрытьВетку(ветка);
-            return SkillsCommand.сказатьВетку(c.getSource(), ветка);
-        })));
-    }
-
     private static int уровни(ServerCommandSource откуда, int сколько) {
         return SkillsCommand.под(откуда, () -> {
+            net.donila.friend.skills.DebugSkillPoints.unlock("fight");
             for (int i = 0; i < сколько; ++i) {
                 FightProgress.плюсУровень();
             }
@@ -122,10 +97,20 @@ public final class SkillsCommand {
         return 1;
     }
 
-    private static int очкиВетки(ServerCommandSource откуда, String ветка, int сколько) {
-        return SkillsCommand.под(откуда, () -> {
-            BranchPoints.заработать(ветка, сколько);
-            return SkillsCommand.сказатьВетку(откуда, ветка);
+    private static int grant(ServerCommandSource откуда, String branch, int amount) {
+        return под(откуда, () -> {
+            net.donila.friend.skills.DebugSkillPoints.grant(branch,amount);
+            return switch (branch) {
+                case "fight" -> сказать(откуда);
+                case "mine" -> сказатьШахта(откуда);
+                case "borya" -> {
+                    откуда.sendFeedback(() -> Text.translatable("mcfriend.branch.name.borya")
+                            .append(net.donila.friend.talk.Язык.т(": очков "))
+                            .append(String.valueOf(net.donila.friend.skills.BoryaProgress.очки())),false);
+                    yield 1;
+                }
+                default -> сказатьВетку(откуда,branch);
+            };
         });
     }
 
@@ -138,6 +123,7 @@ public final class SkillsCommand {
 
     private static int уровниШахты(ServerCommandSource откуда, int сколько) {
         return SkillsCommand.под(откуда, () -> {
+            net.donila.friend.skills.DebugSkillPoints.unlock("mine");
             for (int i = 0; i < сколько; ++i) {
                 MineProgress.плюсУровень();
             }
