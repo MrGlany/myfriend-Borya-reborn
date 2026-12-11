@@ -76,7 +76,7 @@ public final class Teleport {
     }
 
     public static void tick(BoryaEntity who) {
-        if (who.ведётДомойИзШахты()) return;
+        if (who.ведётДомойИзШахты() || who.другойМир().netherJourney().active(who)) return;
         BlockPos куда;
         boolean наБегу;
         Follow следом;

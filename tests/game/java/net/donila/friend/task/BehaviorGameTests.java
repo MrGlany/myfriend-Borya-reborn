@@ -4284,4 +4284,35 @@ public final class BehaviorGameTests implements FabricGameTest {
                 "must not arrive in portal with no safe way out");
         context.complete();
     }
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "netherPortalContact")
+    public void portalContactAcceptsOffCentreAndOtherColumnButNotAdjacentFrame(TestContext context) {
+        floor(context);
+        BoryaEntity who=companion(context,0,0);
+        var world=context.getWorld();
+        var frame=context.getAbsolutePos(new BlockPos(1,2,2));
+        for(int x=0;x<=3;x++) for(int y=1;y<=5;y++) {
+            if(x==0||x==3||y==1||y==5)
+                world.setBlockState(context.getAbsolutePos(new BlockPos(x,y,2)),Blocks.OBSIDIAN.getDefaultState(),2);
+        }
+        for(int x=1;x<=2;x++) for(int y=2;y<=4;y++)
+            world.setBlockState(context.getAbsolutePos(new BlockPos(x,y,2)),Blocks.NETHER_PORTAL.getDefaultState()
+                    .with(net.minecraft.state.property.Properties.HORIZONTAL_AXIS,net.minecraft.util.math.Direction.Axis.X),2);
+        var centre=net.minecraft.util.math.Vec3d.ofBottomCenter(frame);
+        who.refreshPositionAndAngles(centre.x+1,centre.y,centre.z+0.29,0,0);
+        who.setOnGround(true);
+        context.assertTrue(!net.donila.friend.move.Terrain.standable(world,who.getBlockPos(),who.getHeight()),
+                "ordinary pathfinding must continue to reject portal blocks");
+        context.assertTrue(NetherJourney.frameContact(world,frame,who)!=null,
+                "off-centre contact in second portal column must count");
+        context.assertTrue(!who.другойМир().netherJourney().protectsPortalFooting(who),
+                "ordinary unrequested portal contact must not bypass escape");
+        who.refreshPositionAndAngles(centre.x+1,centre.y-1,centre.z,0,0);
+        context.assertTrue(NetherJourney.frameContact(world,frame,who)==null,
+                "feet below the portal floor are not a completed entry");
+        who.refreshPositionAndAngles(centre.x+1,centre.y,centre.z+1,0,0);
+        context.assertTrue(NetherJourney.frameContact(world,frame,who)==null,
+                "standing beside the portal must not trigger transfer");
+        context.complete();
+    }
+
 }

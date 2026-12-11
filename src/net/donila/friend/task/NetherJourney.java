@@ -24,10 +24,10 @@ import net.minecraft.world.World;
 public final class NetherJourney {
     private ServerWorld source, destination;
     private BlockPos portal;
-    private Vec3d exit;
+    private Vec3d exit, capturedExit;
     private UUID owner;
     private long expires, nextAttempt;
-    private boolean confirmed;
+    private boolean confirmed, contactLogged, blockedLogged;
     private BlockPos approach;
     private boolean threshold;
     private boolean afraid, fearSpoken;
@@ -54,7 +54,7 @@ public final class NetherJourney {
     }
     private static boolean eligible(BoryaEntity who) {
         return who.isAlive() && !who.погиб() && !who.вОбмороке() && !who.isSleeping()
-            && !who.ordered() && !who.fleeing() && !who.выбирается()
+            && !who.ordered() && !who.fleeing()
             && !who.isOnFire() && !who.isInLava() && !who.hasVehicle() && !who.hasPassengers()
             && who.нораОткрыть().isEmpty() && !who.кровать().несёт() && who.стройки().первый() == null
             && !who.заказДобычи().активен() && !who.свояШахта().вПоходе()
@@ -100,7 +100,7 @@ public final class NetherJourney {
             BlockPos p=bottom(source,portal);
             if(j.source!=source || !p.equals(j.portal)) j.clear();
             j.source = source; j.destination = target.world(); j.portal = p;
-            j.exit = target.pos(); j.owner = player.getUuid(); j.expires = source.getTime()+TIMEOUT;
+            j.exit = target.pos(); j.capturedExit=target.pos(); j.owner = player.getUuid(); j.expires = source.getTime()+TIMEOUT;
             j.nextAttempt = 0; j.confirmed = false; j.afraid=!mayEnter(who);
         }
     }
@@ -118,6 +118,7 @@ public final class NetherJourney {
         // Use the actual arrival position, including vanilla/mod portal adjustment.
         exit=player.getPos();
         confirmed = true;
+        McFriend.LOGGER.info("Боря: владелец прошёл через портал, жду входа в {} у {}",to.getRegistryKey().getValue(),exit);
         who.другойМир().cancelLegacyReturn(who);
     }
     public boolean active(BoryaEntity who) {
@@ -140,8 +141,8 @@ public final class NetherJourney {
         return true;
     }
     public void clear() {
-        source = null; destination = null; portal = null; exit = null; owner = null;
-        confirmed = false; authorized = null; nextAttempt = 0;
+        source = null; destination = null; portal = null; exit = null; capturedExit=null; owner = null;
+        confirmed = false; authorized = null; nextAttempt = 0; contactLogged=false; blockedLogged=false;
         approach=null; threshold=false; afraid=false; fearSpoken=false;
         arrivalWorld=null; arrivalPortal=null; arrivalStep=null; arrivalUntil=0;
     }
@@ -149,18 +150,27 @@ public final class NetherJourney {
     public boolean authorizesWorld(World world) { return authorized != null && authorized.world() == world; }
     public boolean enteringNether() { return authorized != null && authorized.world().getRegistryKey().equals(World.NETHER); }
 
+    /**
+     * Only the deliberate portal phase may stand on a live portal's floor.
+     * The walker still checks real body collisions, liquids, and all other hazards.
+     * Do not change Terrain.standable: ordinary routes must avoid portals.
+     */
+    public boolean protectsPortalFooting(BoryaEntity who) {
+        if (!active(who) || (arrivalWorld==null && afraid)) return false;
+        ServerWorld world=arrivalWorld!=null?arrivalWorld:source;
+        BlockPos frame=arrivalWorld!=null?arrivalPortal:portal;
+        return frameContact(world,frame,who)!=null;
+    }
+
     public void tick(BoryaEntity who) {
-        if (!active(who)) return;
+        if (!active(who) || who.выбирается()) return;
         if (arrivalWorld != null) {
             leavePortal(who);
             return;
         }
         Vec3d centre=Vec3d.ofBottomCenter(portal);
-        BlockPos contact=touchingPortal(source,who);
-        boolean inside=contact!=null && contact.getY()==portal.getY()
-                && contact.getManhattanDistance(portal)<=1
-                && who.getY()>=contact.getY()-0.15
-                && inPortalPlane(source,contact,who);
+        BlockPos contact=frameContact(source,portal,who);
+        boolean inside=contact!=null;
         if(approach==null || !safe(source,approach,who.getWidth(),who.getHeight(),who,Heat.of(source))) {
             approach=approachCell(source,portal,who);
         }
@@ -195,6 +205,10 @@ public final class NetherJourney {
             return;
         }
         who.ходом(0,0,0);
+        if(!contactLogged) {
+            contactLogged=true;
+            McFriend.LOGGER.info("Боря: внутри портала {}, переход владельца подтверждён: {}",contact.toShortString(),confirmed);
+        }
         if(!confirmed || source.getTime()<nextAttempt) return;
         nextAttempt=source.getTime()+10;
         var player=source.getServer().getPlayerManager().getPlayer(owner);
@@ -202,7 +216,18 @@ public final class NetherJourney {
         // The destination is anchored to the player's confirmed portal arrival,
         // never the player's later movement. Prefer the actual portal interior.
         PortalLanding landing=portalLanding(destination,exit,who);
-        if(landing==null) return;
+        if(landing==null && capturedExit!=null && !capturedExit.equals(exit))
+            landing=portalLanding(destination,capturedExit,who);
+        if(landing==null) {
+            if(!blockedLogged) {
+                blockedLogged=true;
+                McFriend.LOGGER.info("Боря: портал назначения пока без безопасной свободной клетки и выхода, жду у рамки");
+            }
+            return;
+        }
+        blockedLogged=false;
+        McFriend.LOGGER.info("Боря: переношусь из {} в {} через {}",source.getRegistryKey().getValue(),
+                destination.getRegistryKey().getValue(),landing.portal().toShortString());
         who.stop();
         authorized = new TeleportTarget(destination, Vec3d.ofBottomCenter(landing.portal()), Vec3d.ZERO,
                 player.getYaw(), 0, TeleportTarget.NO_OP);
@@ -214,6 +239,8 @@ public final class NetherJourney {
                 arrived.portalArrived();
                 McFriend.LOGGER.info("Боря: прошёл через портал в {} — выход {}",
                         destination.getRegistryKey().getValue(),landing.step().toShortString());
+            } else {
+                McFriend.LOGGER.warn("Боря: перенос через портал не вернул сущность в нужном измерении");
             }
         } finally { clear(); }
     }
@@ -222,10 +249,34 @@ public final class NetherJourney {
         return pos.subtract(target).horizontalLengthSquared()<=2.25 && Math.abs(pos.y-target.y)<=1.4;
     }
 
-    private static boolean inPortalPlane(ServerWorld world, BlockPos p, BoryaEntity who) {
-        var axis=world.getBlockState(p).get(net.minecraft.state.property.Properties.HORIZONTAL_AXIS);
-        double across=axis==Direction.Axis.X ? who.getZ()-p.getZ()-0.5 : who.getX()-p.getX()-0.5;
-        return Math.abs(across)<=0.25;
+    /**
+     * Vanilla portal collision is block contact, not a 0.25-block centre target.
+     * Accept either column of the same continuous frame, including wide portals,
+     * but not a nearby unrelated frame or a body passing above the portal floor.
+     */
+    static BlockPos frameContact(ServerWorld world, BlockPos frame, BoryaEntity who) {
+        if(frame==null || !loaded(world,frame) || !world.getBlockState(frame).isOf(Blocks.NETHER_PORTAL)
+                || who.isInLava() || who.isOnFire() || Math.abs(who.getY()-frame.getY())>0.15) return null;
+        var axis=world.getBlockState(frame).get(net.minecraft.state.property.Properties.HORIZONTAL_AXIS);
+        Box body=who.getBoundingBox().contract(0.01);
+        if(!world.isSpaceEmpty(who,body)) return null;
+        for(BlockPos p : BlockPos.iterate(BlockPos.ofFloored(body.minX,frame.getY(),body.minZ),
+                BlockPos.ofFloored(body.maxX,frame.getY(),body.maxZ))) {
+            if(!body.intersects(new Box(p)) || !portalFloorSafe(world,p,who)) continue;
+            if(axis==Direction.Axis.X ? p.getZ()!=frame.getZ() : p.getX()!=frame.getX()) continue;
+            int delta=axis==Direction.Axis.X?p.getX()-frame.getX():p.getZ()-frame.getZ();
+            if(Math.abs(delta)>20) continue;
+            boolean connected=true;
+            for(int i=0;i<=Math.abs(delta);i++) {
+                BlockPos q=frame.offset(axis,i*Integer.signum(delta));
+                if(!loaded(world,q) || !world.getBlockState(q).isOf(Blocks.NETHER_PORTAL)
+                        || world.getBlockState(q).get(net.minecraft.state.property.Properties.HORIZONTAL_AXIS)!=axis) {
+                    connected=false; break;
+                }
+            }
+            if(connected) return p.toImmutable();
+        }
+        return null;
     }
 
     private static void stepTowards(BoryaEntity who,Vec3d target) {

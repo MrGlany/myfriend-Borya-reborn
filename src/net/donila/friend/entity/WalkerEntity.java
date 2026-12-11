@@ -2196,8 +2196,11 @@ extends PathAwareEntity {
         return true;
     }
 
+    /** A task may explicitly authorize its own special footing; collisions remain checked separately. */
+    protected boolean portalFooting() { return false; }
+
     private BlockPos стоитНаНельзя() {
-        if (!this.isOnGround() || this.isTouchingWater() || this.isInLava()) {
+        if (!this.isOnGround() || this.isTouchingWater() || this.isInLava() || this.portalFooting()) {
             return null;
         }
         BlockPos ноги = this.getBlockPos();

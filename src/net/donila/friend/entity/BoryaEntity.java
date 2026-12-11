@@ -314,6 +314,10 @@ Speaks {
     public boolean netherExpedition() { return getWorld().getRegistryKey().equals(World.NETHER) && netherMemory.authorized(); }
     public boolean allowsTask(Task task) { return !netherExpedition() || net.donila.friend.task.NetherJourney.allowedTask(task); }
     public void portalArrived() { netherRemarks.arrived(this); }
+    @Override
+    protected boolean portalFooting() {
+        return this.другойМир.netherJourney().protectsPortalFooting(this);
+    }
 
     private final Инвентарь инвентарь = new Инвентарь();
     private final ЗапасБлоков запасБлоков = new ЗапасБлоков();
