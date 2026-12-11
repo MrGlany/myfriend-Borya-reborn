@@ -122,12 +122,16 @@ public final class GardenRepair implements Task, Мастерит {
                 && who.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 4096);
     }
 
+    private static boolean needsTilling(Block block) {
+        return block == Blocks.DIRT || block == Blocks.GRASS_BLOCK;
+    }
+
     private static boolean resolved(ServerWorld world, BlockPos pos, Bed bed) {
         Block block = world.getBlockState(pos).getBlock();
-        if (block != Blocks.DIRT && !(block instanceof FarmlandBlock)) return true;
+        if (!needsTilling(block) && !(block instanceof FarmlandBlock)) return true;
         if (!world.getBlockState(pos.up()).isAir()) {
             // Vanilla may still be removing the old crop after the dirt conversion.
-            return block != Blocks.DIRT || world.getBlockState(pos.up()).getBlock() != bed.crop();
+            return !needsTilling(block) || world.getBlockState(pos.up()).getBlock() != bed.crop();
         }
         return block instanceof FarmlandBlock && bed.crop() == null;
     }
@@ -186,7 +190,7 @@ public final class GardenRepair implements Task, Мастерит {
                 return;
             }
         }
-        boolean dirt = world.getBlockState(target).isOf(Blocks.DIRT);
+        boolean dirt = needsTilling(world.getBlockState(target).getBlock());
         if (!dirt && seeds.tick(who, world, () -> approach.begin(who))) return;
         Predicate<ItemStack> need = dirt ? GardenRepair::usableHoe : stack -> Земледелие.культура(stack) == bed.crop();
         int slot = slot(who, need);
@@ -224,9 +228,10 @@ public final class GardenRepair implements Task, Мастерит {
     private static Vec3d tillPoint(BlockPos pos) { return Vec3d.ofCenter(pos).add(0,0.49,0); }
 
     static boolean till(BoryaEntity who, ServerWorld world, BlockPos pos, ItemStack hoe) {
+        var state = world.getBlockState(pos);
         if (!usableHoe(hoe) || !FarmApproach.reachable(who, world, tillPoint(pos), pos)
-                || !world.getBlockState(pos).isOf(Blocks.DIRT) || !world.getBlockState(pos.up()).isAir()) return false;
-        if (!WorldAccess.placeExpected(who, world, pos, Blocks.DIRT.getDefaultState(), Blocks.FARMLAND.getDefaultState(), 3)) return false;
+                || !needsTilling(state.getBlock()) || !world.getBlockState(pos.up()).isAir()) return false;
+        if (!WorldAccess.placeExpected(who, world, pos, state, Blocks.FARMLAND.getDefaultState(), 3)) return false;
         hoe.damage(1, world, null, item -> {});
         return true;
     }

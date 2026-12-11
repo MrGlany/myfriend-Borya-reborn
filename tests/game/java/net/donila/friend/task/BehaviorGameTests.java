@@ -1024,6 +1024,10 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(repair.pending(world, pos), "confirmed trample not remembered");
         context.assertFalse(other.tasks().find(GardenRepair.class).pending(world, pos), "repair leaked across companions");
         context.assertFalse(GardenRepair.till(who, world, pos, new ItemStack(Items.STICK)), "tilled without a hoe");
+        world.setBlockState(pos, Blocks.GRASS_BLOCK.getDefaultState());
+        context.assertTrue(repair.claims(who), "confirmed trampled bed forgotten after grass spread");
+        context.assertTrue(repair.pending(world,pos), "grass spread removed pending repair");
+        context.assertFalse(other.tasks().find(GardenRepair.class).pending(world,pos), "other companion claimed grass");
         world.setBlockState(pos, Blocks.FARMLAND.getDefaultState());
         context.assertFalse(repair.claims(who), "already repaired bed was claimed");
         context.complete();
