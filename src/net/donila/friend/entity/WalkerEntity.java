@@ -1101,6 +1101,7 @@ extends PathAwareEntity {
     }
 
     protected boolean taskOwnsSurfaceRoute() { return false; }
+    protected boolean surfaceHomeRoute() { return false; }
 
     private boolean сначалаНаружу(BlockPos from) {
         if (taskOwnsSurfaceRoute()) return true;
@@ -1281,7 +1282,7 @@ extends PathAwareEntity {
         if (keep) {
             this.unfinished(gone, put, dry);
         }
-        this.thinking = Thinker.start(this.getWorld(), from, where, this.body(), cap, aiming, this.stickyCells(), this.banned(), gone, put, dry);
+        this.thinking = Thinker.start(this.getWorld(), from, where, this.body(), cap, aiming, this.stickyCells(), this.banned(), gone, put, dry, surfaceHomeRoute());
         this.ответНеРаньше = this.age + this.задержкаПоиска;
         TickMeter.searched((double)(System.nanoTime() - snapped) / 1000000.0);
         this.thinkingRun = run;
@@ -1759,6 +1760,9 @@ extends PathAwareEntity {
             this.hold(false);
             if (!this.fleeing && this.thinking == null && retrySearchAt < 0) this.replan();
             return;
+        }
+        if (!this.fleeing && surfaceHomeRoute() && !Router.surfacePassage(this.getWorld(),targetCell)) {
+            this.hold(false); this.carryOn("маршрут ведёт обратно под землю"); return;
         }
         if (!this.leaping && this.isOnGround() && !this.isTouchingWater() && this.getY() < Terrain.footHeight((BlockView)this.getWorld(), move.from()) - 0.5 && this.getY() < Terrain.footHeight((BlockView)this.getWorld(), move.to()) - 0.5) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: ход {} начинается в {}, а я стою ниже ({}) — пересчитываю от себя", new Object[]{move.kind(), move.from().toShortString(), String.format(Locale.ROOT, "%.2f", this.getY())});

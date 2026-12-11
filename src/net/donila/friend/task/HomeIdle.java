@@ -42,6 +42,7 @@ implements Task {
     private int naturalFailures, excavationFailures;
     private long progressAt;
     private double bestDistance;
+    private final Set<BlockPos> surfaceProgress=new HashSet<>();
     private final Set<BlockPos> failedWaypoints = new java.util.LinkedHashSet<>();
     private net.donila.friend.move.Thinker exitSearch;
     private long nextSearchRemark;
@@ -168,7 +169,7 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         // The solo home order must use the same cave exit planning as escort.
-        if (who.ведётДомойИзШахты() || guiding || needsCaveExit(who,мир,дом)) { guide(who,мир,дом); return; }
+        if (who.ведётДомойИзШахты() || who.caveSurfaceReached() || guiding || needsCaveExit(who,мир,дом)) { guide(who,мир,дом); return; }
         if (guiding) { stopGuide(who); guiding=false; }
         boolean идёт = this.trip >= 0 && who.trip() == this.trip;
         int способ = WalkerEntity.СПОСОБ_ЗЛЫЕ;
@@ -246,6 +247,7 @@ implements Task {
         trip=(connectedExit!=null && !dig ? who.sendToExact(goal) : who.WalkTo(goal))?who.trip():-1;
         progressAt=who.getWorld().getTime();
         bestDistance=distanceTo(who,goal);
+        surfaceProgress.clear(); surfaceProgress.add(who.getBlockPos());
         if (trip<0) who.guideDigging(false);
         return trip>=0;
     }
@@ -267,10 +269,11 @@ implements Task {
     private void guide(BoryaEntity who, ServerWorld world, HomeMemory.Дом home) {
         if (!guiding) {
             броситьЖизнь(who); stopGuide(who);
-            guiding=true; entranceDone=false; guideExcavating=false; naturalExhausted=false;
+            guiding=true; entranceDone=who.caveSurfaceReached() && net.donila.friend.move.Router.surfacePassage(world,who.getBlockPos());
+            who.caveSurfaceReached(entranceDone); guideExcavating=false; naturalExhausted=false;
             guideGoal=null; guideFailures=0; naturalFailures=0; excavationFailures=0;
             clearExitSearch(); failedExits.clear(); failedWaypoints.clear(); clearWaypoints(); идтиНеРаньше=0;
-            McFriend.LOGGER.info("Боря: путь домой из пещеры — сперва ищу выход, сопровождение={}",who.ведётДомойИзШахты());
+            McFriend.LOGGER.info("Боря: путь домой — фаза {}",entranceDone?"поверхность":"поиск выхода");
         }
         if (reachedHome(who,home)) {
             stopGuide(who); who.домДошёл(true); who.завершитьПутьИзШахты();
@@ -278,14 +281,24 @@ implements Task {
             return;
         }
         if (!entranceDone && net.donila.friend.move.CaveExitSearch.openAir(world,who.getBlockPos(),who.getHeight())) {
-            stopGuide(who); entranceDone=true; guideGoal=null; clearExitSearch(); clearWaypoints(); guideExcavating=false; идтиНеРаньше=0;
+            stopGuide(who); entranceDone=true; who.caveSurfaceReached(true); guideGoal=null; clearExitSearch(); clearWaypoints(); guideExcavating=false; идтиНеРаньше=0;
             McFriend.LOGGER.info("Боря: вышел на поверхность — теперь иду к дому");
+        }
+        // A genuine fall or emergency retreat may put us deep underground again.
+        // Recover using the existing exit search instead of planning a deep shortcut.
+        if (entranceDone && !net.donila.friend.move.Router.surfacePassage(world,who.getBlockPos())) {
+            stopGuide(who); entranceDone=false; who.caveSurfaceReached(false);
+            guideGoal=null; clearExitSearch(); clearWaypoints(); failedExits.clear(); failedWaypoints.clear();
+            naturalExhausted=false; naturalFailures=0; excavationFailures=0; guideFailures=0; идтиНеРаньше=0;
         }
         // A home order is autonomous, including the underground variant.
         // Track physical progress even when the walker keeps returning partial routes.
         if (trip>=0 && who.trip()==trip && who.цельХода()!=null) {
             double remaining=guideGoal==null?0:distanceTo(who,guideGoal);
             if (remaining+0.75<bestDistance) { bestDistance=remaining; progressAt=world.getTime(); }
+            // A legitimate surface detour may initially go away from home. New physical
+            // cells count as progress, but revisiting the same loop does not.
+            if (entranceDone && surfaceProgress.add(who.getBlockPos())) progressAt=world.getTime();
             if (world.getTime()-progressAt<240) return;
             McFriend.LOGGER.info("Боря: путь домой зациклился у {}, меняю маршрут к {}",who.getBlockPos(),guideGoal);
         }

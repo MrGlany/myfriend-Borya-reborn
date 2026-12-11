@@ -88,6 +88,24 @@ public final class Router {
         return pos.getY() + (here.getFluidState(pos).isEmpty() ? 0 : 1) >= верх;
     }
 
+    /** Surface travel allows terrain height changes, shallow shelters and buildings,
+     * but not deep natural-roof tunnels. A vertical drop into open air is not a cave. */
+    public static boolean surfacePassage(BlockView view, BlockPos feet) {
+        final int top;
+        if (view instanceof Snapshot snap) top=snap.top(feet.getX(),feet.getZ());
+        else if (view instanceof net.minecraft.world.World world) {
+            if (!world.isChunkLoaded(feet.getX()>>4,feet.getZ()>>4)) return false;
+            top=world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,feet.getX(),feet.getZ());
+        } else return true;
+        if (top==Integer.MIN_VALUE) return false;
+        if (top-feet.getY()<=6) return true;
+        for (int y=feet.getY()+2;y<top;y++) {
+            BlockState roof=view.getBlockState(new BlockPos(feet.getX(),y,feet.getZ()));
+            if (Terrain.natural(roof) && !roof.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)) return false;
+        }
+        return true;
+    }
+
     private static double heuristic(BlockPos from, BlockPos to, Moves.Body body) {
         return Math.sqrt(from.getSquaredDistance((Vec3i)to)) * body.walkCost();
     }
@@ -136,6 +154,8 @@ public final class Router {
         private static final double LONG_LEAP = 2.5;
         private boolean reached;
         private boolean over;
+        private boolean surfaceOnly;
+        private final Map<BlockPos,Boolean> surfaceCells=new HashMap<>();
         private double pull = 1.0;
         private Moves.Body spent;
 
@@ -215,6 +235,8 @@ public final class Router {
             Arrays.fill(this.aimScore, Double.MAX_VALUE);
             Arrays.fill(this.aimAnyScore, Double.MAX_VALUE);
         }
+
+        public Search surfaceOnly(boolean enabled) { this.surfaceOnly=enabled; return this; }
 
         public Search avoid(Set<Leap> banned) {
             this.avoid = banned;
@@ -368,6 +390,7 @@ public final class Router {
 
         private void relax(BlockView here, Set<BlockPos> gone, Set<BlockPos> put, Set<BlockPos> dry, Move move, double paid) {
             List<BlockPos> broken;
+            if (surfaceOnly && !surfaceCells.computeIfAbsent(move.to(),p->Router.surfacePassage(this.level,p))) return;
             if (this.done.contains(move.to())) {
                 return;
             }

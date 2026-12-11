@@ -379,6 +379,7 @@ Speaks {
     private boolean домойПоКнопке;
     private boolean caveHomeGuide;
     private boolean caveGuideDig;
+    private boolean caveSurfaceReached;
     private boolean домойРазошлись;
     private boolean поздороваться;
     // Сказал ли уже первую фразу. Иначе Боря здоровался как в первый раз при
@@ -2481,7 +2482,12 @@ Speaks {
         this.шахта.выходПоПросьбе();
     }
 
-    public void завершитьПутьИзШахты() { caveHomeGuide = false; caveGuideDig = false; }
+    public boolean caveSurfaceReached() { return caveSurfaceReached; }
+    public void caveSurfaceReached(boolean reached) { caveSurfaceReached=reached; }
+    public void завершитьПутьИзШахты() { caveHomeGuide = false; caveGuideDig = false; caveSurfaceReached=false; }
+    @Override protected boolean surfaceHomeRoute() {
+        return taskOwnsSurfaceRoute() && caveSurfaceReached && !caveGuideDig;
+    }
     public void guideDigging(boolean enabled) { caveGuideDig = enabled && taskOwnsSurfaceRoute(); }
 
     @Override protected boolean taskOwnsSurfaceRoute() {
@@ -2492,6 +2498,7 @@ Speaks {
     public void домой() {
         this.caveGuideDig = false;
         this.caveHomeGuide = false;
+        this.caveSurfaceReached = false;
         this.домойПоКнопке = true;
         this.домойРазошлись = false;
         this.домДошёл = false;
@@ -2599,6 +2606,7 @@ Speaks {
                 return;
             }
             this.caveHomeGuide = false;
+            this.caveSurfaceReached = false;
         }
         if (this.домойПоКнопке) {
             double до = ты == null ? Double.MAX_VALUE : (double)this.distanceTo((Entity)ты);
@@ -2623,6 +2631,7 @@ Speaks {
         }
         if (this.уДома && (рядом || this.switched("ходить за мной") || !домЕсть)) {
             this.уДома = false;
+            this.caveSurfaceReached = false;
             McFriend.LOGGER.info("Боря: у дома — всё, {}", (рядом != false ? "ты пришёл" : (this.switched("ходить за мной") != false ? "«Иди за мной»" : "дома нет")));
         }
         this.былЗанят = занят;
@@ -2875,7 +2884,7 @@ Speaks {
     }
 
     public void flip(String name, boolean on) {
-        if (ЗА_МНОЙ.equals(name) && on) this.другойМир.cancelLegacyReturn(this);
+        if (ЗА_МНОЙ.equals(name) && on) { this.другойМир.cancelLegacyReturn(this); this.caveSurfaceReached=false; }
         if (ЗА_МНОЙ.equals(name) && !on) this.другойМир.netherJourney().clear();
         if (ЗА_МНОЙ.equals(name) && on && this.caveHomeGuide) {
             this.caveHomeGuide = false;
@@ -3243,7 +3252,13 @@ Speaks {
 
     @Override
     protected ItemStack routeBrick(BlockPos cell) {
-        if (taskOwnsSurfaceRoute()) return ItemStack.EMPTY;
+        if (taskOwnsSurfaceRoute()) {
+            // GUIDE_UP permits only rising placements; the planner and executor must agree.
+            if (!caveGuideDig || cell.getY()<getBlockY()-1) return ItemStack.EMPTY;
+            var home=this.дом.дом();
+            if (home!=null && cell.getY()>=home.низ()-3 && Math.hypot(cell.getX()+0.5-home.x(),cell.getZ()+0.5-home.z())<12.0) return ItemStack.EMPTY;
+            return super.routeBrick(cell);
+        }
         if (pocketEscape != 0 && (pocketEscape != 2 || !pocketCells.contains(cell))) return ItemStack.EMPTY;
         if (!routeOwnership.ordered() && this.getWorld() instanceof ServerWorld world) {
             var repair=tasks.find(net.donila.friend.task.CraterRepair.class);
@@ -3658,6 +3673,7 @@ Speaks {
         this.уДома = nbt.getBoolean("УДома");
         this.домойПоКнопке = nbt.getBoolean("ДомойПоКнопке");
         this.caveHomeGuide = this.домойПоКнопке && nbt.getBoolean("CaveHomeGuide");
+        this.caveSurfaceReached = this.уДома && nbt.getBoolean("CaveSurfaceReached");
         this.caveGuideDig = false;
         this.домойРазошлись = nbt.getBoolean("ДомойРазошлись");
         this.поздороваться = nbt.getBoolean("Поздороваться");
@@ -3757,6 +3773,7 @@ Speaks {
         nbt.putBoolean("УДома", this.уДома);
         nbt.putBoolean("ДомойПоКнопке", this.домойПоКнопке);
         nbt.putBoolean("CaveHomeGuide", this.caveHomeGuide);
+        nbt.putBoolean("CaveSurfaceReached", this.caveSurfaceReached);
         nbt.putBoolean("ДомойРазошлись", this.домойРазошлись);
         nbt.putBoolean("Поздороваться", this.поздороваться);
         nbt.putBoolean("Здоровался", this.здоровался);

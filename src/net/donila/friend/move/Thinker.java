@@ -55,6 +55,7 @@ public final class Thinker {
     private volatile int chunks;
     private final Runnable job = this::chew;
     private boolean cave;
+    private boolean surfaceOnly;
     private Set<BlockPos> caveExcluded=Set.of(), caveBlocked=Set.of();
     private double west,east,north,south;
     private boolean ceiling;
@@ -70,7 +71,7 @@ public final class Thinker {
         var lay = body.laying();
         this.body = body.digging(new Moves.Digging(dig.allowed(), dig.tool().copy(), dig.mining(), dig.haste(),
                 dig.kit(), dig.only(), dig.underfoot(), dig.shaft(), Set.copyOf(dig.own()), Set.copyOf(dig.чужое())))
-                .laying(new Moves.Laying(lay.allowed(), lay.brick().copy(), lay.state(), lay.stock(), lay.careful()))
+                .laying(new Moves.Laying(lay.allowed(), lay.brick().copy(), lay.state(), lay.stock(), lay.careful(), lay.allowedCells()))
                 .danger(new Danger(java.util.List.copyOf(body.danger().где())));
         this.cap = cap;
         this.aiming = aiming;
@@ -166,7 +167,12 @@ public final class Thinker {
         return start(level, from, goal, body, cap, aiming, sticky, banned, gone, put, Set.of());
     }
     public static Thinker start(World level, BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming, Set<BlockPos> sticky, Set<Router.Leap> banned, Set<BlockPos> gone, Set<BlockPos> put, Set<BlockPos> dry) {
+        return start(level,from,goal,body,cap,aiming,sticky,banned,gone,put,dry,false);
+    }
+
+    public static Thinker start(World level, BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming, Set<BlockPos> sticky, Set<Router.Leap> banned, Set<BlockPos> gone, Set<BlockPos> put, Set<BlockPos> dry, boolean surfaceOnly) {
         Thinker t = new Thinker(from, goal, body, cap, aiming, sticky, banned, gone, put, dry);
+        t.surfaceOnly=surfaceOnly;
         if (!(level instanceof ServerWorld world) || server == null || world.getServer() != server || !server.isOnThread()
                 || pool == null || CAPTURES.size() >= CAPTURE_QUEUE) {
             t.defer();
@@ -208,7 +214,7 @@ public final class Thinker {
         try {
             Snapshot view = snapshot;
             if (cave) { chewCave(view); return; }
-            Router.Search search = Router.begin(view, from, goal, body);
+            Router.Search search = Router.begin(view, from, goal, body).surfaceOnly(surfaceOnly);
             search.pending(gone, put, dry);
             if (!sticky.isEmpty()) search.sticky(sticky, 0.5);
             if (!banned.isEmpty()) search.avoid(banned);

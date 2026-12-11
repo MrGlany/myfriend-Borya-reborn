@@ -308,6 +308,24 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "surfaceHomeRoute")
+    public void surfaceHomeRouteRejectsDeepTunnel(TestContext c) {
+        var world=c.getWorld(); var pos=base(c).up(12);
+        floor(c,pos,-2,10,-3,3);
+        // Natural roof over a deep tunnel; the surface and a shallow shelter remain legal.
+        var deep=pos.east(3).down(9); var shallow=pos.east(4).down(3);
+        world.setBlockState(deep.up(8),Blocks.STONE.getDefaultState(),18);
+        world.setBlockState(shallow.up(2),Blocks.STONE.getDefaultState(),18);
+        c.assertFalse(net.donila.friend.move.Router.surfacePassage(world,deep),"deep tunnel accepted for surface return");
+        c.assertTrue(net.donila.friend.move.Router.surfacePassage(world,shallow),"shallow shelter rejected");
+        c.assertTrue(net.donila.friend.move.Router.surfacePassage(world,pos),"open surface rejected");
+        var who=companion(c,pos); who.caveSurfaceReached(true);
+        var task=who.tasks().find(HomeIdle.class); task.end(who);
+        c.assertTrue(who.caveSurfaceReached(),"task interruption lost surface phase");
+        who.домой(); c.assertFalse(who.caveSurfaceReached(),"new home command kept stale phase");
+        who.discard(); c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400, batchId = "caveWorker")
     public void caveSearchUsesSharedBackgroundWorker(TestContext c) {
         var pos=base(c).up(8); var world=c.getWorld();
