@@ -21,8 +21,10 @@ public final class CaveExitSearch {
     private static final long SLICE_NS=3_000_000L;
     public static final int MAX_SLICES=1200;
     private record Frontier(BlockPos pos,double cost,int order) {}
-    private final ServerWorld world;
     private final BlockView view;
+    private final java.util.function.IntBinaryOperator topAt;
+    private final java.util.function.Predicate<BlockPos> border;
+    private final boolean ceiling;
     private final BlockPos origin;
     private final Moves.Body body;
     private final Set<BlockPos> excluded, blocked, settled=new HashSet<>();
@@ -44,7 +46,21 @@ public final class CaveExitSearch {
     }
 
     public CaveExitSearch(ServerWorld world,BlockPos origin,Moves.Body body,Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
-        this.world=world; this.view=LoadedView.wrap(world); this.origin=origin.toImmutable();
+        this(LoadedView.wrap(world),(x,z)->world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x,z),
+                world.getWorldBorder()::contains,world.getDimension().hasCeiling(),origin,body,excluded,banned,blocked);
+    }
+
+    /** Detached worker entry: no live world, entity or chunk manager reference. */
+    CaveExitSearch(Snapshot snapshot, double west,double east,double north,double south,boolean ceiling,
+                   BlockPos origin,Moves.Body body,Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
+        this(snapshot,snapshot::top,p->p.getX()+1>west && p.getX()<east && p.getZ()+1>north && p.getZ()<south,
+                ceiling,origin,body,excluded,banned,blocked);
+    }
+
+    private CaveExitSearch(BlockView view,java.util.function.IntBinaryOperator topAt,
+                           java.util.function.Predicate<BlockPos> border,boolean ceiling,
+                           BlockPos origin,Moves.Body body,Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
+        this.view=view; this.topAt=topAt; this.border=border; this.ceiling=ceiling; this.origin=origin.toImmutable();
         this.body=body.digging(Moves.Digging.NO).laying(Moves.Laying.NO).afraidOfWater();
         this.excluded=Set.copyOf(excluded); this.banned=Set.copyOf(banned); this.blocked=Set.copyOf(blocked);
         if (LoadedView.known(view,origin)) enqueue(this.origin,0.0);
@@ -60,7 +76,7 @@ public final class CaveExitSearch {
 
     private int depth(BlockPos pos) {
         long key=((long)pos.getX()<<32) | (pos.getZ()&0xffffffffL);
-        int top=surface.computeIfAbsent(key,k->world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,pos.getX(),pos.getZ()));
+        int top=surface.computeIfAbsent(key,k->topAt.applyAsInt(pos.getX(),pos.getZ()));
         return Math.max(0,top-pos.getY());
     }
 
@@ -98,7 +114,7 @@ public final class CaveExitSearch {
             }
             expanded++;
             int depth=depth(at);
-            if (!excluded.contains(at) && depth==0 && openAir(world,at,body.height())) {
+            if (!excluded.contains(at) && depth==0 && openAir(at)) {
                 exit=at; finished=true; pending.clear(); return;
             }
             if (!excluded.contains(at) && at.getY()>=origin.getY()+4 && depth<=depth(origin)-4
@@ -112,7 +128,7 @@ public final class CaveExitSearch {
                 if (move.kind()==Move.Kind.DIG || move.kind()==Move.Kind.DRY_SHAFT
                         || Moves.placed(move)!=null || !move.breaks().isEmpty()
                         || Math.abs(to.getX()-origin.getX())>RADIUS || Math.abs(to.getZ()-origin.getZ())>RADIUS
-                        || !world.getWorldBorder().contains(to) || !LoadedView.known(view,to)
+                        || !border.test(to) || !LoadedView.known(view,to)
                         || !LoadedView.known(view,to.up()) || best.size()>=MAX_CELLS
                         || settled.contains(to) || blocked.contains(to)
                         || banned.contains(new Router.Leap(at,to))) continue;
@@ -126,6 +142,14 @@ public final class CaveExitSearch {
         }
         limited=!pending.isEmpty() && (best.size()>=MAX_CELLS || slices>=MAX_SLICES);
         finished=pending.isEmpty() || limited;
+    }
+
+    void finishLimited() { if (!finished) { limited=true; finished=true; } }
+
+    private boolean openAir(BlockPos feet) {
+        return !ceiling && border.test(feet) && LoadedView.known(view,feet) && LoadedView.known(view,feet.up())
+                && view.getFluidState(feet).isEmpty() && view.getFluidState(feet.down()).isEmpty()
+                && Terrain.standable(view,feet,body.height());
     }
 
     public static boolean openAir(ServerWorld world,BlockPos feet,double height) {

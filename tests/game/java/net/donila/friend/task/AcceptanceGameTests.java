@@ -308,6 +308,30 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400, batchId = "caveWorker")
+    public void caveSearchUsesSharedBackgroundWorker(TestContext c) {
+        var pos=base(c).up(8); var world=c.getWorld();
+        floor(c,pos,-2,7,-2,2);
+        for(int x=-2;x<=4;x++) for(int z=-2;z<=2;z++) {
+            world.setBlockState(pos.add(x,2,z),Blocks.STONE.getDefaultState(),18);
+            if(z!=0 || x==-2) for(int y=0;y<2;y++) world.setBlockState(pos.add(x,y,z),Blocks.STONE.getDefaultState(),18);
+        }
+        var request=Thinker.startCave(world,pos,WalkerEntity.defaultBody(),Set.of(),Set.of(),Set.of());
+        c.assertFalse(request.ready(),"cave search did not enter capture queue");
+        c.runAtTick(300,()->{
+            try {
+                c.assertTrue(request.ready() && !request.deferred(),"cave worker did not complete");
+                var result=request.caveResult();
+                c.assertTrue(result!=null && result.exit()!=null && result.exit().getX()>=pos.getX()+5,
+                        "worker did not find connected exit");
+                c.assertTrue(request.freshCave(world,pos),"unchanged cave worker result rejected");
+                world.setBlockState(pos.up(),Blocks.STONE.getDefaultState(),18);
+                c.assertFalse(request.freshCave(world,pos),"stale cave worker result accepted");
+                c.complete();
+            } finally { request.drop(); }
+        });
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "animalPenRoute")
     public void carpetPenUsesExistingCrossingWithoutBuilding(TestContext c) {
         var world = c.getWorld();

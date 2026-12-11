@@ -54,6 +54,13 @@ public final class Thinker {
     private volatile String chose = "";
     private volatile int chunks;
     private final Runnable job = this::chew;
+    private boolean cave;
+    private Set<BlockPos> caveExcluded=Set.of(), caveBlocked=Set.of();
+    private double west,east,north,south;
+    private boolean ceiling;
+    private volatile CaveResult caveResult;
+
+    public record CaveResult(BlockPos exit,BlockPos ascent,java.util.List<BlockPos> path,int expanded,boolean limited) {}
 
     private Thinker(BlockPos from, BlockPos goal, Moves.Body body, double cap, boolean aiming,
                     Set<BlockPos> sticky, Set<Router.Leap> banned, Set<BlockPos> gone, Set<BlockPos> put, Set<BlockPos> dry) {
@@ -170,6 +177,23 @@ public final class Thinker {
         return t;
     }
 
+    /** Use the same bounded capture queue and worker pool as ordinary routes. */
+    public static Thinker startCave(ServerWorld world,BlockPos from,Moves.Body body,Set<BlockPos> excluded,
+                                   Set<Router.Leap> banned,Set<BlockPos> blocked) {
+        Thinker t=new Thinker(from,from,body,0,false,Set.of(),banned,Set.of(),Set.of(),Set.of());
+        t.cave=true; t.caveExcluded=Set.copyOf(excluded); t.caveBlocked=Set.copyOf(blocked);
+        if (server==null || world.getServer()!=server || !server.isOnThread() || pool==null || CAPTURES.size()>=CAPTURE_QUEUE) {
+            t.defer(); return t;
+        }
+        var border=world.getWorldBorder();
+        t.west=border.getBoundWest(); t.east=border.getBoundEast();
+        t.north=border.getBoundNorth(); t.south=border.getBoundSouth();
+        t.ceiling=world.getDimension().hasCeiling();
+        t.builder=new Snapshot.Builder(world,from,Math.min(128,t.limits.radius),t.limits.sections);
+        CAPTURES.addLast(t);
+        return t;
+    }
+
     private void defer() {
         builder = null;
         snapshot = null;
@@ -183,6 +207,7 @@ public final class Thinker {
         workerStarted = System.nanoTime();
         try {
             Snapshot view = snapshot;
+            if (cave) { chewCave(view); return; }
             Router.Search search = Router.begin(view, from, goal, body);
             search.pending(gone, put, dry);
             if (!sticky.isEmpty()) search.sticky(sticky, 0.5);
@@ -212,6 +237,32 @@ public final class Thinker {
             deferred = true;
             ready = true;
         }
+    }
+
+    private void chewCave(Snapshot view) {
+        var search=new CaveExitSearch(view,west,east,north,south,ceiling,from,body,caveExcluded,banned,caveBlocked);
+        long began=System.nanoTime();
+        while (!dropped && !Thread.currentThread().isInterrupted() && !search.finished()) {
+            search.advance();
+            spent=(System.nanoTime()-began)/1_000_000.0;
+            if (spent>=Math.max(3000,limits.longMillis*2)) search.finishLimited();
+        }
+        if (dropped || Thread.currentThread().isInterrupted()) return;
+        caveResult=new CaveResult(search.exit(),search.ascent(),search.exit()!=null?search.path():search.ascentPath(),search.expanded(),search.limited());
+        VISITED.add(search.expanded()); WORK_NANOS.add((long)(spent*1_000_000.0)); COMPLETED.increment();
+        ready=true;
+    }
+
+    public CaveResult caveResult() { return caveResult; }
+
+    /** Called only after ready: no concurrent reads of the snapshot's local cache. */
+    public boolean freshCave(World live,BlockPos current) {
+        Snapshot view=snapshot; CaveResult result=caveResult;
+        if (!ready || view==null || result==null || !from.equals(current)) return false;
+        if (!view.matches(live,from) || !view.matches(live,from.up()) || !view.matches(live,from.down())) return false;
+        if (result.path().isEmpty()) return true;
+        BlockPos first=result.path().getFirst();
+        return view.matches(live,first) && view.matches(live,first.up()) && view.matches(live,first.down());
     }
 
     /** Result freshness guard for a newly starting (not speculative) route. */
