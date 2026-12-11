@@ -2,6 +2,8 @@ package net.donila.friend.move;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.PriorityQueue;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.List;
@@ -16,13 +18,20 @@ import net.minecraft.world.BlockView;
  * Bounded per tick and in total; not a claim that every possible exit is known. */
 public final class CaveExitSearch {
     private static final int RADIUS=128, MAX_CELLS=24000, PER_TICK=96;
-    private static final long SLICE_NS=1_500_000L;
+    private static final long SLICE_NS=2_000_000L;
+    public static final int MAX_SLICES=200;
+    private record Frontier(BlockPos pos,int steps,int priority,int order) {}
     private final ServerWorld world;
     private final BlockView view;
     private final BlockPos origin;
     private final Moves.Body body;
     private final Set<BlockPos> excluded, seen=new HashSet<>();
-    private final ArrayDeque<BlockPos> pending=new ArrayDeque<>();
+    private final PriorityQueue<Frontier> pending=new PriorityQueue<>(Comparator.comparingInt(Frontier::priority).thenComparingInt(Frontier::order));
+    private final Map<Long,Integer> surface=new HashMap<>();
+    private int slices, expanded, order;
+    private boolean limited;
+    private BlockPos ascent;
+    private int ascentDepth=Integer.MAX_VALUE;
     private final ArrayList<Move> moves=new ArrayList<>(32);
     private final Map<BlockPos, BlockPos> previous = new HashMap<>();
     private BlockPos exit;
@@ -32,27 +41,59 @@ public final class CaveExitSearch {
         this.world=world; this.view=LoadedView.wrap(world); this.origin=origin.toImmutable();
         this.body=body.digging(Moves.Digging.NO).laying(Moves.Laying.NO).afraidOfWater();
         this.excluded=Set.copyOf(excluded);
-        if (LoadedView.known(view,origin)) { pending.add(this.origin); seen.add(this.origin); }
+        if (LoadedView.known(view,origin)) { enqueue(this.origin,0); seen.add(this.origin); }
     }
 
     public boolean finished() { return finished; }
     public BlockPos exit() { return exit; }
+    public int expanded() { return expanded; }
+    public int slices() { return slices; }
+    public boolean limited() { return limited; }
+    /** A real, connected ascent, not a purported exit. Only useful if the search was cut short. */
+    public BlockPos ascent() { return finished && limited && exit==null ? ascent : null; }
+
+    private int depth(BlockPos pos) {
+        long key=((long)pos.getX()<<32) | (pos.getZ()&0xffffffffL);
+        int top=surface.computeIfAbsent(key,k->world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,pos.getX(),pos.getZ()));
+        return Math.max(0,top-pos.getY());
+    }
+
+    private void enqueue(BlockPos pos,int steps) {
+        // Favor connected upward passages, while the path length keeps distant
+        // branches eligible. A detour down remains legal.
+        pending.add(new Frontier(pos,steps,steps+3*depth(pos),order++));
+    }
 
     /** Keep the connected route, including detours away from the destination. */
     public List<BlockPos> path() {
-        if (exit == null) return List.of();
+        return pathTo(exit);
+    }
+
+    public List<BlockPos> ascentPath() { return pathTo(ascent()); }
+
+    private List<BlockPos> pathTo(BlockPos target) {
+        if (target==null) return List.of();
         var path = new ArrayDeque<BlockPos>();
-        for (BlockPos at=exit; at!=null && !at.equals(origin); at=previous.get(at)) path.addFirst(at);
+        for (BlockPos at=target; at!=null && !at.equals(origin); at=previous.get(at)) path.addFirst(at);
         return List.copyOf(path);
     }
 
     public void advance() {
         if (finished) return;
+        slices++;
         long start=System.nanoTime();
         for(int i=0;i<PER_TICK && !pending.isEmpty() && seen.size()<MAX_CELLS;i++) {
-            BlockPos at=pending.removeFirst();
-            if (!excluded.contains(at) && openAir(world,at,body.height())) {
+            Frontier node=pending.remove();
+            BlockPos at=node.pos();
+            expanded++;
+            int depth=depth(at);
+            if (!excluded.contains(at) && depth==0 && openAir(world,at,body.height())) {
                 exit=at; finished=true; pending.clear(); return;
+            }
+            if (!excluded.contains(at) && at.getY()>=origin.getY()+4 && depth<=depth(origin)-4
+                    && depth<ascentDepth && Terrain.standable(view,at,body.height())
+                    && view.getFluidState(at).isEmpty()) {
+                ascent=at; ascentDepth=depth;
             }
             moves.clear(); Moves.from(view,at,body,moves);
             for(Move move:moves) {
@@ -65,12 +106,13 @@ public final class CaveExitSearch {
                 if (seen.add(to.toImmutable())) {
                     BlockPos cell=to.toImmutable();
                     previous.put(cell,at);
-                    pending.addLast(cell);
+                    enqueue(cell,node.steps()+1);
                 }
             }
             if (System.nanoTime()-start>=SLICE_NS) break;
         }
-        finished=pending.isEmpty() || seen.size()>=MAX_CELLS;
+        limited=!pending.isEmpty() && (seen.size()>=MAX_CELLS || slices>=MAX_SLICES);
+        finished=pending.isEmpty() || limited;
     }
 
     public static boolean openAir(ServerWorld world,BlockPos feet,double height) {

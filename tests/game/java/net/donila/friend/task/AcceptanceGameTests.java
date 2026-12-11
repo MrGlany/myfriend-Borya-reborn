@@ -291,6 +291,10 @@ public final class AcceptanceGameTests implements FabricGameTest {
         var sealed=new net.donila.friend.move.CaveExitSearch(world,pos,WalkerEntity.defaultBody(),Set.of());
         for(int i=0;i<200 && !sealed.finished();i++) sealed.advance();
         c.assertTrue(sealed.finished() && sealed.exit()==null,"sealed cave reported a connected exit");
+        c.assertTrue(sealed.expanded()>0 && sealed.slices()<=net.donila.friend.move.CaveExitSearch.MAX_SLICES,
+                "cave scan exceeded active tick budget");
+        c.assertTrue(!sealed.limited() && sealed.ascent()==null && sealed.ascentPath().isEmpty(),
+                "exhausted sealed search reported partial ascent");
         c.complete();
     }
 

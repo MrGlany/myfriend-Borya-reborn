@@ -43,6 +43,7 @@ implements Task {
     private final Set<BlockPos> failedExits = new java.util.LinkedHashSet<>();
     private final java.util.ArrayDeque<BlockPos> exitWaypoints = new java.util.ArrayDeque<>();
     private BlockPos connectedExit;
+    private boolean partialAscent;
     public boolean ownsCaveRoute() { return guiding; }
 
     static boolean needsCaveExit(BoryaEntity who, ServerWorld world, HomeMemory.Дом home) {
@@ -58,7 +59,7 @@ implements Task {
         if (failedExits.size()>32) failedExits.remove(failedExits.iterator().next());
     }
 
-    private void clearWaypoints() { exitWaypoints.clear(); connectedExit=null; }
+    private void clearWaypoints() { exitWaypoints.clear(); connectedExit=null; partialAscent=false; }
 
     private boolean atWaypoint(BoryaEntity who, BlockPos pos) {
         return who.getBlockPos().equals(pos) || who.getPos().squaredDistanceTo(net.minecraft.util.math.Vec3d.ofBottomCenter(pos))<1.0;
@@ -315,21 +316,38 @@ implements Task {
                 делает="идёт к выходу из шахты";
                 if (walkGuide(who,guideGoal,false)) return;
             }
-            failExit(connectedExit); clearWaypoints(); guideGoal=null; exitSearch=null;
-            идтиНеРаньше=world.getTime()+20; return;
+            if (partialAscent && atWaypoint(who,connectedExit)) {
+                McFriend.LOGGER.info("Боря: поднялся по естественному проходу в {}, продолжаю искать выход",connectedExit.toShortString());
+                clearWaypoints(); guideGoal=null; exitSearch=null;
+            } else {
+                failExit(connectedExit); clearWaypoints(); guideGoal=null; exitSearch=null;
+                идтиНеРаньше=world.getTime()+20; return;
+            }
         }
-        if (exitSearch==null) exitSearch=new net.donila.friend.move.CaveExitSearch(world,who.getBlockPos(),who.body(),failedExits);
+        if (exitSearch==null) {
+            exitSearch=new net.donila.friend.move.CaveExitSearch(world,who.getBlockPos(),who.body(),failedExits);
+            McFriend.LOGGER.info("Боря: начинаю связный поиск выхода из {}",who.getBlockPos().toShortString());
+        }
         exitSearch.advance();
-        if (!exitSearch.finished()) { делает="ищет естественный выход"; return; }
+        if (!exitSearch.finished()) {
+            делает="ищет естественный выход";
+            if (exitSearch.slices()%80==0) McFriend.LOGGER.info("Боря: поиск выхода — {} клеток за {} тиков",exitSearch.expanded(),exitSearch.slices());
+            return;
+        }
         BlockPos open=exitSearch.exit();
-        if (open!=null) {
-            var path=exitSearch.path();
+        BlockPos higher=exitSearch.ascent();
+        McFriend.LOGGER.info("Боря: поиск выхода завершён — {} клеток за {} тиков, лимит={}, выход={}, подъём={}",
+                exitSearch.expanded(),exitSearch.slices(),exitSearch.limited(),open,higher);
+        if (open!=null || higher!=null) {
+            var path=open!=null?exitSearch.path():exitSearch.ascentPath();
+            partialAscent=open==null;
+            if (open==null) open=higher;
             connectedExit=open;
             // Small chunks retain the bend of a corridor and allow real detours.
             for (int i=5;i<path.size();i+=6) exitWaypoints.add(path.get(i));
             if (exitWaypoints.isEmpty() || !open.equals(exitWaypoints.peekLast())) exitWaypoints.add(open);
             exitSearch=null;
-            McFriend.LOGGER.info("Боря: нашёл естественный выход {}, {} шагов, {} контрольных точек",open.toShortString(),path.size(),exitWaypoints.size());
+            McFriend.LOGGER.info("Боря: нашёл {}, {}, {} шагов, {} контрольных точек",partialAscent?"проход выше":"естественный выход",open.toShortString(),path.size(),exitWaypoints.size());
             guideGoal=exitWaypoints.removeFirst(); guideExcavating=false; делает="идёт к выходу из шахты";
             if (walkGuide(who,guideGoal,false)) return;
             failExit(open); clearWaypoints(); guideGoal=null;
@@ -341,13 +359,15 @@ implements Task {
                 home.x(),home.z(),who.getHeight(),failedExits);
         guideExcavating=true;
         if (guideGoal!=null && who.естьКирка()) {
+            McFriend.LOGGER.info("Боря: связный поиск не дал выхода, пробую безопасный подъём к {}",guideGoal.toShortString());
             делает="прокладывает лестницу наверх";
             if (walkGuide(who,guideGoal,true)) return;
             failExit(guideGoal); guideGoal=null;
         }
-        делает="ищет другую дорогу домой";
+        делает="не может дойти домой";
+        McFriend.LOGGER.info("Боря: пока нет доступного выхода или инструмента, повторю поиск позже");
         exitSearch=null; guideGoal=null; guideExcavating=false;
-        идтиНеРаньше=world.getTime()+100;
+        идтиНеРаньше=world.getTime()+300;
     }
 
     @Override
