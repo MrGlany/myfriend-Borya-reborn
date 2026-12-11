@@ -63,18 +63,26 @@ public final class GardenRepair implements Task, Мастерит {
     }
 
     public void beforeLanding(ServerWorld current, BlockPos pos) {
+        beforeLanding(current, pos, null);
+    }
+
+    public void beforeLanding(ServerWorld current, BlockPos pos, Block recentlyHarvested) {
         prepare(current);
         landing = null;
         before = null;
         if (!(current.getBlockState(pos).getBlock() instanceof FarmlandBlock)) return;
         Block crop = current.getBlockState(pos.up()).getBlock();
         landing = pos.toImmutable();
-        before = new Bed(crop instanceof CropBlock ? crop : null);
+        // A second fall on the same bed must not forget the original crop.
+        Bed pending = beds.get(pos);
+        before = new Bed(crop instanceof CropBlock ? crop : pending != null && pending.crop() != null
+                ? pending.crop() : recentlyHarvested);
     }
 
     public void afterLanding(ServerWorld current, BlockPos pos) {
         if (world == current && pos.equals(landing) && before != null && current.getBlockState(pos).isOf(Blocks.DIRT)) {
             beds.put(pos.toImmutable(), before);
+            McFriend.LOGGER.info("Боря: запомнил затоптанную грядку {}", pos.toShortString());
             while (beds.size() > MAX_BEDS) beds.remove(beds.keySet().iterator().next());
         }
         landing = null;
@@ -117,7 +125,10 @@ public final class GardenRepair implements Task, Мастерит {
     private static boolean resolved(ServerWorld world, BlockPos pos, Bed bed) {
         Block block = world.getBlockState(pos).getBlock();
         if (block != Blocks.DIRT && !(block instanceof FarmlandBlock)) return true;
-        if (!world.getBlockState(pos.up()).isAir()) return true; // changed or replanted externally
+        if (!world.getBlockState(pos.up()).isAir()) {
+            // Vanilla may still be removing the old crop after the dirt conversion.
+            return block != Blocks.DIRT || world.getBlockState(pos.up()).getBlock() != bed.crop();
+        }
         return block instanceof FarmlandBlock && bed.crop() == null;
     }
 
@@ -189,12 +200,13 @@ public final class GardenRepair implements Task, Мастерит {
             return;
         }
         BlockPos action = dirt ? target : target.up();
-        if (approach.expired(who)) { retry(); return; }
-        Vec3d aim = Vec3d.ofCenter(target).add(0,0.49,0);
-        if (!approach.ready(who, world, aim, target, null, null)) return;
+        if (approach.expired(who)) { retry("нет доступной позиции"); return; }
+        Vec3d aim = dirt ? tillPoint(target) : Vec3d.ofCenter(action);
+        if (!approach.ready(who, world, aim, action, null, null)) return;
         if (dirt) {
             ItemStack hoe = mainHoe ? held : who.bag().getStack(slot);
-            if (!till(who, world, target, hoe)) { retry(); return; }
+            if (!till(who, world, target, hoe)) { retry("не удалось обработать землю"); return; }
+            McFriend.LOGGER.info("Боря: восстановил пашню {}", target.toShortString());
             if (!mainHoe) who.showOffhand(this, hoe);
             who.swingHand(mainHoe ? Hand.MAIN_HAND : Hand.OFF_HAND);
             who.bag().markDirty();
@@ -203,13 +215,16 @@ public final class GardenRepair implements Task, Мастерит {
             if (bed.crop() == null) { beds.remove(target); finished = true; }
         } else if (Земледелие.посадить(world, who, target, slot, true)) {
             who.swingHand(Hand.MAIN_HAND);
+            McFriend.LOGGER.info("Боря: восстановил культуру на грядке {}", target.toShortString());
             beds.remove(target);
             finished = true;
-        } else retry();
+        } else retry("не удалось посадить прежнюю культуру");
     }
 
+    private static Vec3d tillPoint(BlockPos pos) { return Vec3d.ofCenter(pos).add(0,0.49,0); }
+
     static boolean till(BoryaEntity who, ServerWorld world, BlockPos pos, ItemStack hoe) {
-        if (!usableHoe(hoe) || !FarmApproach.reachable(who, world, Vec3d.ofCenter(pos), pos)
+        if (!usableHoe(hoe) || !FarmApproach.reachable(who, world, tillPoint(pos), pos)
                 || !world.getBlockState(pos).isOf(Blocks.DIRT) || !world.getBlockState(pos.up()).isAir()) return false;
         if (!WorldAccess.placeExpected(who, world, pos, Blocks.DIRT.getDefaultState(), Blocks.FARMLAND.getDefaultState(), 3)) return false;
         hoe.damage(1, world, null, item -> {});
@@ -288,10 +303,16 @@ public final class GardenRepair implements Task, Мастерит {
         if (world.getTime() >= nextRequest && who.свойРядом(12) != null
                 && Remark.сказать(who, McFriend.id(hoe ? "garden_repair_hoe" : "garden_repair_seed"), this))
             nextRequest = world.getTime() + 1200;
-        retry();
+        retry(hoe ? "нет мотыги" : "нет нужных семян");
     }
 
-    private void retry() { nextTry = world.getTime() + RETRY; finished = true; }
+    private void retry() { retry("истёк лимит попытки"); }
+
+    private void retry(String reason) {
+        if (target != null) McFriend.LOGGER.info("Боря: грядка {} — {}, повтор позже", target.toShortString(), reason);
+        nextTry = world.getTime() + RETRY;
+        finished = true;
+    }
     @Override public boolean done(BoryaEntity who) { return finished || !who.isAlive() || who.isSleeping() || who.вОбмороке() || who.getWorld() != world || Weather.rainInArea(who); }
     @Override public void end(BoryaEntity who) {
         approach.stop(who);

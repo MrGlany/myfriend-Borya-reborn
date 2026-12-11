@@ -91,6 +91,11 @@ public final class Земледелие implements Task {
 
     boolean surveyAllowed(long now) { return now >= nextSurvey; }
 
+    public Block recentlyHarvestedCrop(ServerWorld world, BlockPos farmland) {
+        garden.update(world);
+        return garden.preferred(farmland);
+    }
+
     private static int уровень() {
         return Math.max(1, SkillTiers.ступень("garden"));
     }
@@ -158,8 +163,8 @@ public final class Земледелие implements Task {
         }
         BlockPos actionPos = harvesting ? цель : цель.up();
         Vec3d aim = harvesting ? Vec3d.ofCenter(actionPos).add(0,-0.25,0)
-                : Vec3d.ofCenter(цель).add(0,0.44,0);
-        if (!approach.ready(who, мир, aim, harvesting ? actionPos : цель, null, null)) return;
+                : Vec3d.ofCenter(actionPos);
+        if (!approach.ready(who, мир, aim, actionPos, null, null)) return;
         boolean убрал = false;
         if (state.getBlock() instanceof CropBlock && ((CropBlock)state.getBlock()).isMature(state)) {
             var loot = new java.util.LinkedHashMap<net.minecraft.item.Item, Integer>();
@@ -202,6 +207,9 @@ public final class Земледелие implements Task {
             пауза = (long)((double)пауза * 0.8);
         }
         this.следующая = мир.getTime() + пауза;
+        // Keep attention on the just-worked cell until the next action. Actual travel
+        // and task interruption still override the existing Eyes work focus.
+        who.eyes().workAt(aim, (int)пауза + 2, false);
     }
 
     private void abandon(BoryaEntity who, ServerWorld world) {

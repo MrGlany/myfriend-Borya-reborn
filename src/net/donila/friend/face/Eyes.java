@@ -253,7 +253,7 @@ public final class Eyes {
     public void workAt(Vec3d point, int ticks, boolean crouch) {
         if (!(who instanceof BoryaEntity b) || point == null || who.getWorld().isClient) return;
         workPoint = point;
-        workUntil = who.age + Math.max(1, Math.min(20, ticks));
+        workUntil = who.age + Math.max(1, Math.min(100, ticks));
         workOwner = b.tasks().current();
         workRevision = b.interactionRevision();
         workWorld = who.getWorld();
@@ -596,10 +596,10 @@ public final class Eyes {
             this.ведёмГолову = false;
             this.косоТиков = 0;
             this.наклонЗаведён = false;
-            this.who.setPitch(0.0f);
-            this.who.prevPitch = 0.0f;
-            this.who.setHeadYaw(this.who.bodyYaw);
-            this.who.prevHeadYaw = this.who.bodyYaw;
+            // Release the head naturally instead of snapping both interpolation endpoints.
+            this.who.setPitch(Eyes.кЦелиУгол(this.who.getPitch(), 0.0f, 6.0f));
+            this.who.setHeadYaw(this.who.getHeadYaw() + MathHelper.clamp(
+                    MathHelper.wrapDegrees(this.who.bodyYaw - this.who.getHeadYaw()), -9.0f, 9.0f));
         }
         if (цель != null) {
             wanted = wanted.looking(цель, живая);

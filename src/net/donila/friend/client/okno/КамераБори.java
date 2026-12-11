@@ -401,7 +401,11 @@ public final class КамераБори {
                             int i2 = КамераБори.слой(слои, RenderLayers.getFluidLayer((FluidState)вода));
                             блоки.renderFluid((BlockPos)p, (BlockRenderView)мир, (VertexConsumer)КамераБори.строитель(строят, i2), блок, вода);
                         }
-                        if ((форма = блок.getRenderType()) == BlockRenderType.MODEL) {
+                        // Optimization mods can expose vanilla chests as baked MODEL blocks.
+                        // A detached preview needs their animated block entity, not a closed mesh.
+                        boolean animatedChest = блок.getBlock() instanceof net.minecraft.block.ChestBlock;
+                        форма = блок.getRenderType();
+                        if (!animatedChest && форма == BlockRenderType.MODEL) {
                             int слойБлока = КамераБори.слой(слои, RenderLayers.getBlockLayer((BlockState)блок));
                             поза.push();
                             поза.translate((float)x, (float)y, (float)z);
@@ -409,7 +413,7 @@ public final class КамераБори {
                             поза.pop();
                             continue;
                         }
-                        if (форма != BlockRenderType.ENTITYBLOCK_ANIMATED || !((i3 = блок.getBlock()) instanceof BlockEntityProvider) || (вещь = (сущ = (BlockEntityProvider)i3).createBlockEntity(p.toImmutable(), блок)) == null) continue;
+                        if ((!animatedChest && форма != BlockRenderType.ENTITYBLOCK_ANIMATED) || !((i3 = блок.getBlock()) instanceof BlockEntityProvider) || (вещь = (сущ = (BlockEntityProvider)i3).createBlockEntity(p.toImmutable(), блок)) == null) continue;
                         if (вещь instanceof net.minecraft.block.entity.ChestBlockEntity chest)
                             вещь = PreviewChestLids.model(chest, блок);
                         вещь.setWorld((World)игра.world);

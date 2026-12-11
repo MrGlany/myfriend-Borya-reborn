@@ -18,7 +18,8 @@ abstract class FarmlandLanding {
     @Inject(method = "onLandedUpon", at = @At("HEAD"))
     private void mcfriend$beforeLanding(World world, BlockState state, BlockPos pos, Entity entity, float distance, CallbackInfo ci) {
         if (world instanceof ServerWorld server && entity instanceof BoryaEntity who)
-            who.tasks().find(GardenRepair.class).beforeLanding(server, pos);
+            who.tasks().find(GardenRepair.class).beforeLanding(server, pos,
+                    who.tasks().find(net.donila.friend.task.Земледелие.class).recentlyHarvestedCrop(server, pos));
     }
 
     @Inject(method = "onLandedUpon", at = @At("RETURN"))

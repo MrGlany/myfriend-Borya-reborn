@@ -140,8 +140,14 @@ public final class Box {
                 half = partner(level, where, state);
                 if (half == null) return;
             }
+            // Record Borya's own interaction before the deferred vanilla event.
+            // The preview does not depend on a nearby real client receiving that event.
+            if (level.getBlockEntity(where) instanceof net.minecraft.block.entity.ChestBlockEntity chest)
+                net.donila.friend.okno.WindowBlockVisuals.lid(chest, open);
             level.addSyncedBlockEvent(where, state.getBlock(), 1, open ? 1 : 0);
             if (half != null) {
+                if (level.getBlockEntity(half) instanceof net.minecraft.block.entity.ChestBlockEntity chest)
+                    net.donila.friend.okno.WindowBlockVisuals.lid(chest, open);
                 level.addSyncedBlockEvent(half, state.getBlock(), 1, open ? 1 : 0);
             }
             Box.sound(level, where, open ? SoundEvents.BLOCK_CHEST_OPEN : SoundEvents.BLOCK_CHEST_CLOSE);

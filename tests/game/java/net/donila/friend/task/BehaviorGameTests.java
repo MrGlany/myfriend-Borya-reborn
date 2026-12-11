@@ -3176,10 +3176,10 @@ public final class BehaviorGameTests implements FabricGameTest {
         var snapshots = new java.util.HashMap<Long, net.minecraft.world.chunk.ChunkSection>();
         try {
             for(int i=0;i<24;i++) readWindowSections(world,snapshots,net.donila.friend.okno.МирВокругБори.что(window,who));
-            chest.onSyncedBlockEvent(1,1);
+            net.donila.friend.box.Box.open(world,chestPos);
             var open = net.donila.friend.okno.WindowBlockVisuals.snapshot(who,7);
             context.assertTrue(open.openChests().contains(chestPos.asLong()) && open.syncId()==7, "preview did not receive open lid");
-            chest.onSyncedBlockEvent(1,0);
+            net.donila.friend.box.Box.close(world,chestPos);
             context.assertTrue(!net.donila.friend.okno.WindowBlockVisuals.snapshot(who,7).openChests().contains(chestPos.asLong()),"closed lid stuck");
             world.setBlockState(furnacePos, Blocks.FURNACE.getDefaultState().with(net.minecraft.state.property.Properties.LIT,true));
             readWindowSections(world,snapshots,net.donila.friend.okno.МирВокругБори.что(window,who));
@@ -4204,6 +4204,11 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.assertTrue(who.getPitch()>55,"head not actually lowered toward work");
             who.age+=8;
             context.assertTrue(who.eyes().workTarget()==null && !who.eyes().workCrouching(),"work pose did not expire");
+            who.eyes().workAt(target,60,false);
+            who.age+=30;
+            context.assertTrue(target.equals(who.eyes().workTarget()),"work focus expired during action cooldown");
+            who.age+=30;
+            context.assertTrue(who.eyes().workTarget()==null,"extended focus did not expire");
             who.eyes().workAt(target,8,true);
             who.хозяин(UUID.randomUUID());
             context.assertTrue(who.eyes().workTarget()==null,"owner switch retained work focus");

@@ -789,8 +789,9 @@ public final class AcceptanceGameTests implements FabricGameTest {
             world.setBlockState(bed.up(),Blocks.CARROTS.getDefaultState(),18);
             var repair=who.tasks().find(GardenRepair.class);
             var sleep=who.tasks().find(Sleep.class);
-            repair.beforeLanding(world,bed);
+            // Also cover a harvested bed: the plant is already gone but its crop is remembered.
             world.setBlockState(bed.up(),Blocks.AIR.getDefaultState(),18);
+            repair.beforeLanding(world,bed,Blocks.CARROTS);
             world.setBlockState(bed,Blocks.DIRT.getDefaultState(),18);
             repair.afterLanding(world,bed);
             who.meters().set(Meters.ЭНЕРГИЯ,2.5);
