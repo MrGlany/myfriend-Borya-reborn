@@ -189,6 +189,7 @@ implements ModInitializer {
         ServerPlayNetworking.registerGlobalReceiver(net.donila.friend.net.ЗаказДобычиПакет.TYPE, (пакет, context) ->
             net.donila.friend.net.ЗаказДобычиПакет.принять(пакет, context.player()));
         ОкноБориСервер.register();
+        net.donila.friend.net.RescueMarkers.register();
         PayloadTypeRegistry.playS2C().register(BoryaBeds.TYPE, BoryaBeds.CODEC);
         ServerTickEvents.END_SERVER_TICK.register(server -> safeTick("кровати", () -> BoryaBedSync.тик(server)));
         ServerPlayConnectionEvents.DISCONNECT.register((обработчик, сервер) -> {

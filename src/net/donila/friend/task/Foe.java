@@ -351,6 +351,17 @@ implements Task {
         return this.шаг.label;
     }
 
+    /** Emergency locator uses actual defensive phases, not translated labels. */
+    public boolean hidingForRescue() { return hidingForRescue(шаг); }
+
+    static boolean hidingForRescue(Шаг phase) {
+        return switch (phase) {
+            case ДОМА, ДВЕРЬ, В_КОМНАТУ, НОРА, КОРОБКА, В_КОРОБКЕ, В_НОРЕ,
+                    СТОЛБ, НА_СТОЛБЕ, УКРЫТИЕ -> true;
+            default -> false;
+        };
+    }
+
     @Override
     public boolean claims(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld) || !who.isAlive() || who.погиб() || who.isSleeping()) {

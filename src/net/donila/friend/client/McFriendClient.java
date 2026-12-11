@@ -142,6 +142,7 @@ implements ClientModInitializer {
         lowGraphicsKey = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.low_graphics", InputUtil.Type.KEYSYM, 71, "category.mcfriend"));
         revealSkillsKey = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.reveal_skills", InputUtil.Type.KEYSYM, 80, "category.mcfriend"));
         ОкноБориКлиент.register();
+        RescueMarkerHud.register();
         ClientPlayNetworking.registerGlobalReceiver(ОкноШахты.TYPE, (payload, context) -> dispatch(context.client(), () -> {
             var client=context.client();
             mineOpening=new ClientSession(client.player,client.world,client.getNetworkHandler());

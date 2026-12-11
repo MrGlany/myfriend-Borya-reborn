@@ -2688,6 +2688,39 @@ public final class BehaviorGameTests implements FabricGameTest {
         foreign.discard();
         context.complete();
     }
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "rescueMarkerPrivacy")
+    public void rescueMarkerOnlyForOwnerDuringEmergency(TestContext context) {
+        floor(context);
+        var world = context.getWorld();
+        var who = companion(context,1,1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var guest = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            owner.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+            guest.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+            who.хозяин(owner.getUuid());
+            context.assertTrue(net.donila.friend.net.RescueMarkers.markerFor(owner,who)==null,"healthy companion exposed");
+            who.обморокСохранён(true);
+            var marker = net.donila.friend.net.RescueMarkers.markerFor(owner,who);
+            context.assertTrue(marker!=null && marker.faint() && marker.pos().equals(who.getBlockPos()),"faint marker missing");
+            context.assertTrue(net.donila.friend.net.RescueMarkers.markerFor(guest,who)==null,"guest received emergency position");
+            who.хозяин(guest.getUuid());
+            who.обморокСохранён(true);
+            context.assertTrue(net.donila.friend.net.RescueMarkers.markerFor(owner,who)==null,"old owner retained marker");
+            context.assertTrue(net.donila.friend.net.RescueMarkers.markerFor(guest,who)!=null,"new owner missing marker");
+            who.обморокСохранён(false);
+            context.assertTrue(net.donila.friend.net.RescueMarkers.markerFor(guest,who)==null,"recovery did not clear marker");
+            context.assertTrue(Foe.hidingForRescue(Foe.Шаг.В_НОРЕ) && Foe.hidingForRescue(Foe.Шаг.В_КОРОБКЕ)
+                    && Foe.hidingForRescue(Foe.Шаг.УКРЫТИЕ) && !Foe.hidingForRescue(Foe.Шаг.ГЛЯДИТ)
+                    && !Foe.hidingForRescue(Foe.Шаг.НЕТ),"defensive phase mapping wrong");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(owner);
+            world.getServer().getPlayerManager().remove(guest);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "miningPlayerPickup")
     public void playersCanPickUpMinedLootWithoutBreakingCompanionCredit(TestContext context) {
         floor(context);
