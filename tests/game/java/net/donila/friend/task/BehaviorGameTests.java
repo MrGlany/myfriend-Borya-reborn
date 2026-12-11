@@ -1487,10 +1487,21 @@ public final class BehaviorGameTests implements FabricGameTest {
         floor(context);
         BoryaEntity who = companion(context, 2, 2);
         BlockPos before = who.getBlockPos();
-        var search = net.donila.friend.move.Surface.farLater(context.getWorld(), before);
-        search.cancel(false);
-        context.assertTrue(search.isDone(), "surface future stayed pending");
-        context.assertTrue(who.getBlockPos().equals(before), "surface search moved entity");
+        var world=context.getWorld();
+        var stats=net.donila.friend.move.Thinker.diagnostics();
+        var search=net.donila.friend.move.Thinker.startCave(world,before,who.body(),java.util.Set.of(),java.util.Set.of(),java.util.Set.of());
+        search.drop();
+        context.assertTrue(net.donila.friend.move.Thinker.diagnostics().cancelled()==stats.cancelled()+1,"cave search cancellation not recorded");
+        context.assertTrue(search.caveResult()==null && who.getBlockPos().equals(before),"cancelled search changed entity");
+        // Also exercise the actual Walker request, cancellation and ownership boundary.
+        for(int y=2;y<=9;y++)world.setBlockState(before.up(y),Blocks.STONE.getDefaultState(),18);
+        var target=before.east(2);
+        context.assertTrue(who.sendToExact(target) && who.surfaceNavigationActive(),"surface request was not activated");
+        long revision=who.navigationRevision();
+        who.stop();
+        context.assertTrue(who.navigationRevision()>revision && !who.surfaceNavigationActive()
+                && who.цельХода()==null && who.getBlockPos().equals(before),"stopped surface order survived");
+
         context.complete();
     }
 
