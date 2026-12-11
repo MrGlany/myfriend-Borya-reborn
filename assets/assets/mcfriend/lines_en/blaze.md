@@ -2,7 +2,7 @@
 боится
 взгляд настороженный
 голос испуг
-1. A fiery thing! Look, it floats.
+1. A fiery thing! look, it floats.
 2. Is it about to spit sparks?
-3. Sticks spinning around fire. Stay back.
-4. Hot. Very hot.
+3. Sticks spinning around fire. stay back.
+4. Hot. very hot.

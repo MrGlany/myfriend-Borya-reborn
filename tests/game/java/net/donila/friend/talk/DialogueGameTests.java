@@ -6,14 +6,31 @@ import net.minecraft.test.TestContext;
 
 public final class DialogueGameTests implements FabricGameTest {
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "speechStyle")
-    public void boryaSpeechUsesLowercaseWithoutChangingPunctuation(TestContext c) {
-        c.assertTrue(Bubble.speechStyle("Ого... Мы в Аду! Правда?").equals("ого... мы в аду! правда?"), "Russian speech style");
-        c.assertTrue(Bubble.speechStyle("Wow! I am in the Nether.").equals("wow! i am in the nether."), "English speech style");
-        c.assertTrue(Bubble.speechStyle("").isEmpty(), "empty pause changed");
-        var phrase = Lines.parseDialogue("Привет! [пауза 0.5] Пошли.");
-        c.assertTrue(phrase.текст().equals("Привет! Пошли."), "catalog text must stay intact");
-        c.assertTrue(phrase.куски().get(1).пауза() == 10, "pause changed");
-        c.complete();
+    public void boryaSpeechPreservesAuthoredCaseAndNewContinuations(TestContext c) {
+        var who=net.donila.friend.entity.ModEntities.BORYA.create(c.getWorld());
+        c.assertTrue(who!=null,"companion fixture");
+        try {
+            var phrase=Lines.parseDialogue("О, корова! МУУУ! [пауза 0.5] ну ладно.");
+            who.bubble().сказать(phrase,null);
+            c.assertTrue(who.bubble().текст().equals("О, корова!"),"original opening was lowercased");
+            c.assertTrue(who.bubble().прозвучали().getFirst().текст().equals("О, корова! МУУУ! ну ладно."),"history lost authored case");
+            for(int i=0;i<Bubble.висеть(phrase.куски().getFirst());i++) who.bubble().tick();
+            c.assertTrue(who.bubble().текст().equals("МУУУ!"),"original emphatic caps lost");
+            c.assertTrue(phrase.куски().getLast().пауза()==10,"pause changed");
+            for(int i=0;i<Bubble.висеть(phrase.куски().get(1))+10;i++) who.bubble().tick();
+            c.assertTrue(who.bubble().текст().equals("ну ладно."),"continuation or pause lost");
+            who.bubble().замолчать();
+            var english=Lines.parseDialogue("Wow! I am in the Nether. look!");
+            who.bubble().сказать(english,null);
+            c.assertTrue(who.bubble().прозвучали().getFirst().текст().equals("Wow! I am in the Nether. look!"),"English names or pronouns changed");
+            try(var scope=Язык.scope("ru_ru")) {
+                var old=Lines.все(net.donila.friend.McFriend.id("bed_go"));
+                c.assertTrue(old.stream().anyMatch(p->p.текст().equals("Ночь. Пора в кровать.")),"original catalog capitalization changed");
+                var newLines=Lines.все(net.donila.friend.McFriend.id("nether_enter"));
+                c.assertTrue(newLines.stream().anyMatch(p->p.текст().equals("О-о-о! вот это да. смотри, тут всё светится!")),"new continuation style missing");
+            }
+            c.complete();
+        } finally { who.discard(); }
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "dialoguePause")

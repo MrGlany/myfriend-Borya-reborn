@@ -1,6 +1,6 @@
 # crater_done
 взгляд радость
 голос радость
-1. there, looks pretty level!
-2. done! safer to walk here now.
-3. filled it in as best i could. look!
+1. There, looks pretty level!
+2. Done! safer to walk here now.
+3. Filled it in as best i could. look!
