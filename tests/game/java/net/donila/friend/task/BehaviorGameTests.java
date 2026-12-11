@@ -856,6 +856,33 @@ public final class BehaviorGameTests implements FabricGameTest {
         return head;
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "bedThreatBarrier")
+    public void outsideSpiderDoesNotBlockBedButExposedSpiderDoes(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        BlockPos head=bed(context);
+        var who=companion(context,1,2);
+        var spider=net.minecraft.entity.EntityType.SPIDER.create(world);
+        context.assertTrue(spider!=null,"spider fixture not created");
+        BlockPos outside=head.south(2);
+        spider.refreshPositionAndAngles(outside.getX()+0.5,outside.getY(),outside.getZ()+0.5,0,0);
+        spider.setAiDisabled(true);
+        try {
+            context.assertTrue(world.spawnEntity(spider),"spider fixture not spawned");
+            context.assertTrue(Sleep.bedThreat(who,head)==spider,"exposed spider must block sleep");
+            for(int x=0;x<5;x++) for(int y=1;y<=3;y++)
+                context.setBlockState(x,y,3,Blocks.STONE);
+            context.assertTrue(Sleep.bedThreat(who,head)==null,"outside spider blocked sleep through wall");
+            for(int x=0;x<5;x++) for(int y=1;y<=3;y++)
+                context.setBlockState(x,y,3,Blocks.GLASS);
+            context.assertTrue(Sleep.bedThreat(who,head)==null,"glass barrier ignored");
+            for(int x=0;x<5;x++) for(int y=1;y<=3;y++)
+                context.setBlockState(x,y,3,Blocks.AIR);
+            context.assertTrue(Sleep.bedThreat(who,head)==spider,"opening the barrier did not restore danger");
+            context.complete();
+        } finally { spider.discard();who.discard(); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "bedPhysicalApproach")
     public void bedRequiresPhysicalAccessAndApproachCells(TestContext context) {
         floor(context);

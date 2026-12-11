@@ -905,8 +905,34 @@ implements Task {
         return true;
     }
 
+    /** Sleep is blocked by exposed threats, not by an enemy's distance through a wall.
+     * Use collision shapes (including glass, doors and ceilings), not visual transparency.
+     * The ordinary combat and hearing tasks still handle danger outside the bedroom. */
+    static MobEntity bedThreat(BoryaEntity who, BlockPos head) {
+        if (!(who.getWorld() instanceof ServerWorld world) || !validBed(world,head)) return null;
+        BlockPos foot=head.offset(world.getBlockState(head).get(BedBlock.FACING).getOpposite());
+        return world.getEntitiesByClass(MobEntity.class, new Box(head).union(new Box(foot))
+                .expand(МОНСТРЫ_ВБОК,МОНСТРЫ_ВЫСОТА,МОНСТРЫ_ВБОК),
+                mob -> Enemies.злой(mob) && exposedToBed(world,who,head,foot,mob))
+                .stream().min(Comparator.comparingDouble(who::squaredDistanceTo)).orElse(null);
+    }
+
+    private static boolean exposedToBed(ServerWorld world, BoryaEntity who, BlockPos head, BlockPos foot, MobEntity mob) {
+        Vec3d center=mob.getBoundingBox().getCenter();
+        for (BlockPos half : java.util.List.of(head,foot)) {
+            Vec3d from=Vec3d.ofBottomCenter(half).add(0,0.85,0);
+            for (Vec3d to : java.util.List.of(center,mob.getEyePos())) {
+                var hit=world.raycast(new net.minecraft.world.RaycastContext(from,to,
+                        net.minecraft.world.RaycastContext.ShapeType.COLLIDER,
+                        net.minecraft.world.RaycastContext.FluidHandling.NONE,who));
+                if (hit.getType()==net.minecraft.util.hit.HitResult.Type.MISS) return true;
+            }
+        }
+        return false;
+    }
+
     private MobEntity монстрУКровати(BoryaEntity who) {
-        return who.getWorld().getEntitiesByClass(MobEntity.class, new Box(this.кровать).expand(8.0, 5.0, 8.0), Enemies::злой).stream().min(Comparator.comparingDouble(arg_0 -> ((BoryaEntity)who).squaredDistanceTo(arg_0))).orElse(null);
+        return bedThreat(who,this.кровать);
     }
 
     private void лечь(BoryaEntity who) {
