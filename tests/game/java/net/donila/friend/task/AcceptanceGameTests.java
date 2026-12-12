@@ -1097,6 +1097,55 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally {net.donila.friend.skills.WorldSkills.назад();world.setTimeOfDay(oldTime);world.setRainGradient(rain);who.discard();removePlayer(c,p);}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenGridRepair")
+    public void visibleMissingBedIsRepairedWithoutPloughingPaths(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(8);
+        floor(c,pos,-5,7,-5,5);
+        var who=companion(c,pos);
+        var owner=player(c,pos.north(2));
+        float rain=world.getRainGradient(1);
+        try {
+            world.setRainGradient(0);
+            who.хозяин(owner.getUuid());
+            var hole=pos.east().down();
+            world.setBlockState(hole,Blocks.DIRT.getDefaultState(),18);
+            for(var p:List.of(hole.north(),hole.south(),hole.south(2),hole.east())){
+                world.setBlockState(p,Blocks.FARMLAND.getDefaultState(),18);
+                world.setBlockState(p.up(),Blocks.CARROTS.getDefaultState(),18);
+            }
+            // An intentional one-block dirt path between two planted rows.
+            var path=pos.west(3).down();
+            for(int z=-2;z<=2;z++){
+                var cell=path.south(z);
+                world.setBlockState(cell,Blocks.DIRT.getDefaultState(),18);
+                for(var side:List.of(cell.east(),cell.west())){
+                    world.setBlockState(side,Blocks.FARMLAND.getDefaultState(),18);
+                    world.setBlockState(side.up(),Blocks.WHEAT.getDefaultState(),18);
+                }
+            }
+            var randomDirt=pos.south(4).down();
+            world.setBlockState(randomDirt,Blocks.DIRT.getDefaultState(),18);
+            c.assertTrue(GardenLayout.gap(world,hole),"missing bed not recognized");
+            c.assertFalse(GardenLayout.gap(world,path),"walking path treated as damaged bed");
+            c.assertFalse(GardenLayout.gap(world,randomDirt),"isolated dirt treated as bed");
+            who.bag().setStack(0,new ItemStack(Items.WOODEN_HOE));
+            who.bag().setStack(1,new ItemStack(Items.CARROT,2));
+            var repair=who.tasks().find(GardenRepair.class);
+            // No beforeLanding/afterLanding notification: damage predates observation.
+            c.assertTrue(repair.claims(who) && repair.pending(world,hole),"visual scan did not enqueue missing cell");
+            c.assertFalse(repair.pending(world,path),"path enqueued");
+            repair.begin(who);
+            for(int i=0;i<100 && !repair.done(who);i++){who.age++;repair.tick(who);}
+            c.assertTrue(world.getBlockState(hole).isOf(Blocks.FARMLAND),"missing cell not tilled");
+            c.assertTrue(world.getBlockState(hole.up()).isOf(Blocks.CARROTS),"adjacent crop not restored");
+            c.assertTrue(who.howMany(Items.CARROT)==1 && who.bag().getStack(0).getDamage()==1,"repair did not spend real seed and hoe durability");
+            c.assertTrue(world.getBlockState(path).isOf(Blocks.DIRT) && world.getBlockState(randomDirt).isOf(Blocks.DIRT),"repair expanded farmland");
+            repair.end(who);
+            c.complete();
+        } finally {world.setRainGradient(rain);who.discard();removePlayer(c,owner);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterDetection")
     public void creeperExplosionRemembersOnlyLostNaturalTerrain(TestContext c) {
         var pos = base(c).up(10);

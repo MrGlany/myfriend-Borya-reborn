@@ -20,7 +20,7 @@ import net.minecraft.util.Hand;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 
-/** Repair only confirmed self-inflicted trampling, never arbitrary dirt. */
+/** Restore confirmed trampling and visually recognized holes in existing planting grids. */
 public final class GardenRepair implements Task, Мастерит {
     private static final int MAX_BEDS = 64;
     private static final int RETRY = 200;
@@ -31,7 +31,9 @@ public final class GardenRepair implements Task, Мастерит {
     private boolean localRepair;
     private int wantedCount = 1;
     private static final ДеревянныеВещи.Вещь HOE = ДеревянныеВещи.Вещь.МОТЫГА;
-    private record Bed(Block crop) {}
+    private record Bed(Block crop, boolean inferred) {}
+    private static final int GRID_SCAN_INTERVAL = 40, GRID_RADIUS = 5;
+    private long nextGridScan;
     private final LinkedHashMap<BlockPos, Bed> beds = new LinkedHashMap<>();
     private final FarmApproach approach = new FarmApproach();
     private final ДоСундука chest = new ДоСундука();
@@ -60,6 +62,7 @@ public final class GardenRepair implements Task, Мастерит {
         before = null;
         nextTry = 0;
         nextRequest = 0;
+        nextGridScan = 0;
     }
 
     public void beforeLanding(ServerWorld current, BlockPos pos) {
@@ -76,7 +79,7 @@ public final class GardenRepair implements Task, Мастерит {
         // A second fall on the same bed must not forget the original crop.
         Bed pending = beds.get(pos);
         before = new Bed(crop instanceof CropBlock ? crop : pending != null && pending.crop() != null
-                ? pending.crop() : recentlyHarvested);
+                ? pending.crop() : recentlyHarvested, false);
     }
 
     public void afterLanding(ServerWorld current, BlockPos pos) {
@@ -87,6 +90,38 @@ public final class GardenRepair implements Task, Мастерит {
         }
         landing = null;
         before = null;
+    }
+
+    /** Independent short-range inspection, even during the normal harvest rest.
+     * Enqueue only the nearest visible hole per pass to keep work bounded. */
+    void inspectGrid(ServerWorld current, BoryaEntity who) {
+        if (current.getTime()<nextGridScan || who.ordered() || who.вПутиДомой()
+                || who.isTouchingWater()
+                || who.свойРядом(12)==null && !(who.дружит() && who.уДома())) return;
+        nextGridScan=current.getTime()+GRID_SCAN_INTERVAL;
+        if (beds.size()>=MAX_BEDS) return;
+        var center=who.getBlockPos();
+        var eye=who.getEyePos();
+        BlockPos best=null;
+        Block crop=null;
+        double nearest=36;
+        for (BlockPos pos:BlockPos.iterate(center.add(-GRID_RADIUS,-2,-GRID_RADIUS),
+                center.add(GRID_RADIUS,0,GRID_RADIUS))) {
+            if (beds.containsKey(pos) || !GardenLayout.gap(current,pos)) continue;
+            Vec3d point=Vec3d.ofCenter(pos).add(0,0.55,0);
+            double distance=eye.squaredDistanceTo(point);
+            if (distance>=nearest || !Sights.видноТочку(who,eye,point)
+                    || !WorldAccess.autonomous(who,current,pos,WorldAccess.Action.PLACE)
+                    || !WorldAccess.autonomous(who,current,pos.up(),WorldAccess.Action.PLACE)) continue;
+            Block type=GardenLayout.crop(current,who,pos,
+                    who.tasks().find(Земледелие.class).recentlyHarvestedCrop(current,pos));
+            if (type==null) continue;
+            best=pos.toImmutable();crop=type;nearest=distance;
+        }
+        if (best!=null) {
+            beds.put(best,new Bed(crop,true));
+            McFriend.LOGGER.info("Боря: заметил пропуск в грядках {}",best.toShortString());
+        }
     }
 
     boolean pending(ServerWorld current, BlockPos pos) {
@@ -116,7 +151,8 @@ public final class GardenRepair implements Task, Мастерит {
     @Override public boolean claims(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld current) || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who)) return false;
         prepare(current);
-        if (current.getTime() < nextTry) return false;
+        if (current.getTime() < nextTry || who.вПутиДомой() || who.ordered()) return false;
+        inspectGrid(current,who);
         beds.entrySet().removeIf(entry -> current.isChunkLoaded(entry.getKey().getX() >> 4, entry.getKey().getZ() >> 4) && resolved(current, entry.getKey(), entry.getValue()));
         return beds.keySet().stream().anyMatch(pos -> current.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
                 && who.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 4096);
@@ -128,6 +164,7 @@ public final class GardenRepair implements Task, Мастерит {
 
     private static boolean resolved(ServerWorld world, BlockPos pos, Bed bed) {
         Block block = world.getBlockState(pos).getBlock();
+        if (bed.inferred() && needsTilling(block) && !GardenLayout.gap(world,pos)) return true;
         if (!needsTilling(block) && !(block instanceof FarmlandBlock)) return true;
         if (!world.getBlockState(pos.up()).isAir()) {
             // Vanilla may still be removing the old crop after the dirt conversion.
@@ -318,7 +355,7 @@ public final class GardenRepair implements Task, Мастерит {
         nextTry = world.getTime() + RETRY;
         finished = true;
     }
-    @Override public boolean done(BoryaEntity who) { return finished || !who.isAlive() || who.isSleeping() || who.вОбмороке() || who.getWorld() != world || Weather.rainInArea(who); }
+    @Override public boolean done(BoryaEntity who) { return finished || !who.isAlive() || who.isSleeping() || who.вОбмороке() || who.вПутиДомой() || who.ordered() || who.getWorld() != world || Weather.rainInArea(who); }
     @Override public void end(BoryaEntity who) {
         approach.stop(who);
         seeds.suspend(who);
