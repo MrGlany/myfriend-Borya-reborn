@@ -13,11 +13,12 @@ import net.minecraft.util.Identifier;
 @Environment(EnvType.CLIENT)
 final class HusbandryWindowArt implements BranchWindowTheme {
     private static final String[] NUM = {"I","II","III","IV","V"};
-    private static final String[] FEED_NAMES = {"wheat_seeds","wheat","carrot","golden_carrot","enchanted_golden_apple"};
+    // The enchanted golden apple model shares the vanilla golden_apple item texture.
+    private static final String[] FEED_NAMES = {"wheat_seeds","wheat","carrot","golden_carrot","golden_apple"};
     private static final Identifier[] FEED = feeds();
     private static final Identifier FACE = McFriend.id("textures/gui/sprites/skills/face_1.png");
     private static final Identifier OAK = block("oak_planks"), HAY = block("hay_block_side");
-    private static final Identifier GRASS = block("grass_block_side"), LOG = block("oak_log");
+    private static final Identifier GRASS = block("grass_block_side");
     private static final Identifier LOCK = Identifier.ofVanilla("container/cartography_table/locked");
     private static final int[] ROOF = {0xFF9C573B,0xFFB38343,0xFF97604A,0xFF8F7750,0xFFA45B3D};
     private final BranchAnimation animation = new BranchAnimation();
@@ -99,10 +100,6 @@ final class HusbandryWindowArt implements BranchWindowTheme {
         g.fill(94,-1,276,17,0xFF794B2F);
         g.fill(94,-1,276,0,0xFFFFDBA0);
         g.drawCenteredTextWithShadow(text,title,185,4,0xFFFFE6B1);
-        for(int x:new int[]{5,364}) {
-            tile(g,LOG,x-3,0,6);
-            tile(g,LOG,x-3,233,6);
-        }
     }
 
     @Override public void scene(DrawContext g, TextRenderer text, int column,
