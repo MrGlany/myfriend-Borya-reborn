@@ -2468,6 +2468,9 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.assertTrue(mob!=null,"combat mob creation");
         boolean old=Fight.всегда;
         // Test an unlocked combat behavior, not progression prerequisites.
+        // Never acquire a player from another GameTest as the companion's owner.
+        who.хозяин(java.util.UUID.randomUUID());
+        who.flip("ходить за мной",false);
         Fight.всегда=true;
         who.setHealth(who.getMaxHealth());
         who.refreshPositionAndAngles(pos.getX()+0.5,pos.getY(),pos.getZ()+0.5,0,0);

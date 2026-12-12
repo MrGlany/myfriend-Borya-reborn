@@ -2533,6 +2533,7 @@ public final class BehaviorGameTests implements FabricGameTest {
             finally {net.donila.friend.skills.WorldSkills.назад();}
         });
         c.runAtTick(30,()->{
+            try {
             c.assertTrue(net.donila.friend.build.BuildSkills.buildings(who),"tier III missing");
             c.assertFalse(net.donila.friend.build.BuildSkills.procurement(who),"tier III gained procurement");
             c.assertFalse(net.donila.friend.build.BuildSkills.trader(who),"tier III gained trader");
@@ -2546,7 +2547,12 @@ public final class BehaviorGameTests implements FabricGameTest {
             var gates=net.donila.friend.build.Чертёж.of(net.donila.friend.build.Чертёж.Вид.ТОРГ).элементы().stream()
                     .filter(e->e.состояние().isOf(Blocks.OAK_FENCE_GATE)).count();
             c.assertTrue(gates==2,"trading yard is sealed");
-            who.discard();other.discard();c.complete();
+            c.complete();
+            } finally {
+                who.discard();other.discard();
+                world.getServer().getPlayerManager().remove(guest);
+                world.getServer().getPlayerManager().remove(owner);
+            }
         });
     }
 
