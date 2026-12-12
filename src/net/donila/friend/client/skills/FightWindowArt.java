@@ -156,9 +156,12 @@ final class FightWindowArt {
         if(hand==FightSceneMotion.HeldWeapon.BOW||hand==FightSceneMotion.HeldWeapon.CROSSBOW) {
             double flight=FightSceneMotion.arrowFlight(now);
             if(flight>=0) {
-                int x=(int)Math.round(bx+13+(target-bx-13)*flight);
-                g.fill(x-4,GROUND-19,x+1,GROUND-18,0xFFDFD3BA);
-                g.fill(x,GROUND-20,x+2,GROUND-17,0xFFB6A88D);
+                var grip=FightSceneMotion.handGrip(hand,strike);
+                int start=bx+grip.x()+1+FightSceneMotion.weaponPose(hand,strike).muzzleX();
+                int y=GROUND-jump+grip.y()+1;
+                int x=(int)Math.round(start+(target-start)*flight);
+                g.fill(x-4,y,x+1,y+1,0xFFDFD3BA);
+                g.fill(x,y-1,x+2,y+2,0xFFB6A88D);
             }
         }
         if(col==4&&ranged>0&&strike>.82)
@@ -225,10 +228,8 @@ final class FightWindowArt {
         // Its bottom is aligned with the neck rather than the padded image canvas.
         g.drawGuiTexture(FACE,-FightSceneMotion.HEAD_SIZE/2,FightSceneMotion.HEAD_Y,
                 FightSceneMotion.HEAD_SIZE,FightSceneMotion.HEAD_SIZE);
-        int hx=FightSceneMotion.handX(strike),hy=FightSceneMotion.handY(strike);
-        if(hand==FightSceneMotion.HeldWeapon.BOW||hand==FightSceneMotion.HeldWeapon.CROSSBOW) {
-            hx=8;hy=-17;
-        }
+        var grip=FightSceneMotion.handGrip(hand,strike);
+        int hx=grip.x(),hy=grip.y();
         // Upper arm and forearm terminate exactly at the grip.
         g.fill(4,-18,8,-13,armor>0?ARMOR[col-1]:edge);
         g.fill(Math.min(6,hx),Math.min(-15,hy),Math.max(6,hx)+3,Math.max(-15,hy)+3,cloth);
@@ -241,13 +242,7 @@ final class FightWindowArt {
                 case CROSSBOW -> CROSSBOW;
                 default -> throw new IllegalStateException("No held item");
             };
-            double angle=switch(hand) {
-                case SWORD,MACE -> -32+105*strike;
-                case BOW -> -35;
-                case CROSSBOW -> 40;
-                default -> 0;
-            };
-            heldItem(g,tex,hx+1,hy+1,16,angle,strength,hand);
+            heldItem(g,tex,hx+1,hy+1,FightSceneMotion.weaponPose(hand,strike),strength);
             g.fill(hx,hy,hx+3,hy+3,0xFF29262A);
         }
         pose.pop();
@@ -353,21 +348,23 @@ final class FightWindowArt {
         g.drawTexture(tex,x,y,size,size,0.0f,0.0f,16,16,16,16);
     }
 
-    private static void heldItem(DrawContext g,Identifier tex,int x,int y,int size,double angle,double alpha,
-                                 FightSceneMotion.HeldWeapon hand) {
+    private static void heldItem(DrawContext g,Identifier tex,int x,int y,
+                                 FightSceneMotion.WeaponPose weapon,double alpha) {
         var pose=g.getMatrices();
         pose.push();
         pose.translate(x,y,0);
-        pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)angle));
-        // Vanilla tools are diagonal sprites; rotate about their grip instead of the center.
-        int gripX=hand==FightSceneMotion.HeldWeapon.BOW?5:3;
-        int gripY=hand==FightSceneMotion.HeldWeapon.BOW?10:13;
+        pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)weapon.angle()));
+        // Texture-space pivot stays on the hand for every weapon and swing angle.
+        pose.translate(-weapon.gripX(),-weapon.gripY(),0);
         g.draw();
         com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1,1,1,(float)alpha);
-        tile(g,tex,-gripX,-gripY,size);
-        g.draw();
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1,1,1,1);
-        pose.pop();
+        try {
+            tile(g,tex,0,0,16);
+            g.draw();
+        } finally {
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1,1,1,1);
+            pose.pop();
+        }
     }
 
     private static int withAlpha(int c,double a) {

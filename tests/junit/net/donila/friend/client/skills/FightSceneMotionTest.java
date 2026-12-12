@@ -73,6 +73,49 @@ final class FightSceneMotionTest {
         assertEquals(-1.0,FightSceneMotion.arrowFlight(850));
     }
 
+    @Test void actualWeaponHandlesStayAtTheHandAndRangedWeaponsAimRight() {
+        var sword=FightSceneMotion.weaponPose(FightSceneMotion.HeldWeapon.SWORD,0);
+        var mace=FightSceneMotion.weaponPose(FightSceneMotion.HeldWeapon.MACE,0);
+        var bow=FightSceneMotion.weaponPose(FightSceneMotion.HeldWeapon.BOW,0);
+        var crossbow=FightSceneMotion.weaponPose(FightSceneMotion.HeldWeapon.CROSSBOW,0);
+        // Visible grip pixels from the vanilla 1.21.1 item textures, not canvas centers.
+        assertEquals(3.5,sword.gripX());
+        assertEquals(12.5,sword.gripY());
+        assertEquals(4.5,mace.gripX());
+        assertEquals(11.5,mace.gripY());
+        assertEquals(5.5,bow.gripX());
+        assertEquals(5.5,bow.gripY());
+        assertEquals(12.5,crossbow.gripX());
+        assertEquals(13.5,crossbow.gripY());
+        assertEquals(135.0,bow.angle());
+        assertEquals(135.0,crossbow.angle());
+        assertTrue(crossbow.muzzleX()>bow.muzzleX());
+        for(var weapon:FightSceneMotion.HeldWeapon.values()) {
+            if(weapon==FightSceneMotion.HeldWeapon.NONE) continue;
+            for(int step=0;step<=100;step++) {
+                double strike=step/100.0;
+                var pose=FightSceneMotion.weaponPose(weapon,strike);
+                var grip=FightSceneMotion.handGrip(weapon,strike);
+                double radians=Math.toRadians(pose.angle());
+                for(int u:new int[]{0,16}) for(int v:new int[]{0,16}) {
+                    double dx=u-pose.gripX(),dy=v-pose.gripY();
+                    int col=weapon==FightSceneMotion.HeldWeapon.BOW?2:5;
+                    boolean ranged=weapon==FightSceneMotion.HeldWeapon.BOW||weapon==FightSceneMotion.HeldWeapon.CROSSBOW;
+                    double movement=ranged?0:strike;
+                    int center=FightSceneMotion.center(col);
+                    double x=FightSceneMotion.fighterX(col,movement)+grip.x()+1+
+                            dx*Math.cos(radians)-dy*Math.sin(radians);
+                    double y=FightSceneMotion.GROUND+grip.y()+1+
+                            dx*Math.sin(radians)+dy*Math.cos(radians);
+                    assertTrue(x>=center-34&&x<=center+34);
+                    assertTrue(y>=FightSceneMotion.SCENE_TOP&&y<FightSceneMotion.CAPTION_TOP);
+                }
+            }
+        }
+        assertThrows(IllegalArgumentException.class,()->FightSceneMotion.weaponPose(
+                FightSceneMotion.HeldWeapon.NONE,0));
+    }
+
     @Test void movementAndDustAreBoundedWithinEachTrainingScene() {
         for(int col=1;col<=5;col++) {
             boolean moved=false;

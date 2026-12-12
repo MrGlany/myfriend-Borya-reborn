@@ -42,6 +42,29 @@ final class FightSceneMotion {
 
     enum HeldWeapon { NONE, SWORD, MACE, BOW, CROSSBOW }
 
+    record HandGrip(int x,int y) {}
+    record WeaponPose(double gripX,double gripY,double angle,int muzzleX) {}
+
+    static HandGrip handGrip(HeldWeapon weapon,double strike) {
+        return switch(weapon) {
+            case BOW,CROSSBOW -> new HandGrip(8,-19);
+            default -> new HandGrip(handX(strike),handY(strike));
+        };
+    }
+
+    /** Pivots are the visible handle pixels in the original 16x16 vanilla textures.
+     *  Ranged sprites point towards the upper left, unlike melee sprites. */
+    static WeaponPose weaponPose(HeldWeapon weapon,double strike) {
+        double swing=-32+105*Math.max(0,Math.min(1,strike));
+        return switch(weapon) {
+            case SWORD -> new WeaponPose(3.5,12.5,swing,0);
+            case MACE -> new WeaponPose(4.5,11.5,swing,0);
+            case BOW -> new WeaponPose(5.5,5.5,135,2);
+            case CROSSBOW -> new WeaponPose(12.5,13.5,135,8);
+            case NONE -> throw new IllegalArgumentException("No weapon to render");
+        };
+    }
+
     /** Only one acquired weapon can occupy the hand at a time. */
     static HeldWeapon heldWeapon(int column,double sword,double armor,double ranged,long now) {
         long phase=Math.floorMod(now,5600L);
