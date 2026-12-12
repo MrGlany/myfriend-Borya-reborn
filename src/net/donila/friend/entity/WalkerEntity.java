@@ -623,6 +623,9 @@ extends PathAwareEntity {
                 this.goal=куда;surfaceRequest.retarget();return true;
             }
             boolean keepSurface=surfaceHomeRoute() && this.getWorld() instanceof ServerWorld world && wantsSurface(world,куда);
+            if(keepSurface && surfaceRequest.exitCandidate()!=null){
+                this.goal=куда;surfaceRequest.retarget();resetSurfaceMotion();return replan();
+            }
             invalidateSurfaceSearch();resetSurfaceMotion();
             this.goal=куда;
             if(keepSurface)surfaceRequest.surface(age,getBlockPos());
@@ -1116,6 +1119,7 @@ extends PathAwareEntity {
 
     public final String surfaceNavigationActivity(){
         if(!surfaceNavigationActive())return "";
+        if(surfaceRequest.exitCandidate()!=null)return "идёт к выходу из шахты";
         return switch(surfaceRequest.phase()){
             case SEARCH -> "ищет естественный выход";
             case WALK -> "идёт к выходу из шахты";
@@ -1153,11 +1157,33 @@ extends PathAwareEntity {
         closest=Double.MAX_VALUE;fruitless=0;ближеТик=getWorld().getTime();hold(false);
     }
 
-    private void finishSurfaceExit(){
-        McFriend.LOGGER.info("Ходок: вышел на поверхность в {}, продолжаю к {}",getBlockPos().toShortString(),goal.toShortString());
-        resetSurfaceMotion();surfaceRequest.surface(age,getBlockPos());surfaceReached(true);
-        if(наверхПоход && !наверхКЦели){stop();return;}
-        replan();
+    /** Sky visibility alone is not arrival: require the actual dry, grounded
+     * foot cell, not a waypoint reached while still in the air or one block below. */
+    private boolean atSurfaceExit(ServerWorld world,BlockPos at){
+        BlockPos endpoint=surfaceRequest.waypoint();
+        return !leaping && isOnGround() && !surfaceRequest.excludedExit(at)
+                && (endpoint==null || endpoint.equals(at))
+                && CaveExitSearch.openAir(world,at,getHeight())
+                && Math.abs(getY()-Terrain.footHeight(world,at))<=0.12;
+    }
+
+    private void finishSurfaceExit(BlockPos at){
+        resetSurfaceMotion();
+        if(наверхПоход && !наверхКЦели){surfaceReached(true);stop();return;}
+        // First verify a surface-only continuation. Until it exists the
+        // visible status remains the cave exit, not an ordinary home route.
+        surfaceRequest.verifyExit(age,at);
+        стартОтНог=false;
+        boolean run=runsNow();
+        begin(run,run?"далеко":"близко",!run,false,at);
+    }
+
+    private boolean rejectSurfaceExit(String reason){
+        BlockPos exit=surfaceRequest.exitCandidate();
+        if(!surfaceRequest.rejectExit(age))return false;
+        McFriend.LOGGER.info("Ходок: выход {} не даёт продолжения по поверхности ({}) — ищу другой",exit,reason);
+        resetSurfaceMotion();surfaceReached(false);surfaceRemarkAt=age+60;
+        return true;
     }
 
     private boolean failSurfaceSegment(String why){
@@ -1175,15 +1201,23 @@ extends PathAwareEntity {
         BlockPos at=getBlockPos();
         if(phase==WalkerSurfaceRequest.Phase.SURFACE){
             if(!leaping && isOnGround() && !Router.surfacePassage(world,at)){
-                resetSurfaceMotion();surfaceRequest.search(age);surfaceReached(false);surfaceRemarkAt=age+60;
+                if(!rejectSurfaceExit("сорвался до подтверждения выхода")){
+                    resetSurfaceMotion();surfaceRequest.search(age);surfaceReached(false);surfaceRemarkAt=age+60;
+                }
             }else{
                 if(thinking!=null || retrySearchAt>=0)surfaceRequest.pauseProgress(age);
                 else {surfaceRequest.progress(at,age);if(surfaceRequest.stalled(age)){дорогиНет(goal);stop();}}
             }
             return;
         }
-        if(!leaping && CaveExitSearch.openAir(world,at,getHeight())){
-            finishSurfaceExit();return;
+        if(atSurfaceExit(world,at)){
+            finishSurfaceExit(at);return;
+        }
+        // The last step may be marked reached before the entity lands.
+        // Keep the exit phase until the actual landing or a genuine failure.
+        if(phase!=WalkerSurfaceRequest.Phase.SEARCH && !route.isEmpty() && step>=route.size()
+                && isOnGround() && !leaping){
+            surfaceSegmentArrived();return;
         }
         if(phase==WalkerSurfaceRequest.Phase.SEARCH){
             if(surfaceRequest.retryDue(age)){
@@ -1205,6 +1239,10 @@ extends PathAwareEntity {
                     result.expanded(),Math.round(job.spent()),result.exit(),result.ascent());
             BlockPos endpoint=result.exit()!=null?result.exit():result.ascent();
             if(endpoint==null || result.route().isEmpty()){
+                // A zero-step exit can be a transient airborne position.
+                if(result.exit()!=null && result.exit().equals(at) && !surfaceRequest.excludedExit(at)){
+                    surfaceRequest.search(age+10);return;
+                }
                 surfaceRequest.dig(age);return;
             }
             resetSurfaceMotion();
@@ -1235,9 +1273,11 @@ extends PathAwareEntity {
     private boolean surfaceSegmentArrived(){
         if(!surfaceNavigationActive() || surfaceHomeRoute())return false;
         if(!(getWorld() instanceof ServerWorld world))return false;
-        if(CaveExitSearch.openAir(world,getBlockPos(),getHeight())){
-            finishSurfaceExit();return true;
+        BlockPos at=getBlockPos();
+        if(atSurfaceExit(world,at)){
+            finishSurfaceExit(at);return true;
         }
+        if(!isOnGround() || leaping){hold(false);return true;}
         BlockPos endpoint=surfaceRequest.waypoint();
         if(surfaceRequest.partial() && endpoint!=null && (getBlockPos().equals(endpoint)||reached(endpoint))){
             resetSurfaceMotion();surfaceRequest.ascentReached(age);return true;
@@ -1482,7 +1522,9 @@ extends PathAwareEntity {
         // Queue pressure, world changes or stale starting positions are not proof that no path exists.
         boolean stale = !this.thinkingKeep && this.rejoinAt < 0 && !this.ждуСвою
                 && (!finished.fresh(this.getWorld(), found)
-                    || finished.from().getSquaredDistance(this.getBlockPos()) > 64.0);
+                    || (surfaceRequest.exitCandidate()!=null
+                        ? !finished.from().equals(this.getBlockPos())
+                        : finished.from().getSquaredDistance(this.getBlockPos()) > 64.0));
         if (finished.deferred() || stale) {
             this.thinking = null;
             boolean keep = this.thinkingKeep && this.rejoinAt < 0 && this.step < this.route.size();
@@ -1573,6 +1615,15 @@ extends PathAwareEntity {
         if (trial && this.mayRunInstead() && !WalkerEntity.walkFits(this.route, this.away(), this.body())) {
             this.begin(true, "пешком не годится", false);
             return;
+        }
+        if(surfaceRequest.exitCandidate()!=null && !keep){
+            if(!found.reached() && (found.isEmpty() || found.exhausted() && found.clipped()==0)){
+                if(rejectSurfaceExit(found.why()))return;
+            }
+            BlockPos exit=surfaceRequest.exitCandidate();
+            surfaceRequest.confirmExit();surfaceReached(true);
+            McFriend.LOGGER.info("Ходок: вышел на поверхность в {}, продолжаю к {}",exit,goal.toShortString());
+            if(found.reached() && found.isEmpty()){stop();return;}
         }
         if (this.route.isEmpty()) {
             if(found.reached() && surfaceSegmentArrived())return;

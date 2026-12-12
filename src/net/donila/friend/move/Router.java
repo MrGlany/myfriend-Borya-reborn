@@ -88,8 +88,9 @@ public final class Router {
         return pos.getY() + (here.getFluidState(pos).isEmpty() ? 0 : 1) >= верх;
     }
 
-    /** Surface travel allows terrain height changes, shallow shelters and buildings,
-     * but not deep natural-roof tunnels. A vertical drop into open air is not a cave. */
+    /** Surface travel allows height changes, water and constructed shelters,
+     * but never a natural roof tunnel, even just two blocks below ground.
+     * A vertical drop into open air is not a cave. */
     public static boolean surfacePassage(BlockView view, BlockPos feet) {
         final int top;
         if (view instanceof Snapshot snap) top=snap.top(feet.getX(),feet.getZ());
@@ -98,7 +99,7 @@ public final class Router {
             top=world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,feet.getX(),feet.getZ());
         } else return true;
         if (top==Integer.MIN_VALUE) return false;
-        if (top-feet.getY()<=6) return true;
+        if (top<=feet.getY()+2) return true;
         for (int y=feet.getY()+2;y<top;y++) {
             BlockState roof=view.getBlockState(new BlockPos(feet.getX(),y,feet.getZ()));
             if (Terrain.natural(roof) && !roof.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)) return false;

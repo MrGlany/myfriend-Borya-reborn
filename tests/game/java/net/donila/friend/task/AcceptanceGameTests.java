@@ -14,6 +14,7 @@ import net.donila.friend.entity.OwnLoading;
 import net.donila.friend.entity.WalkerEntity;
 import net.donila.friend.meter.Meters;
 import net.donila.friend.move.Router;
+import net.donila.friend.move.CaveExitSearch;
 import net.donila.friend.move.Thinker;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.block.Blocks;
@@ -319,7 +320,9 @@ public final class AcceptanceGameTests implements FabricGameTest {
         world.setBlockState(deep.up(8),Blocks.STONE.getDefaultState(),18);
         world.setBlockState(shallow.up(2),Blocks.STONE.getDefaultState(),18);
         c.assertFalse(net.donila.friend.move.Router.surfacePassage(world,deep),"deep tunnel accepted for surface return");
-        c.assertTrue(net.donila.friend.move.Router.surfacePassage(world,shallow),"shallow shelter rejected");
+        c.assertFalse(net.donila.friend.move.Router.surfacePassage(world,shallow),"shallow natural tunnel accepted for surface return");
+        world.setBlockState(shallow.up(2),Blocks.OAK_PLANKS.getDefaultState(),18);
+        c.assertTrue(net.donila.friend.move.Router.surfacePassage(world,shallow),"constructed shelter rejected");
         c.assertTrue(net.donila.friend.move.Router.surfacePassage(world,pos),"open surface rejected");
         var who=companion(c,pos); who.caveSurfaceReached(true);
         var task=who.tasks().find(HomeIdle.class); task.end(who);
@@ -374,6 +377,53 @@ public final class AcceptanceGameTests implements FabricGameTest {
                 } finally {
                     if(finished.get()){who.discard();removePlayer(c,owner);}
                 }
+            });
+        }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 800, batchId = "surfaceDeadEnd")
+    public void caveExitRejectsOpenShaftWithoutSurfaceContinuation(TestContext c) {
+        var world=c.getWorld();var pos=base(c).up(12);
+        floor(c,pos,-3,14,-1,1);
+        // The closest sky-visible cell is a blind shaft west of the tunnel.
+        // The only non-destructive surface route to the goal is east.
+        for(int x=-3;x<=14;x++)for(int z:new int[]{-1,1})for(int y=0;y<=3;y++)
+            world.setBlockState(pos.add(x,y,z),Blocks.OBSIDIAN.getDefaultState(),18);
+        for(int y=0;y<=3;y++)world.setBlockState(pos.add(-3,y,0),Blocks.OBSIDIAN.getDefaultState(),18);
+        for(int x=-1;x<=4;x++)world.setBlockState(pos.add(x,2,0),Blocks.STONE.getDefaultState(),18);
+        var target=pos.east(10);var blind=pos.west(2);
+        c.assertTrue(CaveExitSearch.openAir(world,blind,WalkerEntity.defaultBody().height()),"blind shaft fixture is not open air");
+        c.assertFalse(Router.surfacePassage(world,pos),"shallow roof must block surface traversal");
+        var who=companion(c,pos);var owner=player(c,target);
+        who.хозяин(owner.getUuid());
+        c.assertTrue(world.spawnEntity(who),"cave companion spawn");
+        c.assertTrue(who.sendTo(target,owner),"cave route rejected");
+        int trip=who.trip();
+        var finished=new java.util.concurrent.atomic.AtomicBoolean();
+        var sawBlind=new java.util.concurrent.atomic.AtomicBoolean();
+        var sawSurface=new java.util.concurrent.atomic.AtomicBoolean();
+        for(int tick=1;tick<=700;tick++){
+            final boolean deadline=tick==700;
+            c.runAtTick(tick,()->{
+                if(finished.get())return;
+                try{
+                    var at=who.getBlockPos();
+                    if(at.equals(blind))sawBlind.set(true);
+                    if(who.цельХода()!=null && who.ordered()){
+                        c.assertTrue(who.trip()==trip && target.equals(who.цельХода()),"exit changed final trip");
+                        if(who.surfaceNavigationActive() && who.surfaceNavigationActivity().isEmpty()){
+                            sawSurface.set(true);
+                            c.assertTrue(at.getX()>=pos.getX()+5,"blind shaft or cave was reported as surface: "+at);
+                        }
+                    }
+                    boolean arrived=who.isAlive() && at.getSquaredDistance(target)<=4 && who.цельХода()==null;
+                    if(arrived || deadline){
+                        c.assertTrue(arrived && sawBlind.get() && sawSurface.get(),"did not reject blind exit and reach goal: "+at);
+                        c.assertTrue(world.getBlockState(pos.up(2)).isOf(Blocks.STONE),"escape destroyed shallow roof");
+                        finished.set(true);c.complete();
+                    }
+                }catch(RuntimeException | AssertionError failure){finished.set(true);throw failure;}
+                finally{if(finished.get()){who.discard();removePlayer(c,owner);}}
             });
         }
     }
