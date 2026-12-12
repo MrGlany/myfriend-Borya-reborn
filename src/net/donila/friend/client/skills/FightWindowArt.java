@@ -19,7 +19,7 @@ final class FightWindowArt {
     private static final String[] NUM = {"I","II","III","IV","V"};
     private static final String[] LABEL = {"mcfriend.ui.arena.training","mcfriend.ui.arena.archery",
             "mcfriend.ui.arena.guard","mcfriend.ui.arena.duel","mcfriend.ui.arena.champion"};
-    private static final Identifier FACE = McFriend.id("skills/face_1");
+    private static final Identifier FACE = McFriend.id("textures/gui/sprites/skills/face_1.png");
     private static final Identifier OAK = block("oak_planks");
     private static final Identifier STONE = block("stone_bricks");
     private static final Identifier GRASS = block("grass_block_side");
@@ -224,10 +224,11 @@ final class FightWindowArt {
             g.fill(-3,-18,4,-17,withAlpha(0xFFE5D3B4,armor));
             g.fill(-4,-10,5,-9,withAlpha(shade(metal,.6),armor));
         }
-        // The 64x64 face has non-transparent bounds x=9..54, y=9..48.
-        // Its bottom is aligned with the neck rather than the padded image canvas.
-        g.drawGuiTexture(FACE,-FightSceneMotion.HEAD_SIZE/2,FightSceneMotion.HEAD_Y,
-                FightSceneMotion.HEAD_SIZE,FightSceneMotion.HEAD_SIZE);
+        // Draw the standalone 64x64 face, not an atlas sprite: fractional GUI transforms
+        // can sample an adjacent atlas texel along the otherwise transparent canvas edge.
+        // Preserve the full canvas and the original neck alignment (also for resource packs).
+        g.drawTexture(FACE,-FightSceneMotion.HEAD_SIZE/2,FightSceneMotion.HEAD_Y,
+                FightSceneMotion.HEAD_SIZE,FightSceneMotion.HEAD_SIZE,0.0f,0.0f,64,64,64,64);
         var grip=FightSceneMotion.handGrip(hand,strike);
         int hx=grip.x(),hy=grip.y();
         // Upper arm and forearm terminate exactly at the grip.
@@ -301,14 +302,13 @@ final class FightWindowArt {
     private static void flag(DrawContext g,int x,int y,int col,int color,long now) {
         g.fill(x,y,x+2,GROUND,0xFF62462D);
         g.fill(x-1,y-2,x+3,y+1,0xFFC49A55);
-        // One solid cloth, with only the free edge animated. No isolated one-pixel strips.
-        g.fill(x+2,y,x+12,y+11,color);
-        g.fill(x+2,y,x+12,y+1,shade(color,1.12));
-        int wave=FightSceneMotion.flagWave(col,12,now);
-        g.fill(x+10,y+Math.min(0,wave),x+14,y+11+Math.max(0,wave),color);
-        g.fill(x+12,y+1+wave,x+16,y+10+wave,color);
-        g.fill(x+14,y+3+wave,x+17,y+8+wave,color);
-        g.fill(x+2,y,x+3,y+11,shade(color,.75));
+        // Continuous vertical strips: no gaps between the cloth pixels.
+        for(int i=0;i<14;i++) {
+            int wave=i==0?0:FightSceneMotion.flagWave(col,i,now);
+            int trim=Math.max(0,i-10);
+            g.fill(x+2+i,y+wave+trim,x+3+i,y+wave+11-trim,color);
+            g.fill(x+2+i,y+wave+trim,x+3+i,y+wave+trim+1,shade(color,1.15));
+        }
     }
 
     static void frame(DrawContext g,int x,int y,int right,int bottom) {
