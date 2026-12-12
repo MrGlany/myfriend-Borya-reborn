@@ -29,10 +29,8 @@ final class FightWindowArt {
             item("iron_sword"),item("diamond_sword"),item("netherite_sword")};
     private static final Identifier BOW = item("bow");
     private static final Identifier MACE = item("mace");
-    private static final Identifier ARROW = item("arrow");
     private static final Identifier CROSSBOW = item("crossbow_standby");
-    private static final Identifier[] CHESTS = {item("leather_chestplate"),item("iron_chestplate"),
-            item("diamond_chestplate"),item("netherite_chestplate")};
+
 
     private FightWindowArt() {}
 
@@ -47,9 +45,7 @@ final class FightWindowArt {
         g.fill(9,26,361,27,0xFF9E7848);
         g.fill(9,46,361,49,0xFF241A15);
         g.fill(9,46,361,47,0xFFC09958);
-        // Crossed decorative sword silhouettes at the ends of the experience strip.
-        weapon(g,SWORDS[0],26,34,19,-18,1);
-        weapon(g,SWORDS[2],344,34,19,18,1);
+        // The entire header is reserved for the title, level, experience and points.
     }
 
     static void treeBackdrop(DrawContext g) {
@@ -68,12 +64,12 @@ final class FightWindowArt {
             g.fill(cx-29,52,cx+29,54,0xFF38271D);
             g.fill(cx-27,54,cx-22,225,0xFF432D25);
             g.fill(cx+22,54,cx+27,225,0xFF432D25);
-            g.fill(cx-22,54,cx+22,224,shade(c,.52));
-            g.fill(cx-20,55,cx-19,224,shade(c,.72));
-            g.fill(cx+19,55,cx+20,224,shade(c,.72));
+            g.fill(cx-22,54,cx+22,224,shade(c,.43));
+            g.fill(cx-20,55,cx-19,224,shade(c,.58));
+            g.fill(cx+19,55,cx+20,224,shade(c,.58));
             for (int y=224;y<234;y++) {
                 int inset=y-224;
-                g.fill(cx-22+inset*2,y,cx+22-inset*2,y+1,shade(c,.52));
+                g.fill(cx-22+inset*2,y,cx+22-inset*2,y+1,shade(c,.43));
             }
         }
         g.fill(9,230,361,235,0xFF432D20);
@@ -99,18 +95,20 @@ final class FightWindowArt {
         }
         // Shared path and grass along the whole arena. Texture tiles are aligned.
         for(int x=9;x<=345;x+=16) {
-            tile(g,GRASS,x,GROUND,16);
+            // Only the upper grass band is visible; captions have a solid separate strip.
+            g.drawTexture(GRASS,x,GROUND,16,5,0.0f,0.0f,16,5,16,16);
         }
-        g.fill(9,GROUND+4,361,GROUND+14,0x77412F20);
-        g.fill(9,235,361,238,0xFF2C1C16);
+        g.fill(9,GROUND+5,361,H-9,0xFF3B281E);
+        g.fill(9,235,361,248,0xFF38261C);
         g.fill(9,235,361,236,0xFFE6B675);
-        g.drawCenteredTextWithShadow(text,Язык.ui("mcfriend.ui.arena.title"),185,237,0xFFFFD89C);
+        g.fill(9,247,361,248,0xFF9E7848);
+        g.drawCenteredTextWithShadow(text,Язык.ui("mcfriend.ui.arena.title"),185,238,0xFFFFD89C);
         // Background fence line, no vertical separators.
-        g.fill(10,297,360,299,0xFF493724);
-        g.fill(10,303,360,305,0xFF493724);
+        g.fill(10,GROUND-12,360,GROUND-10,0xFF493724);
+        g.fill(10,GROUND-6,360,GROUND-4,0xFF493724);
         for(int x=11;x<361;x+=19) {
-            g.fill(x,294,x+2,309,0xFF7E5F37);
-            g.fill(x,294,x+2,295,0xFFB18A50);
+            g.fill(x,GROUND-15,x+2,GROUND,0xFF7E5F37);
+            g.fill(x,GROUND-15,x+2,GROUND-14,0xFFB18A50);
         }
     }
 
@@ -123,80 +121,136 @@ final class FightWindowArt {
         }
     }
 
-    static void stage(DrawContext g, TextRenderer text, int col, int owned, int purchasing,
+    static void stage(DrawContext g, int col, int owned, int purchasing,
                       double purchase, double reveal, long now) {
         int cx=FightSceneMotion.center(col);
-        int c=FLAG[col-1];
-        // Five recognizable training objects instead of five abstract panels.
-        flag(g,cx-28,252,col,c,now);
+        flag(g,cx-30,254,col,FLAG[col-1],now);
+        int target=cx+19;
         switch(col) {
-            case 1 -> strawDummy(g,cx+17,GROUND);
-            case 2 -> archeryTarget(g,cx+17,GROUND);
-            case 3 -> guardDummy(g,cx+17,GROUND,false);
-            case 4 -> guardDummy(g,cx+17,GROUND,true);
-            case 5 -> champion(g,cx+17,GROUND);
+            case 1 -> strawDummy(g,target,GROUND);
+            case 2 -> archeryTarget(g,target,GROUND);
+            case 3 -> guardDummy(g,target,GROUND,false);
+            case 4 -> guardDummy(g,target,GROUND,true);
+            case 5 -> champion(g,target,GROUND);
             default -> throw new IllegalArgumentException("Invalid combat tier");
         }
         double sword=FightSceneMotion.visibility(owned,0,purchasing,purchase,reveal);
         double armor=FightSceneMotion.visibility(owned,1,purchasing,purchase,reveal);
         double ranged=FightSceneMotion.visibility(owned,2,purchasing,purchase,reveal);
         double technique=FightSceneMotion.visibility(owned,3,purchasing,purchase,reveal);
-        // The acquired equipment is actually tied to the existing node, not to an invented skill.
-        double motion=sword>0 ? FightSceneMotion.strike(col,now)*sword : 0;
-        int bx=cx-13+(int)Math.round(7*motion);
-        int jump=col==4 && technique>0 ? (int)Math.round(5*motion*technique) : 0;
-        borya(g,bx,GROUND-jump,col,armor,owned!=0);
-        if(sword>0) weapon(g,SWORDS[col-1],bx+10,GROUND-18-jump,19,-40+105*motion,sword);
-        else weapon(g,SWORDS[col-1],bx+10,GROUND-18,15,-32,.29);
-        if(col==5 && armor>0) weapon(g,MACE,bx+10,GROUND-23,19,-24+70*motion,armor);
-        if(col==2 && ranged>0) {
-            weapon(g,BOW,cx-1,GROUND-37,13,0,ranged);
-            double p=Math.floorMod(now,1600L)/1600.0;
-            if(p<.65) weapon(g,ARROW,cx-2+(int)(31*p/.65),GROUND-23,11,45,ranged);
+        var hand=FightSceneMotion.heldWeapon(col,sword,armor,ranged,now);
+        double strength=switch(hand) {
+            case SWORD -> sword;
+            case MACE -> armor;
+            case BOW,CROSSBOW -> ranged;
+            case NONE -> 0;
+        };
+        boolean melee=hand==FightSceneMotion.HeldWeapon.SWORD||hand==FightSceneMotion.HeldWeapon.MACE;
+        double strike=melee?FightSceneMotion.strike(col,now)*strength:0;
+        int bx=FightSceneMotion.fighterX(col,strike);
+        int jump=FightSceneMotion.jump(col,strike,technique);
+        boolean blocking=col==3&&technique>0;
+        // Shadow stays on the terrain; body, head, legs, armor and hands share one transform.
+        g.fill(bx-9,GROUND-1,bx+10,GROUND+1,0x703D2C20);
+        fighter(g,bx,GROUND-jump,col,col<=4?armor:0,hand,strength,strike,blocking?technique:0);
+        if(hand==FightSceneMotion.HeldWeapon.BOW||hand==FightSceneMotion.HeldWeapon.CROSSBOW) {
+            double flight=FightSceneMotion.arrowFlight(now);
+            if(flight>=0) {
+                int x=(int)Math.round(bx+13+(target-bx-13)*flight);
+                g.fill(x-4,GROUND-19,x+1,GROUND-18,0xFFDFD3BA);
+                g.fill(x,GROUND-20,x+2,GROUND-17,0xFFB6A88D);
+            }
         }
-        if(col==3 && technique>0) shield(g,bx-9,GROUND-18,technique);
-        if(col==4 && ranged>0) {
-            // Creeper practice dummy receives a gentle impact flash.
-            if(motion>.82) g.fill(cx+12,GROUND-27,cx+24,GROUND-16,0x55FFD99C);
+        if(col==4&&ranged>0&&strike>.82)
+            g.fill(target-5,GROUND-25,target+5,GROUND-17,0x55FFD99C);
+        if(col==5&&technique>0) {
+            int pulse=(int)(100+70*Math.sin(now/220.0));
+            g.fill(target,GROUND-39,target+1,GROUND-34,(pulse<<24)|0xFFE49C);
+            g.fill(target-2,GROUND-37,target+3,GROUND-36,(pulse<<24)|0xFFE49C);
         }
-        if(col==5 && ranged>0) weapon(g,CROSSBOW,cx-2,GROUND-37,14,0,ranged);
-        if(col==5 && technique>0) {
-            int pulse=(int)(120+90*Math.sin(now/220.0));
-            g.fill(cx+14,GROUND-34,cx+15,GROUND-29,(pulse<<24)|0xFFE49C);
-            g.fill(cx+12,GROUND-32,cx+17,GROUND-31,(pulse<<24)|0xFFE49C);
-        }
-        if(motion>.40) for(int i=0;i<3;i++) {
+        if(strike>.40) for(int i=0;i<3;i++) {
             var dust=FightSceneMotion.dust(col,i,now);
             g.fill(dust.x(),dust.y(),dust.x()+2,dust.y()+1,(dust.alpha()<<24)|0xE6C28D);
         }
-        if(purchasing>=0 && purchase<1) for(int i=0;i<8;i++) {
+        if(purchasing>=0&&purchase<1) for(int i=0;i<8;i++) {
             double a=i*Math.PI/4;
-            int x=bx+(int)Math.round(Math.cos(a)*(4+17*purchase));
-            int y=GROUND-22+(int)Math.round(Math.sin(a)*(3+12*purchase)-6*purchase);
+            int x=bx+(int)Math.round(Math.cos(a)*(4+15*purchase));
+            int y=GROUND-jump-22+(int)Math.round(Math.sin(a)*(3+12*purchase)-6*purchase);
             int alpha=(int)(220*(1-purchase));
             g.fill(x,y,x+2,y+2,(alpha<<24)|0xFFD58C);
         }
-        // Canvas caption beneath each piece of the panorama.
-        g.fill(cx-33,313,cx+33,323,0xFF3F2B20);
-        int color=owned!=0 ? 0xFFFFD58F : 0xFFC0A998;
-        g.drawCenteredTextWithShadow(text,NUM[col-1]+" "+Язык.ui(LABEL[col-1]),cx,314,color);
     }
 
-    private static void borya(DrawContext g,int x,int ground,int col,double armor,boolean trained) {
-        int top=ground-31;
-        g.fill(x-9,ground-1,x+10,ground+1,0x703D2C20);
-        g.fill(x-5,top+14,x+6,ground-6,0xFF29262A);
-        g.fill(x-7,top+15,x-4,ground-10,0xFF3C3434);
-        g.fill(x+5,top+15,x+8,ground-10,0xFF3C3434);
-        g.fill(x-5,ground-8,x-1,ground,0xFF211F23);
-        g.fill(x+2,ground-8,x+6,ground,0xFF211F23);
-        if(col<=4 && armor>0) {
-            g.fill(x-5,top+15,x+6,ground-8,ARMOR[col-1]);
-            g.fill(x-4,top+16,x+5,top+17,0xFFE4CCAB);
-            weapon(g,CHESTS[col-1],x,top+21,13,0,armor);
+    static void caption(DrawContext g,TextRenderer text,int col,int owned) {
+        int cx=FightSceneMotion.center(col);
+        int y=FightSceneMotion.CAPTION_TOP;
+        g.fill(cx-33,y,cx+33,FightSceneMotion.HEIGHT-9,0xFF3F2B20);
+        g.fill(cx-33,y,cx+33,y+1,0xFF937044);
+        String label=NUM[col-1]+" "+Язык.ui(LABEL[col-1]);
+        float scale=Math.min(1f,60f/Math.max(1,text.getWidth(label)));
+        var pose=g.getMatrices();
+        pose.push();
+        pose.translate(cx,y+3,0);
+        pose.scale(scale,scale,1);
+        g.drawCenteredTextWithShadow(text,label,0,0,owned!=0?0xFFFFD58F:0xFFC0A998);
+        pose.pop();
+    }
+
+    /** Feet are the origin. Equipment is attached to the animated hand, not the scene. */
+    private static void fighter(DrawContext g,int x,int ground,int col,double armor,
+                                FightSceneMotion.HeldWeapon hand,double strength,double strike,
+                                double blocking) {
+        var pose=g.getMatrices();
+        pose.push();
+        pose.translate(x,ground,0);
+        int cloth=0xFF29262A, edge=0xFF484044;
+        int legs=hand==FightSceneMotion.HeldWeapon.NONE?0:(int)Math.round(strike*2);
+        // Torso, neck, feet and the rear arm. The neck overlaps the actual visible head.
+        g.fill(-5,-21,6,-7,cloth);
+        g.fill(-3,-23,4,-18,cloth);
+        g.fill(-8,-20,-4,-9,edge);
+        g.fill(-5,-8,-1,0,cloth);
+        g.fill(2,-8,6,-legs,cloth);
+        g.fill(-6,-2,0,0,0xFF17171A);
+        g.fill(1,-2-legs,7,-legs,0xFF17171A);
+        if(armor>0) {
+            int metal=ARMOR[col-1];
+            g.fill(-5,-20,6,-8,withAlpha(metal,armor));
+            g.fill(-7,-20,-3,-16,withAlpha(metal,armor));
+            g.fill(4,-20,8,-16,withAlpha(metal,armor));
+            g.fill(-3,-18,4,-17,withAlpha(0xFFE5D3B4,armor));
+            g.fill(-4,-10,5,-9,withAlpha(shade(metal,.6),armor));
         }
-        g.drawGuiTexture(FACE,x-9,top-2,18,18);
-        if(!trained) g.fill(x-9,top-2,x+9,ground,0x34362C2B);
+        // The 64x64 face has non-transparent bounds x=9..54, y=9..48.
+        // Its bottom is aligned with the neck rather than the padded image canvas.
+        g.drawGuiTexture(FACE,-FightSceneMotion.HEAD_SIZE/2,FightSceneMotion.HEAD_Y,
+                FightSceneMotion.HEAD_SIZE,FightSceneMotion.HEAD_SIZE);
+        int hx=FightSceneMotion.handX(strike),hy=FightSceneMotion.handY(strike);
+        if(hand==FightSceneMotion.HeldWeapon.BOW||hand==FightSceneMotion.HeldWeapon.CROSSBOW) {
+            hx=8;hy=-17;
+        }
+        // Upper arm and forearm terminate exactly at the grip.
+        g.fill(4,-18,8,-13,armor>0?ARMOR[col-1]:edge);
+        g.fill(Math.min(6,hx),Math.min(-15,hy),Math.max(6,hx)+3,Math.max(-15,hy)+3,cloth);
+        if(blocking>0) shield(g,-8,-14,blocking);
+        if(hand!=FightSceneMotion.HeldWeapon.NONE) {
+            Identifier tex=switch(hand) {
+                case SWORD -> SWORDS[col-1];
+                case MACE -> MACE;
+                case BOW -> BOW;
+                case CROSSBOW -> CROSSBOW;
+                default -> throw new IllegalStateException("No held item");
+            };
+            double angle=switch(hand) {
+                case SWORD,MACE -> -32+105*strike;
+                case BOW -> -35;
+                case CROSSBOW -> 40;
+                default -> 0;
+            };
+            heldItem(g,tex,hx+1,hy+1,16,angle,strength,hand);
+            g.fill(hx,hy,hx+3,hy+3,0xFF29262A);
+        }
+        pose.pop();
     }
 
     private static void strawDummy(DrawContext g,int x,int ground) {
@@ -229,7 +283,7 @@ final class FightWindowArt {
     }
 
     private static void champion(DrawContext g,int x,int ground) {
-        tile(g,STONE,x-10,ground-9,20);
+        g.drawTexture(STONE,x-10,ground-9,20,9,0.0f,0.0f,16,8,16,16);
         g.fill(x-13,ground-10,x+13,ground-8,0xFFD4AE67);
         g.fill(x-8,ground-28,x+9,ground-11,0xFF674A32);
         g.fill(x-9,ground-30,x+10,ground-27,0xFFD9B46C);
@@ -252,11 +306,12 @@ final class FightWindowArt {
     private static void flag(DrawContext g,int x,int y,int col,int color,long now) {
         g.fill(x,y,x+2,GROUND,0xFF62462D);
         g.fill(x-1,y-2,x+3,y+1,0xFFC49A55);
-        for(int row=0;row<12;row++) {
-            int wave=FightSceneMotion.flagWave(col,row,now);
-            int cut=row>=9?(row-9)*2:0;
-            g.fill(x+2,y+row+wave,x+16-cut,y+row+wave+1,color);
-            g.fill(x+2,y+row+wave,x+3,y+row+wave+1,shade(color,.65));
+        // Continuous vertical strips: no gaps between the cloth pixels.
+        for(int i=0;i<14;i++) {
+            int wave=i==0?0:FightSceneMotion.flagWave(col,i,now);
+            int trim=Math.max(0,i-10);
+            g.fill(x+2+i,y+wave+trim,x+3+i,y+wave+11-trim,color);
+            g.fill(x+2+i,y+wave+trim,x+3+i,y+wave+trim+1,shade(color,1.15));
         }
     }
 
@@ -297,15 +352,18 @@ final class FightWindowArt {
         g.drawTexture(tex,x,y,size,size,0.0f,0.0f,16,16,16,16);
     }
 
-    private static void weapon(DrawContext g,Identifier tex,int x,int y,int size,double angle,double alpha) {
+    private static void heldItem(DrawContext g,Identifier tex,int x,int y,int size,double angle,double alpha,
+                                 FightSceneMotion.HeldWeapon hand) {
         var pose=g.getMatrices();
         pose.push();
         pose.translate(x,y,0);
         pose.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)angle));
-        // Alpha is applied to textured quads without modifying the resource itself.
+        // Vanilla tools are diagonal sprites; rotate about their grip instead of the center.
+        int gripX=hand==FightSceneMotion.HeldWeapon.BOW?5:3;
+        int gripY=hand==FightSceneMotion.HeldWeapon.BOW?10:13;
         g.draw();
         com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1,1,1,(float)alpha);
-        tile(g,tex,-size/2,-size/2,size);
+        tile(g,tex,-gripX,-gripY,size);
         g.draw();
         com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1,1,1,1);
         pose.pop();
@@ -315,6 +373,7 @@ final class FightWindowArt {
         return ((int)(255*Math.max(0,Math.min(1,a)))<<24)|(c&0xffffff);
     }
     private static int shade(int c,double f) {
-        return 0xff000000|((int)((c>>16&255)*f)<<16)|((int)((c>>8&255)*f)<<8)|(int)((c&255)*f);
+        return 0xff000000|(Math.min(255,(int)((c>>16&255)*f))<<16)
+                |(Math.min(255,(int)((c>>8&255)*f))<<8)|Math.min(255,(int)((c&255)*f));
     }
 }

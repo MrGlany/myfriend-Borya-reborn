@@ -939,8 +939,17 @@ extends Screen {
                 }
                 double reveal = открыто ? 1 : FightScreen.плавно(FightScreen.зажать(
                         (t - 330.0 - (col - 1) * 70.0) / 400.0, 0.0, 1.0));
-                if (reveal > 0) FightWindowArt.stage(g, this.textRenderer, col, owned,
-                        purchasing, purchase, reveal, now);
+                if (reveal > 0) {
+                    int cx = FightSceneMotion.center(col);
+                    this.ножницы(g, cx - FightSceneMotion.HALF_STAGE, FightSceneMotion.SCENE_TOP,
+                            cx + FightSceneMotion.HALF_STAGE, FightSceneMotion.CAPTION_TOP);
+                    try {
+                        FightWindowArt.stage(g, col, owned, purchasing, purchase, reveal, now);
+                    } finally {
+                        this.безНожниц(g);
+                    }
+                    FightWindowArt.caption(g, this.textRenderer, col, owned);
+                }
             }
             g.draw();
             this.безНожниц(g);
@@ -1060,7 +1069,15 @@ extends Screen {
         int очки = FightProgress.очки();
         if (очки > 0) {
             String тк = net.donila.friend.talk.Язык.ui("mcfriend.ui.points") + очки;
-            this.текст(g, тк, 353 - this.textRenderer.getWidth(тк), oy - 2, FightScreen.сАльфой(-8323296, а), true);
+            // Separate right-aligned points area: never collide with the experience strip.
+            float scale = Math.min(1f, 70f / Math.max(1, this.textRenderer.getWidth(тк)));
+            var pose = g.getMatrices();
+            pose.push();
+            pose.translate(353, 31, 0);
+            pose.scale(scale, scale, 1);
+            this.текст(g, тк, -this.textRenderer.getWidth(тк), 0,
+                    FightScreen.сАльфой(-8323296, а), true);
+            pose.pop();
         }
     }
 

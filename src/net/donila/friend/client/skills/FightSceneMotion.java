@@ -3,7 +3,9 @@ package net.donila.friend.client.skills;
 /** Pure layout and motion of the arena; no combat state is modified. */
 final class FightSceneMotion {
     static final int WIDTH = 370, HEIGHT = 332;
-    static final int SCENE_TOP = 248, GROUND = 309;
+    static final int SCENE_TOP = 248, GROUND = 306, CAPTION_TOP = 313;
+    static final int HEAD_SIZE = 28, HEAD_Y = -41;
+    static final int HALF_STAGE = 34;
     static final double NODE_DURATION = 600;
     private FightSceneMotion() {}
 
@@ -26,6 +28,38 @@ final class FightSceneMotion {
     }
 
     static int center(int column) { return 45 + (column - 1) * 70; }
+
+    static int fighterX(int column,double strike) {
+        return center(column)-15+(int)Math.round(5*Math.max(0,Math.min(1,strike)));
+    }
+
+    static int jump(int column,double strike,double technique) {
+        return column==4?(int)Math.round(5*strike*technique):0;
+    }
+
+    static int handX(double strike) { return 7+(int)Math.round(3*strike); }
+    static int handY(double strike) { return -15-(int)Math.round(4*strike); }
+
+    enum HeldWeapon { NONE, SWORD, MACE, BOW, CROSSBOW }
+
+    /** Only one acquired weapon can occupy the hand at a time. */
+    static HeldWeapon heldWeapon(int column,double sword,double armor,double ranged,long now) {
+        long phase=Math.floorMod(now,5600L);
+        if(column==2&&ranged>0&&(sword<=0||phase>=2800)) return HeldWeapon.BOW;
+        if(column==5) {
+            if(ranged>0&&(phase>=4200||(sword<=0&&armor<=0))) return HeldWeapon.CROSSBOW;
+            if(armor>0&&(phase>=2100||sword<=0)) return HeldWeapon.MACE;
+        }
+        if(sword>0) return HeldWeapon.SWORD;
+        if(column==5&&ranged>0) return HeldWeapon.CROSSBOW;
+        return HeldWeapon.NONE;
+    }
+
+    /** One short flight after release; -1 means no projectile. */
+    static double arrowFlight(long now) {
+        long phase=Math.floorMod(now,1400L);
+        return phase>=500&&phase<850?(phase-500)/350.0:-1;
+    }
 
     static double visibility(int owned, int row, int purchasing, double purchase, double reveal) {
         if ((owned & (1 << row)) == 0) return 0;
