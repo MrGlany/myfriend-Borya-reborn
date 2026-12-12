@@ -45,6 +45,14 @@ final class ConstructionRecipes {
         if (item==Items.CHEST) return pattern(3,3,p,p,p,p,a,p,p,p,p);
         if (item==Items.BARREL) return pattern(3,3,p,slab,p,p,a,p,p,slab,p);
         if (item==Items.TORCH) return pattern(1,2,count(bag,Items.CHARCOAL)>0?Items.CHARCOAL:Items.COAL,s);
+        if (item==Items.FURNACE) { Item c=Items.COBBLESTONE; return pattern(3,3,c,c,c,c,a,c,c,c,c); }
+        if (item==Items.WOODEN_PICKAXE) return pattern(3,3,p,p,p,a,s,a,a,s,a);
+        if (item==Items.STONE_PICKAXE) { Item c=Items.COBBLESTONE; return pattern(3,3,c,c,c,a,s,a,a,s,a); }
+        if (item==Items.SHEARS) return pattern(2,2,a,Items.IRON_INGOT,Items.IRON_INGOT,a);
+        if (item==Items.RED_DYE) return pattern(1,1,Items.POPPY);
+        if (item==Items.BLUE_DYE) return pattern(1,1,count(bag,Items.LAPIS_LAZULI)>0?Items.LAPIS_LAZULI:Items.CORNFLOWER);
+        if (item==Items.RED_WOOL) return pattern(2,1,Items.WHITE_WOOL,Items.RED_DYE);
+        if (item==Items.BLUE_WOOL) return pattern(2,1,Items.WHITE_WOOL,Items.BLUE_DYE);
         if (item==Items.BUCKET) return pattern(3,2,Items.IRON_INGOT,a,Items.IRON_INGOT,a,Items.IRON_INGOT,a);
         if (item==Items.IRON_NUGGET) return pattern(1,1,Items.IRON_INGOT);
         if (item==Items.LANTERN) {
@@ -85,9 +93,25 @@ final class ConstructionRecipes {
     private static void needs(BoryaEntity who, ServerWorld world, Item item, int amount,
                               List<Need> chain, int depth) {
         chain.add(new Need(item,amount));
-        if (depth>=8 || count(who.bag(),item)>=amount) return;
+        if (depth>=14 || count(who.bag(),item)>=amount) return;
         if(item==Items.WATER_BUCKET && count(who.bag(),Items.BUCKET)==0) {
             needs(who,world,Items.BUCKET,1,chain,depth+1);
+            return;
+        }
+        if (item==Items.WHITE_WOOL && !ConstructionMaterialSearch.hasShears(who)) {
+            needs(who,world,Items.SHEARS,1,chain,depth+1);
+            return;
+        }
+        if ((item==Items.RAW_IRON || item==Items.COBBLESTONE || item==Items.COAL) && !ConstructionMaterialSearch.hasMiningTool(who,item)) {
+            needs(who,world,item==Items.RAW_IRON?Items.STONE_PICKAXE:Items.WOODEN_PICKAXE,1,chain,depth+1);
+            return;
+        }
+        Item raw=ConstructionSmelting.input(who,item);
+        if (raw!=null) {
+            if (count(who.bag(),raw)==0) needs(who,world,raw,1,chain,depth+1);
+            else if (!ConstructionSmelting.hasFuel(who)) needs(who,world,Items.OAK_PLANKS,1,chain,depth+1);
+            else if (count(who.bag(),Items.FURNACE)==0 && ConstructionSmelting.find(who,world)==null)
+                needs(who,world,Items.FURNACE,1,chain,depth+1);
             return;
         }
         Pattern plan=recipe(item,who.bag());

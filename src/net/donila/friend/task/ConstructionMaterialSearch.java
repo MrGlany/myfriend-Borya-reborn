@@ -27,9 +27,25 @@ final class ConstructionMaterialSearch {
     private BlockPos target;
     private Iterator<BlockPos> survey;
     private CraterMaterialSearch banks;
+    private net.minecraft.entity.passive.SheepEntity sheep;
+    private final Set<java.util.UUID> sheepRejected=new HashSet<>();
+    private final Set<java.util.UUID> woolDrops=new HashSet<>();
+    private final NearbyDropPickup woolPickup=new NearbyDropPickup(e->woolDrops.contains(e.getUuid()));
+    private int woolUntil;
+    static boolean hasShears(BoryaEntity who) {
+        for(int i=0;i<who.bag().size();i++) if(who.bag().getStack(i).isOf(Items.SHEARS)) return true;
+        return false;
+    }
+    static boolean hasMiningTool(BoryaEntity who,Item item) {
+        var state=item==Items.RAW_IRON?Blocks.IRON_ORE.getDefaultState():Blocks.STONE.getDefaultState();
+        if(who.getMainHandStack().isSuitableFor(state)||who.getOffHandStack().isSuitableFor(state))return true;
+        for(int i=0;i<who.bag().size();i++)if(who.bag().getStack(i).isSuitableFor(state))return true;
+        return false;
+    }
 
     void stop(BoryaEntity who) {
         approach.stop(who);
+        woolPickup.suspend(who); sheep=null; sheepRejected.clear(); woolDrops.clear(); woolUntil=0;
         material=null;target=null;survey=null;banks=null;rejected.clear();
     }
 
@@ -37,12 +53,13 @@ final class ConstructionMaterialSearch {
         stop(who);
         material=item;
         if (item==Items.DIRT || item==Items.COBBLESTONE) banks=new CraterMaterialSearch(center,item);
-        else survey=BlockPos.iterateOutwards(who.getBlockPos(),24,5,24).iterator();
+        else survey=BlockPos.iterateOutwards(who.getBlockPos(),24,item==Items.RAW_IRON?16:5,24).iterator();
     }
 
     private static boolean supported(Item item) {
         return item==Items.DIRT || item==Items.COBBLESTONE || item==Items.OAK_LOG
-                || item==Items.WHEAT_SEEDS || item==Items.COAL || item==Items.WATER_BUCKET;
+                || item==Items.WHEAT_SEEDS || item==Items.COAL || item==Items.WATER_BUCKET
+                || item==Items.SAND || item==Items.RAW_IRON || item==Items.POPPY || item==Items.CORNFLOWER || item==Items.WHITE_WOOL;
     }
 
     private static boolean safe(BoryaEntity who, ServerWorld world, BlockPos center, BlockPos pos, Item item, boolean inspectTree) {
@@ -53,6 +70,10 @@ final class ConstructionMaterialSearch {
         var home=who.дом().дом();
         if (home!=null && Math.hypot(pos.getX()-home.x(),pos.getZ()-home.z())<24) return false;
         var state=world.getBlockState(pos);
+        if (item==Items.SAND) return state.isOf(Blocks.SAND) && WorldAccess.available(world,pos.up()) && world.getBlockState(pos.up()).isAir();
+        if (item==Items.RAW_IRON) return state.isOf(Blocks.IRON_ORE)||state.isOf(Blocks.DEEPSLATE_IRON_ORE);
+        if (item==Items.POPPY) return state.isOf(Blocks.POPPY);
+        if (item==Items.CORNFLOWER) return state.isOf(Blocks.CORNFLOWER);
         if (item==Items.WATER_BUCKET) return state.isOf(Blocks.WATER) && state.getFluidState().isStill();
         if (item==Items.WHEAT_SEEDS) return state.isOf(Blocks.SHORT_GRASS);
         if (item==Items.COAL) return state.isOf(Blocks.COAL_ORE)||state.isOf(Blocks.DEEPSLATE_COAL_ORE);
@@ -88,19 +109,62 @@ final class ConstructionMaterialSearch {
         return true;
     }
 
+    private boolean sheepSafe(BoryaEntity who,ServerWorld world,BlockPos center,net.minecraft.entity.passive.SheepEntity e) {
+        return e!=null && e.isAlive() && e.getWorld()==world && !e.isBaby() && !e.isSheared()
+                && e.getColor()==net.minecraft.util.DyeColor.WHITE && !e.hasCustomName()
+                && e.getBlockPos().getSquaredDistance(center)>=100
+                && WorldAccess.autonomous(who,world,e.getBlockPos(),WorldAccess.Action.INTERACT);
+    }
+    private Result wool(BoryaEntity who,ServerWorld world,BlockPos center) {
+        if(!woolDrops.isEmpty()) {
+            if(who.age-woolUntil<0) { woolPickup.tick(who,world,()->approach.stop(who)); return Result.WORKING; }
+            woolPickup.suspend(who); woolDrops.clear();
+        }
+        if(!hasShears(who)||sheepRejected.size()>=32){stop(who);return Result.MISSING;}
+        if(sheep==null) {
+            sheep=world.getNonSpectatingEntities(net.minecraft.entity.passive.SheepEntity.class,who.getBoundingBox().expand(24,8,24))
+                .stream().filter(e->!sheepRejected.contains(e.getUuid())&&sheepSafe(who,world,center,e))
+                .min(java.util.Comparator.comparingDouble(e->e.squaredDistanceTo(who))).orElse(null);
+            if(sheep==null){stop(who);return Result.MISSING;}
+            approach.begin(who);
+        }
+        if(!sheepSafe(who,world,center,sheep)||approach.expired(who)){
+            sheepRejected.add(sheep.getUuid());sheep=null;approach.stop(who);return Result.WORKING;
+        }
+        var point=sheep.getBoundingBox().getCenter();
+        if(!approach.ready(who,world,point,null,null,null))return Result.WORKING;
+        if(!sheepSafe(who,world,center,sheep))return Result.WORKING;
+        for(int i=0;i<who.bag().size();i++){
+            var tool=who.bag().getStack(i);
+            if(!tool.isOf(Items.SHEARS))continue;
+            var area=sheep.getBoundingBox().expand(3);
+            var prior=new HashSet<java.util.UUID>();
+            for(var drop:world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,area))prior.add(drop.getUuid());
+            sheep.sheared(net.minecraft.sound.SoundCategory.NEUTRAL);
+            for(var drop:world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,area))
+                if(!prior.contains(drop.getUuid())&&drop.getStack().isOf(Items.WHITE_WOOL))woolDrops.add(drop.getUuid());
+            tool.damage(1,who,net.minecraft.entity.EquipmentSlot.MAINHAND);
+            who.bag().markDirty();who.swingHand(Hand.MAIN_HAND);
+            woolUntil=who.age+160;break;
+        }
+        sheepRejected.add(sheep.getUuid());sheep=null;approach.stop(who);
+        return Result.WORKING;
+    }
+
     Result tick(BoryaEntity who, ServerWorld world, Проект project, Item item) {
         return tick(who,world,project.место(),project.хозяин(),item);
     }
 
     Result tick(BoryaEntity who, ServerWorld world, BlockPos center, java.util.UUID owner, Item item) {
         if (!BuildSkills.procurement(who) || !supported(item)
-                || (item==Items.COBBLESTONE || item==Items.COAL) && !who.естьКирка()
+                || (item==Items.COBBLESTONE || item==Items.COAL || item==Items.RAW_IRON) && !hasMiningTool(who,item)
                 || !world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS)
                 || item==Items.WATER_BUCKET && ConstructionRecipes.count(who.bag(),Items.BUCKET)==0
                 || item!=Items.WATER_BUCKET && !NearbyDropPickup.fits(who.bag(),new ItemStack(item))) {
             stop(who);return Result.MISSING;
         }
         if (material!=item) begin(who,center,item);
+        if (item==Items.WHITE_WOOL) return wool(who,world,center);
         if (rejected.size()>=64) { stop(who);return Result.MISSING; }
         if (target==null) {
             if (banks!=null) {

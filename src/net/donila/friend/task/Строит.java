@@ -33,6 +33,7 @@ public final class Строит implements Task {
     private long идтиДо = -1L;
     private long спросилВ = -4611686018427387904L;
     private final ConstructionMaterialSearch supply = new ConstructionMaterialSearch();
+    private final ConstructionSmelting smelting = new ConstructionSmelting();
     private final FarmApproach workAim = new FarmApproach(600);
     private BlockPos workCell;
     private final ДоСундука stockVisit = new ДоСундука();
@@ -108,7 +109,7 @@ public final class Строит implements Task {
         this.active = null;
         workAim.stop(who); workCell=null; who.clearOffhand(this);
         if(visitingStock) { stockVisit.стоп(who); if(who.getWorld() instanceof ServerWorld w) stockVisit.закрыть(w); visitingStock=false; }
-        supply.stop(who);
+        supply.stop(who); smelting.suspend(who);
         this.homeStores = List.of();
         who.строить(false);
         who.копатьЗаБлоками(false);
@@ -279,6 +280,7 @@ public final class Строит implements Task {
 
     boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item) {
         if (visitingStock) { continueStock(who,world); return false; }
+        if (smelting.active() && smelting.resume(who,world,project)) return false;
         if (materialSlot(who.bag(), item) >= 0) { supply.stop(who); exhaustedStock.clear(); stockItem=null; return true; }
         // A supply trip must not inherit the placement route or its deadline.
         if (workCell!=null) { workAim.stop(who); workCell=null; }
@@ -299,6 +301,10 @@ public final class Строит implements Task {
                 nextCraftAt=world.getTime()+8;
                 supply.stop(who);
                 return materialSlot(who.bag(),item)>=0;
+            }
+            if (ConstructionSmelting.input(who,missing)!=null) {
+                supply.stop(who);
+                if (smelting.tick(who,world,project,missing)) return false;
             }
             if (supply.tick(who,world,project,missing)==ConstructionMaterialSearch.Result.WORKING) return false;
         } else supply.stop(who);
