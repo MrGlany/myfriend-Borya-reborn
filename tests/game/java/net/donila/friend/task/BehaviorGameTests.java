@@ -4495,6 +4495,13 @@ public final class BehaviorGameTests implements FabricGameTest {
         int cx=remote.getX()>>4,cz=remote.getZ()>>4;
         boolean added=destination.setChunkForced(cx,cz,true);
         destination.getChunk(remote);
+        // The long-distance capture probe moves a real entity outside the
+        // structure's immediate loaded area. Keep that specific chunk loaded
+        // before the probe, just like the destination portal fixture.
+        var far=base.add(41,0,2);
+        int farCx=far.getX()>>4,farCz=far.getZ()>>4;
+        boolean addedFar=source.setChunkForced(farCx,farCz,true);
+        source.getChunk(far);
         context.runAtTick(40, () -> {
             var saved=new java.util.HashMap<BlockPos,net.minecraft.block.BlockState>();
             var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
@@ -4553,6 +4560,9 @@ public final class BehaviorGameTests implements FabricGameTest {
                 // Capture also when the companion is beyond the old 32-block cutoff.
                 var approachStart=who.getPos();
                 who.refreshPositionAndAngles(ownerPos.x+40,ownerPos.y-1,ownerPos.z+2.0,0,0);
+                context.assertTrue(who.squaredDistanceTo(owner)>32*32
+                                && source.getEntitiesByType(ModEntities.BORYA,b->b==who).contains(who),
+                        "long-distance capture fixture must be indexed in a loaded source chunk");
                 NetherJourney.capture(source,owner,base.add(1,1,0),target);
                 who.refreshPositionAndAngles(approachStart.x,approachStart.y,approachStart.z,0,0);
                 context.assertTrue(NetherJourney.frameContact(source,base.add(1,1,0),who)==null,
@@ -4608,6 +4618,7 @@ public final class BehaviorGameTests implements FabricGameTest {
                         source.getServer().getPlayerManager().remove(owner);
                         saved.forEach((p,state)->destination.setBlockState(p,state,18));
                         if(added) destination.setChunkForced(cx,cz,false);
+                        if(addedFar) source.setChunkForced(farCx,farCz,false);
                     }
                 });
                 scheduled=true;
@@ -4618,6 +4629,7 @@ public final class BehaviorGameTests implements FabricGameTest {
                     source.getServer().getPlayerManager().remove(owner);
                     saved.forEach((p,state)->destination.setBlockState(p,state,18));
                     if(added) destination.setChunkForced(cx,cz,false);
+                    if(addedFar) source.setChunkForced(farCx,farCz,false);
                 }
             }
         });

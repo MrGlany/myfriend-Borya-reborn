@@ -344,18 +344,38 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.assertTrue(who.sendTo(target,owner),"ordinary surface request rejected");
         int trip=who.trip();
         c.assertTrue(who.surfaceNavigationActivity().equals("ищет естественный выход") && target.equals(who.цельХода()),"ordinary request bypassed shared search or lost destination");
-        for(int tick=1;tick<400;tick+=10)c.runAtTick(tick,()->{
-            if(who.цельХода()!=null && who.ordered()){
-                c.assertTrue(who.trip()==trip && target.equals(who.цельХода()),"exit changed final trip/goal");
-            }
-        });
-        c.runAtTick(400,()->{
-            try {
-                c.assertTrue(who.getBlockPos().getSquaredDistance(target)<=4,"ordinary route did not continue from exit to original destination");
-                c.assertTrue(!who.surfaceNavigationActive() && world.getBlockState(pos.up(2)).isOf(Blocks.STONE),"finished route retained cave state or mined roof");
-                c.complete();
-            } finally {who.discard();removePlayer(c,owner);}
-        });
+        // Observe the actual completion of the ordered route, not the
+        // companion's unrelated autonomous wandering hundreds of ticks later.
+        // On this raised finite fixture idle wandering can walk off the edge.
+        var finished=new java.util.concurrent.atomic.AtomicBoolean();
+        var sawSurfaceLeg=new java.util.concurrent.atomic.AtomicBoolean();
+        for(int tick=1;tick<=400;tick++){
+            final boolean deadline=tick==400;
+            c.runAtTick(tick,()->{
+                if(finished.get())return;
+                try {
+                    if(who.цельХода()!=null && who.ordered()){
+                        c.assertTrue(who.trip()==trip && target.equals(who.цельХода()),"exit changed final trip/goal");
+                        if(who.surfaceNavigationActive() && who.surfaceNavigationActivity().isEmpty())
+                            sawSurfaceLeg.set(true);
+                    }
+                    boolean arrived=who.isAlive() && who.getBlockPos().getSquaredDistance(target)<=4
+                            && who.цельХода()==null && !who.surfaceNavigationActive();
+                    if(arrived || deadline){
+                        c.assertTrue(arrived,"ordinary route did not continue from exit to original destination: "+who.getBlockPos());
+                        c.assertTrue(sawSurfaceLeg.get(),"ordinary route did not enter the shared surface leg");
+                        c.assertTrue(world.getBlockState(pos.up(2)).isOf(Blocks.STONE),"finished route mined roof");
+                        finished.set(true);
+                        c.complete();
+                    }
+                } catch(RuntimeException | AssertionError failure){
+                    finished.set(true);
+                    throw failure;
+                } finally {
+                    if(finished.get()){who.discard();removePlayer(c,owner);}
+                }
+            });
+        }
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 700, batchId = "surfaceRiverCrossing")
