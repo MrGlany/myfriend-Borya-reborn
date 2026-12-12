@@ -3162,6 +3162,9 @@ Speaks {
     public Moves.Body body() {
         Moves.Digging копать;
         Moves.Body body = super.body();
+        // Do not re-enable underfoot digging or shaft work when world changes are forbidden.
+        if (!navigationWorkAllowed()) return body.digging(Moves.Digging.NO).laying(Moves.Laying.NO)
+                .danger(this.злыеРядом());
         if (surfaceNavigationActive()) {
             if(surfaceHomeRoute())return body;
             var digging = surfaceExcavating() ? body.digging().only(Moves.Only.GUIDE_UP).чужое(this.твоёРядом()) : Moves.Digging.NO;

@@ -306,13 +306,14 @@ final class FightWindowArt {
     private static void flag(DrawContext g,int x,int y,int col,int color,long now) {
         g.fill(x,y,x+2,GROUND,0xFF62462D);
         g.fill(x-1,y-2,x+3,y+1,0xFFC49A55);
-        // Continuous vertical strips: no gaps between the cloth pixels.
-        for(int i=0;i<14;i++) {
-            int wave=i==0?0:FightSceneMotion.flagWave(col,i,now);
-            int trim=Math.max(0,i-10);
-            g.fill(x+2+i,y+wave+trim,x+3+i,y+wave+11-trim,color);
-            g.fill(x+2+i,y+wave+trim,x+3+i,y+wave+trim+1,shade(color,1.15));
-        }
+        // One solid cloth, with only the free edge animated. No isolated one-pixel strips.
+        g.fill(x+2,y,x+12,y+11,color);
+        g.fill(x+2,y,x+12,y+1,shade(color,1.12));
+        int wave=FightSceneMotion.flagWave(col,12,now);
+        g.fill(x+10,y+Math.min(0,wave),x+14,y+11+Math.max(0,wave),color);
+        g.fill(x+12,y+1+wave,x+16,y+10+wave,color);
+        g.fill(x+14,y+3+wave,x+17,y+8+wave,color);
+        g.fill(x+2,y,x+3,y+11,shade(color,.75));
     }
 
     static void frame(DrawContext g,int x,int y,int right,int bottom) {

@@ -25,8 +25,17 @@ public final class RouteFailureMemory<K> {
         Entry old = entries.remove(key);
         int times = old == null ? 1 : Math.min(Integer.MAX_VALUE - 1, old.times()) + 1;
         if (entries.size() >= CAPACITY) entries.remove(entries.keySet().iterator().next());
-        entries.put(key, new Entry(times, now + MEMORY_TICKS, times >= FAILS_TO_BAN));
+        entries.put(key, new Entry(times, now + MEMORY_TICKS, times >= FAILS_TO_BAN || (old != null && old.banned())));
         return times;
+    }
+
+    /** A hard execution rejection invalidates the edge immediately. */
+    public void reject(K key, long now) {
+        prune(now);
+        Entry old = entries.remove(key);
+        if (entries.size() >= CAPACITY) entries.remove(entries.keySet().iterator().next());
+        entries.put(key, new Entry(old == null ? 1 : Math.min(Integer.MAX_VALUE - 1, old.times()) + 1,
+                now + MEMORY_TICKS, true));
     }
 
     public Set<K> banned(long now) {

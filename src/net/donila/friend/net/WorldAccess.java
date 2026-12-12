@@ -52,10 +52,19 @@ public final class WorldAccess {
                 && CHECK.invoker().allow(world, owner, player, pos.toImmutable(), action);
     }
 
+    /** Cheap global permission for route planning; coordinate-specific checks remain at execution. */
+    public static boolean navigationWorkAllowed(LivingEntity actor, ServerWorld world) {
+        if (actor == null || actor.getWorld() != world || !actor.isAlive()
+                || !world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING)) return false;
+        UUID owner = actor instanceof BoryaEntity borya ? borya.хозяин() : null;
+        var player = owner == null ? null : world.getServer().getPlayerManager().getPlayer(owner);
+        return player == null || (player.isAlive() && !player.isSpectator() && player.canModifyBlocks());
+    }
+
     public static boolean autonomous(LivingEntity actor, ServerWorld world, BlockPos pos, Action action) {
         if (actor == null || actor.getWorld() != world || !actor.isAlive() || !available(world, pos)
                 || world.getBlockState(pos).isIn(PROTECTED_WORK_BLOCKS)
-                || (action != Action.INTERACT && !world.getGameRules().getBoolean(GameRules.DO_MOB_GRIEFING))) return false;
+                || (action != Action.INTERACT && !navigationWorkAllowed(actor, world))) return false;
         UUID owner = actor instanceof BoryaEntity borya ? borya.хозяин() : null;
         var server = world.getServer();
         var player = owner == null ? null : server.getPlayerManager().getPlayer(owner);

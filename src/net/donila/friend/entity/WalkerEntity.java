@@ -788,7 +788,13 @@ extends PathAwareEntity {
 
     private Moves.Body body(double attribute, boolean run) {
         Moves.Body тело = new Moves.Body(WalkerEntity.ticksPerBlock(attribute), this.getAttributeValue(EntityAttributes.GENERIC_STEP_HEIGHT), this.getHeight(), true, this.getWidth(), run ? 1.1385 : 0.818).honestly().digging(this.digs()).laying(this.bricks());
+        if (!navigationWorkAllowed()) тело = тело.digging(Moves.Digging.NO).laying(Moves.Laying.NO);
         return run ? тело.hopping() : тело;
+    }
+
+    protected final boolean navigationWorkAllowed() {
+        return !(this.getWorld() instanceof ServerWorld world)
+                || net.donila.friend.net.WorldAccess.navigationWorkAllowed(this, world);
     }
 
     private Moves.Laying bricks() {
@@ -1420,6 +1426,11 @@ extends PathAwareEntity {
     private void ponder() {
         tickSurface();
         if (retrySearchAt >= 0 && this.age >= retrySearchAt && !this.fleeing && !this.выбирается()) {
+            if (this.стартОтНог && !this.isOnGround() && !this.isTouchingWater()
+                    && !this.isInLava() && !this.isClimbing()) {
+                retrySearchAt = this.age + 4;
+                return;
+            }
             retrySearchAt = -1;
             if (this.goal != null && !this.fleeing && !this.выбирается()) {
                 this.begin(retryRun, retryReason, retryTrial, retryKeep && this.step < this.route.size());
@@ -1886,8 +1897,7 @@ extends PathAwareEntity {
         }
         if (!this.leaping && this.isOnGround() && !this.isTouchingWater() && this.getY() < Terrain.footHeight((BlockView)this.getWorld(), move.from()) - 0.5 && this.getY() < Terrain.footHeight((BlockView)this.getWorld(), move.to()) - 0.5) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: ход {} начинается в {}, а я стою ниже ({}) — пересчитываю от себя", new Object[]{move.kind(), move.from().toShortString(), String.format(Locale.ROOT, "%.2f", this.getY())});
-            this.стартОтНог = true;
-            this.carryOn("план не там, где тело");
+            this.rejectedWork(move, "план не там, где тело", false);
             return;
         }
         if (Moves.ВОДА_ЧИНИТЬ && !this.leaping && this.isTouchingWater() && (move.kind() == Move.Kind.WALK || move.kind() == Move.Kind.DIAGONAL || move.kind() == Move.Kind.ASCEND || move.kind() == Move.Kind.DESCEND) && this.мимоХода(move) > 1.3) {
@@ -2458,6 +2468,32 @@ extends PathAwareEntity {
         McFriend.LOGGER.info("след {} | ход {}/{} {} | скорость {} | до цели {} | земля={} | упёрся={} | смотрит {} | идёт {}", new Object[]{String.format("%3d", this.traced), this.step, this.route.size(), what, String.format("%.4f", Math.sqrt(v.x * v.x + v.z * v.z)), String.format("%.3f", gap), this.isOnGround(), this.horizontalCollision, String.format("%+.0f", Float.valueOf(this.getYaw())), String.format("%+.0f", Math.toDegrees(Math.atan2(v.z, v.x)) - 90.0)});
     }
 
+    /** Discard speculative continuation: it may assume the rejected block already exists. */
+    private void rejectedWork(Move move, String why, boolean ban) {
+        if (ban) failures.reject(new Router.Leap(move.from(), move.to()), this.getWorld().getTime());
+        this.laying = false;
+        this.hold(false);
+        this.getNavigation().stop();
+        this.getMoveControl().moveTo(this.getX(), this.getY(), this.getZ(), 0.0);
+        this.stopDigging();
+        if (this.thinking != null) { this.thinking.drop(); this.thinking = null; }
+        this.next = Route.NONE;
+        this.route = Route.NONE;
+        this.step = 0;
+        this.stuck = 0;
+        this.rejoinAt = -1;
+        this.ждуЗапасС = -1;
+        this.сменуДорогиСбросить();
+        this.стартОтНог = true;
+        this.retryKeep = false;
+        this.retryTrial = false;
+        this.retryRun = this.running;
+        this.retryReason = why;
+        // Allow the failed jump to land before taking another world snapshot.
+        this.retrySearchAt = this.age + 12;
+        this.carryOn(why);
+    }
+
     private boolean lay(Move move) {
         Direction side;
         BlockPos against;
@@ -2467,12 +2503,28 @@ extends PathAwareEntity {
             this.laying = false;
             return false;
         }
+        if (!this.navigationWorkAllowed()) {
+            this.rejectedWork(move, "изменение мира запрещено — ищу проход без стройки", false);
+            return true;
+        }
+        // Check before centering/jumping so a denied placement never triggers a jump loop.
+        if (this.getWorld().getBlockState(cell).isReplaceable()
+                && this.getWorld() instanceof ServerWorld world
+                && (!net.donila.friend.net.WorldAccess.autonomous(this, world, cell, net.donila.friend.net.WorldAccess.Action.PLACE)
+                    || net.donila.friend.home.Placed.of(world).есть(cell)
+                    || world.getBlockState(cell).hasBlockEntity())) {
+            this.rejectedWork(move, "место для блока защищено — ищу обход", true);
+            return true;
+        }
         if (Terrain.penWorkProtected(this.getWorld(), cell)
                 || Terrain.penWorkProtected(this.getWorld(), move.from())) {
             this.laying = false;
-            this.blame(move, "ограждённый двор — не строю");
-            this.carryOn("ограждённый двор — ищу проход");
+            this.rejectedWork(move, "ограждённый двор — ищу проход", true);
             return true;
+        }
+        if (!this.getWorld().getBlockState(cell).isReplaceable()) {
+            this.laying = false;
+            return false;
         }
         if (move.kind() == Move.Kind.PILLAR) {
             this.lookUnderFeet(cell);
@@ -2480,12 +2532,8 @@ extends PathAwareEntity {
         if ((brick = this.routeBrick(cell)).isEmpty()) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: стелить нечем, пересчитываю");
             this.laying = false;
-            this.carryOn("блоки кончились");
+            this.rejectedWork(move, "блоки кончились", false);
             return true;
-        }
-        if (!this.getWorld().getBlockState(cell).isReplaceable()) {
-            this.laying = false;
-            return false;
         }
         if (this.layRest > 0) {
             --this.layRest;
@@ -2566,7 +2614,7 @@ extends PathAwareEntity {
         if (!this.place(this.getMainHandStack(), against, side, cell)) {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: не дал положить блок в {} — пересчитываю", cell.toShortString());
             this.laying = false;
-            this.carryOn("блок не лёг");
+            this.rejectedWork(move, "блок не лёг", true);
             return true;
         }
         this.swingHand(Hand.MAIN_HAND);
@@ -2631,7 +2679,7 @@ extends PathAwareEntity {
         }
         BlockState state = this.getWorld().getBlockState(cell);
         if (!this.routeMayBreak(cell, state) || !WalkerDigging.canAttempt(this,cell,state)) {
-            this.stopDigging();this.carryOn("блок защищён или изменился");return true;
+            this.rejectedWork(move, "блок защищён или изменился", true);return true;
         }
         if (diggingWork.select(this, cell, state)) {
             if (move.to().equals(move.from().down())) {

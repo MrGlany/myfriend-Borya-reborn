@@ -3071,6 +3071,26 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "navigationPermission")
+    public void adventureOwnerCannotPlanWorldChanges(TestContext context) {
+        floor(context);
+        var who = companion(context, 1, 1);
+        var owner = net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            owner.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+            who.хозяин(owner.getUuid());
+            context.assertTrue(net.donila.friend.net.WorldAccess.navigationWorkAllowed(who,context.getWorld()), "survival owner denied");
+            owner.changeGameMode(net.minecraft.world.GameMode.ADVENTURE);
+            context.assertFalse(net.donila.friend.net.WorldAccess.navigationWorkAllowed(who,context.getWorld()), "adventure owner permitted");
+            var body=who.body();
+            context.assertFalse(body.laying().allowed() || body.digging().allowed() || body.digging().underfoot() || body.digging().shaft(),
+                    "planner still allowed world mutation");
+            owner.changeGameMode(net.minecraft.world.GameMode.SURVIVAL);
+            context.assertTrue(net.donila.friend.net.WorldAccess.navigationWorkAllowed(who,context.getWorld()), "survival not restored");
+        } finally { owner.discard(); }
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "worldGameRules")
     public void gamerulesPreventMutationOrLootWithoutChargingInventory(TestContext context) {
         var world = context.getWorld();
