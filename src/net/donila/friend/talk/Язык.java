@@ -32,6 +32,11 @@ public final class Язык {
     }
 
     /** Stable resource key for plain-string client UI, respecting the existing language scope. */
+    /** Canonical Russian label for compatibility with historical status audit. */
+    public static String uiRussian(String key) {
+        return UiResources.RU.getOrDefault(key, key);
+    }
+
     public static String ui(String key) {
         Map<String, String> selected = английский() ? UiResources.EN : UiResources.RU;
         return selected.getOrDefault(key, UiResources.RU.getOrDefault(key, key));

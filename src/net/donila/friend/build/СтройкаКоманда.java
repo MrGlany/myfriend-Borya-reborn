@@ -49,7 +49,7 @@ public final class СтройкаКоманда {
         ServerWorld мир = источник.getWorld();
         PlayerEntity игрок = источник.getPlayer();
         if (игрок == null || игрок.isSpectator() || !игрок.isAlive()) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Команду можно вызвать только в игре.")));
+            источник.sendMessage(Text.translatable("mcfriend.command.player_only"));
             return 0;
         }
         if ("стоп".equalsIgnoreCase(слово)) {
@@ -59,35 +59,35 @@ public final class СтройкаКоманда {
                     боря.tasks().прервать(боря, "стройка отменена");
                 }
             }
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря больше не строит.")));
+            источник.sendMessage(Text.translatable("mcfriend.command.build.stopped"));
             return 1;
         }
         Чертёж.Вид вид = Чертёж.Вид.из(слово);
         if (вид == null) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Такого чертежа нет: ферма (фарма), дом или торг.")));
+            источник.sendMessage(Text.translatable("mcfriend.command.build.unknown", "ферма (фарма), дом, торг"));
             return 0;
         }
         BoryaEntity боря = СтройкаКоманда.свой(мир, игрок.getUuid());
         if (боря == null) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Рядом нет твоего Бори.")));
+            источник.sendMessage(Text.translatable("mcfriend.command.build.no_companion"));
             return 0;
         }
         if (!BuildSkills.unlocked(боря)) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Строительство пока закрыто. Сначала Боря должен восстановить воронку от крипера.")));
+            источник.sendMessage(Text.translatable("mcfriend.command.build.locked"));
             return 0;
         }
         if (!BuildSkills.buildings(боря)) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Сначала открой третий навык строительства. Пока Боря умеет засыпать ямы.")));
+            источник.sendMessage(Text.translatable("mcfriend.command.build.level_required"));
             return 0;
         }
         if (боря.стройки().первый() != null) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря ещё достраивает прошлую постройку. '/боря строй стоп' — отменить.")));
+            источник.sendMessage(Text.translatable("mcfriend.command.build.busy", "/боря строй стоп"));
             return 0;
         }
         Чертёж чертёж = Чертёж.of(вид);
         BlockPos сундук = selectedStorage(мир, игрок);
         if (сундук == null) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Посмотри на выбранный сундук или бочку с материалами (до 5 блоков) и повтори команду. Нужно для «") + net.donila.friend.talk.Язык.т(вид.ключ) + net.donila.friend.talk.Язык.т("»: ") + СтройкаКоманда.материалы(чертёж)));
+            источник.sendMessage(Text.translatable("mcfriend.command.build.select_storage", blueprintName(вид), СтройкаКоманда.материалы(чертёж)));
             return 0;
         }
         // Без .up(): чертёж начинается с уровня ног игрока. Раньше вся
@@ -97,7 +97,7 @@ public final class СтройкаКоманда {
         // занято» даже посреди чистого поля (issue #5).
         BlockPos место = СтройкаКоманда.площадка(мир, игрок, чертёж);
         if (место == null) {
-            источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Место занято — выбери площадку почище.")));
+            источник.sendMessage(Text.translatable("mcfriend.command.build.no_space"));
             return 0;
         }
         // Снимаем прежний приказ «встань туда»: иначе Боря остаётся ordered
@@ -105,20 +105,28 @@ public final class СтройкаКоманда {
         if (боря.ordered()) боря.stop();
         Проект проект = new Проект(вид, место, сундук, игрок.getUuid(), мир.getRegistryKey().getValue().toString());
         if (!проект.authorizeStorage(мир) || !боря.стройки().tryOrder(проект)) return 0;
-        источник.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Боря начал строить: ") + net.donila.friend.talk.Язык.т(вид.ключ) + net.donila.friend.talk.Язык.т(". Нужно: ") + СтройкаКоманда.материалы(чертёж) + net.donila.friend.talk.Язык.т(". Материалы берёт из сундука.")));
+        источник.sendMessage(Text.translatable("mcfriend.command.build.started", blueprintName(вид), СтройкаКоманда.материалы(чертёж)));
         return 1;
     }
 
-    /** Список материалов чертежа — чтобы игрок заранее знал, что класть в сундук. */
-    private static String материалы(Чертёж чертёж) {
-        StringBuilder список = new StringBuilder();
-        for (Map.Entry<Item, Integer> пара : чертёж.цена().entrySet()) {
-            if (список.length() > 0) {
-                список.append(", ");
-            }
-            список.append(пара.getKey().getName().getString()).append(" ×").append(пара.getValue());
+    private static Text blueprintName(Чертёж.Вид kind) {
+        return Text.translatable(switch (kind) {
+            case ФАРМА -> "mcfriend.command.build.farm";
+            case ДОМ -> "mcfriend.command.build.house";
+            case ТОРГ -> "mcfriend.command.build.trade";
+        });
+    }
+
+    /** Keep item names as Text so the receiving client resolves vanilla and mod translations. */
+    private static Text материалы(Чертёж чертёж) {
+        var list = Text.empty();
+        boolean first = true;
+        for (Map.Entry<Item, Integer> entry : чертёж.цена().entrySet()) {
+            if (!first) list.append(", ");
+            list.append(entry.getKey().getName()).append(" ×").append(String.valueOf(entry.getValue()));
+            first = false;
         }
-        return список.length() == 0 ? net.donila.friend.talk.Язык.т("ничего") : список.toString();
+        return first ? Text.translatable("mcfriend.command.build.nothing") : list;
     }
 
     /** Ищет рядом с игроком площадку, где чертёж не заденет дом или сундук. */

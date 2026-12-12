@@ -11,7 +11,9 @@ public final class WindowStatusText {
     private WindowStatusText() {}
 
     public static String translate(String status) {
-        if (status == null || status.isEmpty() || !Язык.английский()) return status;
+        if (status == null || status.isEmpty()) return status;
+        if (status.startsWith("mcfriend.status.")) return Язык.ui(status);
+        if (!Язык.английский()) return status;
         var match = WOOD.matcher(status);
         if (!match.matches()) return Язык.т(status);
         String template = "Рубит ".equals(match.group(1)) ? "Рубит %s" : "Помогает, %s";
