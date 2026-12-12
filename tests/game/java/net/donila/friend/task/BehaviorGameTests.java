@@ -2503,7 +2503,7 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
-    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildOrderPacket", tickLimit=100)
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildOrderPacket", tickLimit=150)
     public void buildingPacketRejectsLockedOwnerAndCancelsOnlyOwnOrders(TestContext c) {
         floor(c);
         var world=c.getWorld();
@@ -2552,12 +2552,32 @@ public final class BehaviorGameTests implements FabricGameTest {
             who.bag().setStack(0,new ItemStack(Items.OAK_FENCE,32));
             c.runAtTick(45,()->{
                 owner.refreshPositionAndAngles(support.getX()+.5,support.getY()+1,support.getZ()+.5,0,90);
-                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(0,support.east()))==0,"forged anchor accepted");
+                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(4,support.east()))==0,"forged preview anchor accepted");
             });
             c.runAtTick(60,()->{
-                try {
                 owner.refreshPositionAndAngles(support.getX()+.5,support.getY()+1,support.getZ()+.5,0,90);
-                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(0,support))==1,"ground order without chest rejected");
+                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(0,support))==0,"order bypassed preview");
+            });
+            c.runAtTick(75,()->{
+                owner.refreshPositionAndAngles(support.getX()+.5,support.getY()+1,support.getZ()+.5,0,90);
+                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(4,support))==1
+                    && who.стройки().первый()==null,"preview started an actual order");
+            });
+            c.runAtTick(90,()->{
+                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(7))==1,"clear preview rejected");
+            });
+            c.runAtTick(105,()->{
+                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(0,support))==0,"cleared preview still confirmed");
+            });
+            c.runAtTick(120,()->{
+                owner.refreshPositionAndAngles(support.getX()+.5,support.getY()+1,support.getZ()+.5,0,90);
+                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(4,support))==1,"restaging failed");
+            });
+            c.runAtTick(135,()->{
+                try {
+                // Look away and move outside the footprint: confirmation must not raycast again.
+                owner.refreshPositionAndAngles(support.getX()+7.5,support.getY()+1,support.getZ()+.5,90,0);
+                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(0,support))==1,"confirmed ground order without chest rejected");
                 var project=who.стройки().первый();
                 c.assertTrue(project!=null && project.место().equals(support.up()) && project.сундук()==null,"order moved or required storage");
                 var loaded=net.donila.friend.build.Проект.readNbt(project.writeNbt());

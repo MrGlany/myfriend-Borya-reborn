@@ -61,6 +61,15 @@ public final class ВерстакПризрак {
         }
         BlockPos клетка = мир.getBlockState(прицел.getBlockPos()).isReplaceable() ? прицел.getBlockPos() : прицел.getBlockPos().offset(прицел.getSide());
         BlockState верстак = (печка ? Blocks.FURNACE : Blocks.CRAFTING_TABLE).getDefaultState();
+        renderBlock(context,клетка,верстак,ВерстакПризрак.можно(мир, клетка));
+    }
+
+    /** Common translucent vanilla block model renderer for workbench and blueprints. */
+    public static void renderBlock(WorldRenderContext context,BlockPos клетка,BlockState верстак,boolean valid) {
+        MinecraftClient mc=MinecraftClient.getInstance();
+        ClientWorld мир=context.world();
+        VertexConsumerProvider буферы=context.consumers();
+        if(мир==null||буферы==null||context.matrixStack()==null)return;
         BakedModel модель = mc.getBlockRenderManager().getModel(верстак);
         Vec3d камера = context.camera().getPos();
         MatrixStack стопка = context.matrixStack();
@@ -69,7 +78,7 @@ public final class ВерстакПризрак {
         стопка.translate(0.5f, 0.5f, 0.5f);
         стопка.scale(0.996f, 0.996f, 0.996f);
         стопка.translate(-0.5f, -0.5f, -0.5f);
-        Прозрачно кисть = new Прозрачно(буферы.getBuffer(TexturedRenderLayers.getEntityTranslucentCull()), ВерстакПризрак.можно(мир, клетка));
+        Прозрачно кисть = new Прозрачно(буферы.getBuffer(TexturedRenderLayers.getEntityTranslucentCull()), valid);
         mc.getBlockRenderManager().getModelRenderer().render(стопка.peek(), (VertexConsumer)кисть, верстак, модель, 1.0f, 1.0f, 1.0f, WorldRenderer.getLightmapCoordinates((BlockRenderView)мир, (BlockPos)клетка), OverlayTexture.DEFAULT_UV);
         стопка.pop();
     }

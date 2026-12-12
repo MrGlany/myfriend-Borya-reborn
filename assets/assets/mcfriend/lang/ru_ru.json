@@ -827,7 +827,7 @@
   "mcfriend.ui.arena.champion": "Чемпион",
   "key.mcfriend.building": "Заказы строительства",
   "mcfriend.ui.build_order.title": "Чертежи Бори",
-  "mcfriend.ui.build_order.hint": "Посмотри на верхнюю грань земли перед открытием меню.",
+  "mcfriend.ui.build_order.hint": "Выбери чертёж и покажи его в мире. До подтверждения Боря не строит.",
   "mcfriend.ui.build_order.materials": "Материалы для выбранного чертежа",
   "mcfriend.ui.build_order.order": "Заказать постройку",
   "mcfriend.ui.build_order.stop": "Отменить заказ",
@@ -845,5 +845,13 @@
   "mcfriend.build.missing_material": "Боре не хватает материала: %1$s ×%2$s",
   "mcfriend.ui.build_order.center": "Центр первого слоя: %1$s, %2$s, %3$s",
   "mcfriend.ui.build_order.no_target": "Выбери землю под постройкой",
-  "mcfriend.command.build.target_ground": "Посмотри на верхнюю грань земли (до 5 блоков) и открой меню заново."
+  "mcfriend.command.build.target_ground": "Посмотри на верхнюю грань земли (до 5 блоков) и открой меню заново.",
+  "mcfriend.ui.build_order.preview": "Показать предпросмотр",
+  "mcfriend.ui.build_order.confirm": "Подтвердить постройку",
+  "mcfriend.ui.build_order.clear": "Удалить точку",
+  "mcfriend.ui.build_order.pending": "Ожидание ответа сервера",
+  "mcfriend.ui.build_order.review_hint": "Esc — осмотреть призрак, О / J — вернуться к меню.",
+  "mcfriend.ui.build_order.preview_expired": "Точка предпросмотра недействительна. Удали её и выбери заново.",
+  "mcfriend.ui.build_order.preview_active": "Осмотри будущую постройку. Открой меню строительства для подтверждения или отмены.",
+  "mcfriend.ui.build_order.preview_timeout": "Сервер не ответил на запрос строительства."
 }

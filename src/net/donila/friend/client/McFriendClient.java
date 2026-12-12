@@ -128,6 +128,7 @@ implements ClientModInitializer {
         BagKey.register();
         ClientTickEvents.END_CLIENT_TICK.register(ClientUpdateNotice::tick);
         net.donila.friend.client.skills.ClientSkillSync.register();
+        net.donila.friend.client.skills.BuildGhost.register();
         HandledScreens.register(net.donila.friend.entity.ЗаказДобычиМеню.ТИП, ЗаказДобычиScreen::new);
         EntityRendererRegistry.register(Peepers.PEEPER, PeeperRenderer::new);
         if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
@@ -312,6 +313,7 @@ implements ClientModInitializer {
         WorldRenderEvents.AFTER_ENTITIES.register(PlacedRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(BedPawRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(ВерстакПризрак::render);
+        WorldRenderEvents.AFTER_ENTITIES.register(net.donila.friend.client.skills.BuildGhost::render);
     }
 }
 

@@ -1,5 +1,7 @@
 <div align="center">
 
+Building orders: aim at the top face of a supporting block, open `J`, choose a blueprint and preview it. Inspect the translucent structure in the world, reopen the menu to confirm or clear the center. No materials are spent before confirmation.
+
 <img src="assets/assets/mcfriend/icon.png" width="112" alt="Borya">
 
 # MyFriend Borya Reborn

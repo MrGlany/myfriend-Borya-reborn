@@ -24,7 +24,10 @@ import net.minecraft.util.math.Direction;
 public final class СтройкаКоманда {
     private СтройкаКоманда() {}
 
-    public static final int FARM=0,HOUSE=1,TRADE=2,CANCEL=3;
+    public static final int FARM=0,HOUSE=1,TRADE=2,CANCEL=3, PREVIEW=4, CLEAR=7;
+    private static final int PREVIEW_TICKS=6000;
+    private record Draft(ServerWorld world, BlockPos support, int kind, int expires) {}
+    private static final java.util.Map<ServerPlayerEntity,Draft> DRAFTS=new java.util.WeakHashMap<>();
     public record Request(int action,BlockPos support) implements CustomPayload {
         public Request(int action){this(action,null);}
         public static final Id<Request> TYPE=new Id<>(McFriend.id("build_order"));
@@ -34,15 +37,34 @@ public final class СтройкаКоманда {
         @Override public Id<? extends CustomPayload> getId(){return TYPE;}
     }
 
+    public record Result(int action,BlockPos support,boolean accepted) implements CustomPayload {
+        public static final Id<Result> TYPE=new Id<>(McFriend.id("build_order_result"));
+        public static final PacketCodec<PacketByteBuf,Result> CODEC=CustomPayload.codecOf(
+                (p,b)->{b.writeVarInt(p.action);b.writeBoolean(p.support!=null);if(p.support!=null)b.writeBlockPos(p.support);b.writeBoolean(p.accepted);},
+                b->new Result(b.readVarInt(),b.readBoolean()?b.readBlockPos():null,b.readBoolean()));
+        @Override public Id<? extends CustomPayload> getId(){return TYPE;}
+    }
+
     public static void register() {
         PayloadTypeRegistry.playC2S().register(Request.TYPE,Request.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(Request.TYPE,(packet,context)->handle(context.player(),packet));
+        PayloadTypeRegistry.playS2C().register(Result.TYPE,Result.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Request.TYPE,(packet,context)->{
+            var player=context.player();
+            boolean accepted=handle(player,packet)==1;
+            if(ServerPlayNetworking.canSend(player,Result.TYPE))
+                ServerPlayNetworking.send(player,new Result(packet.action(),packet.support(),accepted));
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler,server)->DRAFTS.remove(handler.player));
     }
 
     public static int handle(ServerPlayerEntity игрок,Request request) {
-        if(request.action()<FARM || request.action()>CANCEL
+        if(request.action()<FARM || request.action()>CLEAR
                 || !RequestGuard.allow(игрок,RequestGuard.Action.BUILD_ORDER)) return 0;
         ServerWorld мир=игрок.getServerWorld();
+        if (request.action()==CLEAR) {
+            DRAFTS.remove(игрок);
+            return 1;
+        }
         if (request.action()==CANCEL) {
             for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> net.donila.friend.net.BoryaAccess.owns(игрок,б))) {
                 боря.стройки().clear();
@@ -53,7 +75,9 @@ public final class СтройкаКоманда {
             return 1;
         }
         if(!игрок.canModifyBlocks()) return 0;
-        Чертёж.Вид вид=switch(request.action()){
+        boolean preview=request.action()>=PREVIEW;
+        int kind=preview?request.action()-PREVIEW:request.action();
+        Чертёж.Вид вид=switch(kind){
             case FARM -> Чертёж.Вид.ФАРМА;
             case HOUSE -> Чертёж.Вид.ДОМ;
             case TRADE -> Чертёж.Вид.ТОРГ;
@@ -77,9 +101,21 @@ public final class СтройкаКоманда {
             return 0;
         }
         Чертёж чертёж = Чертёж.of(вид);
-        BlockPos support=targetSupport(игрок);
-        if (support==null || !support.equals(request.support())) {
-            игрок.sendMessage(Text.translatable("mcfriend.command.build.target_ground"),false);
+        BlockPos support=request.support();
+        if(preview) {
+            if(support==null || !support.equals(targetSupport(игрок))) {
+                игрок.sendMessage(Text.translatable("mcfriend.command.build.target_ground"),false);
+                return 0;
+            }
+            // Staging is intentionally side-effect free: no order, resources or blocks.
+            DRAFTS.put(игрок,new Draft(мир,support.toImmutable(),kind,игрок.getServer().getTicks()+PREVIEW_TICKS));
+            return 1;
+        }
+        Draft draft=DRAFTS.get(игрок);
+        if(draft==null || draft.world()!=мир || draft.kind()!=kind || !draft.support().equals(support)
+                || игрок.getServer().getTicks()-draft.expires()>=0
+                || игрок.squaredDistanceTo(net.minecraft.util.math.Vec3d.ofCenter(draft.support()))>25*25) {
+            игрок.sendMessage(Text.translatable("mcfriend.ui.build_order.preview_expired"),false);
             return 0;
         }
         // The selected block supports the first layer; never relocate the order.
@@ -92,6 +128,7 @@ public final class СтройкаКоманда {
         // и вообще не берётся за задачи, пока приказ не закончится.
         Проект проект = new Проект(вид, место, null, игрок.getUuid(), мир.getRegistryKey().getValue().toString());
         if (!боря.стройки().tryOrder(проект)) return 0;
+        DRAFTS.remove(игрок);
         if (боря.ordered()) боря.stop();
         игрок.sendMessage(Text.translatable("mcfriend.command.build.started", blueprintName(вид), СтройкаКоманда.материалы(чертёж)),false);
         return 1;

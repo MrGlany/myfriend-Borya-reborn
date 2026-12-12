@@ -827,7 +827,7 @@
   "mcfriend.ui.arena.champion": "Champion",
   "key.mcfriend.building": "Building orders",
   "mcfriend.ui.build_order.title": "Borya's blueprints",
-  "mcfriend.ui.build_order.hint": "Look at the top face of the ground before opening the menu.",
+  "mcfriend.ui.build_order.hint": "Choose a blueprint and preview it in the world before confirming.",
   "mcfriend.ui.build_order.materials": "Materials for the selected blueprint",
   "mcfriend.ui.build_order.order": "Order building",
   "mcfriend.ui.build_order.stop": "Cancel order",
@@ -845,5 +845,13 @@
   "mcfriend.build.missing_material": "Borya is missing a material: %1$s ×%2$s",
   "mcfriend.ui.build_order.center": "First layer center: %1$s, %2$s, %3$s",
   "mcfriend.ui.build_order.no_target": "Select the ground beneath the build",
-  "mcfriend.command.build.target_ground": "Look at the top face of the ground (within 5 blocks) and reopen the menu."
+  "mcfriend.command.build.target_ground": "Look at the top face of the ground (within 5 blocks) and reopen the menu.",
+  "mcfriend.ui.build_order.preview": "Show preview",
+  "mcfriend.ui.build_order.confirm": "Confirm building",
+  "mcfriend.ui.build_order.clear": "Clear center",
+  "mcfriend.ui.build_order.pending": "Waiting for server",
+  "mcfriend.ui.build_order.review_hint": "Esc to inspect; reopen the building menu to confirm.",
+  "mcfriend.ui.build_order.preview_expired": "Preview center is invalid. Clear it and choose a new one.",
+  "mcfriend.ui.build_order.preview_active": "Inspect the planned structure. Reopen the building menu to confirm or cancel.",
+  "mcfriend.ui.build_order.preview_timeout": "The server did not respond to the building request."
 }
