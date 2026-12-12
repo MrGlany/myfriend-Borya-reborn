@@ -51,11 +51,15 @@ public final class BehaviorGameTests implements FabricGameTest {
                 context.assertTrue(!translated.isBlank() && !translated.equals(label), "missing H status translation: " + label);
             }
             context.assertTrue("Sleeping".equals(net.donila.friend.okno.WindowStatusText.translate("Спит")), "sleep status untranslated");
+            context.assertTrue("Sleeping".equals(net.donila.friend.okno.WindowStatusText.translate("mcfriend.status.sleeping")), "stable sleep status untranslated");
+            context.assertTrue("Let\'s go".equals(net.donila.friend.talk.Язык.т("mcfriend.wheel_text.let_s_go")), "stable wheel label untranslated");
             context.assertTrue("Chopping wood: 3/8, on a pillar: 2".equals(
                     net.donila.friend.okno.WindowStatusText.translate("Рубит 3/8, на столбе 2")), "wood counters lost");
             context.assertTrue("Helping: 4".equals(net.donila.friend.okno.WindowStatusText.translate("Помогает, 4")), "help progress lost");
         }
         try (var language = net.donila.friend.talk.Язык.scope("ru_ru")) {
+            context.assertTrue("Спит".equals(net.donila.friend.okno.WindowStatusText.translate("mcfriend.status.sleeping")), "stable Russian status untranslated");
+            context.assertTrue("Пошли".equals(net.donila.friend.talk.Язык.т("mcfriend.wheel_text.let_s_go")), "stable Russian wheel label untranslated");
             context.assertTrue("Спит".equals(net.donila.friend.okno.WindowStatusText.translate("Спит"))
                     && "Рубит 3/8, на столбе 2".equals(net.donila.friend.okno.WindowStatusText.translate("Рубит 3/8, на столбе 2")), "Russian status changed");
         }

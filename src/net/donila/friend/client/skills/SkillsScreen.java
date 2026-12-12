@@ -683,21 +683,21 @@ extends Screen {
 
     private static String имяСтройки(int ст) {
         return net.donila.friend.talk.Язык.т(switch (ст) {
-            case 1 -> "Засыпка ям";
-            case 2 -> "Скорость";
-            case 3 -> "Строитель";
-            case 4 -> "Самостоятельное снабжение";
-            default -> "Торговец";
+            case 1 -> "mcfriend.skill_text.landscaping";
+            case 2 -> "mcfriend.skill_text.speed";
+            case 3 -> "mcfriend.skill_text.builder";
+            case 4 -> "mcfriend.skill_text.independent_supply";
+            default -> "mcfriend.skill_text.trader";
         });
     }
 
     private static String описСтройки(int ст) {
         return net.donila.friend.talk.Язык.т(switch (ст) {
-            case 1 -> "Можно попросить Борю засыпать яму, а после взрыва у дома он сам восстановит грунт и повреждённые простые блоки. За ремонт получает очко строительства.";
-            case 2 -> "Боря ставит блоки вдвое быстрее при ремонте земли и строительстве.";
-            case 3 -> "Боря строит фермы, дома и торговые зоны из запасов. Если материалов нет, просит их у тебя.";
-            case 4 -> "Боря сам ищет, добывает и крафтит доступные материалы для строительства и ремонта земли.";
-            default -> "Готовая торговая зона обзаводится жителем.";
+            case 1 -> "mcfriend.skill_text.ask_borya_to_fill_a_hole_after_a_blast_near_home_he_repairs_terrain_and_";
+            case 2 -> "mcfriend.skill_text.borya_places_blocks_twice_as_fast_when_landscaping_or_building";
+            case 3 -> "mcfriend.skill_text.borya_builds_farms_houses_and_trading_areas_from_stored_supplies_and_ask";
+            case 4 -> "mcfriend.skill_text.borya_searches_for_gathers_and_crafts_available_materials_for_building_a";
+            default -> "mcfriend.skill_text.a_completed_trading_zone_gains_a_villager";
         });
     }
 

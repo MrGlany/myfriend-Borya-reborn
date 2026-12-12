@@ -91,9 +91,11 @@ public final class Язык {
 
     /** Перевод строки интерфейса. Неизвестные строки не трогаем. */
     public static String т(String русский) {
-        if (русский == null || русский.isEmpty() || !английский()) {
-            return русский;
+        if (русский == null || русский.isEmpty()) return русский;
+        if (русский.startsWith("mcfriend.skill_text.") || русский.startsWith("mcfriend.wheel_text.")) {
+            return ui(русский);
         }
+        if (!английский()) return русский;
         Map<String, String> карта = словарь();
         String перевод = карта.get(русский);
         return перевод == null || перевод.isEmpty() ? русский : перевод;

@@ -517,7 +517,7 @@ extends Screen {
     private List<FightScreen.Строка> строки(Branches.Узел n) {
         FightScreen.Строка как;
         if (n.вид() == Branches.Вид.ПУСТО) {
-            if(netherPage()) return List.of(new FightScreen.Строка(n.имя(),0xFFFFFF),new FightScreen.Строка(n.что(),0xAAAAAA),new FightScreen.Строка(net.donila.friend.talk.Язык.т(n.ст()==1?"Пока закрыто":"Сначала изучи четыре навыка предыдущей полосы."),0xD4B47A));
+            if(netherPage()) return List.of(new FightScreen.Строка(n.имя(),0xFFFFFF),new FightScreen.Строка(n.что(),0xAAAAAA),new FightScreen.Строка(net.donila.friend.talk.Язык.т(n.ст()==1?"mcfriend.skill_text.locked_for_now":"mcfriend.skill_text.learn_all_four_skills_in_the_previous_column_first"),0xD4B47A));
             return List.of(new FightScreen.Строка(net.donila.friend.talk.Язык.т(this.ветка.ряды().get(n.ряд())) + net.donila.friend.talk.Язык.ui("mcfriend.ui.tier") + n.ст(), 0xFFFFFF), new FightScreen.Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.what_goes_here_we_ll_decide"), 0xAAAAAA));
         }
         if (this.вид(n) == Branches.Вид.ЕСТЬ) {
@@ -528,11 +528,11 @@ extends Screen {
             int очки = BranchPoints.своя(this.ветка.id()) ? BranchPoints.очки(this.ветка.id()) : BoryaProgress.очки();
             if (очки <= 0) {
                 String чем = net.donila.friend.talk.Язык.т(switch (this.ветка.id()) {
-                    case "build" -> "засыпь яму или закончи постройку";
-                    case "friend" -> "побудь рядом с Борей";
-                    case "garden" -> "поработай на грядках";
-                    case "herd" -> "покорми зверей";
-                    default -> "заработай его делом ветки";
+                    case "build" -> "mcfriend.skill_text.fill_a_hole_or_finish_a_building";
+                    case "friend" -> "mcfriend.skill_text.stay_near_borya";
+                    case "garden" -> "mcfriend.skill_text.work_the_garden_beds";
+                    case "herd" -> "mcfriend.skill_text.feed_the_animals";
+                    default -> "mcfriend.skill_text.earn_his_branch_perk";
                 });
                 как = new FightScreen.Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.need_point") + чем, 0xFFAA00);
             } else {

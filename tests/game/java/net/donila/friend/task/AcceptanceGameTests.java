@@ -2439,7 +2439,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.runAtTick(10,()->{
             beforeDeparture[0]=who.домойПоКнопке() && who.уДома();
             if (who.tasks().current() instanceof HomeIdle && who.вПутиДомой()) {
-                c.assertFalse("Дома".equals(net.donila.friend.okno.ДелоСтрокой.из(who).строка()), "HUD said home during return");
+                c.assertFalse("Дома".equals(net.donila.friend.talk.Язык.uiRussian(net.donila.friend.okno.ДелоСтрокой.из(who).строка())), "HUD said home during return");
             }
             p.refreshPositionAndAngles(start.getX()+76.5,start.getY(),start.getZ()+0.5,0,0);
         });
