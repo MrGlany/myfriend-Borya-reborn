@@ -7,7 +7,7 @@
 4. Want the mines. Going? [тебе]
 5. You not mining today? I'd tag along. [тебе]
 6. Let's hit the mines! Haven't looked for ore in a while. [тебе] [взгляд радость]
-7. Show me the mines? [тебе]
+7. Wanna come look for ore with me? [тебе]
 8. Could go for some mining. Taking me? [тебе] [взгляд грусть]
 9. Been itching for the mines. Let's go? [тебе]
 10. Oh come on, let's hit the mines! [тебе] [взгляд грусть]

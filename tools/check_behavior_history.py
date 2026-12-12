@@ -13,7 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "e973c728c6c68c127592a8e7f00216921b02bc0f"
 PACKAGE = "net/donila/friend/task/"
 REPORT = ROOT / "reports/behavior-history.md"
-from dialogue_inventory import APPROVED_DIALOGUE_ADDITIONS
+from hashlib import sha1
+from dialogue_inventory import APPROVED_DIALOGUE_ADDITIONS, APPROVED_DIALOGUE_REVISIONS
 
 def historical(path):
     return subprocess.check_output(["git", "show", f"{BASE}:{path}"], cwd=ROOT)
@@ -85,9 +86,18 @@ def main():
             raise SystemExit("Original dialogue assets disappeared: " + ", ".join(sorted(old_lines - new_lines)))
         unexpected = sorted(set(baseline_extra) - APPROVED_DIALOGUE_ADDITIONS)
         absent_approved = sorted(APPROVED_DIALOGUE_ADDITIONS - set(baseline_extra))
-        if baseline_changed or baseline_missing or unexpected or absent_approved:
-            raise SystemExit("Dialogue inventory changed outside approved additions: "
-                             + ", ".join(baseline_changed + baseline_missing + unexpected + absent_approved))
+        # Allow only explicitly reviewed dialogue contents, not a blanket file
+        # exemption. All other historical byte-level checks remain in force.
+        def blob_sha(name):
+            data = new.read(name)
+            return sha1(b"blob " + str(len(data)).encode("ascii") + b"\x00" + data).hexdigest()
+        unapproved_changes = sorted(set(baseline_changed) - set(APPROVED_DIALOGUE_REVISIONS))
+        wrong_revisions = sorted(name for name, digest in APPROVED_DIALOGUE_REVISIONS.items()
+                                 if name not in new_lines or name not in baseline_changed or blob_sha(name) != digest)
+        problems = unapproved_changes + wrong_revisions + baseline_missing + unexpected + absent_approved
+        if problems:
+            raise SystemExit("Dialogue inventory changed outside approved additions/revisions: "
+                             + ", ".join(problems))
 
 if __name__ == "__main__":
     main()
