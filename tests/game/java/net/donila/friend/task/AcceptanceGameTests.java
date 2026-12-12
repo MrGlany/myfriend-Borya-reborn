@@ -394,6 +394,14 @@ public final class AcceptanceGameTests implements FabricGameTest {
         var target=pos.east(10);var blind=pos.west(2);
         c.assertTrue(CaveExitSearch.openAir(world,blind,WalkerEntity.defaultBody().height()),"blind shaft fixture is not open air");
         c.assertFalse(Router.surfacePassage(world,pos),"shallow roof must block surface traversal");
+        // Exercise the synchronous loaded-only wrapper as well as the actual
+        // detached worker below. Both must apply the same surface restriction.
+        var normal=Router.begin(world,blind,target,WalkerEntity.defaultBody());
+        normal.grind();
+        c.assertTrue(normal.route().reached(),"fixture is not a connected ordinary tunnel");
+        var surface=Router.begin(world,blind,target,WalkerEntity.defaultBody()).surfaceOnly(true);
+        surface.grind();
+        c.assertFalse(surface.route().reached(),"synchronous surface search re-entered shallow cave");
         var who=companion(c,pos);var owner=player(c,target);
         who.хозяин(owner.getUuid());
         c.assertTrue(world.spawnEntity(who),"cave companion spawn");

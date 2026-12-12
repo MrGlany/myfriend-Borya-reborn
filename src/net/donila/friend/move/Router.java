@@ -94,10 +94,10 @@ public final class Router {
     public static boolean surfacePassage(BlockView view, BlockPos feet) {
         final int top;
         if (view instanceof Snapshot snap) top=snap.top(feet.getX(),feet.getZ());
-        else if (view instanceof net.minecraft.world.World world) {
-            if (!world.isChunkLoaded(feet.getX()>>4,feet.getZ()>>4)) return false;
-            top=world.getTopY(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,feet.getX(),feet.getZ());
-        } else return true;
+        else if (view instanceof LoadedView loaded) top=loaded.top(feet.getX(),feet.getZ());
+        else if (view instanceof net.minecraft.world.World world)
+            return surfacePassage(LoadedView.wrap(world),feet);
+        else return true;
         if (top==Integer.MIN_VALUE) return false;
         if (top<=feet.getY()+2) return true;
         for (int y=feet.getY()+2;y<top;y++) {

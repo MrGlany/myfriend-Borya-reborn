@@ -33,6 +33,13 @@ final class LoadedView implements BlockView {
         return world.getChunkManager().getWorldChunk(pos.getX() >> 4, pos.getZ() >> 4, false);
     }
 
+    /** Same heightmap convention as the detached snapshot; never load a chunk. */
+    int top(int x,int z) {
+        WorldChunk chunk=world.getChunkManager().getWorldChunk(x>>4,z>>4,false);
+        return chunk==null ? Integer.MIN_VALUE
+                : chunk.sampleHeightmap(net.minecraft.world.Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;
+    }
+
     @Override public BlockState getBlockState(BlockPos pos) {
         WorldChunk chunk = chunk(pos);
         return chunk == null ? UNKNOWN : chunk.getBlockState(pos);
