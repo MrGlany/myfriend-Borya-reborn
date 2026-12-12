@@ -8,7 +8,7 @@ import net.minecraft.server.network.ServerPlayerEntity;
 /** Per-connection, per-action throttling; called only on the server thread. */
 public final class RequestGuard {
     public enum Action {
-        PLACED(10), WHEEL_OPEN(4), WHEEL_PICK(4), MINING_ORDER(10), REMOTE_WINDOW(10), WORLD_READY(20), BAG_OPEN(10), SKILL_QUERY(20), SKILL_BUY(2), SKILL_MINE_OPEN(5), SKILL_MINE_RETURN(5);
+        PLACED(10), WHEEL_OPEN(4), WHEEL_PICK(4), MINING_ORDER(10), REMOTE_WINDOW(10), WORLD_READY(20), BAG_OPEN(10), SKILL_QUERY(20), SKILL_BUY(2), SKILL_MINE_OPEN(5), SKILL_MINE_RETURN(5), BUILD_ORDER(10);
         final int ticks;
         Action(int ticks) { this.ticks = ticks; }
     }

@@ -59,7 +59,7 @@ public final class Строит implements Task {
     @Override
     public int rank() {
         // Выше Follow (10) и Поесть (11): иначе «иди за мной» и голод
-        // перебивали /строй, и Боря начинал строить только после того, как
+        // перебивали заказ, и Боря начинал строить только после того, как
         // игрок подходил и бросал ему блоки. Голод ниже 2 всё равно
         // останавливает стройку через done().
         return 12;
@@ -78,7 +78,7 @@ public final class Строит implements Task {
         if (!BuildSkills.buildings(who) || project == null || project.хозяин() == null || !project.хозяин().equals(who.хозяин())
                 || !project.inDimension(world.getRegistryKey().getValue().toString())) return false;
         var player = world.getServer().getPlayerManager().getPlayer(project.хозяин());
-        return player != null && player.isAlive() && !player.isSpectator() && player.getWorld() == world;
+        return player != null && player.isAlive() && !player.isSpectator() && player.canModifyBlocks() && player.getWorld() == world;
     }
 
     private void pause(BoryaEntity who) {
@@ -144,7 +144,7 @@ public final class Строит implements Task {
         Проект проект = who.стройки().первый();
         if (проект != active || !eligible(who, мир, проект)) return;
         if (!проект.hasAuthorizedStorage()) {
-            failProject(who, мир, проект, "Выбери склад заново: посмотри на сундук и повтори /строй.");
+            failProject(who, мир, проект, "mcfriend.build.failure.storage");
             return;
         }
         if (!BehaviorMining.canChange(мир, проект.место())) {
@@ -180,12 +180,12 @@ public final class Строит implements Task {
         }
         if (э.ресурс()!=null) who.showOffhand(this,new ItemStack(э.ресурс()));
         if (!hasPlacementSupport(мир,где,э)) {
-            if (!проект.retryRoute()) failProject(who,мир,проект,"Боря не смог безопасно установить блок постройки.");
+            if (!проект.retryRoute()) failProject(who,мир,проект,"mcfriend.build.failure.placement");
             else pause(who);
             return;
         }
         if (!где.equals(workCell)) { workCell=где.toImmutable(); workAim.begin(who); }
-        if (workAim.expired(who)) { if (!проект.retryRoute()) failProject(who,мир,проект,"Боря не смог подойти к блоку постройки."); else pause(who); return; }
+        if (workAim.expired(who)) { if (!проект.retryRoute()) failProject(who,мир,проект,"mcfriend.build.failure.approach"); else pause(who); return; }
         boolean door = э.состояние().getBlock() instanceof DoorBlock;
         if (!workAim.readyBlueprintPlacement(who,мир,где,door,BuildSkills.placementTicks(who))) return;
         if (!who.isOnGround() || occupied(мир,где,door)) {
@@ -195,7 +195,7 @@ public final class Строит implements Task {
         if (сейчас < this.следующая) return;
         this.следующая = сейчас + BuildSkills.placementTicks(who);
         if (!placeElement(мир, где, э, who.bag())) {
-            if (!проект.retryRoute()) failProject(who, мир, проект, "Боря не смог безопасно установить блок постройки.");
+            if (!проект.retryRoute()) failProject(who, мир, проект, "mcfriend.build.failure.placement");
             else pause(who);
             return;
         }
@@ -238,15 +238,17 @@ public final class Строит implements Task {
     }
 
     private void unavailable(BoryaEntity who, ServerWorld world, Проект project) {
-        if (!project.retryUnavailable()) failProject(who, world, project, "Боря остановил стройку: участок или склад недоступен. Материалы остались в мешке.");
+        if (!project.retryUnavailable()) failProject(who, world, project, "mcfriend.build.failure.unavailable");
         else pause(who);
     }
 
     private void failProject(BoryaEntity who, ServerWorld world, Проект project, String message) {
         stopOwned(who);
         who.стройки().убрать(project);
+        workAim.stop(who);
+        who.clearOffhand(this);
         var player = world.getServer().getPlayerManager().getPlayer(project.хозяин());
-        if (player != null) player.sendMessage(net.minecraft.text.Text.literal(net.donila.friend.talk.Язык.т(message)), false);
+        if (player != null) player.sendMessage(net.minecraft.text.Text.translatable(message), false);
     }
 
     private boolean approach(BoryaEntity who, ServerWorld world, Проект project, BlockPos target, double reachSquared) {
@@ -266,7 +268,7 @@ public final class Строит implements Task {
         if (trip >= 0 && who.trip() == trip && now < идтиДо) return false;
         if (trip < 0 && now < идтиДо) return false;
         if (trip >= 0 && !project.retryRoute()) {
-            failProject(who, world, project, "Боря не смог добраться до постройки или материалов.");
+            failProject(who, world, project, "mcfriend.build.failure.route");
             return false;
         }
         stopOwned(who);
@@ -274,7 +276,7 @@ public final class Строит implements Task {
         trip = accepted ? who.trip() : -1;
         идтиДо = now + (accepted ? 600L : 20L);
         if (!accepted && !project.retryRoute()) {
-            failProject(who, world, project, "Боря не смог добраться до постройки или материалов.");
+            failProject(who, world, project, "mcfriend.build.failure.route");
         }
         return false;
     }
@@ -303,9 +305,7 @@ public final class Строит implements Task {
             спросилВ = world.getTime();
             Remark.сказать(who, Lines.СТРОЙ_ДАЙ, null);
             var owner = world.getServer().getPlayerManager().getPlayer(project.хозяин());
-            if (owner != null) owner.sendMessage(net.minecraft.text.Text.literal(
-                    net.donila.friend.talk.Язык.т("Боре не хватает материала: "))
-                    .append(new ItemStack(missing).getName()), false);
+            if (owner != null) owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.build.missing_material",new ItemStack(missing).getName()), false);
         }
         pause(who);
         return false;
@@ -483,13 +483,13 @@ public final class Строит implements Task {
         } else if (project.tryRepair()) {
             project.шаг(broken);
         } else {
-            failProject(who, world, project, "Боря не смог восстановить повреждённую постройку.");
+            failProject(who, world, project, "mcfriend.build.failure.repair");
         }
     }
 
     private void готово(BoryaEntity who, ServerWorld мир, Проект проект) {
         проект.готов(true);
-        if (проект.вид() == Чертёж.Вид.ТОРГ && BuildSkills.есть("diamond_block")) {
+        if (проект.вид() == Чертёж.Вид.ТОРГ && BuildSkills.trader(who)) {
             net.minecraft.entity.passive.VillagerEntity житель = net.minecraft.entity.EntityType.VILLAGER.create(мир);
             if (житель != null) {
                 житель.setPosition(Vec3d.ofCenter(проект.место().up()));

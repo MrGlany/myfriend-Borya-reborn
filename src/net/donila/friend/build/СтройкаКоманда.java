@@ -5,7 +5,14 @@ import java.util.UUID;
 import net.donila.friend.box.Box;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.ModEntities;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.PacketByteBuf;
+import net.minecraft.network.codec.PacketCodec;
+import net.minecraft.network.packet.CustomPayload;
+import net.minecraft.server.network.ServerPlayerEntity;
+import net.donila.friend.net.RequestGuard;
+import net.donila.friend.McFriend;
 import net.minecraft.block.BarrelBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
@@ -13,81 +20,69 @@ import net.minecraft.block.ChestBlock;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
-import net.minecraft.server.command.CommandManager;
-import net.minecraft.server.command.ServerCommandSource;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 
-/** Команда заказа постройки: /боря строй ферма|ферму|фарма|дом|торг, /боря строй стоп. */
+/** Server-owned blueprint orders, no public chat command. */
 public final class СтройкаКоманда {
-    private СтройкаКоманда() {
+    private СтройкаКоманда() {}
+
+    public static final int FARM=0,HOUSE=1,TRADE=2,CANCEL=3;
+    public record Request(int action) implements CustomPayload {
+        public static final Id<Request> TYPE=new Id<>(McFriend.id("build_order"));
+        public static final PacketCodec<PacketByteBuf,Request> CODEC=CustomPayload.codecOf(
+                (p,b)->b.writeVarInt(p.action),b->new Request(b.readVarInt()));
+        @Override public Id<? extends CustomPayload> getId(){return TYPE;}
     }
 
     public static void register() {
-        // Вид постройки — литералы, а не StringArgumentType.word(): Brigadier
-        // читает word() только из [0-9A-Za-z_.+-], поэтому кириллическое
-        // «/боря строй дом» падало с «Ожидался пробел, разделяющий аргументы».
-        CommandRegistrationCallback.EVENT.register((dispatcher, registry, environment) ->
-            net.donila.friend.debug.BoryaCommand.registerBranch(dispatcher, CommandManager.literal("строй")
-                .then(CommandManager.literal("дом")
-                    .executes(c -> СтройкаКоманда.заказать(c.getSource(), "дом")))
-                .then(CommandManager.literal("торг")
-                    .executes(c -> СтройкаКоманда.заказать(c.getSource(), "торг")))
-                .then(CommandManager.literal("фарма")
-                    .executes(c -> СтройкаКоманда.заказать(c.getSource(), "фарма")))
-                .then(CommandManager.literal("ферма")
-                    .executes(c -> СтройкаКоманда.заказать(c.getSource(), "фарма")))
-                .then(CommandManager.literal("ферму")
-                    .executes(c -> СтройкаКоманда.заказать(c.getSource(), "фарма")))
-                .then(CommandManager.literal("стоп")
-                    .executes(c -> СтройкаКоманда.заказать(c.getSource(), "стоп")))));
+        PayloadTypeRegistry.playC2S().register(Request.TYPE,Request.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(Request.TYPE,(packet,context)->handle(context.player(),packet));
     }
 
-    private static int заказать(ServerCommandSource источник, String слово) {
-        ServerWorld мир = источник.getWorld();
-        PlayerEntity игрок = источник.getPlayer();
-        if (игрок == null || игрок.isSpectator() || !игрок.isAlive()) {
-            источник.sendMessage(Text.translatable("mcfriend.command.player_only"));
-            return 0;
-        }
-        if ("стоп".equalsIgnoreCase(слово)) {
-            for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && б.хозяин() != null && б.хозяин().equals(игрок.getUuid()))) {
+    public static int handle(ServerPlayerEntity игрок,Request request) {
+        if(request.action()<FARM || request.action()>CANCEL
+                || !RequestGuard.allow(игрок,RequestGuard.Action.BUILD_ORDER)) return 0;
+        ServerWorld мир=игрок.getServerWorld();
+        if (request.action()==CANCEL) {
+            for (BoryaEntity боря : мир.getEntitiesByType(ModEntities.BORYA, б -> net.donila.friend.net.BoryaAccess.owns(игрок,б))) {
                 боря.стройки().clear();
-                if (боря.tasks().current() instanceof net.donila.friend.task.Строит) {
-                    боря.tasks().прервать(боря, "стройка отменена");
-                }
+                if (боря.tasks().current() instanceof net.donila.friend.task.Строит)
+                    боря.tasks().прервать(боря,"стройка отменена");
             }
-            источник.sendMessage(Text.translatable("mcfriend.command.build.stopped"));
+            игрок.sendMessage(Text.translatable("mcfriend.command.build.stopped"),false);
             return 1;
         }
-        Чертёж.Вид вид = Чертёж.Вид.из(слово);
-        if (вид == null) {
-            источник.sendMessage(Text.translatable("mcfriend.command.build.unknown", "ферма, дом, торг"));
-            return 0;
-        }
-        BoryaEntity боря = СтройкаКоманда.свой(мир, игрок.getUuid());
+        if(!игрок.canModifyBlocks()) return 0;
+        Чертёж.Вид вид=switch(request.action()){
+            case FARM -> Чертёж.Вид.ФАРМА;
+            case HOUSE -> Чертёж.Вид.ДОМ;
+            case TRADE -> Чертёж.Вид.ТОРГ;
+            default -> throw new IllegalStateException();
+        };
+        BoryaEntity боря = СтройкаКоманда.свой(мир, игрок);
         if (боря == null) {
-            источник.sendMessage(Text.translatable("mcfriend.command.build.no_companion"));
+            игрок.sendMessage(Text.translatable("mcfriend.command.build.no_companion"),false);
             return 0;
         }
         if (!BuildSkills.unlocked(боря)) {
-            источник.sendMessage(Text.translatable("mcfriend.command.build.locked"));
+            игрок.sendMessage(Text.translatable("mcfriend.command.build.locked"),false);
             return 0;
         }
         if (!BuildSkills.buildings(боря)) {
-            источник.sendMessage(Text.translatable("mcfriend.command.build.level_required"));
+            игрок.sendMessage(Text.translatable("mcfriend.command.build.level_required"),false);
             return 0;
         }
         if (боря.стройки().первый() != null) {
-            источник.sendMessage(Text.translatable("mcfriend.command.build.busy", "/боря строй стоп"));
+            игрок.sendMessage(Text.translatable("mcfriend.command.build.busy"),false);
             return 0;
         }
         Чертёж чертёж = Чертёж.of(вид);
         BlockPos сундук = selectedStorage(мир, игрок);
         if (сундук == null) {
-            источник.sendMessage(Text.translatable("mcfriend.command.build.select_storage", blueprintName(вид), СтройкаКоманда.материалы(чертёж)));
+            игрок.sendMessage(Text.translatable("mcfriend.command.build.select_storage", blueprintName(вид), СтройкаКоманда.материалы(чертёж)),false);
             return 0;
         }
         // Без .up(): чертёж начинается с уровня ног игрока. Раньше вся
@@ -97,15 +92,15 @@ public final class СтройкаКоманда {
         // занято» даже посреди чистого поля (issue #5).
         BlockPos место = СтройкаКоманда.площадка(мир, игрок, чертёж);
         if (место == null) {
-            источник.sendMessage(Text.translatable("mcfriend.command.build.no_space"));
+            игрок.sendMessage(Text.translatable("mcfriend.command.build.no_space"),false);
             return 0;
         }
         // Снимаем прежний приказ «встань туда»: иначе Боря остаётся ordered
         // и вообще не берётся за задачи, пока приказ не закончится.
-        if (боря.ordered()) боря.stop();
         Проект проект = new Проект(вид, место, сундук, игрок.getUuid(), мир.getRegistryKey().getValue().toString());
         if (!проект.authorizeStorage(мир) || !боря.стройки().tryOrder(проект)) return 0;
-        источник.sendMessage(Text.translatable("mcfriend.command.build.started", blueprintName(вид), СтройкаКоманда.материалы(чертёж)));
+        if (боря.ordered()) боря.stop();
+        игрок.sendMessage(Text.translatable("mcfriend.command.build.started", blueprintName(вид), СтройкаКоманда.материалы(чертёж)),false);
         return 1;
     }
 
@@ -162,7 +157,7 @@ public final class СтройкаКоманда {
                 continue;
             }
             // Нижний слой — пол/грядки: он может заменить природную землю,
-            // иначе /боря строй отказывался работать на обычном лугу.
+            // иначе заказ отказывался работать на обычном лугу.
             if (э.y() == 0 && !net.donila.friend.home.Placed.of(мир).есть(где) && природное(состояние)) {
                 continue;
             }
@@ -186,11 +181,10 @@ public final class СтройкаКоманда {
             || состояние.isOf(Blocks.DIRT_PATH);
     }
 
-    private static BoryaEntity свой(ServerWorld мир, UUID ids) {
-        for (BoryaEntity б : мир.getEntitiesByType(ModEntities.BORYA, б -> б.isAlive() && ids.equals(б.хозяин()))) {
-            return б;
-        }
-        return null;
+    private static BoryaEntity свой(ServerWorld мир, PlayerEntity player) {
+        return мир.getEntitiesByType(ModEntities.BORYA, б -> net.donila.friend.net.BoryaAccess.owns(player,б)
+                && player.squaredDistanceTo(б)<=25*25).stream()
+                .min(java.util.Comparator.comparingDouble(player::squaredDistanceTo)).orElse(null);
     }
 
     /** Explicit selection replaces the unsafe search of neighboring inventories. */

@@ -50,7 +50,7 @@ public final class Чертёж {
         }
     }
 
-    public static final int ORDER_VERSION = 2;
+    public static final int ORDER_VERSION = 3;
     private final Вид вид;
     private final List<Элемент> элементы;
     private final Map<Item, Integer> цена;
@@ -219,6 +219,9 @@ public final class Чертёж {
             Чертёж.добавить(list, -4, 0, i, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
             Чертёж.добавить(list, 4, 0, i, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
         }
+        list.removeIf(e -> e.y()==0 && e.x()==0 && Math.abs(e.z())==4);
+        Чертёж.добавить(list,0,0,-4,Blocks.OAK_FENCE_GATE.getDefaultState(),Items.OAK_FENCE_GATE);
+        Чертёж.добавить(list,0,0,4,Blocks.OAK_FENCE_GATE.getDefaultState(),Items.OAK_FENCE_GATE);
         Чертёж.добавить(list, -2, 1, 0, Blocks.CHEST.getDefaultState(), Items.CHEST);
         Чертёж.добавить(list, 2, 1, 0, Blocks.BARREL.getDefaultState(), Items.BARREL);
         Чертёж.добавить(list, -2, 1, 1, Blocks.LANTERN.getDefaultState(), Items.LANTERN);

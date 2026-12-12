@@ -225,6 +225,10 @@ implements ClientModInitializer {
             while (openBuilding.wasPressed()) {
                 if (client.currentScreen != null || client.player == null || client.world == null
                         || !net.donila.friend.client.skills.ClientSkillSync.canOpen(client)) continue;
+                if (!ClientPlayNetworking.canSend(net.donila.friend.build.СтройкаКоманда.Request.TYPE)) {
+                    client.player.sendMessage(Text.translatable("mcfriend.skills.server_required"),true);
+                    continue;
+                }
                 client.setScreen(new net.donila.friend.client.skills.BuildOrderScreen(client));
             }
             while (openSkills.wasPressed()) {

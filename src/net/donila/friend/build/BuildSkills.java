@@ -64,6 +64,14 @@ public final class BuildSkills {
         finally { net.donila.friend.skills.WorldSkills.назад(); }
     }
 
+    /** Tier V is evaluated in the companion owner's profile, never a global selection. */
+    public static boolean trader(net.donila.friend.entity.BoryaEntity who) {
+        if(who.хозяин()==null)return false;
+        net.donila.friend.skills.WorldSkills.под(who.хозяин());
+        try { return сам() && есть("diamond_block"); }
+        finally { net.donila.friend.skills.WorldSkills.назад(); }
+    }
+
     /** The introductory creeper repair must remain possible before skills unlock. */
     public static boolean repairProcurement(net.donila.friend.entity.BoryaEntity who, boolean manual) {
         return procurement(who) || !manual && !unlocked(who);

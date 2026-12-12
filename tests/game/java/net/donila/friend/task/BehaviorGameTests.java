@@ -743,15 +743,14 @@ public final class BehaviorGameTests implements FabricGameTest {
             var source = owner.getCommandSource().withLevel(0);
             context.assertFalse(source.hasPermissionLevel(2), "test must run without OP");
             var root = dispatcher.getRoot().getChild("боря");
-            context.assertTrue(root.canUse(source) && root.getChild("очнись").canUse(source)
-                    && root.getChild("строй").canUse(source),
+            context.assertTrue(root.canUse(source) && root.getChild("очнись").canUse(source),
                     "ordinary command branches are not public");
             for (String name : List.of("моб", "recovery", "навыки", "баг", "запись", "повтор", "калибровка")) {
                 var branch = root.getChild(name);
                 context.assertTrue(branch != null && !branch.canUse(source)
                         && branch.canUse(source.withLevel(2)), "bad command permission: " + name);
             }
-            context.assertTrue(root.getChild("answer") == null && root.getChild("talk") == null,
+            context.assertTrue(root.getChild("answer") == null && root.getChild("talk") == null && root.getChild("строй")==null,
                     "retired chat dialogue commands registered");
             for (String old : List.of("mcfriend", "навыки", "строй", "баг", "запись", "повтор", "калибровка")) {
                 context.assertTrue(dispatcher.getRoot().getChild(old) == null, "old standalone root: " + old);
@@ -2502,6 +2501,53 @@ public final class BehaviorGameTests implements FabricGameTest {
                 && bag.getStack(0).getCount() == 1, "pair not installed or wrong material count");
         context.assertTrue(Строит.placeElement(world, at.up(), upper, bag) && bag.getStack(0).getCount() == 1, "upper charged twice");
         context.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildOrderPacket", tickLimit=100)
+    public void buildingPacketRejectsLockedOwnerAndCancelsOnlyOwnOrders(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        var guest=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        var who=companion(c,1,1);
+        var other=companion(c,2,1);
+        who.хозяин(owner.getUuid());other.хозяин(guest.getUuid());
+        owner.refreshPositionAndAngles(who.getX(),who.getY(),who.getZ(),0,0);
+        guest.refreshPositionAndAngles(other.getX(),other.getY(),other.getZ(),0,0);
+        c.assertTrue(world.spawnEntity(who)&&world.spawnEntity(other),"fixture spawn failed");
+        var kind=net.donila.friend.build.Чертёж.Вид.ФАРМА;
+        var dimension=world.getRegistryKey().getValue().toString();
+        var request=new net.donila.friend.build.СтройкаКоманда.Request(0);
+        c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,request)==0
+                && who.стройки().первый()==null,"locked owner ordered a build");
+        net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+        try {
+            net.donila.friend.skills.OpenSkills.открыть("build","oak_log");
+            net.donila.friend.skills.OpenSkills.открыть("build","bricks");
+        } finally { net.donila.friend.skills.WorldSkills.назад(); }
+        c.runAtTick(15,()->{
+            c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,request)==0
+                    && who.стройки().первый()==null,"tier II ordered a build");
+            net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+            try { net.donila.friend.skills.OpenSkills.открыть("build","iron_pickaxe"); }
+            finally {net.donila.friend.skills.WorldSkills.назад();}
+        });
+        c.runAtTick(30,()->{
+            c.assertTrue(net.donila.friend.build.BuildSkills.buildings(who),"tier III missing");
+            c.assertFalse(net.donila.friend.build.BuildSkills.procurement(who),"tier III gained procurement");
+            c.assertFalse(net.donila.friend.build.BuildSkills.trader(who),"tier III gained trader");
+            c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,request)==0
+                    && who.стройки().первый()==null,"unselected storage accepted");
+            c.assertTrue(who.стройки().tryOrder(new net.donila.friend.build.Проект(kind,who.getBlockPos(),null,owner.getUuid(),dimension)),"fixture own order");
+            c.assertTrue(other.стройки().tryOrder(new net.donila.friend.build.Проект(kind,other.getBlockPos(),null,guest.getUuid(),dimension)),"fixture guest order");
+            // Guest can cancel only their own order, even while their skill is locked.
+            c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(guest,new net.donila.friend.build.СтройкаКоманда.Request(3))==1
+                    && other.стройки().первый()==null && who.стройки().первый()!=null,"cancellation crossed ownership");
+            var gates=net.donila.friend.build.Чертёж.of(net.donila.friend.build.Чертёж.Вид.ТОРГ).элементы().stream()
+                    .filter(e->e.состояние().isOf(Blocks.OAK_FENCE_GATE)).count();
+            c.assertTrue(gates==2,"trading yard is sealed");
+            who.discard();other.discard();c.complete();
+        });
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildLayers")
