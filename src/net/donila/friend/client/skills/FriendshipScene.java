@@ -36,6 +36,11 @@ final class FriendshipScene {
 
     static int center(int column) { return 45 + (column - 1) * 70; }
 
+    /** Original 32px hearts have visible bounds [2,29) on both axes. */
+    static float spriteOrigin(float center, int size) {
+        return center - size * (15.5f / 32f);
+    }
+
     static List<Blossom> bouquet(int column) { return BOUQUETS.get(column - 1); }
 
     static double bounded(double value) {

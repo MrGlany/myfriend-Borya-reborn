@@ -324,7 +324,7 @@ extends Screen {
     }
 
     private static double началоКружка(int ст, int ряд) {
-        return 420.0 + (double)(ст - 1) * 80.0 + (double)ряд * 30.0;
+        return FightSceneMotion.nodeStart(ст, ряд);
     }
 
     private static double конецОткрытия() {
@@ -921,16 +921,14 @@ extends Screen {
         if (вw > 0.0 && вh > 0.0) {
             FightScreen.заливка(g, this.пкс(вx), this.пкс(вy), this.пкс(вx + вw), this.пкс(вy + вh), -15856624);
             this.ножницы(g, вx, вy, вx + вw, вy + вh);
-            FightScreen.картинка(g, ШАПКА, -119.0, this.пкс(вy), 608.0, 40.0, 0, 0, 608, 40, 608, 40);
+            g.draw();
+            FightWindowArt.header(g);
             for (int i = 0; i < 5; ++i) {
                 double а = FightScreen.плавно(FightScreen.зажать((t - 330.0 - (double)i * 70.0) / 180.0, 0.0, 1.0));
                 if (а <= 0.0) continue;
-                int xa = i == 0 ? 0 : 1 + i * 70;
-                int xb = i == 4 ? 352 : 1 + (i + 1) * 70;
-                FightScreen.цвет(1.0, 1.0, 1.0, а);
-                FightScreen.картинка(g, СТУПЕНИ, 9 + xa, 49.0, xb - xa, 186.0, xa * 4, 0, (xb - xa) * 4, 744, 1408, 744);
-                FightScreen.сброситьЦвет();
+                FightWindowArt.bay(g, i + 1, а, now);
             }
+            g.draw();
             this.безНожниц(g);
         }
         if (w == 370.0 && h == 244.0) {
@@ -959,7 +957,7 @@ extends Screen {
         HashMap<Узел, double[]> мера = new HashMap<Узел, double[]>();
         for (Узел узел : УЗЛЫ) {
             double м2;
-            double d2 = d = 1.0;
+            d = открыто ? 1.0 : FightSceneMotion.nodeProgress(t, узел.ст(), узел.ряд());
             м2 = d <= 0.0 ? 0.0 : (d >= 1.0 ? 1.0 : FightScreen.упруго(d, 1.25, 0.8));
             if (Math.abs(м2 - 1.0) < 0.005) {
                 м2 = 1.0;
@@ -998,7 +996,7 @@ extends Screen {
             м = ((double[])мера.get(n5))[0];
             if (n5 == берётся) {
                 this.взятиеКадр(g, n5, now);
-            } else if (м < 1.0) {
+            } else if (Math.abs(м - 1.0) > 0.005) {
                 pose.push();
                 pose.translate(n5.cx(), n5.cy(), 0.0f);
                 pose.scale((float)м, (float)м, 1.0f);
@@ -1050,9 +1048,11 @@ extends Screen {
     }
 
     private void табличка(DrawContext g, double x, double y) {
-        FightScreen.картинка(g, ТАБЛ, x, y, 72.0, 26.0, 0, 0, 72, 26, 72, 26);
-        FightScreen.картинка(g, ТАБЛ_ТЕНЬ, x, y, 72.0, 26.0, 0, 0, 288, 104, 288, 104);
-        FightScreen.картинка(g, ТАБЛ_БУКВЫ, x, y, 72.0, 26.0, 0, 0, 72, 26, 72, 26);
+        var pose = g.getMatrices();
+        pose.push();
+        pose.translate(x, y, 0);
+        FightWindowArt.title(g, this.textRenderer);
+        pose.pop();
     }
 
     private void опыт(DrawContext g, double а) {
@@ -1158,7 +1158,7 @@ extends Screen {
             }
             for (i = 0; i < все.size(); ++i) {
                 Связь с = (Связь)все.get(i);
-                int c = this.открыт(с.a()) && this.открыт(с.b()) ? -1 : -8224120;
+                int c = this.открыт(с.a()) && this.открыт(с.b()) ? 0xFFE9BA7C : 0xFF777079;
                 for (int j = 0; j < сколько[i]; ++j) {
                     int[] p = с.точки().get(j);
                     batch.fill(p[0], p[1], p[0] + 1, p[1] + 1, c);

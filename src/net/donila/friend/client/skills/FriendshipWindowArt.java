@@ -113,7 +113,7 @@ final class FriendshipWindowArt implements BranchWindowTheme {
         // Original heart sprite beats gently once the keepsake has appeared.
         int heartSize = (int)Math.round(27 * reveal * FriendshipScene.pulse(column, now));
         if (heartSize > 1)
-            g.drawGuiTexture(HEARTS[column - 1], cx - heartSize / 2, 157 - heartSize / 2, heartSize, heartSize);
+            centeredHeart(g, HEARTS[column - 1], cx, 157, heartSize);
         int faceSize = (int)Math.round(30 * reveal);
         if (faceSize > 1)
             g.drawGuiTexture(FACE, cx - faceSize / 2, 181 - faceSize / 2, faceSize, faceSize);
@@ -167,7 +167,19 @@ final class FriendshipWindowArt implements BranchWindowTheme {
         frame(g, x, y, r - 4, inner);
         g.fill(x - 9, y - r + 2, x + 10, y - r + 3, owned ? 0xFFFFE0AB : 0xFFD3A7AD);
         if (!owned && !available) g.drawGuiTexture(LOCK, x + r - 8, y + r - 8, 10, 14);
-        if (owned) heart(g, x, y + r - 4, 1, 0xFFFFD9A5);
+        // Owned marker lives in the two lower corners, clear of the heart tip.
+        if (owned) {
+            g.fill(x - r + 5, y + r - 5, x - r + 8, y + r - 3, 0xFFFFD9A5);
+            g.fill(x + r - 7, y + r - 5, x + r - 4, y + r - 3, 0xFFFFD9A5);
+        }
+    }
+
+    static void centeredHeart(DrawContext g, Identifier sprite, float x, float y, int size) {
+        var pose = g.getMatrices();
+        pose.push();
+        pose.translate(FriendshipScene.spriteOrigin(x, size), FriendshipScene.spriteOrigin(y, size), 0);
+        g.drawGuiTexture(sprite, 0, 0, size, size);
+        pose.pop();
     }
 
     private static void frame(DrawContext g, int x, int y, int r, int color) {

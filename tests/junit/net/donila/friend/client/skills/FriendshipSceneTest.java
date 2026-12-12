@@ -4,6 +4,17 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class FriendshipSceneTest {
+    @Test void visibleHeartBoundsAreCenteredAtEveryHoverScale() {
+        for (int size = 1; size <= 40; size++) {
+            for (float center : new float[]{45, 108, 157, 325}) {
+                float origin = FriendshipScene.spriteOrigin(center, size);
+                float left = origin + 2f * size / 32f;
+                float right = origin + 29f * size / 32f;
+                assertEquals(center, (left + right) / 2f, 0.0001f);
+            }
+        }
+    }
+
     @Test void eachTierHasItsOwnGrowingBouquetWithinTheCard() {
         for (int col = 1; col <= FriendshipScene.COLUMNS; col++) {
             assertEquals(45 + (col - 1) * 70, FriendshipScene.center(col));

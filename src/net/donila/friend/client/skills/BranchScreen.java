@@ -392,7 +392,12 @@ extends Screen {
             int sz = (int)(32.0f * к);
             RenderSystem.enableBlend();
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-            g.drawGuiTexture((Identifier)n.иконка(), (int)(cx - (float)sz / 2.0f), (int)(cy - (float)sz / 2.0f), sz, sz);
+            if (theme instanceof FriendshipWindowArt) {
+                // Keep the visible heart, not the asymmetric transparent sprite canvas, centered.
+                FriendshipWindowArt.centeredHeart(g, n.иконка(), цх(n), цу(n), sz);
+            } else {
+                g.drawGuiTexture(n.иконка(), (int)(cx - (float)sz / 2.0f), (int)(cy - (float)sz / 2.0f), sz, sz);
+            }
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
             return;
         }
