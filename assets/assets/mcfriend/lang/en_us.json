@@ -818,5 +818,11 @@
   "mcfriend.ui.construction.speed": "Speed",
   "mcfriend.ui.construction.house": "House",
   "mcfriend.ui.construction.supplies": "Supplies",
-  "mcfriend.ui.construction.trade": "Trade"
+  "mcfriend.ui.construction.trade": "Trade",
+  "mcfriend.ui.arena.title": "Training arena",
+  "mcfriend.ui.arena.training": "Training",
+  "mcfriend.ui.arena.archery": "Archery",
+  "mcfriend.ui.arena.guard": "Guard",
+  "mcfriend.ui.arena.duel": "Duel",
+  "mcfriend.ui.arena.champion": "Champion"
 }

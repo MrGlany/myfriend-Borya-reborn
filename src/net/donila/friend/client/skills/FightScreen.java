@@ -67,7 +67,7 @@ extends Screen {
     }
 
     static final int ОШ = 370;
-    static final int ОВ = 244;
+    static final int ОВ = FightSceneMotion.HEIGHT;
     static final int F = 9;
     static final int ШП = 40;
     static final int КОЛ = 70;
@@ -320,7 +320,7 @@ extends Screen {
     private static double[] размерОкна(double t) {
         double ex = FightScreen.ход(t, 0.0, 192.0);
         double ey = FightScreen.ход(t, 128.0, 320.0);
-        return new double[]{14.0 + 171.0 * ex, 14.0 + 108.0 * ey};
+        return new double[]{14.0 + 171.0 * ex, 14.0 + (ОВ / 2.0 - 14.0) * ey};
     }
 
     private static double началоКружка(int ст, int ряд) {
@@ -458,11 +458,11 @@ extends Screen {
 
     private void раскладка() {
         Window окно = this.client.getWindow();
-        int p = FightScreen.пикселейНаТочку(окно, 370, 244);
+        double p = FightSceneMotion.pixelScale(окно.getFramebufferWidth(), окно.getFramebufferHeight());
         double gs = окно.getScaleFactor();
         this.k = (float)((double)p / gs);
         this.x0 = (float)(Math.floor((double)(окно.getFramebufferWidth() - 370 * p) / 2.0) / gs);
-        this.y0 = (float)(Math.floor((double)(окно.getFramebufferHeight() - 244 * p) / 2.0 + (double)(3 * p)) / gs);
+        this.y0 = (float)(Math.floor((double)(окно.getFramebufferHeight() - ОВ * p) / 2.0 + (double)(3 * p)) / gs);
         this.п = p;
     }
 
@@ -899,20 +899,20 @@ extends Screen {
             double[] dArray2 = new double[2];
             dArray2[0] = 185.0;
             dArray = dArray2;
-            dArray2[1] = 122.0;
+            dArray2[1] = ОВ / 2.0;
         } else {
             dArray = FightScreen.размерОкна(t);
         }
         double[] пол = dArray;
         double X = 185.0 - пол[0];
-        double Y = 122.0 - пол[1];
+        double Y = ОВ / 2.0 - пол[1];
         double w = 2.0 * пол[0];
         double h = 2.0 * пол[1];
         MatrixStack pose = g.getMatrices();
         pose.push();
-        pose.translate(185.0f, 122.0f, 0.0f);
-        pose.scale((float)(пол[0] / 185.0), (float)(пол[1] / 122.0), 1.0f);
-        FightScreen.картинка(g, ТЕНЬ_ОКНА, -205.0, -142.0, 410.0, 284.0, 0, 0, 820, 568, 820, 568);
+        pose.translate(185.0f, ОВ / 2.0f, 0.0f);
+        pose.scale((float)(пол[0] / 185.0), (float)(пол[1] / (ОВ / 2.0)), 1.0f);
+        FightScreen.картинка(g, ТЕНЬ_ОКНА, -205.0, -ОВ / 2.0 - 20, 410.0, ОВ + 40.0, 0, 0, 820, 568, 820, 568);
         pose.pop();
         double вx = X + 9.0;
         double вy = Y + 9.0;
@@ -923,31 +923,31 @@ extends Screen {
             this.ножницы(g, вx, вy, вx + вw, вy + вh);
             g.draw();
             FightWindowArt.header(g);
-            for (int i = 0; i < 5; ++i) {
-                double а = FightScreen.плавно(FightScreen.зажать((t - 330.0 - (double)i * 70.0) / 180.0, 0.0, 1.0));
-                if (а <= 0.0) continue;
-                FightWindowArt.bay(g, i + 1, а, now);
+            FightWindowArt.treeBackdrop(g);
+            FightWindowArt.arenaBackdrop(g, this.textRenderer, now);
+            for (int col = 1; col <= 5; col++) {
+                int owned = 0;
+                int purchasing = -1;
+                double purchase = 1;
+                for (Узел n : УЗЛЫ) {
+                    if (n.ст() != col || !FightProgress.взят(n.id())) continue;
+                    owned |= 1 << n.ряд();
+                    if (this.взятие != null && this.взятие.n == n) {
+                        purchasing = n.ряд();
+                        purchase = FightSceneMotion.purchaseProgress(now - this.взятие.t0);
+                    }
+                }
+                double reveal = открыто ? 1 : FightScreen.плавно(FightScreen.зажать(
+                        (t - 330.0 - (col - 1) * 70.0) / 400.0, 0.0, 1.0));
+                if (reveal > 0) FightWindowArt.stage(g, this.textRenderer, col, owned,
+                        purchasing, purchase, reveal, now);
             }
             g.draw();
             this.безНожниц(g);
         }
-        if (w == 370.0 && h == 244.0) {
-            FightScreen.картинка(g, РАМКА, this.пкс(X - 2.0), this.пкс(Y - 2.0), 374.0, 248.0, 0, 0, 374, 248, 374, 248);
-        } else {
-            double РШ = 626.0;
-            double РВ = 500.0;
-            double Б = 11.0;
-            d = Math.min(w + 2.0, РШ + 2.0);
-            double дh = Math.min(h + 2.0, РВ + 2.0);
-            this.полоса(g, 1.0, 2.0 + РВ / 2.0 - дh / 2.0, Б, дh, X - 1.0, 122.0 - дh / 2.0);
-            this.полоса(g, 2.0 + РШ - 9.0 - 1.0, 2.0 + РВ / 2.0 - дh / 2.0, Б, дh, X + w - 9.0 - 1.0, 122.0 - дh / 2.0);
-            this.полоса(g, 2.0 + РШ / 2.0 - d / 2.0, 1.0, d, Б, 185.0 - d / 2.0, Y - 1.0);
-            this.полоса(g, 2.0 + РШ / 2.0 - d / 2.0, 2.0 + РВ - 9.0 - 1.0, d, Б, 185.0 - d / 2.0, Y + h - 9.0 - 1.0);
-        }
-        this.уголок(g, 0, X - 2.0, Y - 2.0);
-        this.уголок(g, 1, X + w + 2.0 - 26.0, Y - 2.0);
-        this.уголок(g, 2, X - 2.0, Y + h + 2.0 - 26.0);
-        this.уголок(g, 3, X + w + 2.0 - 26.0, Y + h + 2.0 - 26.0);
+        FightWindowArt.frame(g, (int)Math.round(X), (int)Math.round(Y),
+                (int)Math.round(X + w), (int)Math.round(Y + h));
+        g.draw();
         double ао = FightScreen.плавно(FightScreen.зажать((t - 330.0) / 200.0, 0.0, 1.0));
         if (ао > 0.0) {
             this.опыт(g, ао);
@@ -1035,16 +1035,6 @@ extends Screen {
             this.осколкиЗамка(g, тз);
         }
         pose.pop();
-    }
-
-    private void полоса(DrawContext g, double sx, double sy, double sw, double sh, double dx, double dy) {
-        if (sw > 0.0 && sh > 0.0) {
-            FightScreen.кусок(g, РАМКА_ШИРЕ, this.пкс(dx), this.пкс(dy), this.пкс(dx + sw), this.пкс(dy + sh), sx, sy, sx + sw, sy + sh, 630, 504);
-        }
-    }
-
-    private void уголок(DrawContext g, int i, double x, double y) {
-        FightScreen.картинка(g, УГОЛКИ[i], this.пкс(x), this.пкс(y), 26.0, 26.0, 0, 0, 26, 26, 26, 26);
     }
 
     private void табличка(DrawContext g, double x, double y) {
@@ -1158,7 +1148,7 @@ extends Screen {
             }
             for (i = 0; i < все.size(); ++i) {
                 Связь с = (Связь)все.get(i);
-                int c = this.открыт(с.a()) && this.открыт(с.b()) ? 0xFFE9BA7C : 0xFF777079;
+                int c = this.открыт(с.a()) && this.открыт(с.b()) ? 0xFFF0C482 : 0xFF917C63;
                 for (int j = 0; j < сколько[i]; ++j) {
                     int[] p = с.точки().get(j);
                     batch.fill(p[0], p[1], p[0] + 1, p[1] + 1, c);
@@ -1561,7 +1551,7 @@ extends Screen {
         boolean вправо = (float)(cx + 12 + w + 8) <= справа;
         int ox = вправо ? cx + 12 : cx - 12;
         int x = вправо ? ox + 4 : ox - w - 4;
-        int y = ay - n2 - 4;
+        int y = Math.max((int)Math.ceil(-this.y0 / this.k) + 8, ay - n2 - 4);
         double p = Math.min(1.0, (double)(now - this.подсказкаС) / 160.0);
         double м = Math.max(0.0, FightScreen.сПерелётом(p));
         if (м <= 0.01) {

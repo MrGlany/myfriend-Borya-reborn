@@ -818,5 +818,11 @@
   "mcfriend.ui.construction.speed": "Скорость",
   "mcfriend.ui.construction.house": "Дом",
   "mcfriend.ui.construction.supplies": "Запасы",
-  "mcfriend.ui.construction.trade": "Торговля"
+  "mcfriend.ui.construction.trade": "Торговля",
+  "mcfriend.ui.arena.title": "Тренировочная арена",
+  "mcfriend.ui.arena.training": "Тренировка",
+  "mcfriend.ui.arena.archery": "Стрельба",
+  "mcfriend.ui.arena.guard": "Защита",
+  "mcfriend.ui.arena.duel": "Поединок",
+  "mcfriend.ui.arena.champion": "Чемпион"
 }
