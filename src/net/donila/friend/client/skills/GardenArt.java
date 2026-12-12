@@ -9,13 +9,19 @@ import net.minecraft.util.Identifier;
 
 /** Orchard presentation for the ordinary five-node branch. No purchase logic. */
 @Environment(EnvType.CLIENT)
-final class GardenArt {
+final class GardenArt implements BranchWindowTheme {
     private static final Identifier BACKDROP = McFriend.id("textures/gui/skills/garden/backdrop.png");
     private static final Identifier LOCK = Identifier.ofVanilla("container/cartography_table/locked");
     private static final String[] NUMERALS = {"I", "II", "III", "IV", "V"};
     private static final int[] MAX_STAGE = {7, 3, 3, 3, 7};
     private static final Identifier[][] CROPS = crops();
-    final GardenAnimation animation = new GardenAnimation();
+    private final BranchAnimation animation = new BranchAnimation();
+
+    @Override public BranchAnimation animation() { return animation; }
+
+    @Override public net.minecraft.sound.SoundEvent purchaseSound() {
+        return net.minecraft.sound.SoundEvents.BLOCK_GRASS_BREAK;
+    }
 
     private static Identifier[][] crops() {
         String[] names = {"wheat", "carrots", "potatoes", "beetroots", "wheat"};
@@ -29,7 +35,7 @@ final class GardenArt {
         return result;
     }
 
-    void background(DrawContext g, TextRenderer text, String title, long now) {
+    @Override public void background(DrawContext g, TextRenderer text, String title, long now) {
         g.drawTexture(BACKDROP, -2, -7, 0.0f, 0.0f, 374, 253, 374, 253);
         g.drawCenteredTextWithShadow(text, title, 185, 3, 0xFFE6C47F);
         // Slow moving reflections confined to the four irrigation channels.
@@ -42,10 +48,10 @@ final class GardenArt {
         }
     }
 
-    void bed(DrawContext g, TextRenderer text, int column, boolean owned, boolean available, long now) {
+    @Override public void scene(DrawContext g, TextRenderer text, int column, boolean owned, boolean available, long now) {
         int cx = 45 + (column - 1) * 70;
         int crop = column - 1;
-        double growth = animation.growth(column, owned, now);
+        double growth = animation.reveal(column, owned, now);
         int stage = (int)Math.floor(MAX_STAGE[crop] * growth + 0.0001);
         int marker = owned ? 0xFFE8C96C : available ? 0xFFD8D8A5 : 0xFF97805C;
         g.drawCenteredTextWithShadow(text, NUMERALS[crop], cx, 223, marker);
@@ -74,7 +80,7 @@ final class GardenArt {
         }
     }
 
-    static void link(DrawContext g, int x1, int x2, int y, boolean owned) {
+    @Override public void link(DrawContext g, int x1, int x2, int y, boolean owned) {
         g.fill(x1, y - 2, x2 + 1, y + 3, 0xFF302C1B);
         g.fill(x1, y - 1, x2 + 1, y + 1, owned ? 0xFF9BC65D : 0xFF7F6740);
         for (int x = x1 + 6; x < x2; x += 8) {
@@ -83,7 +89,7 @@ final class GardenArt {
         }
     }
 
-    static void node(DrawContext g, int x, int y, int hover, boolean owned, boolean available) {
+    @Override public void node(DrawContext g, int x, int y, int hover, boolean owned, boolean available) {
         int r = 19 + hover;
         int edge = owned ? 0xFFE8C064 : available ? 0xFFB7C879 : 0xFF75694D;
         int inner = owned ? 0xFF3F5E31 : available ? 0xFF435438 : 0xFF343E31;

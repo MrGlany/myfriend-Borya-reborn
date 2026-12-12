@@ -50,7 +50,7 @@ extends Screen {
     private static final Identifier ОПЫТ = Identifier.ofVanilla((String)"hud/experience_bar_progress");
     private final Screen родитель;
     private Branches.Ветка ветка;
-    private final GardenArt garden;
+    private final BranchWindowTheme theme;
     private float pageX,pageY,pageScale;
     private boolean netherPage() { return this.ветка==Branches.БОРЯ_АД; }
     private static final int ВЫЕЗД = 160;
@@ -65,7 +65,11 @@ extends Screen {
         super((Text)Text.literal((String)ветка.название()));
         this.родитель = родитель;
         this.ветка = ветка;
-        this.garden = "garden".equals(ветка.id()) ? new GardenArt() : null;
+        this.theme = switch (ветка.id()) {
+            case "garden" -> new GardenArt();
+            case "build" -> new ConstructionWindowArt();
+            default -> null;
+        };
     }
 
     public void close() {
@@ -84,8 +88,8 @@ extends Screen {
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (garden != null && button == 0) {
-            if (pageScale <= 0 || !garden.animation.ready(Util.getMeasuringTimeMs())) return true;
+        if (theme != null && button == 0) {
+            if (pageScale <= 0 || !theme.animation().ready(Util.getMeasuringTimeMs())) return true;
             this.под = this.найти((mouseX - pageX) / pageScale, (mouseY - pageY) / pageScale);
         }
         if(button==0 && "borya".equals(this.ветка.id()) && pageScale>0) {
@@ -101,9 +105,9 @@ extends Screen {
             final Branches.Узел selected = this.под;
             ClientSkillSync.purchase(this.ветка.id(), selected.id(), взято -> {
             if (взято) {
-                if (garden != null && this.client.currentScreen == this) {
-                    garden.animation.purchased(selected.ст(), Util.getMeasuringTimeMs());
-                    SkillSounds.звук(SoundEvents.BLOCK_GRASS_BREAK, 0.25, 1.25);
+                if (theme != null && this.client.currentScreen == this) {
+                    theme.animation().purchased(selected.ст(), Util.getMeasuringTimeMs());
+                    SkillSounds.звук(theme.purchaseSound(), 0.25, 1.25);
                 }
                 this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
                 SkillSounds.звук(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.22, 1.1);
@@ -122,7 +126,7 @@ extends Screen {
     }
 
     private int цу(Branches.Узел n) {
-        return garden != null ? 108 : 72 + n.ряд() * 46;
+        return theme != null ? 108 : 72 + n.ряд() * 46;
     }
 
     private float масштаб() {
@@ -189,15 +193,15 @@ extends Screen {
         double p = (double)k * gs;
         float x0 = (float)(Math.floor(((double)окно.getFramebufferWidth() - 370.0 * p) / 2.0) / gs);
         float y0 = (float)(Math.floor(((double)окно.getFramebufferHeight() - 244.0 * p) / 2.0 + 3.0 * p) / gs);
-        if (garden != null) {
-            garden.animation.start(now);
-            float animated = k * garden.animation.windowScale(now);
+        if (theme != null) {
+            theme.animation().start(now);
+            float animated = k * theme.animation().windowScale(now);
             x0 += (k - animated) * 185;
             y0 += (k - animated) * 122;
             k = animated;
         }
         pageX=x0; pageY=y0; pageScale=k;
-        Branches.Узел над = garden != null && !garden.animation.ready(now) ? null
+        Branches.Узел над = theme != null && !theme.animation().ready(now) ? null
                 : this.найти(((float)mouseX - x0) / k, ((float)mouseY - y0) / k);
         if (над != this.под) {
             this.под = над;
@@ -213,10 +217,10 @@ extends Screen {
         pose.translate(x0, y0, 0.0f);
         pose.scale(k, k, 1.0f);
         RenderSystem.enableBlend();
-        if (garden != null) {
-            garden.background(context, this.textRenderer, this.ветка.название(), now);
+        if (theme != null) {
+            theme.background(context, this.textRenderer, this.ветка.название(), now);
             for (Branches.Узел n : this.ветка.узлы()) {
-                garden.bed(context, this.textRenderer, n.ст(), this.вид(n) == Branches.Вид.ЕСТЬ, this.можно(n), now);
+                theme.scene(context, this.textRenderer, n.ст(), this.вид(n) == Branches.Вид.ЕСТЬ, this.можно(n), now);
             }
         } else {
             context.drawTexture(this.ветка.окно(), -2, -7, 0.0f, 0.0f, 374, 253, 374, 253);
@@ -227,16 +231,16 @@ extends Screen {
         if(netherPage()) netherLocks(context);
         if("borya".equals(this.ветка.id())) pages(context);
         for (Branches.Узел n : this.ветка.узлы()) {
-            if (!gardenNodeTransform(context, n, now)) continue;
+            if (!themeNodeTransform(context, n, now)) continue;
             this.кружок(context, n, BranchScreen.рост(this.ход((Branches.Узел)n).v));
-            if (garden != null) pose.pop();
+            if (theme != null) pose.pop();
         }
         ArrayList<Branches.Узел> поПорядку = new ArrayList<Branches.Узел>(this.ветка.узлы());
         поПорядку.sort((a, b) -> Double.compare(this.ход((Branches.Узел)a).v, this.ход((Branches.Узел)b).v));
         for (Branches.Узел n : поПорядку) {
-            if (!gardenNodeTransform(context, n, now)) continue;
+            if (!themeNodeTransform(context, n, now)) continue;
             this.значок(context, n, this.ход((Branches.Узел)n).v);
-            if (garden != null) pose.pop();
+            if (theme != null) pose.pop();
         }
         this.опыт(context);
         if (this.под != null) {
@@ -245,9 +249,9 @@ extends Screen {
         pose.pop();
     }
 
-    private boolean gardenNodeTransform(DrawContext g, Branches.Узел n, long now) {
-        if (garden == null) return true;
-        float scale = garden.animation.nodeScale(n.ст(), now);
+    private boolean themeNodeTransform(DrawContext g, Branches.Узел n, long now) {
+        if (theme == null) return true;
+        float scale = theme.animation().nodeScale(n.ст(), now);
         if (scale <= 0.01f) return false;
         MatrixStack matrix = g.getMatrices();
         matrix.push();
@@ -334,7 +338,7 @@ extends Screen {
                     int x2 = BranchScreen.цх(n);
                     int y = this.цу(n);
                     boolean вкл = this.вид(пред) == Branches.Вид.ЕСТЬ && this.вид(n) == Branches.Вид.ЕСТЬ;
-                    if (garden != null) GardenArt.link(g, x1, x2, y, вкл);
+                    if (theme != null) theme.link(g, x1, x2, y, вкл);
                     else {
                         g.fill(x1 - 1, y - 1, x2 + 2, y + 2, -956301312);
                         g.fill(x1, y, x2 + 1, y + 1, вкл ? -1 : -8224120);
@@ -359,8 +363,8 @@ extends Screen {
         g.draw();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-        if (garden != null) {
-            GardenArt.node(g, cx, cy, рост, this.вид(n) == Branches.Вид.ЕСТЬ, this.можно(n));
+        if (theme != null) {
+            theme.node(g, cx, cy, рост, this.вид(n) == Branches.Вид.ЕСТЬ, this.можно(n));
             return;
         }
         g.drawGuiTexture(McFriend.id("skills/branch_shadow"), cx - 26, cy - 24, 52, 52);

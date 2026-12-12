@@ -813,5 +813,10 @@
   "mcfriend.text.chopping_wood_s": "Рубит %s",
   "mcfriend.text.helping_s": "Помогает, %s",
   "mcfriend.text.on_a_pillar_s": ", на столбе %s",
-  "mcfriend.text.nether": "Ад"
+  "mcfriend.text.nether": "Ад",
+  "mcfriend.ui.construction.terrain": "Земля",
+  "mcfriend.ui.construction.speed": "Скорость",
+  "mcfriend.ui.construction.house": "Дом",
+  "mcfriend.ui.construction.supplies": "Запасы",
+  "mcfriend.ui.construction.trade": "Торговля"
 }

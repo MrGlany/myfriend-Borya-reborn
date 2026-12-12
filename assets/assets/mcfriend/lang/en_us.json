@@ -813,5 +813,10 @@
   "mcfriend.text.chopping_wood_s": "Chopping wood: %s",
   "mcfriend.text.helping_s": "Helping: %s",
   "mcfriend.text.on_a_pillar_s": ", on a pillar: %s",
-  "mcfriend.text.nether": "Nether"
+  "mcfriend.text.nether": "Nether",
+  "mcfriend.ui.construction.terrain": "Terrain",
+  "mcfriend.ui.construction.speed": "Speed",
+  "mcfriend.ui.construction.house": "House",
+  "mcfriend.ui.construction.supplies": "Supplies",
+  "mcfriend.ui.construction.trade": "Trade"
 }

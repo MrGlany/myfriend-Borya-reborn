@@ -1,7 +1,7 @@
 package net.donila.friend.client.skills;
 
 /** Time-based presentation only; never changes the skill profile. */
-final class GardenAnimation {
+final class BranchAnimation {
     static final long OPEN_MS = 840;
     private static final long WINDOW_MS = 300;
     private static final long NODE_MS = 280;
@@ -44,7 +44,7 @@ final class GardenAnimation {
         return time < 0 ? 1 : Math.max(0, Math.min(1, (now - time) / (double)PURCHASE_MS));
     }
 
-    double growth(int column, boolean owned, long now) {
+    double reveal(int column, boolean owned, long now) {
         if (!owned) return 0;
         return nodeScale(column, now) * smooth(purchaseProgress(column, now));
     }
