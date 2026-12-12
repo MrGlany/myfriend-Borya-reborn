@@ -918,6 +918,9 @@ public final class Moves {
         }
         if (Terrain.door(level, ahead) || Terrain.door(level, at) || Terrain.shutGate(level, ahead) || Terrain.shutGate(level, at)) {
             if (!Moves.door(level, at, ahead, side, body, out)) {
+                // Leaving a doorway onto a raised landing is also a door transition.
+                if (Terrain.fits(level, at.up(), body.height())
+                        && Moves.door(level, at, ahead.up(), side, body, out)) return;
                 Moves.descend(level, at, ahead, side, body, out);
                 Moves.dig(level, at, ahead, side, body, out);
                 Moves.stair(level, at, ahead, side, body, out);
@@ -976,10 +979,21 @@ public final class Moves {
         if (bank >= 1000000.0) {
             return false;
         }
-        if (bank == 0.0 && Math.abs(Moves.rise(level, at, ahead)) > body.stepHeight()) {
-            return false;
+        double rise = Moves.rise(room, at, ahead);
+        double cost = body.walkCost() + toll + bank;
+        if (bank == 0.0 && rise > body.stepHeight()) {
+            // Use the ordinary stair lip geometry, but keep DOOR so the executor
+            // opens the leaf before moving and never treats it as an excavation.
+            BlockPos support = Terrain.support(room, ahead);
+            double lip = support.getY() + Terrain.edgeHeight(room, support, side.getOpposite());
+            double climb = lip - Terrain.footHeight(room, at);
+            if (rise > 1.25 || climb > 1.25) return false;
+            if (climb > body.stepHeight()) cost += body.jumpCost();
+        } else if (bank == 0.0 && rise < -body.stepHeight()) {
+            if (-rise > 3.0 && !Terrain.wet(room, ahead)) return false;
+            cost = Math.max(body.walkCost(), Moves.fallTicks(-rise)) + toll;
         }
-        out.add(new Move(at, ahead, body.walkCost() + toll + bank, Move.Kind.DOOR));
+        out.add(new Move(at, ahead, cost, Move.Kind.DOOR));
         return true;
     }
 
@@ -1124,7 +1138,10 @@ public final class Moves {
                 if ((double)depth > 3.0 && !Terrain.wet(state)) {
                     return;
                 }
-                if (Moves.headroom(level, at, below, body)) {
+                if (Terrain.door(level, at) || Terrain.door(level, below)
+                        || Terrain.shutGate(level, at) || Terrain.shutGate(level, below)) {
+                    Moves.door(level, at, below, side, body, out);
+                } else if (Moves.headroom(level, at, below, body)) {
                     Moves.offer(out, Moves.classify(level, at, below, side, body, body.walkCost(), Move.Kind.WALK));
                 }
                 return;

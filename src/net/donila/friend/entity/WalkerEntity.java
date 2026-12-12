@@ -2970,7 +2970,9 @@ extends PathAwareEntity {
             }
         }
         double lift = Terrain.footHeight((BlockView)this.getWorld(), this.route.target(this.step)) - this.getY();
-        if (move.kind() == Move.Kind.ASCEND && this.isOnGround() && lift > 0.3 && dx * dx + dz * dz < 1.9599999999999997) {
+        boolean doorStep = move.kind() == Move.Kind.DOOR
+                && lift > this.getAttributeValue(EntityAttributes.GENERIC_STEP_HEIGHT);
+        if ((move.kind() == Move.Kind.ASCEND || doorStep) && this.isOnGround() && lift > 0.3 && dx * dx + dz * dz < 1.9599999999999997) {
             this.getJumpControl().setActive();
         }
         if (++this.stuck > 40) {

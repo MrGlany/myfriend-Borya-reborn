@@ -597,6 +597,34 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRaisedDoor")
+    public void raisedWoodenDoorUsesOrdinaryStepAndDoesNotBecomeFloor(TestContext c) {
+        var world=c.getWorld();
+        var start=base(c).up(8);
+        var door=start.east().up();
+        world.setBlockState(start.down(),Blocks.STONE.getDefaultState(),18);
+        world.setBlockState(door.down(),Blocks.COBBLESTONE.getDefaultState(),18);
+        var state=Blocks.OAK_DOOR.getDefaultState()
+                .with(net.minecraft.block.DoorBlock.FACING,net.minecraft.util.math.Direction.EAST);
+        world.setBlockState(door,state.with(net.minecraft.block.DoorBlock.HALF,
+                net.minecraft.block.enums.DoubleBlockHalf.LOWER),18);
+        world.setBlockState(door.up(),state.with(net.minecraft.block.DoorBlock.HALF,
+                net.minecraft.block.enums.DoubleBlockHalf.UPPER),18);
+        var body=WalkerEntity.defaultBody();
+        c.assertTrue(net.donila.friend.move.Terrain.standable(world,door,body.height()),"doorway floor missing");
+        c.assertFalse(net.donila.friend.move.Terrain.standable(world,door.up(),body.height()),"door leaf became a fake floor");
+        for(var from:List.of(start,door)) {
+            var to=from.equals(start)?door:start;
+            var moves=new java.util.ArrayList<net.donila.friend.move.Move>();
+            net.donila.friend.move.Moves.from(world,from,body,moves);
+            c.assertTrue(moves.stream().anyMatch(m -> m.to().equals(to)
+                    && m.kind()==net.donila.friend.move.Move.Kind.DOOR && m.breaks().isEmpty()),
+                    "raised door transition missing: "+from+" -> "+to);
+        }
+        c.assertTrue(Router.find(world,start,door,body).reached(),"router rejected the raised doorway");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRouteWall")
     public void actualRouterFindsDetourAroundSolidWall(TestContext c) {
         var start=base(c).up(8);

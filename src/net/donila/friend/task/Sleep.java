@@ -117,8 +117,9 @@ implements Task {
     private final Set<BlockPos> triedBedApproaches = new HashSet<>();
     private BlockPos approachedBed;
     private int шёл;
-    private final Set<BlockPos> плохие = new HashSet<BlockPos>();
-    private long плохиеДо = -1L;
+    private final java.util.Map<BlockPos, Long> плохие = new java.util.HashMap<>();
+    private ServerWorld failedBedWorld;
+    private static final long BED_RETRY_DELAY = 600L;
     static final int РЯДОМ_НИЧЬЯ = 24;
     static final int СПИТ_ДОЛГО = 100;
     private boolean немогуЛечь;
@@ -1268,8 +1269,8 @@ implements Task {
         World world = who.getWorld();
         if (world instanceof ServerWorld) {
             ServerWorld мир = (ServerWorld)world;
-            this.плохие(мир).add(this.кровать);
-            this.плохиеДо = мир.getTime() + 200L;
+            this.плохие(мир);
+            this.плохие.put(this.кровать.toImmutable(), мир.getTime() + BED_RETRY_DELAY);
             if (this.кровать.equals(who.кровать().где())) {
                 who.кровать().недоступна(this.кровать, мир);
             }
@@ -1365,10 +1366,12 @@ implements Task {
     }
 
     private Set<BlockPos> плохие(ServerWorld мир) {
-        if (мир.getTime() >= this.плохиеДо) {
+        if (failedBedWorld != мир) {
             this.плохие.clear();
+            failedBedWorld = мир;
         }
-        return this.плохие;
+        this.плохие.values().removeIf(until -> мир.getTime() >= until);
+        return this.плохие.keySet();
     }
 
     BlockPos любаяРядом(ServerWorld мир, BoryaEntity who) {
@@ -1443,6 +1446,8 @@ implements Task {
         for(BlockPos target:bedApproaches(who,world,bed)) {
             if (!triedBedApproaches.add(target)) continue;
             if (who.sendToExact(target)) {
+                McFriend.LOGGER.info("Боря: подход к кровати {} через {} (попытка {})",
+                        bed.toShortString(), target.toShortString(), triedBedApproaches.size());
                 trip=who.trip();
                 return true;
             }

@@ -208,6 +208,8 @@ public final class Terrain {
     }
 
     private static boolean holds(BlockView level, BlockPos pos, BlockState state) {
+        // A vertical door leaf is not a floor for its upper half.
+        if (state.getBlock() instanceof DoorBlock) return false;
         if (Terrain.unknown(state)) {
             return false;
         }
