@@ -50,6 +50,7 @@ extends Screen {
     private static final Identifier ОПЫТ = Identifier.ofVanilla((String)"hud/experience_bar_progress");
     private final Screen родитель;
     private Branches.Ветка ветка;
+    private final GardenArt garden;
     private float pageX,pageY,pageScale;
     private boolean netherPage() { return this.ветка==Branches.БОРЯ_АД; }
     private static final int ВЫЕЗД = 160;
@@ -64,6 +65,7 @@ extends Screen {
         super((Text)Text.literal((String)ветка.название()));
         this.родитель = родитель;
         this.ветка = ветка;
+        this.garden = "garden".equals(ветка.id()) ? new GardenArt() : null;
     }
 
     public void close() {
@@ -82,6 +84,10 @@ extends Screen {
     }
 
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (garden != null && button == 0) {
+            if (pageScale <= 0 || !garden.animation.ready(Util.getMeasuringTimeMs())) return true;
+            this.под = this.найти((mouseX - pageX) / pageScale, (mouseY - pageY) / pageScale);
+        }
         if(button==0 && "borya".equals(this.ветка.id()) && pageScale>0) {
             double x=(mouseX-pageX)/pageScale,y=(mouseY-pageY)/pageScale;
             if(y>=20&&y<=35 && (netherPage()?x>=24&&x<=86:x>=284&&x<=346)) {
@@ -92,8 +98,13 @@ extends Screen {
             }
         }
         if (button == 0 && this.под != null && this.вид(this.под) == Branches.Вид.МОЖНО && this.можно(this.под)) {
-            ClientSkillSync.purchase(this.ветка.id(), this.под.id(), взято -> {
+            final Branches.Узел selected = this.под;
+            ClientSkillSync.purchase(this.ветка.id(), selected.id(), взято -> {
             if (взято) {
+                if (garden != null && this.client.currentScreen == this) {
+                    garden.animation.purchased(selected.ст(), Util.getMeasuringTimeMs());
+                    SkillSounds.звук(SoundEvents.BLOCK_GRASS_BREAK, 0.25, 1.25);
+                }
                 this.client.getSoundManager().play((SoundInstance)PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK, (float)1.0f));
                 SkillSounds.звук(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.22, 1.1);
                 SkillSounds.звук(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 0.5, 1.0);
@@ -110,8 +121,8 @@ extends Screen {
         return 10 + n.ст() * 70 - 35;
     }
 
-    private static int цу(Branches.Узел n) {
-        return 72 + n.ряд() * 46;
+    private int цу(Branches.Узел n) {
+        return garden != null ? 108 : 72 + n.ряд() * 46;
     }
 
     private float масштаб() {
@@ -159,11 +170,11 @@ extends Screen {
     }
 
     private Branches.Узел найти(double x, double y) {
-        if (this.под != null && Math.hypot(x + 0.5 - (double)BranchScreen.цх(this.под), y + 0.5 - (double)BranchScreen.цу(this.под)) <= 19.0) {
+        if (this.под != null && Math.hypot(x + 0.5 - (double)BranchScreen.цх(this.под), y + 0.5 - (double)this.цу(this.под)) <= 19.0) {
             return this.под;
         }
         for (Branches.Узел n : this.ветка.узлы()) {
-            if (!(Math.hypot(x + 0.5 - (double)BranchScreen.цх(n), y + 0.5 - (double)BranchScreen.цу(n)) <= 16.0)) continue;
+            if (!(Math.hypot(x + 0.5 - (double)BranchScreen.цх(n), y + 0.5 - (double)this.цу(n)) <= 16.0)) continue;
             return n;
         }
         return null;
@@ -178,8 +189,16 @@ extends Screen {
         double p = (double)k * gs;
         float x0 = (float)(Math.floor(((double)окно.getFramebufferWidth() - 370.0 * p) / 2.0) / gs);
         float y0 = (float)(Math.floor(((double)окно.getFramebufferHeight() - 244.0 * p) / 2.0 + 3.0 * p) / gs);
+        if (garden != null) {
+            garden.animation.start(now);
+            float animated = k * garden.animation.windowScale(now);
+            x0 += (k - animated) * 185;
+            y0 += (k - animated) * 122;
+            k = animated;
+        }
         pageX=x0; pageY=y0; pageScale=k;
-        Branches.Узел над = this.найти(((float)mouseX - x0) / k, ((float)mouseY - y0) / k);
+        Branches.Узел над = garden != null && !garden.animation.ready(now) ? null
+                : this.найти(((float)mouseX - x0) / k, ((float)mouseY - y0) / k);
         if (над != this.под) {
             this.под = над;
             this.навести(над, now);
@@ -194,25 +213,48 @@ extends Screen {
         pose.translate(x0, y0, 0.0f);
         pose.scale(k, k, 1.0f);
         RenderSystem.enableBlend();
-        context.drawTexture(this.ветка.окно(), -2, -7, 0.0f, 0.0f, 374, 253, 374, 253);
-        if(netherPage()) netherBackground(context);
-        this.шапка(context);
+        if (garden != null) {
+            garden.background(context, this.textRenderer, this.ветка.название(), now);
+            for (Branches.Узел n : this.ветка.узлы()) {
+                garden.bed(context, this.textRenderer, n.ст(), this.вид(n) == Branches.Вид.ЕСТЬ, this.можно(n), now);
+            }
+        } else {
+            context.drawTexture(this.ветка.окно(), -2, -7, 0.0f, 0.0f, 374, 253, 374, 253);
+            if(netherPage()) netherBackground(context);
+            this.шапка(context);
+        }
         this.связи(context);
         if(netherPage()) netherLocks(context);
         if("borya".equals(this.ветка.id())) pages(context);
         for (Branches.Узел n : this.ветка.узлы()) {
+            if (!gardenNodeTransform(context, n, now)) continue;
             this.кружок(context, n, BranchScreen.рост(this.ход((Branches.Узел)n).v));
+            if (garden != null) pose.pop();
         }
         ArrayList<Branches.Узел> поПорядку = new ArrayList<Branches.Узел>(this.ветка.узлы());
         поПорядку.sort((a, b) -> Double.compare(this.ход((Branches.Узел)a).v, this.ход((Branches.Узел)b).v));
         for (Branches.Узел n : поПорядку) {
+            if (!gardenNodeTransform(context, n, now)) continue;
             this.значок(context, n, this.ход((Branches.Узел)n).v);
+            if (garden != null) pose.pop();
         }
         this.опыт(context);
         if (this.под != null) {
             this.подсказка(context, this.под, now, ((float)this.width - x0) / k);
         }
         pose.pop();
+    }
+
+    private boolean gardenNodeTransform(DrawContext g, Branches.Узел n, long now) {
+        if (garden == null) return true;
+        float scale = garden.animation.nodeScale(n.ст(), now);
+        if (scale <= 0.01f) return false;
+        MatrixStack matrix = g.getMatrices();
+        matrix.push();
+        matrix.translate(цх(n), цу(n), 0);
+        matrix.scale(scale, scale, 1);
+        matrix.translate(-цх(n), -цу(n), 0);
+        return true;
     }
 
     /**
@@ -290,10 +332,13 @@ extends Screen {
                 if (пред != null) {
                     int x1 = BranchScreen.цх(пред);
                     int x2 = BranchScreen.цх(n);
-                    int y = BranchScreen.цу(n);
+                    int y = this.цу(n);
                     boolean вкл = this.вид(пред) == Branches.Вид.ЕСТЬ && this.вид(n) == Branches.Вид.ЕСТЬ;
-                    g.fill(x1 - 1, y - 1, x2 + 2, y + 2, -956301312);
-                    g.fill(x1, y, x2 + 1, y + 1, вкл ? -1 : -8224120);
+                    if (garden != null) GardenArt.link(g, x1, x2, y, вкл);
+                    else {
+                        g.fill(x1 - 1, y - 1, x2 + 2, y + 2, -956301312);
+                        g.fill(x1, y, x2 + 1, y + 1, вкл ? -1 : -8224120);
+                    }
                 }
                 пред = n;
             }
@@ -310,10 +355,14 @@ extends Screen {
 
     private void кружок(DrawContext g, Branches.Узел n, int рост) {
         int cx = BranchScreen.цх(n);
-        int cy = BranchScreen.цу(n);
+        int cy = this.цу(n);
         g.draw();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+        if (garden != null) {
+            GardenArt.node(g, cx, cy, рост, this.вид(n) == Branches.Вид.ЕСТЬ, this.можно(n));
+            return;
+        }
         g.drawGuiTexture(McFriend.id("skills/branch_shadow"), cx - 26, cy - 24, 52, 52);
         Branches.Вид в = this.вид(n);
         if (в == Branches.Вид.ЕСТЬ) {
@@ -325,11 +374,11 @@ extends Screen {
     private void значок(DrawContext g, Branches.Узел n, double f) {
         boolean веер;
         if (n.вид() == Branches.Вид.ПУСТО) {
-            g.drawText(this.textRenderer, "?", BranchScreen.цх(n) - 2, BranchScreen.цу(n) - 4, 0x9A9A9A, true);
+            g.drawText(this.textRenderer, "?", BranchScreen.цх(n) - 2, this.цу(n) - 4, 0x9A9A9A, true);
             return;
         }
         float cx = (float)BranchScreen.цх(n) + n.sx();
-        float cy = (float)BranchScreen.цу(n) + n.sy() - (float)Math.max(0.0, f);
+        float cy = (float)this.цу(n) + n.sy() - (float)Math.max(0.0, f);
         float к = 1.0f + 0.12f * (float)f;
         if (n.иконка() != null) {
             // Спрайты сердец/лиц — не предметы, рисуем их самой текстурой.
@@ -528,7 +577,7 @@ extends Screen {
         }
         int n2 = строки.size() == 1 ? 8 : строки.size() * 10;
         int cx = BranchScreen.цх(n);
-        int cy = BranchScreen.цу(n);
+        int cy = this.цу(n);
         int ay = cy - 12;
         boolean вправо = (float)(cx + 12 + w + 8) <= справа;
         int ox = вправо ? cx + 12 : cx - 12;
