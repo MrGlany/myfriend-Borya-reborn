@@ -2,6 +2,7 @@
 	"schemaVersion": 1,
 	"id": "mcfriend",
 	"version": "${version}",
+	"custom": {"mcfriend:releaseVersion": "${releaseVersion}"},
 	"name": "McFriend (MyFriend Borya)",
 	"description": "A friend who lives nearby, learns from you and grows with you. Beta. / Друг, который живёт рядом, учится у тебя и растёт вместе с тобой. Бета.",
 	"authors": [

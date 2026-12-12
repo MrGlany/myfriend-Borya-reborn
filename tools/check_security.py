@@ -47,7 +47,7 @@ for path in src.rglob("*.java"):
         # The only authorized HTTP consumer is the client-only public release lookup.
         if relative.as_posix() != "src/net/donila/friend/client/ReleaseUpdate.java":
             errors.append(f"{relative}: unauthorized external HTTP client")
-        elif ('https://api.github.com/repos/MrGlany/myfriend-Borya-reborn/releases/latest' not in data
+        elif ('https://api.github.com/repos/MrGlany/myfriend-Borya-reborn/releases?per_page=30' not in data
               or 'setInstanceFollowRedirects(false)' not in data
               or 'setConnectTimeout(' not in data or 'setReadTimeout(' not in data):
             errors.append(f"{relative}: release lookup lost its fixed endpoint or safety limits")

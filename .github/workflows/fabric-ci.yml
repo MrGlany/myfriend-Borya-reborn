@@ -80,16 +80,20 @@ jobs:
           mod_version="${versions%-fabric-*}"
           mc_version="${versions##*-fabric-}"
           mkdir -p build/test-package
-          cp "$jar" build/test-package/
-          (cd build/test-package && sha256sum "$filename" > SHA256SUMS)
+          build_stem="${stem}-${GITHUB_RUN_NUMBER}"
+          # Keep the canonical Gradle output unchanged; only the private CI package is numbered.
+          filename="${build_stem}.jar"
+          cp "$jar" "build/test-package/$filename"
+          cmp "$jar" "build/test-package/$filename"
+          (cd build/test-package && sha256sum "$filename" > SHA256SUMS && sha256sum -c SHA256SUMS)
           python3 tools/prepare_test_guide.py "$mod_version"
-          printf 'commit=%s\nversion=%s\nminecraft=%s\njava=21\nstatus=TEST_ONLY_NOT_RELEASED\n' "$GITHUB_SHA" "$mod_version" "$mc_version" > build/test-package/BUILD.txt
-          printf 'name=%s\n' "$stem" >> "$GITHUB_OUTPUT"
+          printf 'commit=%s\nversion=%s\nminecraft=%s\nbuild=%s\nrun_attempt=%s\njava=21\nstatus=TEST_ONLY_NOT_RELEASED\n' "$GITHUB_SHA" "$mod_version" "$mc_version" "$GITHUB_RUN_NUMBER" "$GITHUB_RUN_ATTEMPT" > build/test-package/BUILD.txt
+          printf 'name=%s\n' "$build_stem" >> "$GITHUB_OUTPUT"
       - name: Upload Fabric JAR
         if: success() && !startsWith(github.event.head_commit.message || '', '[dev-ci]')
         uses: actions/upload-artifact@v6
         with:
-          name: ${{ steps.test_package.outputs.name }}-${{ github.sha }}
+          name: ${{ steps.test_package.outputs.name }}
           path: |
             build/test-package/
           retention-days: 30

@@ -31,7 +31,7 @@ final class ReleaseUpdateTest {
         assertEquals("1.5.19", result.version().toString());
     }
 
-    @Test void onlyPublishedCompatibleStableJar() {
+    @Test void onlyPublishedCompatibleJar() {
         assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.19"), true, false)).isEmpty());
         assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.19"), false, true)).isEmpty());
         assertTrue(ReleaseUpdate.parse(release("1.5.19", "myfriend-Borya-reborn-1.5.19-fabric-1.21.4.jar", false, false)).isEmpty());
@@ -45,5 +45,31 @@ final class ReleaseUpdateTest {
         assertTrue(ReleaseUpdate.parse(release("v1.5.19/../../other", jar("1.5.19"), false, false)).isEmpty());
         assertTrue(ReleaseUpdate.parse(release("v9999999999.1.1", jar("1.5.19"), false, false)).isEmpty());
         assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.19"), false, false).replace("\"size\":100", "\"size\":0")).isEmpty());
+    }
+
+    @Test void betaOrderingAndStablePromotion() {
+        var beta = ReleaseUpdate.parse(release("v1.5.18-beta.2", jar("1.5.18"), false, true));
+        assertTrue(beta.isPresent());
+        assertTrue(ReleaseUpdate.newer("1.5.18-beta.1", beta).isPresent());
+        assertTrue(ReleaseUpdate.newer("1.5.18-beta.2", beta).isEmpty());
+        assertTrue(ReleaseUpdate.newer("1.5.18", beta).isEmpty());
+        assertTrue(ReleaseUpdate.Version.parse("1.5.18-beta.10").compareTo(ReleaseUpdate.Version.parse("1.5.18-beta.2")) > 0);
+        assertTrue(ReleaseUpdate.Version.parse("1.5.18").compareTo(ReleaseUpdate.Version.parse("1.5.18-rc.1")) > 0);
+        assertTrue(ReleaseUpdate.Version.parse("1.5.18-rc.1").compareTo(ReleaseUpdate.Version.parse("1.5.18-beta.10")) > 0);
+        assertThrows(IllegalArgumentException.class, () -> ReleaseUpdate.Version.parse("1.5.18-beta.01"));
+    }
+
+    @Test void selectsHighestCompatiblePublishedVersionRegardlessOfListOrder() {
+        String old = release("v1.5.18-beta.1", jar("1.5.18"), false, true);
+        String newest = release("v1.5.19-beta.10", "myfriend-Borya-reborn-1.5.19-beta.10-fabric-1.21.1-303.jar", false, true);
+        String incompatible = release("v2.0.0", "myfriend-Borya-reborn-2.0.0-fabric-1.21.4.jar", false, false);
+        String draft = release("v3.0.0", jar("3.0.0"), true, false);
+        String stable = release("v1.5.19", jar("1.5.19"), false, false);
+        var best = ReleaseUpdate.parse("[" + old + "," + incompatible + ",{}," + draft + "," + newest + "]");
+        assertEquals("1.5.19-beta.10", best.orElseThrow().version().toString());
+        assertTrue(best.orElseThrow().prerelease());
+        assertEquals("1.5.19", ReleaseUpdate.parse("[" + stable + "," + newest + "]").orElseThrow().version().toString());
+        assertTrue(ReleaseUpdate.parse("[]").isEmpty());
+        assertTrue(ReleaseUpdate.parse(release("v1.5.19-beta.2", "myfriend-Borya-reborn-1.5.19-fabric-1.21.4-303.jar", false, true)).isEmpty());
     }
 }
