@@ -18,6 +18,7 @@ public final class BuildOrderScreen extends Screen {
     private static final Чертёж.Вид[] KINDS={Чертёж.Вид.ФАРМА,Чертёж.Вид.ДОМ,Чертёж.Вид.ТОРГ};
     private static final String[] NAMES={"farm","house","trade"};
     private final ClientSession session;
+    private final net.minecraft.util.math.BlockPos support;
     private int selected=0;
     private float scale=1;
     private double left,top;
@@ -25,6 +26,7 @@ public final class BuildOrderScreen extends Screen {
     public BuildOrderScreen(MinecraftClient client) {
         super(Text.translatable("mcfriend.ui.build_order.title"));
         session=new ClientSession(client.player,client.world,client.getNetworkHandler());
+        support=СтройкаКоманда.targetSupport(client.player);
     }
     private boolean live() {
         return client!=null && client.currentScreen==this && session.live(client.player,client.world,client.getNetworkHandler());
@@ -83,13 +85,14 @@ public final class BuildOrderScreen extends Screen {
             i++;
         }
         label(g,Text.translatable("mcfriend.ui.build_order.hint"),180,227,328,0xFFB7CFD1,true);
-        label(g,Text.translatable("mcfriend.ui.build_order.site"),180,237,328,0xFFB7CFD1,true);
+        label(g,support==null?Text.translatable("mcfriend.ui.build_order.site"):Text.translatable("mcfriend.ui.build_order.center",support.getX(),support.getY()+1,support.getZ()),
+                180,237,328,support==null?0xFFB7CFD1:0xFFFFD18B,true);
         // Keep the footer above the lower frame by moving it into the title band
         // of the separate control strip at the bottom.
         pose.pop();
         // Buttons sit in a second strip within the visible panel, above help.
         pose.push();pose.translate(left,top,0);pose.scale(scale,scale,1);
-        button(g,15,207,209,17,Text.translatable(unlocked()?"mcfriend.ui.build_order.order":"mcfriend.ui.build_order.locked"),unlocked(),hit(mx,my,15,207,209,17));
+        button(g,15,207,209,17,Text.translatable(!unlocked()?"mcfriend.ui.build_order.locked":support==null?"mcfriend.ui.build_order.no_target":"mcfriend.ui.build_order.order"),unlocked()&&support!=null,hit(mx,my,15,207,209,17));
         button(g,230,207,114,17,Text.translatable("mcfriend.ui.build_order.stop"),true,hit(mx,my,230,207,114,17));
         pose.pop();
     }
@@ -100,14 +103,14 @@ public final class BuildOrderScreen extends Screen {
     }
     private void order(int action){
         if(!live() || !ClientPlayNetworking.canSend(СтройкаКоманда.Request.TYPE))return;
-        ClientPlayNetworking.send(new СтройкаКоманда.Request(action));
+        ClientPlayNetworking.send(new СтройкаКоманда.Request(action,action==СтройкаКоманда.CANCEL?null:support));
         close();
     }
     @Override public boolean mouseClicked(double mouseX,double mouseY,int button){
         if(button!=0||!live())return false;
         layout();double x=(mouseX-left)/scale,y=(mouseY-top)/scale;
         for(int i=0;i<3;i++)if(hit(x,y,13+i*112,33,110,91)){selected=i;return true;}
-        if(hit(x,y,15,207,209,17)){if(unlocked())order(selected);return true;}
+        if(hit(x,y,15,207,209,17)){if(unlocked()&&support!=null)order(selected);return true;}
         if(hit(x,y,230,207,114,17)){order(СтройкаКоманда.CANCEL);return true;}
         return super.mouseClicked(mouseX,mouseY,button);
     }

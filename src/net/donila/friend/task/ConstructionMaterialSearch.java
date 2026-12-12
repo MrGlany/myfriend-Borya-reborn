@@ -42,7 +42,7 @@ final class ConstructionMaterialSearch {
 
     private static boolean supported(Item item) {
         return item==Items.DIRT || item==Items.COBBLESTONE || item==Items.OAK_LOG
-                || item==Items.WHEAT_SEEDS || item==Items.COAL;
+                || item==Items.WHEAT_SEEDS || item==Items.COAL || item==Items.WATER_BUCKET;
     }
 
     private static boolean safe(BoryaEntity who, ServerWorld world, BlockPos center, BlockPos pos, Item item, boolean inspectTree) {
@@ -53,12 +53,39 @@ final class ConstructionMaterialSearch {
         var home=who.дом().дом();
         if (home!=null && Math.hypot(pos.getX()-home.x(),pos.getZ()-home.z())<24) return false;
         var state=world.getBlockState(pos);
+        if (item==Items.WATER_BUCKET) return state.isOf(Blocks.WATER) && state.getFluidState().isStill();
         if (item==Items.WHEAT_SEEDS) return state.isOf(Blocks.SHORT_GRASS);
         if (item==Items.COAL) return state.isOf(Blocks.COAL_ORE)||state.isOf(Blocks.DEEPSLATE_COAL_ORE);
         if (item!=Items.OAK_LOG || !state.isOf(Blocks.OAK_LOG)) return false;
         if (!inspectTree) return true;
         var tree=net.donila.friend.wood.Trees.разглядеть(world,pos,new StringBuilder());
         return tree!=null && !tree.твоё();
+    }
+
+    /** Fill an actual empty bucket at a permitted natural water source.
+     * Reserve the output first so an inventory-full failure cannot delete water. */
+    static boolean fillBucket(BoryaEntity who,ServerWorld world,java.util.UUID owner,BlockPos pos,net.minecraft.block.BlockState state) {
+        if (!BuildSkills.procurement(who) || !java.util.Objects.equals(owner,who.хозяин())
+                || who.getWorld()!=world || !state.isOf(Blocks.WATER) || !state.getFluidState().isStill()
+                || !WorldAccess.available(world,pos) || Placed.of(world).есть(pos)
+                || !world.getBlockState(pos).equals(state)
+                || !net.donila.friend.net.BoryaAccess.canModify(world,owner,pos)
+                || !WorldAccess.autonomous(who,world,pos,WorldAccess.Action.BREAK)
+                || !FarmApproach.reachable(who,world,Vec3d.ofCenter(pos),pos)) return false;
+        var bag=who.bag();
+        int slot=-1;
+        for(int i=0;i<bag.size();i++) if(ConstructionRecipes.plain(bag.getStack(i),Items.BUCKET)){slot=i;break;}
+        if(slot<0)return false;
+        var pending=who.снаряжение().returns();
+        var entry=pending.accept(new ItemStack(Items.WATER_BUCKET),null,who.age);
+        if(entry==null)return false;
+        if(!WorldAccess.changeExpected(who,world,pos,state,Blocks.AIR.getDefaultState(),3,WorldAccess.Action.BREAK)){
+            pending.discard(entry);return false;
+        }
+        bag.removeStack(slot,1);bag.markDirty();
+        pending.stowReserved(who,entry);
+        world.playSound(null,pos,net.minecraft.sound.SoundEvents.ITEM_BUCKET_FILL,net.minecraft.sound.SoundCategory.NEUTRAL,1,1);
+        return true;
     }
 
     Result tick(BoryaEntity who, ServerWorld world, Проект project, Item item) {
@@ -69,7 +96,8 @@ final class ConstructionMaterialSearch {
         if (!BuildSkills.procurement(who) || !supported(item)
                 || (item==Items.COBBLESTONE || item==Items.COAL) && !who.естьКирка()
                 || !world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS)
-                || !NearbyDropPickup.fits(who.bag(),new ItemStack(item))) {
+                || item==Items.WATER_BUCKET && ConstructionRecipes.count(who.bag(),Items.BUCKET)==0
+                || item!=Items.WATER_BUCKET && !NearbyDropPickup.fits(who.bag(),new ItemStack(item))) {
             stop(who);return Result.MISSING;
         }
         if (material!=item) begin(who,center,item);
@@ -99,8 +127,12 @@ final class ConstructionMaterialSearch {
             rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
         }
         var state=world.getBlockState(target);
-        who.инструментДля(state);
-        if (OrderHarvest.harvest(who,world,owner,target,state,null)) who.swingHand(Hand.MAIN_HAND);
+        if (item==Items.WATER_BUCKET) {
+            if (fillBucket(who,world,owner,target,state)) who.swingHand(Hand.MAIN_HAND);
+        } else {
+            who.инструментДля(state);
+            if (OrderHarvest.harvest(who,world,owner,target,state,null)) who.swingHand(Hand.MAIN_HAND);
+        }
         rejected.add(target);target=null;approach.stop(who);
         return Result.WORKING;
     }

@@ -143,10 +143,6 @@ public final class Строит implements Task {
         ServerWorld мир = (ServerWorld)who.getWorld();
         Проект проект = who.стройки().первый();
         if (проект != active || !eligible(who, мир, проект)) return;
-        if (!проект.hasAuthorizedStorage()) {
-            failProject(who, мир, проект, "mcfriend.build.failure.storage");
-            return;
-        }
         if (!BehaviorMining.canChange(мир, проект.место())) {
             unavailable(who, мир, проект);
             return;
@@ -281,17 +277,22 @@ public final class Строит implements Task {
         return false;
     }
 
-    private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item) {
+    boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item) {
         if (visitingStock) { continueStock(who,world); return false; }
         if (materialSlot(who.bag(), item) >= 0) { supply.stop(who); exhaustedStock.clear(); stockItem=null; return true; }
-        if (takeStock(who,world,project,item,false)) return false;
+        // A supply trip must not inherit the placement route or its deadline.
+        if (workCell!=null) { workAim.stop(who); workCell=null; }
+        if (takeStock(who,world,item,false)) return false;
         Item missing=item;
+        int amount=1;
         if (BuildSkills.procurement(who)) {
             List<ConstructionRecipes.Need> needs=ConstructionRecipes.needs(who,world,item);
             for (int i=1;i<needs.size();i++) {
-                if (takeStock(who,world,project,needs.get(i).item(),true)) return false;
+                if (takeStock(who,world,needs.get(i).item(),true)) return false;
             }
-            missing=needs.get(needs.size()-1).item();
+            var need=needs.get(needs.size()-1);
+            missing=need.item();
+            amount=Math.max(1,need.count()-ConstructionRecipes.count(who.bag(),missing));
             if (world.getTime()<nextCraftAt) return false;
             releaseRoute(who);
             if (ConstructionRecipes.craft(who,world,missing)) {
@@ -305,32 +306,36 @@ public final class Строит implements Task {
             спросилВ = world.getTime();
             Remark.сказать(who, Lines.СТРОЙ_ДАЙ, null);
             var owner = world.getServer().getPlayerManager().getPlayer(project.хозяин());
-            if (owner != null) owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.build.missing_material",new ItemStack(missing).getName()), false);
+            if (missing==item) {
+                int remaining=0;
+                for(var element:Чертёж.of(project.вид()).элементы()) {
+                    if(element.ресурс()==item && !matchesAt(world,project.место().add(element.смещение()),element.состояние())) remaining++;
+                }
+                amount=Math.max(1,remaining-net.donila.friend.box.Box.count(who.bag(),stack->stack.isOf(item)));
+            }
+            if (owner != null) owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.build.missing_material",new ItemStack(missing).getName(),amount), false);
         }
         pause(who);
         return false;
     }
 
     /** True means a stock operation owns this tick (including a retry or a route). */
-    private boolean takeStock(BoryaEntity who, ServerWorld world, Проект project, Item item, boolean plain) {
+    private boolean takeStock(BoryaEntity who, ServerWorld world, Item item, boolean plain) {
         if (visitingStock) { continueStock(who,world); return true; }
         if(exhaustedStock.contains(item)) return false;
         if(stockItem!=item || stockPlain!=plain) { stockItem=item; stockPlain=plain; triedStock.clear(); }
         java.util.function.Predicate<ItemStack> wanted = stack -> plain
                 ? ConstructionRecipes.plain(stack,item) : stack.isOf(item);
-        BlockPos pos=project.сундук();
-        // Validate the explicit store, without reading its slots.
-        if (project.storage(world)==null) { supply.stop(who); unavailable(who,world,project); return true; }
-        if (!triedStock.contains(pos)) {
-            triedStock.add(pos); workAim.stop(who); supply.stop(who); releaseRoute(who);
-            stockVisit.начать(who,pos,()->project.storage(world)); visitingStock=true; return true;
-        }
         if (world.getTime()>=refreshHomeAt) {
             homeStores=ДеревянныеВещи.сундукиДома(who,world);
             refreshHomeAt=world.getTime()+40;
         }
-        for (BlockPos home:ChestKnowledge.candidates(who,world,homeStores,wanted)) {
-            if (home.equals(pos) || triedStock.contains(home) || triedStock.size()>=9) continue;
+        // Prefer remembered supplies, then physically revisit previously empty
+        // home containers too: the player may have just restocked them.
+        var candidates=new java.util.LinkedHashSet<>(ChestKnowledge.candidates(who,world,homeStores,wanted));
+        candidates.addAll(homeStores);
+        for (BlockPos home:candidates) {
+            if (triedStock.contains(home) || net.donila.friend.box.Box.autonomousAt(who,world,home)==null) continue;
             triedStock.add(home); workAim.stop(who); supply.stop(who); releaseRoute(who);
             stockVisit.начать(who,home); visitingStock=true; return true;
         }

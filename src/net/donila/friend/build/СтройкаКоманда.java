@@ -1,8 +1,6 @@
 package net.donila.friend.build;
 
 import java.util.Map;
-import java.util.UUID;
-import net.donila.friend.box.Box;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.ModEntities;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -13,12 +11,9 @@ import net.minecraft.network.packet.CustomPayload;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.donila.friend.net.RequestGuard;
 import net.donila.friend.McFriend;
-import net.minecraft.block.BarrelBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
-import net.minecraft.block.ChestBlock;
 import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
@@ -30,10 +25,12 @@ public final class СтройкаКоманда {
     private СтройкаКоманда() {}
 
     public static final int FARM=0,HOUSE=1,TRADE=2,CANCEL=3;
-    public record Request(int action) implements CustomPayload {
+    public record Request(int action,BlockPos support) implements CustomPayload {
+        public Request(int action){this(action,null);}
         public static final Id<Request> TYPE=new Id<>(McFriend.id("build_order"));
         public static final PacketCodec<PacketByteBuf,Request> CODEC=CustomPayload.codecOf(
-                (p,b)->b.writeVarInt(p.action),b->new Request(b.readVarInt()));
+                (p,b)->{b.writeVarInt(p.action);b.writeBoolean(p.support!=null);if(p.support!=null)b.writeBlockPos(p.support);},
+                b->new Request(b.readVarInt(),b.readBoolean()?b.readBlockPos():null));
         @Override public Id<? extends CustomPayload> getId(){return TYPE;}
     }
 
@@ -80,25 +77,21 @@ public final class СтройкаКоманда {
             return 0;
         }
         Чертёж чертёж = Чертёж.of(вид);
-        BlockPos сундук = selectedStorage(мир, игрок);
-        if (сундук == null) {
-            игрок.sendMessage(Text.translatable("mcfriend.command.build.select_storage", blueprintName(вид), СтройкаКоманда.материалы(чертёж)),false);
+        BlockPos support=targetSupport(игрок);
+        if (support==null || !support.equals(request.support())) {
+            игрок.sendMessage(Text.translatable("mcfriend.command.build.target_ground"),false);
             return 0;
         }
-        // Без .up(): чертёж начинается с уровня ног игрока. Раньше вся
-        // постройка уезжала на один блок вверх — это и видел репортёр.
-        // Площадку ищем рядом: сундук с материалами часто стоит прямо в
-        // будущей постройке, и старая проверка «в лоб» отвечала «место
-        // занято» даже посреди чистого поля (issue #5).
-        BlockPos место = СтройкаКоманда.площадка(мир, игрок, чертёж);
-        if (место == null) {
+        // The selected block supports the first layer; never relocate the order.
+        BlockPos место=support.up();
+        if (!свободно(мир,игрок,место,чертёж)) {
             игрок.sendMessage(Text.translatable("mcfriend.command.build.no_space"),false);
             return 0;
         }
         // Снимаем прежний приказ «встань туда»: иначе Боря остаётся ordered
         // и вообще не берётся за задачи, пока приказ не закончится.
-        Проект проект = new Проект(вид, место, сундук, игрок.getUuid(), мир.getRegistryKey().getValue().toString());
-        if (!проект.authorizeStorage(мир) || !боря.стройки().tryOrder(проект)) return 0;
+        Проект проект = new Проект(вид, место, null, игрок.getUuid(), мир.getRegistryKey().getValue().toString());
+        if (!боря.стройки().tryOrder(проект)) return 0;
         if (боря.ordered()) боря.stop();
         игрок.sendMessage(Text.translatable("mcfriend.command.build.started", blueprintName(вид), СтройкаКоманда.материалы(чертёж)),false);
         return 1;
@@ -124,24 +117,9 @@ public final class СтройкаКоманда {
         return first ? Text.translatable("mcfriend.command.build.nothing") : list;
     }
 
-    /** Ищет рядом с игроком площадку, где чертёж не заденет дом или сундук. */
-    private static BlockPos площадка(ServerWorld мир, PlayerEntity игрок, Чертёж чертёж) {
-        BlockPos ноги = игрок.getBlockPos();
-        Direction лицом = игрок.getHorizontalFacing();
-        Direction[] стороны = {лицом, лицом.rotateYCounterclockwise(), лицом.rotateYClockwise(), лицом.getOpposite()};
-        for (int даль = 4; даль <= 10; ++даль) {
-            for (Direction сторона : стороны) {
-                BlockPos центр = ноги.offset(сторона, даль);
-                if (СтройкаКоманда.свободно(мир, игрок, центр, чертёж)) {
-                    return центр;
-                }
-            }
-        }
-        return null;
-    }
-
     private static boolean свободно(ServerWorld мир, PlayerEntity игрок, BlockPos центр, Чертёж чертёж) {
-        if (!мир.isChunkLoaded(центр.getX() >> 4, центр.getZ() >> 4) || !мир.getBlockState(центр.down()).isSolidBlock(мир, центр.down())) {
+        if (!net.donila.friend.net.WorldAccess.available(мир,центр.down())
+                || !мир.getBlockState(центр.down()).isSideSolidFullSquare(мир,центр.down(),Direction.UP)) {
             return false;
         }
         for (Чертёж.Элемент э : чертёж.элементы()) {
@@ -187,12 +165,16 @@ public final class СтройкаКоманда {
                 .min(java.util.Comparator.comparingDouble(player::squaredDistanceTo)).orElse(null);
     }
 
-    /** Explicit selection replaces the unsafe search of neighboring inventories. */
-    private static BlockPos selectedStorage(ServerWorld world, PlayerEntity player) {
-        var hit = player.raycast(5.0, 1.0f, false);
-        if (!(hit instanceof net.minecraft.util.hit.BlockHitResult block)
-                || hit.getType() != net.minecraft.util.hit.HitResult.Type.BLOCK) return null;
-        BlockPos pos = block.getBlockPos();
-        return Box.authorizedAt(world, pos, player.getUuid()) != null ? pos.toImmutable() : null;
+    /** Shared client/server selection; the server repeats its own five-block raycast. */
+    public static BlockPos targetSupport(PlayerEntity player) {
+        if(player==null)return null;
+        var hit=player.raycast(5.0,1.0f,false);
+        if(!(hit instanceof net.minecraft.util.hit.BlockHitResult block)
+                || hit.getType()!=net.minecraft.util.hit.HitResult.Type.BLOCK
+                || block.getSide()!=Direction.UP)return null;
+        BlockPos pos=block.getBlockPos();
+        var world=player.getWorld();
+        var state=world.getBlockState(pos);
+        return !state.hasBlockEntity() && state.isSideSolidFullSquare(world,pos,Direction.UP)?pos.toImmutable():null;
     }
 }

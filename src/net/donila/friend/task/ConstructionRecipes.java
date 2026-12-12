@@ -45,6 +45,7 @@ final class ConstructionRecipes {
         if (item==Items.CHEST) return pattern(3,3,p,p,p,p,a,p,p,p,p);
         if (item==Items.BARREL) return pattern(3,3,p,slab,p,p,a,p,p,slab,p);
         if (item==Items.TORCH) return pattern(1,2,count(bag,Items.CHARCOAL)>0?Items.CHARCOAL:Items.COAL,s);
+        if (item==Items.BUCKET) return pattern(3,2,Items.IRON_INGOT,a,Items.IRON_INGOT,a,Items.IRON_INGOT,a);
         if (item==Items.IRON_NUGGET) return pattern(1,1,Items.IRON_INGOT);
         if (item==Items.LANTERN) {
             Item n=Items.IRON_NUGGET;
@@ -85,6 +86,10 @@ final class ConstructionRecipes {
                               List<Need> chain, int depth) {
         chain.add(new Need(item,amount));
         if (depth>=8 || count(who.bag(),item)>=amount) return;
+        if(item==Items.WATER_BUCKET && count(who.bag(),Items.BUCKET)==0) {
+            needs(who,world,Items.BUCKET,1,chain,depth+1);
+            return;
+        }
         Pattern plan=recipe(item,who.bag());
         if (plan==null) return;
         if (plan.needsTable() && !table(who,world)) {

@@ -2538,8 +2538,34 @@ public final class BehaviorGameTests implements FabricGameTest {
             c.assertFalse(net.donila.friend.build.BuildSkills.procurement(who),"tier III gained procurement");
             c.assertFalse(net.donila.friend.build.BuildSkills.trader(who),"tier III gained trader");
             c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,request)==0
-                    && who.стройки().первый()==null,"unselected storage accepted");
-            c.assertTrue(who.стройки().tryOrder(new net.donila.friend.build.Проект(kind,who.getBlockPos(),null,owner.getUuid(),dimension)),"fixture own order");
+                    && who.стройки().первый()==null,"unselected ground accepted");
+            // Build a real supported footprint, aim down at its exact center,
+            // and order without a chest, even with no known home.
+            var support=c.getAbsolutePos(new BlockPos(2,8,2));
+            for(int x=-5;x<=5;x++)for(int z=-5;z<=5;z++){
+                world.setBlockState(support.add(x,0,z),Blocks.STONE.getDefaultState(),18);
+                for(int y=1;y<=4;y++)world.setBlockState(support.add(x,y,z),Blocks.AIR.getDefaultState(),18);
+            }
+            owner.refreshPositionAndAngles(support.getX()+.5,support.getY()+1,support.getZ()+.5,0,90);
+            who.refreshPositionAndAngles(support.getX()+2.5,support.getY()+1,support.getZ()+.5,0,0);
+            c.assertTrue(support.equals(net.donila.friend.build.СтройкаКоманда.targetSupport(owner)),"ground raycast missed");
+            who.bag().setStack(0,new ItemStack(Items.OAK_FENCE,32));
+            c.runAtTick(45,()->{
+                owner.refreshPositionAndAngles(support.getX()+.5,support.getY()+1,support.getZ()+.5,0,90);
+                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(0,support.east()))==0,"forged anchor accepted");
+            });
+            c.runAtTick(60,()->{
+                try {
+                owner.refreshPositionAndAngles(support.getX()+.5,support.getY()+1,support.getZ()+.5,0,90);
+                c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(owner,new net.donila.friend.build.СтройкаКоманда.Request(0,support))==1,"ground order without chest rejected");
+                var project=who.стройки().первый();
+                c.assertTrue(project!=null && project.место().equals(support.up()) && project.сундук()==null,"order moved or required storage");
+                var loaded=net.donila.friend.build.Проект.readNbt(project.writeNbt());
+                c.assertTrue(loaded!=null && loaded.место().equals(support.up()) && loaded.сундук()==null,"storage-free order not persisted");
+                var task=new Строит();
+                c.assertTrue(task.materialReady(who,world,project,Items.OAK_FENCE),"bag supply incorrectly required home/storage");
+                c.assertFalse(task.materialReady(who,world,project,Items.WATER_BUCKET),"missing supply fabricated");
+                c.assertTrue(who.стройки().первый()==project,"missing material cancelled order");
             c.assertTrue(other.стройки().tryOrder(new net.donila.friend.build.Проект(kind,other.getBlockPos(),null,guest.getUuid(),dimension)),"fixture guest order");
             // Guest can cancel only their own order, even while their skill is locked.
             c.assertTrue(net.donila.friend.build.СтройкаКоманда.handle(guest,new net.donila.friend.build.СтройкаКоманда.Request(3))==1
@@ -2548,10 +2574,17 @@ public final class BehaviorGameTests implements FabricGameTest {
                     .filter(e->e.состояние().isOf(Blocks.OAK_FENCE_GATE)).count();
             c.assertTrue(gates==2,"trading yard is sealed");
             c.complete();
-            } finally {
+                } finally {
+                    who.discard();other.discard();
+                    world.getServer().getPlayerManager().remove(guest);
+                    world.getServer().getPlayerManager().remove(owner);
+                }
+            });
+            } catch (RuntimeException e) {
                 who.discard();other.discard();
                 world.getServer().getPlayerManager().remove(guest);
                 world.getServer().getPlayerManager().remove(owner);
+                throw e;
             }
         });
     }

@@ -174,7 +174,7 @@ The internal mod ID remains `mcfriend`. Do not install the fork alongside the or
 | Cancel construction | Cancel order in the blueprint menu |
 | Bug report | `/боря баг <description>` |
 
-Controls are configurable. Some commands require operator privileges. Construction unlocks progressively: pit filling at tier 1, blueprint buildings at tier 3, independent material gathering at tier 4. Complex items still need to be supplied by the player. The former mining-order screen is temporarily unavailable; its return is planned separately.
+Controls are configurable. Some commands require operator privileges. Construction unlocks progressively: pit filling at tier 1, blueprint buildings at tier 3, independent material gathering at tier 4. Look at the top of the ground and open J to select an exact building center; the first layer is above that block. Borya uses his bag, then home chests, then available gathering and crafting with tier 4; he asks for anything he cannot obtain. The former mining-order screen is temporarily unavailable; its return is planned separately.
 
 Borya works offline: the external language-model integration has been removed. Built-in dialogue and original behavior remain; obsolete dialogue settings are removed on configuration load. The only optional internet check looks up the fork's public GitHub release on world entry. If a newer stable Fabric 1.21.1 build is published, a chat message links to the release. Beta and other pre-release tags are ignored. Gameplay does not depend on GitHub. Disable with `checkForUpdates: false` in `config/mcfriend.json`. No game data is sent and no files are installed.
 
