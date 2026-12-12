@@ -701,6 +701,10 @@ public final class Кирка {
 
     BlockPos найти(ServerWorld мир, BoryaEntity who) {
         BlockPos here = who.getBlockPos();
+        if (!this.сам() && (who.вПутиДомой() || !Теснота.подЗемлёй(мир, here))) {
+            clearOreScan();
+            return null;
+        }
         boolean sameContext = oreScanWorld == мир && oreScanAutonomous == this.сам();
         boolean cached = sameContext && who.age >= this.искалВ && who.age - this.искалВ < 20;
         if (cached && this.нашёл != null && (!BehaviorMining.canChange(мир, this.нашёл)
@@ -868,7 +872,26 @@ public final class Кирка {
     }
 
     boolean докопать(ServerWorld мир, BoryaEntity who) {
-        return this.жила != null && (this.сам() || Кирка.ты(мир, who, 24.0) != null) && who.getHealth() > who.getMaxHealth() / 2.0f && !Tiredness.устал(who) && Кирка.естьЧем(who, this.жила.образец) && this.осталось(мир) > 0 && this.жила.безТебя <= 600;
+        return this.жила != null && (this.сам() || !who.вПутиДомой()
+                && Теснота.подЗемлёй(мир, who.getBlockPos())
+                && Кирка.ты(мир, who, 24.0) != null)
+                && who.getHealth() > who.getMaxHealth() / 2.0f && !Tiredness.устал(who)
+                && Кирка.естьЧем(who, this.жила.образец) && this.осталось(мир) > 0 && this.жила.безТебя <= 600;
+    }
+
+    private void clearOreScan() {
+        this.нашёл = null;
+        this.искалВ = -1073741824;
+        this.oreScanPosition = null;
+        this.oreScanWorld = null;
+        this.oreExposure = false;
+    }
+
+    /** Explicit return ends this vein, not the ownership of previously mined loot
+     * or the separate mining-order system. */
+    public void cancelForHome(ServerWorld world) {
+        this.бросить(world, "игрок попросил идти домой");
+        clearOreScan();
     }
 
     void бросить(ServerWorld мир, String почему) {

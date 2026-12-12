@@ -2502,6 +2502,8 @@ Speaks {
     }
 
     public void домой() {
+        if (this.getWorld() instanceof ServerWorld world) this.кирка().cancelForHome(world);
+        this.закончитьРуду();
         this.caveHomeGuide = false;
         this.caveSurfaceReached = false;
         this.домойПоКнопке = true;

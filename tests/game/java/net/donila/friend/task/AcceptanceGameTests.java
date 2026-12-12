@@ -138,6 +138,37 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,owner); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "homeCancelsOldVein")
+    public void homeCommandDiscardsOldVeinAndOreRequest(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(10);
+        floor(c,pos,-3,8,-3,3);
+        var owner=player(c,pos.north(2));
+        var who=companion(c,pos);
+        who.хозяин(owner.getUuid());
+        net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+        try {
+            net.donila.friend.skills.OpenSkills.открыть("borya","шахта");
+            net.donila.friend.skills.OpenSkills.открыть("mine","к1");
+            who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND,new ItemStack(Items.IRON_PICKAXE));
+            var ore=pos.east(3);
+            world.setBlockState(ore,Blocks.COAL_ORE.getDefaultState(),18);
+            c.assertTrue(who.кирка().начать(world,who,ore),"old vein fixture");
+            who.попроситьРуду();
+            c.assertTrue(who.рудуПросили(),"ore request fixture");
+            who.домой();
+            c.assertTrue(who.кирка().жила==null && !who.рудуПросили(),"home command kept stale mining work");
+            c.assertTrue(world.getBlockState(ore).isOf(Blocks.COAL_ORE),"home command mutated ore");
+            c.assertTrue(who.кирка().начать(world,who,ore),"stale surface vein fixture");
+            c.assertFalse(who.кирка().докопать(world,who),"surface companion resumed underground work");
+            c.assertTrue(who.кирка().найти(world,who)==null,"surface scan reused old target");
+            c.complete();
+        } finally {
+            net.donila.friend.skills.WorldSkills.назад();
+            who.discard();removePlayer(c,owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "miningFindCustody")
     public void miningFindKeepsBookAndRetriesAfterBagFrees(TestContext c) {
         var pos=base(c).up(6);
