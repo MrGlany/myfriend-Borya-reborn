@@ -358,6 +358,53 @@ public final class AcceptanceGameTests implements FabricGameTest {
         });
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 700, batchId = "surfaceRiverCrossing")
+    public void homeRouteAfterCaveCanCrossRiver(TestContext c) {
+        var pos=base(c).up(12);var world=c.getWorld();
+        floor(c,pos,-3,23,-3,3);
+        // Two banks separated by eight water columns. A solid bed and side
+        // walls prevent a walking detour or a single parkour jump.
+        for(int x=5;x<=12;x++)for(int z=-3;z<=3;z++){
+            world.setBlockState(pos.add(x,-3,z),Blocks.OBSIDIAN.getDefaultState(),18);
+            for(int y=-2;y<=0;y++)
+                world.setBlockState(pos.add(x,y,z),Blocks.WATER.getDefaultState(),18);
+        }
+        for(int x=-3;x<=23;x++)for(int z:new int[]{-3,3})for(int y=-2;y<=4;y++)
+            world.setBlockState(pos.add(x,y,z),Blocks.OBSIDIAN.getDefaultState(),18);
+        for(int x:new int[]{-4,24})for(int z=-3;z<=3;z++)for(int y=-3;y<=4;y++)
+            world.setBlockState(pos.add(x,y,z),Blocks.OBSIDIAN.getDefaultState(),18);
+        var target=pos.east(20);
+        var who=companion(c,pos);var owner=player(c,target);
+        who.хозяин(owner.getUuid());
+        var home=new net.donila.friend.home.HomeMemory.Дом(target.getX()+0.5,target.getZ()+0.5,target.getY(),target.getY()+3,
+                new float[0],new float[0],net.donila.friend.home.HomeGuess.Ступень.ДОМ,1.0,true,world.getTime(),owner.getUuid());
+        who.дом().поставить(home);who.проводиДомойИзШахты();who.caveSurfaceReached(true);
+        var task=who.tasks().find(HomeIdle.class);
+        task.begin(who);task.tick(who);
+        c.assertTrue(who.surfaceNavigationActive() && !who.body().fearsWater(),"surface home route still forbids entering water");
+        var search=Router.begin(world,pos,target,who.body()).surfaceOnly(true);
+        search.grind();
+        var route=search.route();
+        c.assertTrue(route.reached() && route.moves().stream().anyMatch(m->world.getFluidState(m.to()).isIn(net.minecraft.registry.tag.FluidTags.WATER)),"surface planner cannot cross river: "+route.why());
+        c.assertTrue(route.moves().stream().allMatch(m->m.breaks().isEmpty() && net.donila.friend.move.Moves.placed(m)==null),"river crossing modified terrain");
+        who.meters().set(Meters.ЭНЕРГИЯ,2);
+        c.assertTrue(who.body().fearsWater(),"tired companion lost water caution");
+        who.meters().set(Meters.ЭНЕРГИЯ,10);
+        who.stop();task.end(who);
+        c.assertTrue(world.spawnEntity(who),"home river companion spawn");
+        var enteredWater=new java.util.concurrent.atomic.AtomicBoolean();
+        for(int tick=1;tick<600;tick+=2)c.runAtTick(tick,()->{
+            if(who.isTouchingWater())enteredWater.set(true);
+        });
+        c.runAtTick(600,()->{
+            try{
+                c.assertTrue(enteredWater.get(),"companion never entered river");
+                c.assertTrue(who.getBlockX()>=pos.getX()+14 && HomeIdle.reachedHome(who,home),"companion did not reach home bank: "+who.getBlockPos());
+                c.complete();
+            }finally{who.discard();removePlayer(c,owner);}
+        });
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 400, batchId = "caveWorker")
     public void caveSearchUsesSharedBackgroundWorker(TestContext c) {
         var pos=base(c).up(8); var world=c.getWorld();

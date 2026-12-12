@@ -3156,7 +3156,10 @@ Speaks {
         Moves.Body body = super.body();
         if (surfaceNavigationActive()) {
             var digging = surfaceExcavating() ? body.digging().only(Moves.Only.GUIDE_UP).чужое(this.твоёРядом()) : Moves.Digging.NO;
-            return body.digging(digging).laying(surfaceExcavating() ? body.laying() : Moves.Laying.NO).afraidOfWater().danger(this.злыеРядом());
+            Moves.Body restricted=body.digging(digging).laying(surfaceExcavating() ? body.laying() : Moves.Laying.NO).danger(this.злыеРядом());
+            // A rested companion may cross rivers on its way home (or to another
+            // outdoor goal). The normal water-entry cost still prefers dry paths.
+            return surfaceHomeRoute() && !Tiredness.устал(this)?restricted:restricted.afraidOfWater();
         }
         if (this.howMany(Items.OAK_DOOR) > 0 && this.howMany(Items.DIRT) > 0) body = body.digging(body.digging().withShaft());
         if (!this.craterExitCells.isEmpty() && !routeOwnership.ordered()) {

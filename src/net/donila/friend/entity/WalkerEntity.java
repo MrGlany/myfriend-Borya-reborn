@@ -952,8 +952,11 @@ extends PathAwareEntity {
     public Moves.Body body() {
         Moves.Body raw=this.body(this.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED), this.isSprinting());
         if(!surfaceNavigationActive())return raw;
-        return raw.digging(surfaceExcavating()?raw.digging().only(Moves.Only.GUIDE_UP):Moves.Digging.NO)
-                .laying(surfaceExcavating()?raw.laying():Moves.Laying.NO).afraidOfWater();
+        Moves.Body restricted=raw.digging(surfaceExcavating()?raw.digging().only(Moves.Only.GUIDE_UP):Moves.Digging.NO)
+                .laying(surfaceExcavating()?raw.laying():Moves.Laying.NO);
+        // Keep cave escape conservative. Once outside, water is a normal,
+        // penalized movement option rather than an impassable obstacle.
+        return surfaceHomeRoute()?restricted:restricted.afraidOfWater();
     }
 
     public static boolean runsFrom(double straight) {
