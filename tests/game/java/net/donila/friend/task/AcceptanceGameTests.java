@@ -1190,6 +1190,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
         var who=companion(c,pos);
         var owner=player(c,pos.north(2));
         float rain=world.getRainGradient(1);
+        net.donila.friend.skills.WorldSkills.под(owner.getUuid());
         try {
             world.setRainGradient(0);
             who.хозяин(owner.getUuid());
@@ -1221,6 +1222,12 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(repair.claims(who) && repair.pending(world,hole),"visual scan did not enqueue missing cell");
             c.assertFalse(repair.pending(world,path),"path enqueued");
             repair.begin(who);
+            repair.tick(who);
+            c.assertTrue(repair.done(who)&&repair.pending(world,hole)&&world.getBlockState(hole).isOf(Blocks.DIRT)
+                &&who.bag().getStack(0).getDamage()==0,"locked repair used hoe or lost pending bed");
+            repair.end(who);
+            net.donila.friend.skills.OpenSkills.открыть("borya","и1");
+            repair.begin(who);
             for(int i=0;i<100 && !repair.done(who);i++){who.age++;repair.tick(who);}
             c.assertTrue(world.getBlockState(hole).isOf(Blocks.FARMLAND),"missing cell not tilled");
             c.assertTrue(world.getBlockState(hole.up()).isOf(Blocks.CARROTS),"adjacent crop not restored");
@@ -1228,7 +1235,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.assertTrue(world.getBlockState(path).isOf(Blocks.DIRT) && world.getBlockState(randomDirt).isOf(Blocks.DIRT),"repair expanded farmland");
             repair.end(who);
             c.complete();
-        } finally {world.setRainGradient(rain);who.discard();removePlayer(c,owner);}
+        } finally {net.donila.friend.skills.WorldSkills.назад();world.setRainGradient(rain);who.discard();removePlayer(c,owner);}
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterDetection")
