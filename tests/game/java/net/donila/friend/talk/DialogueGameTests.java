@@ -33,6 +33,23 @@ public final class DialogueGameTests implements FabricGameTest {
         } finally { who.discard(); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "experiencedMineDialogue")
+    public void unlockedMineInvitationsNeverClaimInexperience(TestContext c) {
+        String[] files={"mine_ask_along","mine_ask_yes","mine_ask_no","ask_mine_day","ask_mine_day_yes","ask_mine_day_no"};
+        for(String locale:new String[]{"ru_ru","en_us"})try(var scope=Язык.scope(locale)){
+            for(String file:files){
+                var phrases=Lines.все(net.donila.friend.McFriend.id(file));
+                c.assertTrue(phrases.size()==(file.equals("mine_ask_along")?13:15),"missing invitation variants: "+locale+"/"+file);
+                for(var phrase:phrases){
+                    String line=phrase.текст().toLowerCase(java.util.Locale.ROOT);
+                    for(String bad:new String[]{"науч", "учи меня", "ни разу", "ещё не умею", "моя первая шахта", "теперь и я хожу", "learn", "teach me", "never been", "first mine", "don't know how", "now i go"})
+                        c.assertFalse(line.contains(bad),"inexperienced mining dialogue: "+locale+"/"+file+": "+line);
+                }
+            }
+        }
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "dialoguePause")
     public void trailingAndFractionalPausesPreserveSpeech(TestContext c) {
         var phrase = Lines.parseDialogue("Oops. Well... let's go. [пауза 1] [взгляд испуг] [неуверенный] [пятится]");

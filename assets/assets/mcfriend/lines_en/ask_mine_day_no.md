@@ -7,7 +7,7 @@
 4. Ugh, I was already pumped for the mine. [тебе]
 5. Fine. Guess the mine’s on hold without me. [тебе] [взгляд обычный]
 6. Okay. [тебе] [взгляд обида] [голос ворчит]
-7. Bummer. I wanted to learn to navigate the mine. [тебе] [взгляд обида] [голос ворчит]
+7. Aw. I wanted to do some mining with you. [тебе] [взгляд обида] [голос ворчит]
 8. Got it. No mine for me right now. [тебе]
 9. Meh. The mine can wait. [тебе] [взгляд обычный]
 10. Sigh. Maybe tomorrow. [тебе]
