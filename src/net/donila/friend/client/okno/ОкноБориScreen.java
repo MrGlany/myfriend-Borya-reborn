@@ -503,7 +503,7 @@ implements ScreenHandlerProvider<ОкноБори> {
     static String далью(double блоков) {
         long n = Math.round(блоков);
         if (блоков < 1.0) {
-            return net.donila.friend.talk.Язык.т("рядом с тобой");
+            return net.donila.friend.talk.Язык.ui("mcfriend.ui.next_to_you");
         }
         if (net.donila.friend.talk.Язык.английский()) {
             return "in " + n + (n == 1L ? " block" : " blocks") + " from you";
@@ -593,9 +593,9 @@ implements ScreenHandlerProvider<ОкноБори> {
     private void справа(DrawContext g, ОкноБориСостояние с) {
         int x = 208;
         this.ящик(g, 203, 30, 353, 58);
-        String где = net.donila.friend.talk.Язык.т("Где он:");
-        String что = net.donila.friend.talk.Язык.т("Что делает:");
-        String нужно = net.donila.friend.talk.Язык.т("Ему нужно:");
+        String где = net.donila.friend.talk.Язык.ui("mcfriend.ui.where_is_he");
+        String что = net.donila.friend.talk.Язык.ui("mcfriend.ui.what_is_he_doing");
+        String нужно = net.donila.friend.talk.Язык.ui("mcfriend.ui.he_needs");
         g.drawText(this.textRenderer, где, x, 35, -4934476, true);
         this.ящик(g, 203, 62, 353, 104);
         g.drawText(this.textRenderer, что, x, 67, -4934476, true);
@@ -633,9 +633,9 @@ implements ScreenHandlerProvider<ОкноБори> {
         if (с.блоки() >= 0.0f) {
             int ny = 188;
             this.вещь(g, new ItemStack((ItemConvertible)Items.DIRT), x, ny, 1.0f);
-            g.drawText(this.textRenderer, net.donila.friend.talk.Язык.т("Блоки"), x + 20, ny + 4, -1, true);
+            g.drawText(this.textRenderer, net.donila.friend.talk.Язык.ui("mcfriend.ui.blocks"), x + 20, ny + 4, -1, true);
             int полных = с.блоки() <= 0.0f ? 0 : Math.max(1, Math.round(с.блоки() * 10.0f));
-            int px = x + 22 + this.textRenderer.getWidth(net.donila.friend.talk.Язык.т("Блоки")) + 6;
+            int px = x + 22 + this.textRenderer.getWidth(net.donila.friend.talk.Язык.ui("mcfriend.ui.blocks")) + 6;
             int py = ny + 3;
             int часть = Math.max(4, Math.min(12, (348 - px) / 10));
             for (int i = 0; i < 10; ++i) {

@@ -26,6 +26,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Offline dialogue and security source checks
         run: python3 tools/check_security.py
+      - name: Check RU and EN localization
+        run: python3 tools/check_localization.py
       - name: Navigation regression tests
         run: bash tools/test_route_progress.sh
       - name: Behavior registry inventory

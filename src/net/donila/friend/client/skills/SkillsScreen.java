@@ -678,7 +678,7 @@ extends Screen {
             String что = "build".equals(в.id()) ? SkillsScreen.описСтройки(ст) : SkillsScreen.описШага(в.id(), ид, ст, с);
             узлы.add(new Branches.Узел(ид, 0, ст, Branches.Вид.МОЖНО, значок, 0.0f, 0.0f, -11.0f, 13.0f, List.of(), true, Branches.Знак.НИЧЕГО, имя, что, иконка));
         }
-        return new Branches.Ветка(в.id(), в.название(), McFriend.id("textures/gui/skills/branch_borya.png"), List.copyOf(узлы), List.of(в.название(), net.donila.friend.talk.Язык.т("Ступень 1"), net.donila.friend.talk.Язык.т("Ступень 2"), net.donila.friend.talk.Язык.т("Ступень 3")), Set.of());
+        return new Branches.Ветка(в.id(), в.название(), McFriend.id("textures/gui/skills/branch_borya.png"), List.copyOf(узлы), List.of(в.название(), net.donila.friend.talk.Язык.ui("mcfriend.ui.tier_1"), net.donila.friend.talk.Язык.ui("mcfriend.ui.tier_2"), net.donila.friend.talk.Язык.ui("mcfriend.ui.tier_3")), Set.of());
     }
 
     private static String имяСтройки(int ст) {
@@ -704,10 +704,10 @@ extends Screen {
     private static String имяШага(String ид, int ст) {
         if (ид.startsWith("heart")) {
             String[] рим = new String[]{"I", "II", "III", "IV", "V"};
-            return net.donila.friend.talk.Язык.т("Сердце ") + рим[Math.min(ст - 1, 4)];
+            return net.donila.friend.talk.Язык.ui("mcfriend.ui.heart") + рим[Math.min(ст - 1, 4)];
         }
         if (ид.startsWith("face")) {
-            return net.donila.friend.talk.Язык.т("Лицо Бори ") + ст;
+            return net.donila.friend.talk.Язык.ui("mcfriend.ui.borya_s_face") + ст;
         }
         Identifier вещь = Identifier.tryParse(ид);
         return вещь == null ? ид : new ItemStack((net.minecraft.item.ItemConvertible)Registries.ITEM.get(вещь)).getName().getString();
@@ -716,11 +716,11 @@ extends Screen {
     private static String описШага(String ветка, String ид, int ст, SkillBranches.Ступень с) {
         if (с.лут().isEmpty()) {
             if ("friend".equals(ветка)) {
-                return net.donila.friend.talk.Язык.т("Боря всё сильнее привязывается к тебе: дари ему цветы, и дружба растёт. Уровень ") + ст + ".";
+                return net.donila.friend.talk.Язык.ui("mcfriend.ui.borya_grows_more_attached_to_you_give_him_flowers_and_friendship_grows_l") + ст + ".";
             }
-            return net.donila.friend.talk.Язык.т("Прокачка Бори. Уровень ") + ст + ".";
+            return net.donila.friend.talk.Язык.ui("mcfriend.ui.borya_upgrade_level") + ст + ".";
         }
-        StringBuilder б = new StringBuilder(net.donila.friend.talk.Язык.т("Боря приносит: "));
+        StringBuilder б = new StringBuilder(net.donila.friend.talk.Язык.ui("mcfriend.ui.borya_brings"));
         int n = Math.min(4, с.лут().size());
         for (int i = 0; i < n; ++i) {
             if (i > 0) {
@@ -731,7 +731,7 @@ extends Screen {
             б.append(вещь == null ? что : new ItemStack((net.minecraft.item.ItemConvertible)Registries.ITEM.get(вещь)).getName().getString());
         }
         if (с.лут().size() > n) {
-            б.append(net.donila.friend.talk.Язык.т(" и др."));
+            б.append(net.donila.friend.talk.Язык.ui("mcfriend.ui.and_more"));
         }
         return б.toString();
     }

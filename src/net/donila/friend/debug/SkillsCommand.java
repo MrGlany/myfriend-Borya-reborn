@@ -93,7 +93,7 @@ public final class SkillsCommand {
     }
 
     private static int сказать(ServerCommandSource откуда) {
-        откуда.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т("Бой: уровень ") + FightProgress.уровень() + net.donila.friend.talk.Язык.т(", очков ") + FightProgress.очки()), false);
+        откуда.sendFeedback(() -> Text.translatable("mcfriend.command.skills.fight", FightProgress.уровень(), FightProgress.очки()), false);
         return 1;
     }
 
@@ -104,9 +104,7 @@ public final class SkillsCommand {
                 case "fight" -> сказать(откуда);
                 case "mine" -> сказатьШахта(откуда);
                 case "borya" -> {
-                    откуда.sendFeedback(() -> Text.translatable("mcfriend.branch.name.borya")
-                            .append(net.donila.friend.talk.Язык.т(": очков "))
-                            .append(String.valueOf(net.donila.friend.skills.BoryaProgress.очки())),false);
+                    откуда.sendFeedback(() -> Text.translatable("mcfriend.command.skills.borya", Text.translatable("mcfriend.branch.name.borya"), net.donila.friend.skills.BoryaProgress.очки()),false);
                     yield 1;
                 }
                 default -> сказатьВетку(откуда,branch);
@@ -115,9 +113,7 @@ public final class SkillsCommand {
     }
 
     private static int сказатьВетку(ServerCommandSource откуда, String ветка) {
-        String имя = BranchPoints.название(ветка);
-        откуда.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т(имя) + net.donila.friend.talk.Язык.т(": очков ") + BranchPoints.очки(ветка)
-            + net.donila.friend.talk.Язык.т(", заработано ") + BranchPoints.заработано(ветка) + net.donila.friend.talk.Язык.т(" из 5")), false);
+        откуда.sendFeedback(() -> Text.translatable("mcfriend.command.skills.branch", Text.translatable("mcfriend.branch.name." + ветка), BranchPoints.очки(ветка), BranchPoints.заработано(ветка)), false);
         return 1;
     }
 
@@ -162,8 +158,7 @@ public final class SkillsCommand {
     }
 
     private static int сказатьШахта(ServerCommandSource откуда) {
-        откуда.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т("Шахта: уровень ") + MineProgress.уровень() + net.donila.friend.talk.Язык.т(", очков ") + MineProgress.очки()
-            + net.donila.friend.talk.Язык.т(", опыт ") + MineProgress.опыт() + net.donila.friend.talk.Язык.т(" из ") + MineProgress.нужноОпыта()), false);
+        откуда.sendFeedback(() -> Text.translatable("mcfriend.command.skills.mine", MineProgress.уровень(), MineProgress.очки(), MineProgress.опыт(), MineProgress.нужноОпыта()), false);
         return 1;
     }
 }

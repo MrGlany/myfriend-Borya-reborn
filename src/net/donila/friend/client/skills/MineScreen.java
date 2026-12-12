@@ -420,7 +420,7 @@ extends Screen {
     }
 
     public MineScreen(SkillsScreen родитель) {
-        super((Text)Text.literal((String)net.donila.friend.talk.Язык.т("Шахта")));
+        super((Text)Text.literal((String)net.donila.friend.talk.Язык.ui("mcfriend.ui.mine")));
         this.родитель = родитель;
         List<Integer> с = MineProgress.показСтенки();
         List<String> у = MineProgress.показУзлы();
@@ -1190,7 +1190,7 @@ extends Screen {
         this.обвести(g, ур, ox - this.textRenderer.getWidth(ур) / 2 + 1, oy - 9, -8323296, а);
         int очки = MineProgress.очки();
         if (очки > 0) {
-            String тк = net.donila.friend.talk.Язык.т("Очки: ") + очки;
+            String тк = net.donila.friend.talk.Язык.ui("mcfriend.ui.points") + очки;
             this.текст(g, тк, 356 - this.textRenderer.getWidth(тк), oy - 2, MineScreen.сАльфой(-8323296, а), true);
         }
     }
@@ -1899,23 +1899,23 @@ extends Screen {
             стр.add(new FightScreen.Строка(string, 0x55FFFF));
         }
         if ((в = this.вид(n)) == Вид.ЕСТЬ || this.взятие != null && this.взятие.n == n) {
-            стр.add(new FightScreen.Строка("Взято", 0x55FF55));
+            стр.add(new FightScreen.Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.taken"), 0x55FF55));
         } else if (MineScreen.кирка(n)) {
-            стр.add(new FightScreen.Строка("Откроется сама, в шахте с тобой", 0x8A8A8A));
+            стр.add(new FightScreen.Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.opens_on_its_own_in_the_mine_with_you"), 0x8A8A8A));
         } else if (MineProgress.скоро(n.id())) {
-            стр.add(new FightScreen.Строка("Скоро", 0x8A8A8A));
+            стр.add(new FightScreen.Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.soon"), 0x8A8A8A));
         } else if (в == Вид.МОЖНО) {
-            FightScreen.Строка строка = new FightScreen.Строка("Можно взять — нужно очко", 0xFFAA00);
+            FightScreen.Строка строка = new FightScreen.Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.can_take_need_a_point"), 0xFFAA00);
             строка.хвост = "твое";
             строка.хвост2 = ". Нагибайся";
             стр.add(строка);
         } else {
             Узел узел;
             if (this.заСтенкой(n.ст())) {
-                стр.add(new FightScreen.Строка("Откроется позже", 0x8A8A8A));
+                стр.add(new FightScreen.Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.unlocks_later"), 0x8A8A8A));
             }
             if ((узел = MineScreen.предыдущий(n)) != null && !MineProgress.взят(узел.id())) {
-                стр.add(new FightScreen.Строка(net.donila.friend.talk.Язык.т("Требуется навык: «") + узел.имя() + net.donila.friend.talk.Язык.т("»"), 0x8A8A8A));
+                стр.add(new FightScreen.Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.skill_required") + узел.имя() + net.donila.friend.talk.Язык.т("»"), 0x8A8A8A));
             }
         }
         return стр;

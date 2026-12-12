@@ -534,7 +534,7 @@ public final class Wheel {
     public static void открыть(ServerPlayerEntity игрок, WheelAsk просьба) {
         WheelShow show = prepare(игрок, просьба);
         if (show == null) {
-            игрок.sendMessage(Text.literal(net.donila.friend.talk.Язык.т("Бори рядом нет")), true);
+            игрок.sendMessage(Text.literal(net.donila.friend.talk.Язык.ui("mcfriend.ui.borya_isn_t_nearby")), true);
             return;
         }
         ServerPlayNetworking.send(игрок, show);

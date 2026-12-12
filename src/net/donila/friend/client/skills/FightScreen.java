@@ -394,7 +394,7 @@ extends Screen {
     }
 
     public FightScreen(SkillsScreen родитель) {
-        super((Text)Text.literal((String)net.donila.friend.talk.Язык.т("Бой")));
+        super((Text)Text.literal((String)net.donila.friend.talk.Язык.ui("mcfriend.ui.combat")));
         this.родитель = родитель;
         List<Integer> с = FightProgress.показСтенки();
         List<String> у = FightProgress.показУзлы();
@@ -1069,7 +1069,7 @@ extends Screen {
         this.обвести(g, ур, ox - this.textRenderer.getWidth(ур) / 2 + 1, oy - 9, -8323296, а);
         int очки = FightProgress.очки();
         if (очки > 0) {
-            String тк = net.donila.friend.talk.Язык.т("Очки: ") + очки;
+            String тк = net.donila.friend.talk.Язык.ui("mcfriend.ui.points") + очки;
             this.текст(g, тк, 353 - this.textRenderer.getWidth(тк), oy - 2, FightScreen.сАльфой(-8323296, а), true);
         }
     }
@@ -1510,19 +1510,19 @@ extends Screen {
         }
         Вид в = this.вид(n);
         if (в == Вид.ЕСТЬ || this.взятие != null && this.взятие.n == n) {
-            стр.add(new Строка("Взято", 0x55FF55));
+            стр.add(new Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.taken"), 0x55FF55));
         } else if (в == Вид.МОЖНО) {
-            Строка строка = new Строка("Можно взять — нужно очко", 0xFFAA00);
+            Строка строка = new Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.can_take_need_a_point"), 0xFFAA00);
             строка.хвост = net.donila.friend.talk.Язык.т(ПАСХАЛКА);
             строка.хвост2 = net.donila.friend.talk.Язык.т(ПАСХАЛКА2);
             стр.add(строка);
         } else {
             Узел узел;
             if (this.заСтенкой(n.ст())) {
-                стр.add(new Строка("Откроется позже", 0x8A8A8A));
+                стр.add(new Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.unlocks_later"), 0x8A8A8A));
             }
             if ((узел = FightScreen.предыдущий(n)) != null && !FightProgress.взят(узел.id())) {
-                стр.add(new Строка(net.donila.friend.talk.Язык.т("Требуется навык: «") + узел.имя() + net.donila.friend.talk.Язык.т("»"), 0x8A8A8A));
+                стр.add(new Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.skill_required") + узел.имя() + net.donila.friend.talk.Язык.т("»"), 0x8A8A8A));
             }
         }
         return стр;

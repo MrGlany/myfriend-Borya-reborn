@@ -26,6 +26,16 @@ public final class Язык {
     private static final String DEFAULT = "ru_ru";
     private static final ThreadLocal<String> код = ThreadLocal.withInitial(() -> DEFAULT);
     private static volatile Map<String, String> словарь;
+    private static final class UiResources {
+        static final Map<String, String> RU = load("ru_ru.json");
+        static final Map<String, String> EN = load("en_us.json");
+    }
+
+    /** Stable resource key for plain-string client UI, respecting the existing language scope. */
+    public static String ui(String key) {
+        Map<String, String> selected = английский() ? UiResources.EN : UiResources.RU;
+        return selected.getOrDefault(key, UiResources.RU.getOrDefault(key, key));
+    }
 
     private Язык() {
     }
@@ -89,8 +99,14 @@ public final class Язык {
         if (готовый != null) {
             return готовый;
         }
+        готовый = load("ui_en.json");
+        словарь = готовый;
+        return готовый;
+    }
+
+    private static Map<String, String> load(String file) {
         HashMap<String, String> новый = new HashMap<>();
-        try (InputStream in = Язык.class.getResourceAsStream("/assets/mcfriend/lang/ui_en.json")) {
+        try (InputStream in = Язык.class.getResourceAsStream("/assets/mcfriend/lang/" + file)) {
             if (in != null) {
                 Map<String, String> прочитанный = GSON.fromJson(
                     new InputStreamReader(in, StandardCharsets.UTF_8),
@@ -100,9 +116,8 @@ public final class Язык {
                 }
             }
         } catch (Exception беда) {
-            McFriend.LOGGER.warn("Боря: ui_en.json не прочитался — {}", беда.toString());
+            McFriend.LOGGER.warn("Borya: failed to load language resource {}: {}", file, беда.toString());
         }
-        словарь = Collections.unmodifiableMap(новый);
-        return словарь;
+        return Collections.unmodifiableMap(новый);
     }
 }

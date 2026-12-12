@@ -76,10 +76,10 @@ public final class BoryaCommand {
                                                     var owner = net.minecraft.command.argument.UuidArgumentType.getUuid(context, "owner");
                                                     var companion = net.minecraft.command.argument.UuidArgumentType.getUuid(context, "companion");
                                                     if (!net.donila.friend.entity.Появление.unlinkForeign(source.getServer(), owner, companion)) {
-                                                        source.sendError(Text.literal("Unlink refused: no matching live foreign association."));
+                                                        source.sendError(Text.translatable("mcfriend.command.recovery.unlink_refused"));
                                                         return 0;
                                                     }
-                                                    source.sendFeedback(() -> Text.literal("Foreign owner alias repaired; entity and tickets preserved."), true);
+                                                    source.sendFeedback(() -> Text.translatable("mcfriend.command.recovery.unlink_success"), true);
                                                     return 1;
                                                 }))))))));
     }
@@ -106,21 +106,20 @@ public final class BoryaCommand {
         var server = source.getServer();
         if ("status".equals(action)) {
             var lines = net.donila.friend.entity.Появление.recoveryStatus(server, id);
-            source.sendFeedback(() -> Text.literal(lines.isEmpty() ? "No Borya record: " + id : String.join("\n", lines)), false);
+            source.sendFeedback(() -> lines.isEmpty() ? Text.translatable("mcfriend.command.recovery.no_record", id.toString()) : Text.literal(String.join("\n", lines)), false);
             return lines.size();
         }
         if ("retry".equals(action)) {
             boolean found = net.donila.friend.entity.OwnLoading.requestWake(server, id);
-            source.sendFeedback(() -> Text.literal(found ? "Saved location: recovery requested if not loaded."
-                    : "No saved chunk for " + id), false);
+            source.sendFeedback(() -> found ? Text.translatable("mcfriend.command.recovery.retry")
+                    : Text.translatable("mcfriend.command.recovery.no_chunk", id.toString()), false);
             return found ? 1 : 0;
         }
         if (!net.donila.friend.entity.Появление.forgetMissing(server, id)) {
-            source.sendError(Text.literal("Recovery refused: loaded entity, unfinished wake or no record."));
+            source.sendError(Text.translatable("mcfriend.command.recovery.refused"));
             return 0;
         }
-        source.sendFeedback(() -> Text.literal("Unresolved record removed: " + id
-                + ". Only use this after checking backups and entity region storage."), true);
+        source.sendFeedback(() -> Text.translatable("mcfriend.command.recovery.removed", id.toString()), true);
         return 1;
     }
 
@@ -136,7 +135,7 @@ public final class BoryaCommand {
     private static int очнись(ServerCommandSource source) {
         var player = source.getPlayer();
         if (player == null || !player.isAlive() || player.isRemoved() || player.isSpectator()) {
-            source.sendError(Text.literal("Команду можно вызвать только в игре."));
+            source.sendError(Text.translatable("mcfriend.command.player_only"));
             return 0;
         }
         var world = player.getServerWorld();
@@ -150,17 +149,15 @@ public final class BoryaCommand {
             best = distance;
         }
         if (nearest == null) {
-            source.sendError(Text.literal(net.donila.friend.talk.Язык.т(player,
-                    "Рядом нет твоего Бори (до 25 блоков).")));
+            source.sendError(Text.translatable("mcfriend.command.wake.no_companion"));
             return 0;
         }
         if (!nearest.погиб()) {
-            source.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т(player,
-                    "Боря и так в сознании")), false);
+            source.sendFeedback(() -> Text.translatable("mcfriend.command.wake.already_awake"), false);
             return 0;
         }
         nearest.очнуться();
-        source.sendFeedback(() -> Text.literal(net.donila.friend.talk.Язык.т(player, "Боря очнулся")), false);
+        source.sendFeedback(() -> Text.translatable("mcfriend.command.wake.success"), false);
         return 1;
     }
 
@@ -178,18 +175,18 @@ public final class BoryaCommand {
             боря = любой;
         }
         if (боря == null) {
-            откуда.sendError((Text)Text.literal((String)"Бори в этом мире нет"));
+            откуда.sendError(Text.translatable("mcfriend.command.mob.no_companion"));
             return 0;
         }
         if (где == Где.ДОМА && боря.дом().дом() == null) {
-            откуда.sendError((Text)Text.literal((String)"У Бори нет дома"));
+            откуда.sendError(Text.translatable("mcfriend.command.mob.no_home"));
             return 0;
         }
         double рост = ((EntityType)кто.value()).getDimensions().height();
         Random жребий = мир.getRandom();
         BlockPos blockPos = ноги = где == Где.ДОМА ? BoryaCommand.вДоме(мир, боря, рост, жребий) : BoryaCommand.снаружи(откуда, боря, где, блоков, рост, жребий);
         if (ноги == null) {
-            откуда.sendError((Text)Text.literal((String)(где == Где.ДОМА ? "В доме Бори негде встать" : "Там негде встать: поверни Борю или поставь ближе")));
+            откуда.sendError(Text.translatable(где == Где.ДОМА ? "mcfriend.command.mob.no_space_home" : "mcfriend.command.mob.no_space"));
             return 0;
         }
         Entity моб = SummonCommand.summon((ServerCommandSource)откуда, кто, (Vec3d)Vec3d.ofBottomCenter((Vec3i)ноги), (NbtCompound)new NbtCompound(), (boolean)true);
@@ -202,8 +199,9 @@ public final class BoryaCommand {
         }
         Vec3d от = где.отТебя() ? я : боря.getPos();
         long вышло = Math.round(Math.hypot(моб.getX() - от.x, моб.getZ() - от.z));
-        String сказать = (String)(где == Где.ДОМА ? ", " : ", " + вышло + " бл. ") + где.словами + (вШлеме ? ", в шлеме" : "");
-        откуда.sendFeedback(() -> Text.literal((String)"Поставил: ").append(моб.getDisplayName()).append(сказать), false);
+        откуда.sendFeedback(() -> Text.translatable("mcfriend.command.mob.spawned", моб.getDisplayName(),
+                где == Где.ДОМА ? Text.literal(", ") : Text.translatable("mcfriend.command.mob.distance", вышло),
+                Text.translatable(где.словами), вШлеме ? Text.translatable("mcfriend.command.mob.helmet") : Text.empty()), false);
         return 1;
     }
 
@@ -256,12 +254,12 @@ public final class BoryaCommand {
     }
 
     private static enum Где {
-        ПЕРЕД("перед Борей", 20),
-        СЗАДИ("за спиной у Бори", 20),
-        ОТ_ТЕБЯ("за Борей, с дальней от тебя стороны", 10),
-        ЗА_ТОБОЙ("у тебя за спиной", 10),
-        У_ТЕБЯ("рядом с тобой", 3),
-        ДОМА("в доме Бори", 0);
+        ПЕРЕД("mcfriend.command.mob.position.front", 20),
+        СЗАДИ("mcfriend.command.mob.position.back", 20),
+        ОТ_ТЕБЯ("mcfriend.command.mob.position.far", 10),
+        ЗА_ТОБОЙ("mcfriend.command.mob.position.behind_player", 10),
+        У_ТЕБЯ("mcfriend.command.mob.position.near_player", 3),
+        ДОМА("mcfriend.command.mob.position.home", 0);
 
         final String словами;
         final int даль;

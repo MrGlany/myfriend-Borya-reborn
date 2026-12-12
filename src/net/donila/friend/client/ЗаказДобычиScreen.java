@@ -33,11 +33,11 @@ public final class ЗаказДобычиScreen extends HandledScreen<Заказ
         String previousBlock=блокПоле==null?"stone":блокПоле.getText();
         String previousCount=число==null?"64":число.getText();
         super.init();
-        this.блокПоле = new TextFieldWidget(this.textRenderer, this.x + 8, this.y + 20, 64, 16, Text.literal(net.donila.friend.talk.Язык.т("блок")));
+        this.блокПоле = new TextFieldWidget(this.textRenderer, this.x + 8, this.y + 20, 64, 16, Text.literal(net.donila.friend.talk.Язык.ui("mcfriend.ui.block")));
         this.блокПоле.setMaxLength(48);
         this.блокПоле.setText(previousBlock);
         this.addDrawableChild(this.блокПоле);
-        this.число = new TextFieldWidget(this.textRenderer, this.x + 8, this.y + 45, 60, 16, Text.literal(net.donila.friend.talk.Язык.т("количество")));
+        this.число = new TextFieldWidget(this.textRenderer, this.x + 8, this.y + 45, 60, 16, Text.literal(net.donila.friend.talk.Язык.ui("mcfriend.ui.count")));
         this.число.setMaxLength(4);
         this.число.setText(previousCount);
         this.addDrawableChild(this.число);
@@ -53,11 +53,11 @@ public final class ЗаказДобычиScreen extends HandledScreen<Заказ
         for (Slot с : this.handler.slots) {
             context.drawGuiTexture(слот, this.x + с.x - 1, this.y + с.y - 1, 18, 18);
         }
-        context.drawTextWithShadow(this.textRenderer, Text.literal(net.donila.friend.talk.Язык.т("Образец")), this.x + 128, this.y + 24, 0xAAAAAA);
+        context.drawTextWithShadow(this.textRenderer, Text.literal(net.donila.friend.talk.Язык.ui("mcfriend.ui.sample")), this.x + 128, this.y + 24, 0xAAAAAA);
         // Кнопки раньше были только в mouseClicked — на экране их не было
         // видно вообще. Рисуем обычные прямоугольники с подписями.
-        ЗаказДобычиScreen.кнопка(context, this.textRenderer, this.x + 8, this.y + 70, 72, net.donila.friend.talk.Язык.т("Начать"), mouseX, mouseY);
-        ЗаказДобычиScreen.кнопка(context, this.textRenderer, this.x + 92, this.y + 70, 72, net.donila.friend.talk.Язык.т("Отмена"), mouseX, mouseY);
+        ЗаказДобычиScreen.кнопка(context, this.textRenderer, this.x + 8, this.y + 70, 72, net.donila.friend.talk.Язык.ui("mcfriend.ui.start"), mouseX, mouseY);
+        ЗаказДобычиScreen.кнопка(context, this.textRenderer, this.x + 92, this.y + 70, 72, net.donila.friend.talk.Язык.ui("mcfriend.ui.cancel"), mouseX, mouseY);
     }
 
     private static void кнопка(DrawContext context, net.minecraft.client.font.TextRenderer шрифт, int x, int y, int ш, String текст, int мышьX, int мышьY) {
@@ -75,8 +75,8 @@ public final class ЗаказДобычиScreen extends HandledScreen<Заказ
             this.блокПоле.setText(this.изСлота);
         }
         super.render(context, mouseX, mouseY, delta);
-        context.drawTextWithShadow(this.textRenderer, Text.literal(net.donila.friend.talk.Язык.т("Блок: имя или образец в слот")), this.x + 8, this.y + 7, 0xFFFFFF);
-        context.drawTextWithShadow(this.textRenderer, Text.literal(net.donila.friend.talk.Язык.т("Штук (1-128), радиус 48")), this.x + 8, this.y + 38, 0xAAAAAA);
+        context.drawTextWithShadow(this.textRenderer, Text.literal(net.donila.friend.talk.Язык.ui("mcfriend.ui.block_name_or_sample_in_slot")), this.x + 8, this.y + 7, 0xFFFFFF);
+        context.drawTextWithShadow(this.textRenderer, Text.literal(net.donila.friend.talk.Язык.ui("mcfriend.ui.count_1_128_radius_48")), this.x + 8, this.y + 38, 0xAAAAAA);
         this.drawMouseoverTooltip(context, mouseX, mouseY);
     }
 
