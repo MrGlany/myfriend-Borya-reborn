@@ -51,12 +51,7 @@ final class ClientUpdateNotice {
         }
         handled = true;
         String installed = FabricLoader.getInstance().getModContainer("mcfriend")
-                .map(mod -> {
-                    var meta = mod.getMetadata();
-                    var releaseVersion = meta.getCustomValue("mcfriend:releaseVersion");
-                    return releaseVersion != null && releaseVersion.getType() == net.fabricmc.loader.api.metadata.CustomValue.CvType.STRING
-                            ? releaseVersion.getAsString() : meta.getVersion().getFriendlyString();
-                }).orElse("");
+                .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("");
         ReleaseUpdate.newer(installed, cached).ifPresent(release -> {
             client.player.sendMessage(Text.translatable(release.prerelease() ? "mcfriend.update.prerelease_title" : "mcfriend.update.title")
                     .formatted(Formatting.GOLD, Formatting.BOLD), false);

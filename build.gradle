@@ -5,11 +5,6 @@ plugins {
 }
 
 version = '1.5.18'
-// Public update identity; change with the next published beta/stable tag.
-def releaseVersion = '1.5.18-beta.1'
-if (!(releaseVersion == project.version.toString() || releaseVersion.startsWith(project.version.toString() + '-'))) {
-    throw new GradleException('Release update identity must match the mod version')
-}
 group = 'net.donila'
 
 // Версию Minecraft можно переопределить: -PmcVersion=1.21.11 -PyarnVersion=... -PfabricApiVersion=...
@@ -59,9 +54,8 @@ sourceSets {
 def resourceVersion = project.version.toString()
 processResources {
     inputs.property('version', resourceVersion)
-    inputs.property('releaseVersion', releaseVersion)
     filesMatching('fabric.mod.json') {
-        expand(version: resourceVersion, releaseVersion: releaseVersion)
+        expand(version: resourceVersion)
     }
 }
 

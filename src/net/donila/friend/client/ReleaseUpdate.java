@@ -92,9 +92,10 @@ final class ReleaseUpdate {
             String tag = data.get("tag_name").getAsString();
             Version version = Version.parse(tag);
             boolean preview = data.get("prerelease").getAsBoolean();
-            // The first public beta used the base version in its asset name.
-            // A stable-looking tag marked prerelease cannot be ordered reliably.
-            if (preview == version.preview().isEmpty()) return Optional.empty();
+            // GitHub's prerelease flag, not a suffix, defines the release channel.
+            // All future public versions increment the numeric mod version.
+            // Keep support for the historical beta tag and its base-version asset.
+            if (!preview && !version.preview().isEmpty()) return Optional.empty();
             for (JsonElement assetElement : data.getAsJsonArray("assets")) {
                 try {
                     JsonObject asset = assetElement.getAsJsonObject();

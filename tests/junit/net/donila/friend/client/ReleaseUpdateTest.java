@@ -33,7 +33,7 @@ final class ReleaseUpdateTest {
 
     @Test void onlyPublishedCompatibleJar() {
         assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.19"), true, false)).isEmpty());
-        assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.19"), false, true)).isEmpty());
+        assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.19"), false, true)).orElseThrow().prerelease());
         assertTrue(ReleaseUpdate.parse(release("1.5.19", "myfriend-Borya-reborn-1.5.19-fabric-1.21.4.jar", false, false)).isEmpty());
         assertTrue(ReleaseUpdate.parse(release("1.5.19", jar("1.5.18"), false, false)).isEmpty());
         assertTrue(ReleaseUpdate.parse(release("1.5.19-beta", jar("1.5.19"), false, false)).isEmpty());
@@ -71,5 +71,19 @@ final class ReleaseUpdateTest {
         assertEquals("1.5.19", ReleaseUpdate.parse("[" + stable + "," + newest + "]").orElseThrow().version().toString());
         assertTrue(ReleaseUpdate.parse("[]").isEmpty());
         assertTrue(ReleaseUpdate.parse(release("v1.5.19-beta.2", "myfriend-Borya-reborn-1.5.19-fabric-1.21.4-303.jar", false, true)).isEmpty());
+    }
+
+    @Test void numberedPrereleaseUsesSameVersionSequenceAsStable() {
+        String historical = release("v1.5.18-beta.1", jar("1.5.18"), false, true);
+        String stable = release("v1.5.18", jar("1.5.18"), false, false);
+        String next = release("v1.5.19", "myfriend-Borya-reborn-1.5.19-fabric-1.21.1-304.jar", false, true);
+        var best = ReleaseUpdate.parse("[" + next + "," + stable + "," + historical + "]");
+        assertEquals("1.5.19", best.orElseThrow().version().toString());
+        assertTrue(best.orElseThrow().prerelease());
+        assertTrue(ReleaseUpdate.newer("1.5.18", best).isPresent());
+        assertTrue(ReleaseUpdate.newer("1.5.19", best).isEmpty());
+        assertTrue(ReleaseUpdate.newer("1.5.18", ReleaseUpdate.parse(historical)).isEmpty());
+        String later = release("v1.5.20", jar("1.5.20"), false, false);
+        assertEquals("1.5.20", ReleaseUpdate.parse("[" + later + "," + next + "]").orElseThrow().version().toString());
     }
 }
