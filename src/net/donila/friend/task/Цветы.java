@@ -16,7 +16,6 @@ import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.skills.BoryaSkills;
 import net.donila.friend.skills.BranchPoints;
 import net.donila.friend.skills.BranchPerks;
-import net.donila.friend.skills.SkillTiers;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.task.Afar;
@@ -88,8 +87,11 @@ public final class Цветы {
 
     /** Прокачка «Дружба»: чем ближе Боря, тем чаще дарит цветы и говорит. */
     public static long пауза() {
-        int ур = Math.max(1, SkillTiers.ступень("friend"));
-        long пауза = Math.max(300L, ПАУЗА - (long)(ур - 1) * 200L);
+        // First three hearts affect the actual flower reaction cadence.
+        // Heart IV halves the cooldown; V increases respect from a gift.
+        int rank=0;
+        for(int i=1;i<=3;i++)if(BranchPerks.есть("friend","heart_"+i))rank++;
+        long пауза = switch(rank){case 1->1100L;case 2->1000L;case 3->800L;default->ПАУЗА;};
         if (net.donila.friend.skills.BoryaSkills.есть(net.donila.friend.skills.BoryaSkills.ПОДАРКИ)) {
             пауза /= 2L;
         }

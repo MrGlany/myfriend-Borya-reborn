@@ -2689,6 +2689,12 @@ public final class BehaviorGameTests implements FabricGameTest {
                 c.assertTrue(net.donila.friend.skills.BranchPerks.farmSpeed("garden")<base,"first garden purchase had no effect");
                 net.donila.friend.skills.OpenSkills.открыть("borya","грядка");
                 c.assertTrue(net.donila.friend.skills.BranchPerks.farmSpeed("garden")<base*0.9,"main gardening perk had no effect");
+                long flowers=Цветы.пауза();
+                net.donila.friend.skills.OpenSkills.открыть("friend","heart_1");
+                c.assertTrue(Цветы.пауза()<flowers,"first friendship purchase had no effect");
+                long first=Цветы.пауза();
+                net.donila.friend.skills.OpenSkills.открыть("friend","heart_2");
+                c.assertTrue(Цветы.пауза()<first,"second friendship purchase had no effect");
             } finally { net.donila.friend.skills.WorldSkills.назад(); }
             who.bag().setStack(0,ItemStack.EMPTY);
             c.assertFalse(Строит.tillBlueprint(who,world,p),"tilled without inventory hoe");

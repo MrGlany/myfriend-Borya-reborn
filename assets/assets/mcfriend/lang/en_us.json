@@ -865,5 +865,11 @@
   "mcfriend.skill_text.herd.perk_2": "Larger radius, quicker feeding and more pairs per visit.",
   "mcfriend.skill_text.herd.perk_3": "Breeds animals faster and feeds more pairs per visit.",
   "mcfriend.skill_text.herd.perk_4": "More pairs per visit, higher speed and radius.",
-  "mcfriend.skill_text.herd.perk_5": "Maximum breeding radius, speed and capacity."
+  "mcfriend.skill_text.herd.perk_5": "Maximum breeding radius, speed and capacity.",
+  "mcfriend.garden.hoe_skill": "Borya noticed a trampled bed but has not learned wooden tools yet.",
+  "mcfriend.skill_text.friend.perk_1": "Reacts to gifted flowers more often: 55 seconds instead of 60.",
+  "mcfriend.skill_text.friend.perk_2": "Flower reaction cooldown falls to 50 seconds.",
+  "mcfriend.skill_text.friend.perk_3": "Flower reaction cooldown falls to 40 seconds.",
+  "mcfriend.skill_text.friend.perk_4": "Halves flower reaction, repeated dialogue and flower friendship-point cooldowns.",
+  "mcfriend.skill_text.friend.perk_5": "Gifted flowers increase respect twice as much."
 }

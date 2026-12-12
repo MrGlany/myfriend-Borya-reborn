@@ -228,6 +228,16 @@ public final class GardenRepair implements Task, Мастерит {
             }
         }
         boolean dirt = needsTilling(world.getBlockState(target).getBlock());
+        // A locked tool is not missing equipment. Keep the remembered bed and
+        // defer work instead of requesting a tool the companion cannot use.
+        if(dirt && !ConstructionToolRules.allows(who,net.minecraft.item.Items.WOODEN_HOE)) {
+            var owner=who.свойРядом(12);
+            if(owner!=null && world.getTime()>=nextRequest) {
+                owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.garden.hoe_skill"),false);
+                nextRequest=world.getTime()+1200;
+            }
+            retry("не изучены инструменты");return;
+        }
         if (!dirt && seeds.tick(who, world, () -> approach.begin(who))) return;
         Predicate<ItemStack> need = dirt ? GardenRepair::usableHoe : stack -> Земледелие.культура(stack) == bed.crop();
         int slot = slot(who, need);

@@ -714,13 +714,10 @@ extends Screen {
     }
 
     private static String описШага(String ветка, String ид, int ст, SkillBranches.Ступень с) {
-        if ("garden".equals(ветка) || "herd".equals(ветка)) {
+        if ("garden".equals(ветка) || "herd".equals(ветка) || "friend".equals(ветка)) {
             return net.donila.friend.talk.Язык.ui("mcfriend.skill_text."+ветка+".perk_"+ст);
         }
         if (с.лут().isEmpty()) {
-            if ("friend".equals(ветка)) {
-                return net.donila.friend.talk.Язык.ui("mcfriend.ui.borya_grows_more_attached_to_you_give_him_flowers_and_friendship_grows_l") + ст + ".";
-            }
             return net.donila.friend.talk.Язык.ui("mcfriend.ui.borya_upgrade_level") + ст + ".";
         }
         StringBuilder б = new StringBuilder(net.donila.friend.talk.Язык.ui("mcfriend.ui.borya_brings"));
