@@ -223,7 +223,7 @@ public final class Земледелие implements Task {
             Remark.сказать(who, Lines.ЗЕМЛЕДЕЛИЕ, this);
             McFriend.LOGGER.info("Боря: грядки — {} в {}", harvesting ? "убрал урожай, дроп на земле" : "посадил семена", цель.toShortString());
         }
-        long пауза = Math.max(30L,Math.round(70L*BranchPerks.farmSpeed("garden")));
+        long пауза = Math.max(16L,Math.round(70L*BranchPerks.farmSpeed("garden")));
         this.следующая = мир.getTime() + пауза;
         // Keep attention on the just-worked cell until the next action. Actual travel
         // and task interruption still override the existing Eyes work focus.

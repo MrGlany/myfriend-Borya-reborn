@@ -23,7 +23,11 @@ public final class BranchPerks {
     }
 
     public static double farmSpeed(String branch) {
-        double multiplier=1.0-0.09*farmRank(branch);
+        int rank=farmRank(branch);
+        // Keep the established high-tier cadence; make rank I meaningful too.
+        double multiplier="garden".equals(branch)
+                ?new double[]{70,62,48,30,24,20}[rank]/70.0
+                :new double[]{170,150,112,66,60,53}[rank]/170.0;
         String perk="garden".equals(branch)?BoryaSkills.ГРЯДКА:BoryaSkills.ЗВЕРИ;
         if(BoryaSkills.есть(perk))multiplier*=0.8;
         return multiplier;

@@ -88,6 +88,7 @@ public final class BuildOrderScreen extends Screen {
             label(g,entry.getKey().getName().copy().append(" ×"+entry.getValue()),x+15,y+2,147,0xFFE0E9E6,false);
             i++;
         }
+        if(selected==0) label(g,Text.translatable(OpenSkills.инструменты()>0?"mcfriend.ui.build_order.hoe_required":"mcfriend.build.hoe_skill"),180,194,328,0xFFFFD18B,true);
         label(g,Text.translatable(previewing?"mcfriend.ui.build_order.review_hint":"mcfriend.ui.build_order.hint"),180,227,328,0xFFB7CFD1,true);
         label(g,support==null?Text.translatable("mcfriend.ui.build_order.site"):Text.translatable("mcfriend.ui.build_order.center",support.getX(),support.getY()+1,support.getZ()),
                 180,237,328,support==null?0xFFB7CFD1:0xFFFFD18B,true);

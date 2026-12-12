@@ -854,5 +854,16 @@
   "mcfriend.ui.build_order.review_hint": "Esc — осмотреть призрак, О / J — вернуться к меню.",
   "mcfriend.ui.build_order.preview_expired": "Точка предпросмотра недействительна. Удали её и выбери заново.",
   "mcfriend.ui.build_order.preview_active": "Осмотри будущую постройку. Открой меню строительства для подтверждения или отмены.",
-  "mcfriend.ui.build_order.preview_timeout": "Сервер не ответил на запрос строительства."
+  "mcfriend.ui.build_order.preview_timeout": "Сервер не ответил на запрос строительства.",
+  "mcfriend.ui.build_order.hoe_required": "Для вспашки потребуется настоящая мотыга.",
+  "mcfriend.skill_text.garden.perk_1": "Работает на грядках быстрее и замечает их дальше. Материал мотыги открывается в ветке «Боря».",
+  "mcfriend.skill_text.garden.perk_2": "Ещё быстрее ухаживает за грядками, увеличивает радиус поиска.",
+  "mcfriend.skill_text.garden.perk_3": "Ускоряет сбор и посадку, расширяет радиус поиска грядок.",
+  "mcfriend.skill_text.garden.perk_4": "Быстрее завершает работу на грядках и замечает больше культур.",
+  "mcfriend.skill_text.garden.perk_5": "Максимальная скорость и радиус; 25% шанс сохранить семя при посадке.",
+  "mcfriend.skill_text.herd.perk_1": "Быстрее кормит животных и замечает их дальше.",
+  "mcfriend.skill_text.herd.perk_2": "Расширяет радиус, ускоряет кормление и обслуживает больше пар.",
+  "mcfriend.skill_text.herd.perk_3": "Быстрее разводит животных и обслуживает больше пар за обход.",
+  "mcfriend.skill_text.herd.perk_4": "Ещё больше пар за обход, выше скорость и радиус.",
+  "mcfriend.skill_text.herd.perk_5": "Максимальный радиус, скорость и объём разведения."
 }

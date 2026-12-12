@@ -130,7 +130,7 @@ public final class Животноводство implements Task {
         pair = null;
         approach.stop(who);
         Remark.сказать(who, Lines.ЖИВОТНОВОДСТВО, this);
-        long пауза = Math.max(50L,Math.round(170L*BranchPerks.farmSpeed("herd")));
+        long пауза = Math.max(40L,Math.round(170L*BranchPerks.farmSpeed("herd")));
         this.следующая = мир.getTime() + пауза;
     }
 

@@ -463,7 +463,8 @@ extends SimpleInventory {
         return (int)Math.min(499L, Math.round(скорость * 10.0));
     }
 
-    static int ступень(ItemStack s) {
+    /** Shared tool material tier for inventory and skill-aware work. */
+    public static int ступень(ItemStack s) {
         Item item = s.getItem();
         if (!(item instanceof ToolItem)) {
             return 0;

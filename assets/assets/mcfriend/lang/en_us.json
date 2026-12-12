@@ -854,5 +854,16 @@
   "mcfriend.ui.build_order.review_hint": "Esc to inspect; reopen the building menu to confirm.",
   "mcfriend.ui.build_order.preview_expired": "Preview center is invalid. Clear it and choose a new one.",
   "mcfriend.ui.build_order.preview_active": "Inspect the planned structure. Reopen the building menu to confirm or cancel.",
-  "mcfriend.ui.build_order.preview_timeout": "The server did not respond to the building request."
+  "mcfriend.ui.build_order.preview_timeout": "The server did not respond to the building request.",
+  "mcfriend.ui.build_order.hoe_required": "Tilling requires a real hoe.",
+  "mcfriend.skill_text.garden.perk_1": "Tends crops faster and notices them farther away. Tool material is unlocked in Borya's main branch.",
+  "mcfriend.skill_text.garden.perk_2": "Tends crops even faster, with a larger search radius.",
+  "mcfriend.skill_text.garden.perk_3": "Harvests and plants faster and searches farther for farmland.",
+  "mcfriend.skill_text.garden.perk_4": "Finishes crop work faster and notices more crops.",
+  "mcfriend.skill_text.garden.perk_5": "Maximum speed and radius; 25% chance to save a seed when planting.",
+  "mcfriend.skill_text.herd.perk_1": "Feeds animals faster and notices them farther away.",
+  "mcfriend.skill_text.herd.perk_2": "Larger radius, quicker feeding and more pairs per visit.",
+  "mcfriend.skill_text.herd.perk_3": "Breeds animals faster and feeds more pairs per visit.",
+  "mcfriend.skill_text.herd.perk_4": "More pairs per visit, higher speed and radius.",
+  "mcfriend.skill_text.herd.perk_5": "Maximum breeding radius, speed and capacity."
 }
