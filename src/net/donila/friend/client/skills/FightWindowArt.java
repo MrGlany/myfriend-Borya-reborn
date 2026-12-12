@@ -190,10 +190,10 @@ final class FightWindowArt {
         g.fill(cx-33,y,cx+33,FightSceneMotion.HEIGHT-9,0xFF3F2B20);
         g.fill(cx-33,y,cx+33,y+1,0xFF937044);
         String label=NUM[col-1]+" "+Язык.ui(LABEL[col-1]);
-        float scale=Math.min(1f,60f/Math.max(1,text.getWidth(label)));
+        float scale=Math.min(FightSceneMotion.CAPTION_SCALE,60f/Math.max(1,text.getWidth(label)));
         var pose=g.getMatrices();
         pose.push();
-        pose.translate(cx,y+3,0);
+        pose.translate(cx,y+FightSceneMotion.CAPTION_INSET,0);
         pose.scale(scale,scale,1);
         g.drawCenteredTextWithShadow(text,label,0,0,owned!=0?0xFFFFD58F:0xFFC0A998);
         pose.pop();

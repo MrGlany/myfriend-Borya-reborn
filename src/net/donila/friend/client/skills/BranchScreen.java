@@ -67,6 +67,7 @@ extends Screen {
         this.ветка = ветка;
         this.theme = switch (ветка.id()) {
             case "garden" -> new GardenArt();
+            case "herd" -> new HusbandryWindowArt();
             case "build" -> new ConstructionWindowArt();
             case "friend" -> new FriendshipWindowArt();
             default -> null;

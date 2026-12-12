@@ -18,7 +18,8 @@ final class FightSceneMotionTest {
     @Test void sceneAndOriginalTreeFitEvenAtSmallFramebufferSizes() {
         assertTrue(FightSceneMotion.SCENE_TOP>235);
         assertTrue(FightSceneMotion.GROUND+5<FightSceneMotion.CAPTION_TOP);
-        assertTrue(FightSceneMotion.CAPTION_TOP+10<=FightSceneMotion.HEIGHT-9);
+        assertTrue(FightSceneMotion.CAPTION_TOP+FightSceneMotion.CAPTION_INSET
+                +10*FightSceneMotion.CAPTION_SCALE<=FightSceneMotion.HEIGHT-10);
         for(int[] resolution:new int[][]{{640,360},{1280,720},{1920,1080},{2560,1440}}) {
             double scale=FightSceneMotion.pixelScale(resolution[0],resolution[1]);
             assertTrue(scale*FightSceneMotion.WIDTH<=resolution[0]);

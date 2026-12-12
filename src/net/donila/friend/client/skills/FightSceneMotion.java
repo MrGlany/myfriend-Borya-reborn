@@ -3,7 +3,9 @@ package net.donila.friend.client.skills;
 /** Pure layout and motion of the arena; no combat state is modified. */
 final class FightSceneMotion {
     static final int WIDTH = 370, HEIGHT = 332;
-    static final int SCENE_TOP = 248, GROUND = 306, CAPTION_TOP = 313;
+    static final int SCENE_TOP = 248, GROUND = 306, CAPTION_TOP = 312;
+    static final int CAPTION_INSET = 1;
+    static final float CAPTION_SCALE = .9f;
     static final int HEAD_SIZE = 28, HEAD_Y = -41;
     static final int HALF_STAGE = 34;
     static final double NODE_DURATION = 600;
