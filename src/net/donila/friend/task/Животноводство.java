@@ -7,7 +7,6 @@ import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.perception.Weather;
 import net.donila.friend.skills.BranchPoints;
 import net.donila.friend.skills.BranchPerks;
-import net.donila.friend.skills.SkillTiers;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.task.Task;
@@ -67,7 +66,7 @@ public final class Животноводство implements Task {
     }
 
     private static int уровень() {
-        return Math.max(1, SkillTiers.ступень("herd"));
+        return 1+BranchPerks.farmRank("herd");
     }
 
     private static double дальность() {
@@ -131,12 +130,7 @@ public final class Животноводство implements Task {
         pair = null;
         approach.stop(who);
         Remark.сказать(who, Lines.ЖИВОТНОВОДСТВО, this);
-        long пауза = Math.max(50L, 200L - (long)уровень() * 30L);
-        int этап = Math.max(1, SkillTiers.ступень("herd"));
-        пауза = (long)((double)пауза * (1.0 - 0.2 * (этап - 1)));
-        if (BranchPerks.есть("herd", "enchanted_golden_apple")) {
-            пауза = (long)((double)пауза * 0.8);
-        }
+        long пауза = Math.max(50L,Math.round(170L*BranchPerks.farmSpeed("herd")));
         this.следующая = мир.getTime() + пауза;
     }
 

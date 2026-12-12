@@ -46,6 +46,8 @@ final class ConstructionRecipes {
         if (item==Items.BARREL) return pattern(3,3,p,slab,p,p,a,p,p,slab,p);
         if (item==Items.TORCH) return pattern(1,2,count(bag,Items.CHARCOAL)>0?Items.CHARCOAL:Items.COAL,s);
         if (item==Items.FURNACE) { Item c=Items.COBBLESTONE; return pattern(3,3,c,c,c,c,a,c,c,c,c); }
+        if (item==Items.WOODEN_HOE) return pattern(2,3,p,p,s,a,s,a);
+        if (item==Items.STONE_HOE) { Item c=Items.COBBLESTONE; return pattern(2,3,c,c,s,a,s,a); }
         if (item==Items.WOODEN_PICKAXE) return pattern(3,3,p,p,p,a,s,a,a,s,a);
         if (item==Items.STONE_PICKAXE) { Item c=Items.COBBLESTONE; return pattern(3,3,c,c,c,a,s,a,a,s,a); }
         if (item==Items.SHEARS) return pattern(2,2,a,Items.IRON_INGOT,Items.IRON_INGOT,a);
@@ -103,7 +105,9 @@ final class ConstructionRecipes {
             return;
         }
         if ((item==Items.RAW_IRON || item==Items.COBBLESTONE || item==Items.COAL) && !ConstructionMaterialSearch.hasMiningTool(who,item)) {
-            needs(who,world,item==Items.RAW_IRON?Items.STONE_PICKAXE:Items.WOODEN_PICKAXE,1,chain,depth+1);
+            Item tool=item==Items.RAW_IRON?Items.STONE_PICKAXE:Items.WOODEN_PICKAXE;
+            // Do not request or craft a tool the companion has not learned.
+            if(ConstructionToolRules.allows(who,tool)) needs(who,world,tool,1,chain,depth+1);
             return;
         }
         Item raw=ConstructionSmelting.input(who,item);
@@ -129,7 +133,16 @@ final class ConstructionRecipes {
     }
 
     static boolean craft(BoryaEntity who, ServerWorld world, Item item) {
-        if (!BuildSkills.procurement(who) || who.getWorld()!=world) return false;
+        return craft(who,world,item,false);
+    }
+
+    static boolean craft(BoryaEntity who, ServerWorld world, Item item,boolean gear) {
+        if ((!BuildSkills.procurement(who) && !(gear && ConstructionToolRules.gearCraft(who)
+                && (item==Items.WOODEN_HOE||item==Items.STONE_HOE||item==Items.OAK_PLANKS
+                    ||item==Items.STICK||item==Items.CRAFTING_TABLE))) || who.getWorld()!=world) return false;
+        var tool=new ItemStack(item);
+        if((tool.isIn(net.minecraft.registry.tag.ItemTags.HOES)||tool.isIn(net.minecraft.registry.tag.ItemTags.PICKAXES))
+                && !ConstructionToolRules.allows(who,tool))return false;
         Pattern plan=recipe(item,who.bag());
         if (plan==null || plan.needsTable() && !table(who,world)) return false;
         var pending=who.снаряжение().returns();

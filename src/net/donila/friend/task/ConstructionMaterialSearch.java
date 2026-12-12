@@ -38,8 +38,11 @@ final class ConstructionMaterialSearch {
     }
     static boolean hasMiningTool(BoryaEntity who,Item item) {
         var state=item==Items.RAW_IRON?Blocks.IRON_ORE.getDefaultState():Blocks.STONE.getDefaultState();
-        if(who.getMainHandStack().isSuitableFor(state)||who.getOffHandStack().isSuitableFor(state))return true;
-        for(int i=0;i<who.bag().size();i++)if(who.bag().getStack(i).isSuitableFor(state))return true;
+        if(who.getMainHandStack().isSuitableFor(state)&&ConstructionToolRules.allows(who,who.getMainHandStack()))return true;
+        for(int i=0;i<who.bag().size();i++) {
+            var s=who.bag().getStack(i);
+            if(s.isSuitableFor(state)&&ConstructionToolRules.allows(who,s))return true;
+        }
         return false;
     }
 
@@ -141,7 +144,7 @@ final class ConstructionMaterialSearch {
             var area=sheep.getBoundingBox().expand(3);
             var prior=new HashSet<java.util.UUID>();
             for(var drop:world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,area))prior.add(drop.getUuid());
-            who.showOffhand(who.tasks().current(),tool.copy());
+            if(who.tasks().current()!=null)who.showOffhand(who.tasks().current(),tool.copy());
             sheep.sheared(net.minecraft.sound.SoundCategory.NEUTRAL);
             for(var drop:world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,area))
                 if(!prior.contains(drop.getUuid())&&drop.getStack().isOf(Items.WHITE_WOOL))woolDrops.add(drop.getUuid());
@@ -197,6 +200,10 @@ final class ConstructionMaterialSearch {
             if (fillBucket(who,world,owner,target,state)) who.swingHand(Hand.MAIN_HAND);
         } else {
             who.инструментДля(state);
+            if((item==Items.COBBLESTONE||item==Items.COAL||item==Items.RAW_IRON)
+                    && (!who.getMainHandStack().isSuitableFor(state)||!ConstructionToolRules.allows(who,who.getMainHandStack()))) {
+                rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
+            }
             if (OrderHarvest.harvest(who,world,owner,target,state,null)) who.swingHand(Hand.MAIN_HAND);
         }
         rejected.add(target);target=null;approach.stop(who);

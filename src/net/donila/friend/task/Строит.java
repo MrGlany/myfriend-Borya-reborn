@@ -170,12 +170,22 @@ public final class Строит implements Task {
             проект.шаг(проект.шаг() + 1);
             return;
         }
+        boolean farmland=э.состояние().isOf(Blocks.FARMLAND);
+        boolean soilReady=farmland && GardenRepair.needsTilling(мир.getBlockState(где).getBlock());
+        boolean fenceRepair=э.состояние().getBlock() instanceof net.minecraft.block.FenceBlock
+                && мир.getBlockState(где).isOf(э.состояние().getBlock());
+        if(farmland && !hoeReady(who,мир,проект)) { who.clearOffhand(this); return; }
         // Fetch materials before walking to the target, so two routes do not compete.
-        if (э.ресурс() != null && !materialReady(who, мир, проект, э.ресурс())) {
+        if (!soilReady && !fenceRepair && э.ресурс() != null && !materialReady(who, мир, проект, э.ресурс())) {
             who.clearOffhand(this);
             return;
         }
-        if (э.ресурс()!=null) who.showOffhand(this,new ItemStack(э.ресурс()));
+        if (soilReady) {
+            var hoe=ConstructionToolRules.hoe(who);
+            if(hoe==null)return;
+            if(hoe.hand()==Hand.OFF_HAND)who.showOffhand(this,hoe.stack());
+            else who.clearOffhand(this);
+        } else if (э.ресурс()!=null && !fenceRepair) who.showOffhand(this,new ItemStack(э.ресурс()));
         if (!hasPlacementSupport(мир,где,э)) {
             if (!проект.retryRoute()) failProject(who,мир,проект,"mcfriend.build.failure.placement");
             else pause(who);
@@ -184,26 +194,75 @@ public final class Строит implements Task {
         if (!где.equals(workCell)) { workCell=где.toImmutable(); workAim.begin(who); }
         if (workAim.expired(who)) { if (!проект.retryRoute()) failProject(who,мир,проект,"mcfriend.build.failure.approach"); else pause(who); return; }
         boolean door = э.состояние().getBlock() instanceof DoorBlock;
-        if (!workAim.readyBlueprintPlacement(who,мир,где,door,BuildSkills.placementTicks(who))) return;
+        if (soilReady) {
+            if(!workAim.readyOutside(who,мир,GardenRepair.tillPoint(где),где,new net.minecraft.util.math.Box(где),
+                    BuildSkills.placementTicks(who)))return;
+        } else if (!workAim.readyBlueprintPlacement(who,мир,где,door,BuildSkills.placementTicks(who))) return;
         if (!who.isOnGround() || occupied(мир,где,door)) {
             if (workAim.expired(who)) pause(who);
             return;
         }
         if (сейчас < this.следующая) return;
         this.следующая = сейчас + BuildSkills.placementTicks(who);
-        if (!placeElement(мир, где, э, who.bag())) {
+        if(farmland && soilReady) {
+            var hoe=ConstructionToolRules.hoe(who);
+            if(hoe==null)return;
+            if(!tillBlueprint(who,мир,где)) {
+                if (!проект.retryRoute()) failProject(who,мир,проект,"mcfriend.build.failure.placement");
+                else pause(who);
+                return;
+            }
+            who.swingHand(hoe.hand());
+            мир.playSound(null,где,SoundEvents.ITEM_HOE_TILL,SoundCategory.BLOCKS,1,1);
+            Placed.of(мир).отметить(где);
+            проект.шаг(проект.шаг()+1);
+            return;
+        }
+        // Soil preparation is a separate paid placement; the order stays on this
+        // cell until a later physical hoe action succeeds.
+        var placement=farmland?new Чертёж.Элемент(э.x(),э.y(),э.z(),Blocks.DIRT.getDefaultState(),Items.DIRT):э;
+        if (!placeElement(мир, где, placement, who.bag())) {
             if (!проект.retryRoute()) failProject(who, мир, проект, "mcfriend.build.failure.placement");
             else pause(who);
             return;
         }
         who.swingHand(Hand.OFF_HAND);
-        var sound=э.состояние().getSoundGroup();
+        var sound=placement.состояние().getSoundGroup();
         мир.playSound(null, где, sound.getPlaceSound(), SoundCategory.BLOCKS, sound.getVolume()*0.7f, sound.getPitch());
         Placed.of(мир).отметить(где);
         if (э.состояние().getBlock() instanceof DoorBlock) {
             Placed.of(мир).отметить(э.состояние().get(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? где.up() : где.down());
         }
-        проект.шаг(проект.шаг() + 1);
+        if(!farmland) проект.шаг(проект.шаг() + 1);
+        else { workAim.stop(who); workCell=null; }
+    }
+
+    static boolean tillBlueprint(BoryaEntity who,ServerWorld world,BlockPos pos) {
+        var hoe=ConstructionToolRules.hoe(who);
+        if(hoe==null || !BoryaAccess.canPlace(world,who.хозяин(),pos))return false;
+        net.donila.friend.skills.WorldSkills.под(who.хозяин());
+        try {
+            if(!GardenRepair.till(who,world,pos,hoe.stack()))return false;
+            who.bag().markDirty();
+            return true;
+        } finally { net.donila.friend.skills.WorldSkills.назад(); }
+    }
+
+    private boolean hoeReady(BoryaEntity who,ServerWorld world,Проект project) {
+        if(ConstructionToolRules.hoe(who)!=null)return true;
+        if(!ConstructionToolRules.allows(who,Items.WOODEN_HOE)) {
+            if(world.getTime()-спросилВ>600) {
+                спросилВ=world.getTime();
+                var player=world.getServer().getPlayerManager().getPlayer(project.хозяин());
+                if(player!=null)player.sendMessage(net.minecraft.text.Text.translatable("mcfriend.build.hoe_skill"),false);
+            }
+            pause(who);return false;
+        }
+        for(Item item:ConstructionToolRules.HOES)
+            if(ConstructionToolRules.allows(who,item)&&takeStock(who,world,item,false))return false;
+        // A normal gear-crafting skill may make a hoe even without IV supplies.
+        // IV allows gathering for the tool but cannot unlock its material tier.
+        return materialReady(who,world,project,Items.WOODEN_HOE,true);
     }
 
     private static boolean permissionForElement(ServerWorld world, Проект project, BlockPos pos, Чертёж.Элемент element) {
@@ -227,6 +286,10 @@ public final class Строит implements Task {
 
     private static boolean matchesAt(ServerWorld world, BlockPos pos, BlockState expected) {
         if (!BehaviorMining.canChange(world, pos) || !matches(world.getBlockState(pos), expected)) return false;
+        if(expected.getBlock() instanceof net.minecraft.block.FenceBlock) {
+            BlockState actual=world.getBlockState(pos);
+            return actual.equals(connectedFence(world,pos,actual));
+        }
         if (!(expected.getBlock() instanceof DoorBlock)) return true;
         boolean lower = expected.get(DoorBlock.HALF) == DoubleBlockHalf.LOWER;
         BlockPos other = lower ? pos.up() : pos.down();
@@ -279,6 +342,10 @@ public final class Строит implements Task {
     }
 
     boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item) {
+        return materialReady(who,world,project,item,false);
+    }
+
+    private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item,boolean gear) {
         if (visitingStock) { continueStock(who,world); return false; }
         if (smelting.active() && smelting.resume(who,world,project)) return false;
         if (materialSlot(who.bag(), item) >= 0) { supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }
@@ -287,7 +354,7 @@ public final class Строит implements Task {
         if (takeStock(who,world,item,false)) return false;
         Item missing=item;
         int amount=1;
-        if (BuildSkills.procurement(who)) {
+        if (BuildSkills.procurement(who) || gear && ConstructionToolRules.gearCraft(who)) {
             List<ConstructionRecipes.Need> needs=ConstructionRecipes.needs(who,world,item);
             for (int i=1;i<needs.size();i++) {
                 Item ingredient=needs.get(i).item();
@@ -302,12 +369,12 @@ public final class Строит implements Task {
             amount=Math.max(1,need.count()-ConstructionRecipes.count(who.bag(),missing));
             if (world.getTime()<nextCraftAt) return false;
             releaseRoute(who);
-            if (ConstructionRecipes.craft(who,world,missing)) {
+            if (ConstructionRecipes.craft(who,world,missing,gear)) {
                 nextCraftAt=world.getTime()+8;
                 supply.stop(who);
                 return materialSlot(who.bag(),item)>=0;
             }
-            if (ConstructionSmelting.input(who,missing)!=null) {
+            if (BuildSkills.procurement(who) && ConstructionSmelting.input(who,missing)!=null) {
                 supply.stop(who);
                 if (smelting.tick(who,world,project,missing)) return false;
             }
@@ -411,12 +478,32 @@ public final class Строит implements Task {
         return false;
     }
 
+    /** Ask vanilla for the exact horizontal connections (including gate axis). */
+    static BlockState connectedFence(ServerWorld world,BlockPos pos,BlockState state) {
+        if(!(state.getBlock() instanceof net.minecraft.block.FenceBlock))return state;
+        for(var direction:net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+            var neighbor=pos.offset(direction);
+            if(BehaviorMining.canChange(world,neighbor))
+                state=state.getStateForNeighborUpdate(direction,world.getBlockState(neighbor),world,pos,neighbor);
+        }
+        return state;
+    }
+
     /** Called only after the explicit order's permission and reach checks. */
     static boolean placeElement(ServerWorld world, BlockPos pos, Чертёж.Элемент element, Inventory source) {
         if (!BehaviorMining.canChange(world, pos)) return false;
         BlockState before = world.getBlockState(pos);
         BlockState expected = element.состояние();
         if (matchesAt(world, pos, expected)) return true;
+        if(expected.isOf(Blocks.FARMLAND))return false; // only the real hoe transaction may create farmland
+        if(expected.getBlock() instanceof net.minecraft.block.FenceBlock) {
+            if(before.isOf(expected.getBlock())) {
+                // Repair a legacy isolated post in an active order without spending another fence.
+                var fixed=connectedFence(world,pos,before);
+                return !fixed.equals(before)&&world.setBlockState(pos,fixed,3)&&matchesAt(world,pos,expected);
+            }
+            expected=connectedFence(world,pos,expected);
+        }
         boolean door = expected.getBlock() instanceof DoorBlock;
         if (door && expected.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER) return false;
         boolean lowerAlready = door && matches(before, expected);

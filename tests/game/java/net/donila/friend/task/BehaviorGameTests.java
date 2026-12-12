@@ -2665,6 +2665,57 @@ public final class BehaviorGameTests implements FabricGameTest {
         });
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildHoeFence")
+    public void buildingNeedsRealUnlockedHoeAndConnectsFences(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var who=companion(c,1,1);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        try {
+            who.хозяин(owner.getUuid());
+            var p=c.getAbsolutePos(new BlockPos(2,0,1));
+            owner.refreshPositionAndAngles(who.getX(),who.getY(),who.getZ(),0,0);
+            world.setBlockState(p,Blocks.DIRT.getDefaultState(),3);
+            var hoe=new ItemStack(Items.WOODEN_HOE);
+            who.bag().setStack(0,hoe);
+            c.assertFalse(Строит.tillBlueprint(who,world,p),"locked tool tilled");
+            net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+            try {
+                net.donila.friend.skills.OpenSkills.открыть("borya","и1");
+                c.assertTrue(net.donila.friend.skills.BranchPerks.farmRank("garden")==0,"unexpected starting perk");
+                double base=net.donila.friend.skills.BranchPerks.farmSpeed("garden");
+                net.donila.friend.skills.OpenSkills.открыть("garden","wooden_hoe");
+                c.assertTrue(net.donila.friend.skills.BranchPerks.farmSpeed("garden")<base,"first garden purchase had no effect");
+                net.donila.friend.skills.OpenSkills.открыть("borya","грядка");
+                c.assertTrue(net.donila.friend.skills.BranchPerks.farmSpeed("garden")<base*0.9,"main gardening perk had no effect");
+            } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            who.bag().setStack(0,ItemStack.EMPTY);
+            c.assertFalse(Строит.tillBlueprint(who,world,p),"tilled without inventory hoe");
+            who.bag().setStack(0,new ItemStack(Items.IRON_HOE));
+            c.assertFalse(Строит.tillBlueprint(who,world,p),"iron hoe bypassed wooden tier");
+            who.bag().setStack(0,hoe);
+            c.assertTrue(Строит.tillBlueprint(who,world,p)&&world.getBlockState(p).isOf(Blocks.FARMLAND)
+                    &&hoe.getDamage()==1,"real hoe till failed or did not cost durability");
+            var a=c.getAbsolutePos(new BlockPos(1,1,3));
+            var b=a.east();var gate=b.east();
+            var fence=new net.donila.friend.build.Чертёж.Элемент(0,0,0,Blocks.OAK_FENCE.getDefaultState(),Items.OAK_FENCE);
+            var g=new net.donila.friend.build.Чертёж.Элемент(0,0,0,Blocks.OAK_FENCE_GATE.getDefaultState(),Items.OAK_FENCE_GATE);
+            var stock=new net.minecraft.inventory.SimpleInventory(3);
+            stock.setStack(0,new ItemStack(Items.OAK_FENCE,2));
+            stock.setStack(1,new ItemStack(Items.OAK_FENCE_GATE));
+            c.assertTrue(Строит.placeElement(world,a,fence,stock)&&Строит.placeElement(world,b,fence,stock)
+                &&Строит.placeElement(world,gate,g,stock),"fence/gate placement failed");
+            c.assertTrue(world.getBlockState(a).get(net.minecraft.block.FenceBlock.EAST)
+                &&world.getBlockState(b).get(net.minecraft.block.FenceBlock.WEST)
+                &&world.getBlockState(b).get(net.minecraft.block.FenceBlock.EAST),"vanilla fence/gate connection missing");
+            world.setBlockState(b,Blocks.OAK_FENCE.getDefaultState(),18);
+            c.assertTrue(Строит.placeElement(world,b,fence,stock)&&stock.getStack(0).isEmpty()
+                &&world.getBlockState(b).get(net.minecraft.block.FenceBlock.EAST),"legacy fence repair required extra material");
+            c.complete();
+        } finally {who.discard();world.getServer().getPlayerManager().remove(owner);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildLayers")
     public void blueprintsAreUniqueLayeredAndSupported(TestContext c) {
         var world=c.getWorld();
@@ -2698,7 +2749,14 @@ public final class BehaviorGameTests implements FabricGameTest {
                     continue;
                 }
                 c.assertTrue(Строит.hasPlacementSupport(world,pos,e),"floating "+kind+" "+e);
-                c.assertTrue(Строит.placeElement(world,pos,e,bag),"placement rejected "+kind+" "+e);
+                if(e.состояние().isOf(Blocks.FARMLAND)) {
+                    c.assertFalse(Строит.placeElement(world,pos,e,bag),"farmland conjured without hoe");
+                    var soil=new net.donila.friend.build.Чертёж.Элемент(e.x(),e.y(),e.z(),Blocks.DIRT.getDefaultState(),Items.DIRT);
+                    c.assertTrue(Строит.placeElement(world,pos,soil,bag),"soil placement rejected");
+                    // Separate physical tilling is exercised below; geometry test
+                    // uses vanilla farmland as the already tilled input for crops.
+                    world.setBlockState(pos,Blocks.FARMLAND.getDefaultState(),3);
+                } else c.assertTrue(Строит.placeElement(world,pos,e,bag),"placement rejected "+kind+" "+e);
             }
         }
         var floating=origin.add(0,7,0);

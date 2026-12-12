@@ -158,7 +158,7 @@ public final class GardenRepair implements Task, Мастерит {
                 && who.squaredDistanceTo(Vec3d.ofCenter(pos)) <= 4096);
     }
 
-    private static boolean needsTilling(Block block) {
+    static boolean needsTilling(Block block) {
         return block == Blocks.DIRT || block == Blocks.GRASS_BLOCK;
     }
 
@@ -262,7 +262,7 @@ public final class GardenRepair implements Task, Мастерит {
         } else retry("не удалось посадить прежнюю культуру");
     }
 
-    private static Vec3d tillPoint(BlockPos pos) { return Vec3d.ofCenter(pos).add(0,0.49,0); }
+    static Vec3d tillPoint(BlockPos pos) { return Vec3d.ofCenter(pos).add(0,0.49,0); }
 
     static boolean till(BoryaEntity who, ServerWorld world, BlockPos pos, ItemStack hoe) {
         var state = world.getBlockState(pos);

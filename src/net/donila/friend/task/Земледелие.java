@@ -5,7 +5,6 @@ import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.perception.Weather;
 import net.donila.friend.skills.BranchPoints;
 import net.donila.friend.skills.BranchPerks;
-import net.donila.friend.skills.SkillTiers;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
 import net.donila.friend.task.Task;
@@ -115,7 +114,7 @@ public final class Земледелие implements Task {
     }
 
     private static int уровень() {
-        return Math.max(1, SkillTiers.ступень("garden"));
+        return 1+BranchPerks.farmRank("garden");
     }
 
     private static double дальность() {
@@ -206,9 +205,8 @@ public final class Земледелие implements Task {
             }
         } else if (слот >= 0) {
             // The perk can waive the cost, never the successful placement check.
-            int ур = уровень();
             boolean неТратит = BranchPerks.есть("garden", "netherite_hoe") && мир.random.nextFloat() < 0.25f;
-            boolean расход = !неТратит && (ур < 4 || мир.random.nextFloat() >= 0.15f * (ур - 3));
+            boolean расход = !неТратит;
             убрал = посадить(мир, who, цель, слот, расход);
         }
         if (!убрал) {
@@ -225,12 +223,7 @@ public final class Земледелие implements Task {
             Remark.сказать(who, Lines.ЗЕМЛЕДЕЛИЕ, this);
             McFriend.LOGGER.info("Боря: грядки — {} в {}", harvesting ? "убрал урожай, дроп на земле" : "посадил семена", цель.toShortString());
         }
-        long пауза = Math.max(30L, 80L - (long)уровень() * 10L);
-        int этап = Math.max(1, SkillTiers.ступень("garden"));
-        пауза = (long)((double)пауза * (1.0 - 0.2 * (этап - 1)));
-        if (BranchPerks.есть("garden", "diamond_hoe")) {
-            пауза = (long)((double)пауза * 0.8);
-        }
+        long пауза = Math.max(30L,Math.round(70L*BranchPerks.farmSpeed("garden")));
         this.следующая = мир.getTime() + пауза;
         // Keep attention on the just-worked cell until the next action. Actual travel
         // and task interruption still override the existing Eyes work focus.
