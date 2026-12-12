@@ -597,6 +597,56 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceVillageStairs")
+    public void fractionalVillagePathReachesRaisedStairsAndDoor(TestContext c) {
+        var world=c.getWorld();
+        var start=base(c).up(8);
+        floor(c,start,-2,7,-3,3);
+        for(int x=-2;x<=7;x++) for(int z=-3;z<=3;z++)
+            for(int y=3;y<=5;y++) world.setBlockState(start.add(x,y,z),Blocks.AIR.getDefaultState(),18);
+        world.setBlockState(start,Blocks.DIRT_PATH.getDefaultState(),18);
+        var stair=start.east().up();
+        var landing=stair.up();
+        var door=landing.east();
+        var goal=door.east(2);
+        world.setBlockState(stair.down(),Blocks.COBBLESTONE.getDefaultState(),18);
+        world.setBlockState(stair,Blocks.COBBLESTONE_STAIRS.getDefaultState()
+                .with(net.minecraft.block.StairsBlock.FACING,net.minecraft.util.math.Direction.EAST),18);
+        for(int x=2;x<=5;x++) world.setBlockState(start.add(x,1,0),Blocks.COBBLESTONE.getDefaultState(),18);
+        // Narrow porch with walls and roof; no side shortcut to the interior.
+        for(int x=1;x<=5;x++) {
+            for(int y=0;y<=4;y++) for(int z:new int[]{-1,1})
+                world.setBlockState(start.add(x,y,z),Blocks.COBBLESTONE.getDefaultState(),18);
+            world.setBlockState(start.add(x,4,0),Blocks.OAK_PLANKS.getDefaultState(),18);
+        }
+        var body=WalkerEntity.defaultBody();
+        c.assertTrue(net.donila.friend.move.Terrain.standable(world,start,body.height()),"path footing missing");
+        c.assertTrue(net.donila.friend.move.Terrain.standable(world,landing,body.height()),"stair landing missing");
+        double rise=net.donila.friend.move.Terrain.footHeight(world,landing)
+                -net.donila.friend.move.Terrain.footHeight(world,start);
+        c.assertTrue(landing.getY()-start.getY()==2 && rise>1 && rise<1.25,"fixture lost fractional step");
+        var candidates=new java.util.ArrayList<net.donila.friend.move.Move>();
+        net.donila.friend.move.Moves.from(world,start,body,candidates);
+        c.assertTrue(candidates.stream().anyMatch(m -> m.to().equals(landing) && m.breaks().isEmpty()),
+                "fractional path cannot reach the stair: "+candidates);
+        for(boolean open:new boolean[]{false,true}) {
+            var state=Blocks.OAK_DOOR.getDefaultState()
+                    .with(net.minecraft.block.DoorBlock.FACING,net.minecraft.util.math.Direction.EAST)
+                    .with(net.minecraft.block.DoorBlock.OPEN,open);
+            world.setBlockState(door,state.with(net.minecraft.block.DoorBlock.HALF,
+                    net.minecraft.block.enums.DoubleBlockHalf.LOWER),18);
+            world.setBlockState(door.up(),state.with(net.minecraft.block.DoorBlock.HALF,
+                    net.minecraft.block.enums.DoubleBlockHalf.UPPER),18);
+            var view=net.donila.friend.move.Snapshot.around(world,start,16);
+            var route=Router.find(view,start,goal,body);
+            c.assertTrue(route.reached() && route.positions().contains(door),
+                    "village porch route failed, open="+open+": "+route.why()+" "+route.positions());
+            c.assertTrue(route.moves().stream().allMatch(m -> m.breaks().isEmpty()
+                    && net.donila.friend.move.Moves.placed(m)==null),"porch route modified blocks");
+        }
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "acceptanceRaisedDoor")
     public void raisedWoodenDoorUsesOrdinaryStepAndDoesNotBecomeFloor(TestContext c) {
         var world=c.getWorld();

@@ -916,6 +916,20 @@ public final class Moves {
             Moves.rungStep(level, at, ahead, side, body, out);
             return;
         }
+        // A dirt path/farmland uses its own cell as feet (e.g. y+15/16).
+        // The top of the adjacent raised stair can be two integer cells above,
+        // but only 17/16 blocks above the physical feet. Don't lose that edge.
+        BlockPos higher = ahead.up(2);
+        if (Terrain.footHeight(level, at) > at.getY() + 0.75
+                && Moves.rise(level, at, higher) <= 1.25
+                && Terrain.standable(level, higher, body.height())) {
+            if (Terrain.door(level, higher) || Terrain.door(level, at)
+                    || Terrain.shutGate(level, higher) || Terrain.shutGate(level, at)) {
+                Moves.door(level, at, higher, side, body, out);
+            } else if (Moves.headroom(level, at, higher, body)) {
+                Moves.offer(out, Moves.classify(level, at, higher, side, body, body.walkCost(), Move.Kind.WALK));
+            }
+        }
         // A raised doorway may sit directly above a stair/landing that is itself
         // standable. Evaluate the door edge before the ordinary same-Y early return.
         BlockPos raised = ahead.up();

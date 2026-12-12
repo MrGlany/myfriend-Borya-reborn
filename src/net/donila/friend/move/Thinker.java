@@ -243,6 +243,8 @@ public final class Thinker {
             Route aimed = (aiming || cut) && !search.reached() ? search.aiming() : Route.NONE;
             answer = !aimed.isEmpty() ? aimed : search.route();
             chose = search.candidates();
+            if (!answer.reached() && !aiming && from.getSquaredDistance(goal) <= 16*16)
+                logNearbyDoors(view);
             VISITED.add(search.visited());
             WORK_NANOS.add((long)(spent * 1_000_000.0));
             COMPLETED.increment();
@@ -251,6 +253,34 @@ public final class Thinker {
             McFriend.LOGGER.error("Navigation worker failed", failure);
             deferred = true;
             ready = true;
+        }
+    }
+
+    /** Bounded diagnostics on the same detached snapshot, not another pathfinder.
+     * Only for a failed nearby target, no world mutation or chunk loading. */
+    private void logNearbyDoors(Snapshot view) {
+        int count=0;
+        for (BlockPos p : BlockPos.iterate(goal.add(-6,-3,-6),goal.add(6,2,6))) {
+            if (dropped || Thread.currentThread().isInterrupted()) return;
+            var state=view.getBlockState(p);
+            if (!(state.getBlock() instanceof net.minecraft.block.DoorBlock)
+                    || state.get(net.minecraft.block.DoorBlock.HALF)!=net.minecraft.block.enums.DoubleBlockHalf.LOWER) continue;
+            BlockPos door=p.toImmutable();
+            StringBuilder details=new StringBuilder();
+            for (var side:net.minecraft.util.math.Direction.Type.HORIZONTAL) {
+                for (int dy=-2;dy<=1;dy++) {
+                    BlockPos cell=door.offset(side).up(dy);
+                    if (!Terrain.standable(view,cell,body.height())) continue;
+                    var moves=new java.util.ArrayList<Move>();
+                    Moves.from(view,cell,body,moves);
+                    boolean in=moves.stream().anyMatch(m -> m.to().equals(door));
+                    details.append(side).append(':').append(dy).append('=').append(in)
+                            .append('(').append(view.getBlockState(cell).getBlock().toString()).append(") ");
+                }
+            }
+            McFriend.LOGGER.info("Ходок: близкая цель {} не достигнута; дверь {} {}, входы из опорных клеток: {}",
+                    goal.toShortString(),door.toShortString(),state,details);
+            if (++count>=4) break;
         }
     }
 
