@@ -52,6 +52,13 @@ public final class Посылка {
         return пошёл;
     }
 
+    public boolean exact(BoryaEntity who, BlockPos cell, Vec3d target, double shift) {
+        if (!пора(who,target,shift)) return false;
+        boolean accepted=who.sendToExact(cell);
+        if(accepted) послал(who,target); else отметить(who);
+        return accepted;
+    }
+
     public void кТебе(BoryaEntity who, BlockPos куда, Vec3d ты, double сдвиг) {
         if (!this.пора(who, ты, сдвиг)) {
             return;

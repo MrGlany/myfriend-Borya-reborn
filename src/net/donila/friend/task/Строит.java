@@ -28,7 +28,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
-/** Боря строит фарму, дом или торговую зону из ресурсов, принесённых в сундук. */
+/** Боря строит выбранный чертёж из реальных материалов. */
 public final class Строит implements Task {
     private long идтиДо = -1L;
     private long спросилВ = -4611686018427387904L;
@@ -106,7 +106,7 @@ public final class Строит implements Task {
     @Override
     public void end(BoryaEntity who) {
         this.active = null;
-        workAim.stop(who); workCell=null;
+        workAim.stop(who); workCell=null; who.clearOffhand(this);
         if(visitingStock) { stockVisit.стоп(who); if(who.getWorld() instanceof ServerWorld w) stockVisit.закрыть(w); visitingStock=false; }
         supply.stop(who);
         this.homeStores = List.of();
@@ -174,10 +174,24 @@ public final class Строит implements Task {
             return;
         }
         // Fetch materials before walking to the target, so two routes do not compete.
-        if (э.ресурс() != null && !materialReady(who, мир, проект, э.ресурс())) return;
+        if (э.ресурс() != null && !materialReady(who, мир, проект, э.ресурс())) {
+            who.clearOffhand(this);
+            return;
+        }
+        if (э.ресурс()!=null) who.showOffhand(this,new ItemStack(э.ресурс()));
+        if (!hasPlacementSupport(мир,где,э)) {
+            if (!проект.retryRoute()) failProject(who,мир,проект,"Боря не смог безопасно установить блок постройки.");
+            else pause(who);
+            return;
+        }
         if (!где.equals(workCell)) { workCell=где.toImmutable(); workAim.begin(who); }
         if (workAim.expired(who)) { if (!проект.retryRoute()) failProject(who,мир,проект,"Боря не смог подойти к блоку постройки."); else pause(who); return; }
-        if (!workAim.readyPlacement(who,мир,где,6)) return;
+        boolean door = э.состояние().getBlock() instanceof DoorBlock;
+        if (!workAim.readyBlueprintPlacement(who,мир,где,door,BuildSkills.placementTicks(who))) return;
+        if (!who.isOnGround() || occupied(мир,где,door)) {
+            if (workAim.expired(who)) pause(who);
+            return;
+        }
         if (сейчас < this.следующая) return;
         this.следующая = сейчас + BuildSkills.placementTicks(who);
         if (!placeElement(мир, где, э, who.bag())) {
@@ -185,8 +199,9 @@ public final class Строит implements Task {
             else pause(who);
             return;
         }
-        who.swingHand(Hand.MAIN_HAND);
-        мир.playSound(null, где, SoundEvents.BLOCK_STONE_PLACE, SoundCategory.BLOCKS, 0.3f, 0.9f);
+        who.swingHand(Hand.OFF_HAND);
+        var sound=э.состояние().getSoundGroup();
+        мир.playSound(null, где, sound.getPlaceSound(), SoundCategory.BLOCKS, sound.getVolume()*0.7f, sound.getPitch());
         Placed.of(мир).отметить(где);
         if (э.состояние().getBlock() instanceof DoorBlock) {
             Placed.of(мир).отметить(э.состояние().get(DoorBlock.HALF) == DoubleBlockHalf.LOWER ? где.up() : где.down());
@@ -356,6 +371,30 @@ public final class Строит implements Task {
             net.donila.friend.drop.DeathReturns.of(world).retain(pos, left, null);
     }
 
+    private static boolean occupied(ServerWorld world, BlockPos pos, boolean door) {
+        var box=new net.minecraft.util.math.Box(pos);
+        if (door) box=box.stretch(0,1,0);
+        return !world.getOtherEntities(null,box,e -> e.isAlive() && e instanceof net.minecraft.entity.LivingEntity).isEmpty();
+    }
+
+    /** Vanilla permits floating full blocks in setBlockState; actual building
+     * needs an existing adjacent support, with floor blocks supported below. */
+    static boolean hasPlacementSupport(ServerWorld world,BlockPos pos,Чертёж.Элемент e) {
+        if (!BehaviorMining.canChange(world,pos)) return false;
+        if (e.y()==0) {
+            var below=pos.down();
+            return BehaviorMining.canChange(world,below)
+                    && world.getBlockState(below).isSideSolidFullSquare(world,below,net.minecraft.util.math.Direction.UP);
+        }
+        for (var dir:net.minecraft.util.math.Direction.values()) {
+            if (dir==net.minecraft.util.math.Direction.UP) continue;
+            var adjacent=pos.offset(dir);
+            if (BehaviorMining.canChange(world,adjacent)
+                    && !world.getBlockState(adjacent).getCollisionShape(world,adjacent).isEmpty()) return true;
+        }
+        return false;
+    }
+
     /** Called only after the explicit order's permission and reach checks. */
     static boolean placeElement(ServerWorld world, BlockPos pos, Чертёж.Элемент element, Inventory source) {
         if (!BehaviorMining.canChange(world, pos)) return false;
@@ -366,7 +405,7 @@ public final class Строит implements Task {
         if (door && expected.get(DoorBlock.HALF) == DoubleBlockHalf.UPPER) return false;
         boolean lowerAlready = door && matches(before, expected);
         if (!lowerAlready && !replaceable(world, pos, before, element.y() == 0)) return false;
-        if (!expected.canPlaceAt(world, pos)) return false;
+        if (!hasPlacementSupport(world,pos,element) || !expected.canPlaceAt(world, pos)) return false;
         BlockPos upper = pos.up();
         BlockState upperBefore = null;
         BlockState upperExpected = null;

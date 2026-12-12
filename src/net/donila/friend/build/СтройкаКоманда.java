@@ -64,7 +64,7 @@ public final class СтройкаКоманда {
         }
         Чертёж.Вид вид = Чертёж.Вид.из(слово);
         if (вид == null) {
-            источник.sendMessage(Text.translatable("mcfriend.command.build.unknown", "ферма (фарма), дом, торг"));
+            источник.sendMessage(Text.translatable("mcfriend.command.build.unknown", "ферма, дом, торг"));
             return 0;
         }
         BoryaEntity боря = СтройкаКоманда.свой(мир, игрок.getUuid());
@@ -109,7 +109,7 @@ public final class СтройкаКоманда {
         return 1;
     }
 
-    private static Text blueprintName(Чертёж.Вид kind) {
+    public static Text blueprintName(Чертёж.Вид kind) {
         return Text.translatable(switch (kind) {
             case ФАРМА -> "mcfriend.command.build.farm";
             case ДОМ -> "mcfriend.command.build.house";
@@ -152,6 +152,10 @@ public final class СтройкаКоманда {
         for (Чертёж.Элемент э : чертёж.элементы()) {
             BlockPos где = центр.add(э.смещение());
             if (!net.donila.friend.net.BoryaAccess.canPlace(мир, игрок.getUuid(), где)) return false;
+            // Every ground-level footprint cell must be supported. A single
+            // supported centre is not enough on a cliff or over a pit.
+            if (э.y()==0 && (!мир.isChunkLoaded(где.getX() >> 4, где.getZ() >> 4)
+                    || !мир.getBlockState(где.down()).isSideSolidFullSquare(мир,где.down(),Direction.UP))) return false;
             BlockState состояние = мир.getBlockState(где);
             if (состояние.hasBlockEntity() || net.donila.friend.home.Placed.of(мир).есть(где)) return false;
             if (состояние.isAir() || состояние.isReplaceable()) {

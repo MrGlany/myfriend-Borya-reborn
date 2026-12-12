@@ -99,6 +99,12 @@ final class FarmApproach {
         return ready(who,world,placementPoint(who,world,pos),pos,null,null,new Box(pos),settleTicks,PLACE_REACH_SQ);
     }
 
+    boolean readyBlueprintPlacement(BoryaEntity who,ServerWorld world,BlockPos pos,boolean door,int settleTicks) {
+        Box avoid=new Box(pos);
+        if(door) avoid=avoid.stretch(0,1,0);
+        return ready(who,world,placementPoint(who,world,pos),pos,null,null,avoid,settleTicks,PLACE_REACH_SQ);
+    }
+
     private boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
                           Vec3d second, BlockPos secondHit, Box avoid, int settleTicks,double reachSq) {
         if ((avoid == null || !who.getBoundingBox().intersects(avoid))
@@ -157,7 +163,7 @@ final class FarmApproach {
         attempted.add(best.toImmutable());
         // A new physical approach invalidates the previous work pose.
         who.eyes().clearWork(who.tasks().current());
-        route.к(who, best, standingPosition(world, best), 1.0);
+        route.exact(who, best, standingPosition(world, best), 1.0);
         return false;
     }
 

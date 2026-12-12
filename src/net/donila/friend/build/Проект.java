@@ -142,6 +142,7 @@ public final class Проект {
         }
         if (dimension != null) nbt.putString("dimension", dimension);
         nbt.putInt("шаг", this.шаг);
+        nbt.putInt("blueprintOrder", Чертёж.ORDER_VERSION);
         nbt.putBoolean("готов", this.готов);
         nbt.putInt("repairAttempts", repairAttempts);
         nbt.putInt("routeFailures", routeFailures);
@@ -184,7 +185,10 @@ public final class Проект {
             dimension = nbt.getString("dimension");
         }
         Проект проект = new Проект(вид, место, сундук, хозяин, dimension);
-        проект.шаг(Math.min(nbt.getInt("шаг"), Чертёж.of(вид).элементы().size()));
+        // An old cursor refers to the previous order, not to the same block.
+        // Re-scan from the start; matching blocks never consume resources again.
+        проект.шаг(nbt.getInt("blueprintOrder")==Чертёж.ORDER_VERSION
+                ? Math.min(nbt.getInt("шаг"), Чертёж.of(вид).элементы().size()) : 0);
         проект.готов(nbt.getBoolean("готов"));
         проект.repairAttempts = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("repairAttempts")));
         проект.routeFailures = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("routeFailures")));

@@ -2504,6 +2504,51 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildLayers")
+    public void blueprintsAreUniqueLayeredAndSupported(TestContext c) {
+        var world=c.getWorld();
+        var origin=c.getAbsolutePos(new BlockPos(2,8,2));
+        for(var kind:net.donila.friend.build.Чертёж.Вид.values()) {
+            for(int x=-5;x<=5;x++) for(int z=-5;z<=5;z++) {
+                world.setBlockState(origin.add(x,-1,z),Blocks.STONE.getDefaultState(),18);
+                for(int y=0;y<6;y++) world.setBlockState(origin.add(x,y,z),Blocks.AIR.getDefaultState(),18);
+            }
+            var bp=net.donila.friend.build.Чертёж.of(kind);
+            var seen=new java.util.HashSet<BlockPos>();
+            int layer=-1;
+            var bag=new net.minecraft.inventory.SimpleInventory(40);
+            for(var e:bp.цена().entrySet()) {
+                int remaining=e.getValue();
+                while(remaining>0) {
+                    var stack=new ItemStack(e.getKey(),Math.min(remaining,e.getKey().getMaxCount()));
+                    int count=stack.getCount();
+                    c.assertTrue(net.donila.friend.box.Box.insert(bag,stack).isEmpty(),"test bag overflow");
+                    remaining-=count;
+                }
+            }
+            for(var e:bp.элементы()) {
+                var pos=origin.add(e.смещение());
+                c.assertTrue(seen.add(pos),"duplicate blueprint cell");
+                c.assertTrue(e.y()>=layer,"layer order regressed");
+                layer=e.y();
+                if(e.состояние().getBlock() instanceof net.minecraft.block.DoorBlock
+                        && e.состояние().get(net.minecraft.block.DoorBlock.HALF)==net.minecraft.block.enums.DoubleBlockHalf.UPPER) {
+                    c.assertTrue(world.getBlockState(pos).isOf(Blocks.OAK_DOOR),"upper half before door");
+                    continue;
+                }
+                c.assertTrue(Строит.hasPlacementSupport(world,pos,e),"floating "+kind+" "+e);
+                c.assertTrue(Строит.placeElement(world,pos,e,bag),"placement rejected "+kind+" "+e);
+            }
+        }
+        var floating=origin.add(0,7,0);
+        var element=new net.donila.friend.build.Чертёж.Элемент(0,7,0,Blocks.OAK_PLANKS.getDefaultState(),Items.OAK_PLANKS);
+        var stock=new net.minecraft.inventory.SimpleInventory(1);
+        stock.setStack(0,new ItemStack(Items.OAK_PLANKS,1));
+        c.assertFalse(Строит.placeElement(world,floating,element,stock),"floating placement accepted");
+        c.assertTrue(stock.getStack(0).getCount()==1,"floating placement spent material");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildQueue")
     public void projectQueueAndRetryBudgetsSurviveReload(TestContext context) {
         var queue = new net.donila.friend.build.Стройки();

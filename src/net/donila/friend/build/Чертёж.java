@@ -50,21 +50,45 @@ public final class Чертёж {
         }
     }
 
+    public static final int ORDER_VERSION = 2;
     private final Вид вид;
     private final List<Элемент> элементы;
     private final Map<Item, Integer> цена;
 
     private Чертёж(Вид вид, List<Элемент> элементы) {
         this.вид = вид;
-        this.элементы = List.copyOf(элементы);
+        // Deduplicate corners and build bottom-up. Roof grows inward from
+        // supported perimeter; attached details follow their backing blocks.
+        Map<BlockPos, Элемент> unique = new LinkedHashMap<>();
+        for (Элемент e : элементы) unique.put(e.смещение(), e);
+        var ordered = new ArrayList<>(unique.values());
+        ordered.sort(java.util.Comparator.comparingInt(Элемент::y)
+                .thenComparingInt(e -> phase(вид,e))
+                .thenComparingInt(Элемент::x).thenComparingInt(Элемент::z));
+        this.элементы = List.copyOf(ordered);
         Map<Item, Integer> сбор = new LinkedHashMap<Item, Integer>();
         java.util.Set<BlockPos> counted = new java.util.HashSet<>();
-        for (Элемент э : элементы) {
+        for (Элемент э : this.элементы) {
             if (э.ресурс() != null && counted.add(э.смещение())) {
                 сбор.merge(э.ресурс(), Integer.valueOf(1), Integer::sum);
             }
         }
         this.цена = Collections.unmodifiableMap(new LinkedHashMap<Item, Integer>(сбор));
+    }
+
+    private static int phase(Вид kind, Элемент e) {
+        if (kind == Вид.ДОМ && e.y()==4)
+            return 2-Math.max(Math.abs(e.x()),Math.abs(e.z()));
+        if (kind == Вид.ФАРМА && e.y()==0) {
+            if (e.состояние().isOf(Blocks.OAK_FENCE) || e.состояние().isOf(Blocks.OAK_FENCE_GATE)) return 0;
+            if (e.состояние().isOf(Blocks.WATER)) return 2;
+            if (e.состояние().isOf(Blocks.FARMLAND)) {
+                if (Math.abs(e.x())+Math.abs(e.z()-1)==1 || Math.abs(e.x())+Math.abs(e.z()+1)==1) return 1;
+                return 3;
+            }
+        }
+        if (e.состояние().getBlock() instanceof net.minecraft.block.WallTorchBlock) return 1;
+        return 0;
     }
 
     public Вид вид() {
@@ -120,7 +144,7 @@ public final class Чертёж {
                     Чертёж.добавить(list, x, 0, z, Blocks.WATER.getDefaultState(), Items.WATER_BUCKET);
                     continue;
                 }
-                Чертёж.добавить(list, x, 0, z, Blocks.FARMLAND.getDefaultState(), Items.DIRT);
+                Чертёж.добавить(list, x, 0, z, Blocks.FARMLAND.getDefaultState().with(net.minecraft.block.FarmlandBlock.MOISTURE,7), Items.DIRT);
             }
         }
         // Пшеницу сажаем последней: пока Боря ходит по грядкам, она ещё

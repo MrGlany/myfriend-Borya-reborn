@@ -57,7 +57,7 @@ public final class ClientSkillSync {
 
     private static boolean skillScreen(Screen screen) {
         return screen instanceof SkillsScreen || screen instanceof BranchScreen
-                || screen instanceof FightScreen || screen instanceof MineScreen;
+                || screen instanceof FightScreen || screen instanceof MineScreen || screen instanceof BuildOrderScreen;
     }
 
     public static void tick(MinecraftClient client) {

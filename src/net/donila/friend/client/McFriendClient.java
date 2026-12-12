@@ -80,6 +80,7 @@ implements ClientModInitializer {
     private static KeyBinding toggleRoute;
     private static KeyBinding togglePlaced;
     private static KeyBinding openSkills;
+    private static KeyBinding openBuilding;
     private static KeyBinding openWheel;
     private static KeyBinding openMark;
     private static KeyBinding lowGraphicsKey;
@@ -137,6 +138,7 @@ implements ClientModInitializer {
         }
         SkillsScreen.клавиша = openSkills = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.skills", InputUtil.Type.KEYSYM, 75, "category.mcfriend"));
         WheelScreen.клавиша = openWheel = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.wheel", InputUtil.Type.KEYSYM, 82, "category.mcfriend"));
+        openBuilding = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.mcfriend.building", InputUtil.Type.KEYSYM, 74, "category.mcfriend"));
         ПроверкаКлиент.register();
         openMark = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.mark", InputUtil.Type.KEYSYM, 66, "category.mcfriend"));
         lowGraphicsKey = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.low_graphics", InputUtil.Type.KEYSYM, 71, "category.mcfriend"));
@@ -220,6 +222,11 @@ implements ClientModInitializer {
             WalkerWatch.tick(client);
             Tracer.tick(client);
             boolean можно = SkillsScreen.можноОткрыть(client);
+            while (openBuilding.wasPressed()) {
+                if (client.currentScreen != null || client.player == null || client.world == null
+                        || !net.donila.friend.client.skills.ClientSkillSync.canOpen(client)) continue;
+                client.setScreen(new net.donila.friend.client.skills.BuildOrderScreen(client));
+            }
             while (openSkills.wasPressed()) {
                 if (!можно || client.currentScreen != null || client.player == null || client.world == null
                         || !net.donila.friend.client.skills.ClientSkillSync.canOpen(client)) continue;
