@@ -45,6 +45,7 @@ final class ConstructionMaterialSearch {
 
     void stop(BoryaEntity who) {
         approach.stop(who);
+        if(material==Items.WHITE_WOOL && who.tasks().current()!=null)who.clearOffhand(who.tasks().current());
         woolPickup.suspend(who); sheep=null; sheepRejected.clear(); woolDrops.clear(); woolUntil=0;
         material=null;target=null;survey=null;banks=null;rejected.clear();
     }
@@ -70,7 +71,7 @@ final class ConstructionMaterialSearch {
         var home=who.дом().дом();
         if (home!=null && Math.hypot(pos.getX()-home.x(),pos.getZ()-home.z())<24) return false;
         var state=world.getBlockState(pos);
-        if (item==Items.SAND) return state.isOf(Blocks.SAND) && WorldAccess.available(world,pos.up()) && world.getBlockState(pos.up()).isAir();
+        if (item==Items.SAND) return (state.isOf(Blocks.SAND)||state.isOf(Blocks.RED_SAND)) && WorldAccess.available(world,pos.up()) && world.getBlockState(pos.up()).isAir();
         if (item==Items.RAW_IRON) return state.isOf(Blocks.IRON_ORE)||state.isOf(Blocks.DEEPSLATE_IRON_ORE);
         if (item==Items.POPPY) return state.isOf(Blocks.POPPY);
         if (item==Items.CORNFLOWER) return state.isOf(Blocks.CORNFLOWER);
@@ -111,7 +112,7 @@ final class ConstructionMaterialSearch {
 
     private boolean sheepSafe(BoryaEntity who,ServerWorld world,BlockPos center,net.minecraft.entity.passive.SheepEntity e) {
         return e!=null && e.isAlive() && e.getWorld()==world && !e.isBaby() && !e.isSheared()
-                && e.getColor()==net.minecraft.util.DyeColor.WHITE && !e.hasCustomName()
+                && e.getColor()==net.minecraft.util.DyeColor.WHITE && !e.hasCustomName() && !e.isLeashed()
                 && e.getBlockPos().getSquaredDistance(center)>=100
                 && WorldAccess.autonomous(who,world,e.getBlockPos(),WorldAccess.Action.INTERACT);
     }
@@ -140,6 +141,7 @@ final class ConstructionMaterialSearch {
             var area=sheep.getBoundingBox().expand(3);
             var prior=new HashSet<java.util.UUID>();
             for(var drop:world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,area))prior.add(drop.getUuid());
+            who.showOffhand(who.tasks().current(),tool.copy());
             sheep.sheared(net.minecraft.sound.SoundCategory.NEUTRAL);
             for(var drop:world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,area))
                 if(!prior.contains(drop.getUuid())&&drop.getStack().isOf(Items.WHITE_WOOL))woolDrops.add(drop.getUuid());

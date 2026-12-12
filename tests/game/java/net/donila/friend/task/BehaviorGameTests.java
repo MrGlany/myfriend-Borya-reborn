@@ -2609,6 +2609,62 @@ public final class BehaviorGameTests implements FabricGameTest {
         });
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildSupplyRecipes", tickLimit=320)
+    public void constructionSupplyUsesRealRecipesAndFurnace(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var who=companion(c,1,1);
+        var owner=UUID.randomUUID();
+        who.хозяин(owner);
+        var bag=who.bag();
+        bag.setStack(0,new ItemStack(Items.WHITE_WOOL,2));
+        bag.setStack(1,new ItemStack(Items.POPPY));
+        bag.setStack(2,new ItemStack(Items.CORNFLOWER));
+        bag.setStack(3,new ItemStack(Items.IRON_INGOT,2));
+        bag.setStack(4,new ItemStack(Items.SAND));
+        bag.setStack(5,new ItemStack(Items.RAW_IRON));
+        bag.setStack(6,new ItemStack(Items.OAK_PLANKS,2));
+        var pos=c.getAbsolutePos(new BlockPos(2,1,1));
+        world.setBlockState(pos,Blocks.FURNACE.getDefaultState(),3);
+        var furnace=Печка.тут(world,pos);
+        c.assertTrue(furnace!=null,"real furnace not created");
+        c.assertFalse(ConstructionRecipes.craft(who,world,Items.RED_DYE),"locked procurement crafted dye");
+        net.donila.friend.skills.WorldSkills.под(owner);
+        try {
+            for(String id:List.of("oak_log","bricks","iron_pickaxe","chest"))
+                net.donila.friend.skills.OpenSkills.открыть("build",id);
+        } finally { net.donila.friend.skills.WorldSkills.назад(); }
+        c.assertTrue(ConstructionRecipes.craft(who,world,Items.RED_DYE),"red dye recipe failed");
+        c.assertTrue(ConstructionRecipes.craft(who,world,Items.BLUE_DYE),"blue dye recipe failed");
+        c.assertTrue(ConstructionRecipes.craft(who,world,Items.RED_WOOL),"red wool recipe failed");
+        c.assertTrue(ConstructionRecipes.craft(who,world,Items.BLUE_WOOL),"blue wool recipe failed");
+        c.assertTrue(ConstructionRecipes.craft(who,world,Items.SHEARS),"shears recipe failed");
+        c.assertTrue(ConstructionMaterialSearch.hasShears(who)
+            && ConstructionRecipes.count(bag,Items.WHITE_WOOL)==0
+            && ConstructionRecipes.count(bag,Items.IRON_INGOT)==0,"ingredients were not consumed");
+        c.assertFalse(ConstructionRecipes.craft(who,world,Items.GLASS),"glass was fabricated without furnace");
+        furnace.setStack(2,new ItemStack(Items.GOLD_INGOT));
+        c.assertTrue(ConstructionSmelting.loadBatch(who,world,furnace,Items.SAND,Items.GLASS)==null
+            && ConstructionRecipes.count(bag,Items.SAND)==1,"occupied furnace was overwritten");
+        furnace.setStack(2,ItemStack.EMPTY);
+        c.assertTrue(ConstructionSmelting.loadBatch(who,world,furnace,Items.SAND,Items.IRON_INGOT)==null
+            && ConstructionRecipes.count(bag,Items.SAND)==1,"wrong recipe consumed input");
+        c.assertTrue(ConstructionSmelting.loadBatch(who,world,furnace,Items.SAND,Items.GLASS)!=null
+            && ConstructionRecipes.count(bag,Items.SAND)==0
+            && furnace.getStack(0).isOf(Items.SAND)
+            && furnace.getStack(2).isEmpty(),"glass not loaded as real furnace input");
+        c.runAtTick(240,()->{
+            c.assertTrue(furnace.getStack(2).isOf(Items.GLASS)
+                && furnace.getStack(2).getCount()==1,"vanilla furnace did not produce glass");
+            furnace.setStack(2,ItemStack.EMPTY);
+            c.assertTrue(ConstructionSmelting.loadBatch(who,world,furnace,Items.RAW_IRON,Items.IRON_INGOT)!=null
+                && ConstructionRecipes.count(bag,Items.RAW_IRON)==0
+                && furnace.getStack(0).isOf(Items.RAW_IRON),"iron not loaded as real furnace input");
+            c.complete();
+        });
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildLayers")
     public void blueprintsAreUniqueLayeredAndSupported(TestContext c) {
         var world=c.getWorld();

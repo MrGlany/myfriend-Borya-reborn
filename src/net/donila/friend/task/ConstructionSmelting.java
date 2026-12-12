@@ -28,7 +28,7 @@ final class ConstructionSmelting {
     private long deadline;
     private boolean cooking, suspended;
     static Item input(BoryaEntity who,Item output) {
-        if(output==Items.GLASS)return Items.SAND;
+        if(output==Items.GLASS)return ConstructionRecipes.count(who.bag(),Items.RED_SAND)>0?Items.RED_SAND:Items.SAND;
         if(output==Items.IRON_INGOT) {
             if(ConstructionRecipes.count(who.bag(),Items.IRON_ORE)>0)return Items.IRON_ORE;
             if(ConstructionRecipes.count(who.bag(),Items.DEEPSLATE_IRON_ORE)>0)return Items.DEEPSLATE_IRON_ORE;
@@ -36,10 +36,16 @@ final class ConstructionSmelting {
         }
         return null;
     }
+    private static boolean fuel(ItemStack s) {
+        return !s.isEmpty() && ConstructionRecipes.plain(s,s.getItem())
+                && (s.isOf(Items.COAL)||s.isOf(Items.CHARCOAL)||s.isOf(Items.STICK)
+                ||s.isIn(net.minecraft.registry.tag.ItemTags.PLANKS)||s.isIn(net.minecraft.registry.tag.ItemTags.LOGS));
+    }
     static boolean hasFuel(BoryaEntity who) {
+        var times=AbstractFurnaceBlockEntity.createFuelTimeMap();
         for(int i=0;i<who.bag().size();i++) {
             var s=who.bag().getStack(i);
-            if(AbstractFurnaceBlockEntity.createFuelTimeMap().getOrDefault(s.getItem(),0)>=200)return true;
+            if(fuel(s)&&times.getOrDefault(s.getItem(),0)*s.getCount()>=200)return true;
         }
         return false;
     }
@@ -109,29 +115,43 @@ final class ConstructionSmelting {
             if(furnace!=null)who.tasks().chestKnowledge().furnaceBusy(who,world,target);
             reset(who);return true;
         }
+        var batch=loadBatch(who,world,furnace,raw,output);
+        if(batch==null){reset(who);return false;}
+        source=raw;outputCount=batch.count();cooking=true;deadline=world.getTime()+Math.max(1200,batch.cookTime()+600);
+        approach.begin(who);return true;
+    }
+
+    record Batch(int count,int cookTime) {}
+    /** Exact recipe and inventory transaction, shared with the real-furnace GameTest. */
+    static Batch loadBatch(BoryaEntity who,ServerWorld world,AbstractFurnaceBlockEntity furnace,Item raw,Item output) {
+        if(!BuildSkills.procurement(who)||who.getWorld()!=world||furnace==null||furnace.isRemoved()
+                ||!noHoppers(world,furnace.getPos())||!furnace.isEmpty())return null;
+        var check=FurnaceVisit.open(world,furnace.getPos(),false);
+        if(check==null||check.resolve(who,true)!=furnace)return null;
         var recipeInput=new SingleStackRecipeInput(new ItemStack(raw));
         var match=world.getRecipeManager().getFirstMatch(RecipeType.SMELTING,recipeInput,world);
-        if(match.isEmpty()){reset(who);return false;}
+        if(match.isEmpty())return null;
         var recipe=match.get().value();
         var actual=recipe.craft(recipeInput,world.getRegistryManager());
-        if(!ConstructionRecipes.plain(actual,output)||!NearbyDropPickup.fits(who.bag(),actual)){reset(who);return false;}
-        var bag=who.bag();int in=-1,fuel=-1,neededFuel=0;
+        if(!ConstructionRecipes.plain(actual,output)||!NearbyDropPickup.fits(who.bag(),actual))return null;
+        var bag=who.bag();int in=-1,fuelSlot=-1,neededFuel=0;
         int cook=recipe.getCookingTime();
         int remaining=Math.max(0,cook-Печка.горит(world,furnace));
         var fuels=AbstractFurnaceBlockEntity.createFuelTimeMap();
+        int bestWaste=Integer.MAX_VALUE;
         for(int i=0;i<bag.size();i++){
             var s=bag.getStack(i);
-            if(ConstructionRecipes.plain(s,raw))in=i;
+            if(ConstructionRecipes.plain(s,raw)){in=i;continue;}
             int burn=fuels.getOrDefault(s.getItem(),0);
-            if(burn>0&&i!=in&&ConstructionRecipes.plain(s,s.getItem())&&remaining>0){
+            if(burn>0&&fuel(s)&&remaining>0){
                 int n=(remaining+burn-1)/burn;
-                if(s.getCount()>=n&&n<=s.getMaxCount()){fuel=i;neededFuel=n;}
+                int waste=n*burn-remaining;
+                if(s.getCount()>=n&&n<=s.getMaxCount()&&waste<bestWaste){fuelSlot=i;neededFuel=n;bestWaste=waste;}
             }
         }
-        if(in<0||remaining>0&&(fuel<0||fuel==in)){reset(who);return false;}
-        if(remaining>0)furnace.setStack(1,bag.removeStack(fuel,neededFuel));
+        if(in<0||remaining>0&&fuelSlot<0)return null;
+        if(remaining>0)furnace.setStack(1,bag.removeStack(fuelSlot,neededFuel));
         furnace.setStack(0,bag.removeStack(in,1));bag.markDirty();furnace.markDirty();
-        source=raw;outputCount=actual.getCount();cooking=true;deadline=world.getTime()+Math.max(1200,cook+600);
-        approach.begin(who);return true;
+        return new Batch(actual.getCount(),cook);
     }
 }

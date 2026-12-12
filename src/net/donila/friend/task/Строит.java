@@ -281,7 +281,7 @@ public final class Строит implements Task {
     boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item) {
         if (visitingStock) { continueStock(who,world); return false; }
         if (smelting.active() && smelting.resume(who,world,project)) return false;
-        if (materialSlot(who.bag(), item) >= 0) { supply.stop(who); exhaustedStock.clear(); stockItem=null; return true; }
+        if (materialSlot(who.bag(), item) >= 0) { supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }
         // A supply trip must not inherit the placement route or its deadline.
         if (workCell!=null) { workAim.stop(who); workCell=null; }
         if (takeStock(who,world,item,false)) return false;
@@ -290,7 +290,12 @@ public final class Строит implements Task {
         if (BuildSkills.procurement(who)) {
             List<ConstructionRecipes.Need> needs=ConstructionRecipes.needs(who,world,item);
             for (int i=1;i<needs.size();i++) {
-                if (takeStock(who,world,needs.get(i).item(),true)) return false;
+                Item ingredient=needs.get(i).item();
+                if (takeStock(who,world,ingredient,true)) return false;
+                if (ingredient==Items.RAW_IRON && (takeStock(who,world,Items.IRON_ORE,true)
+                        ||takeStock(who,world,Items.DEEPSLATE_IRON_ORE,true))) return false;
+                if (ingredient==Items.SAND && takeStock(who,world,Items.RED_SAND,true)) return false;
+                if (ingredient==Items.CORNFLOWER && takeStock(who,world,Items.LAPIS_LAZULI,true)) return false;
             }
             var need=needs.get(needs.size()-1);
             missing=need.item();
@@ -342,7 +347,7 @@ public final class Строит implements Task {
         candidates.addAll(homeStores);
         for (BlockPos home:candidates) {
             if (triedStock.contains(home) || net.donila.friend.box.Box.autonomousAt(who,world,home)==null) continue;
-            triedStock.add(home); workAim.stop(who); supply.stop(who); releaseRoute(who);
+            triedStock.add(home); workAim.stop(who); supply.stop(who); smelting.suspend(who); releaseRoute(who);
             stockVisit.начать(who,home); visitingStock=true; return true;
         }
         exhaustedStock.add(item);
