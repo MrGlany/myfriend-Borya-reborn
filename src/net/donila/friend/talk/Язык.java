@@ -14,24 +14,32 @@ import java.util.Map;
 import net.donila.friend.McFriend;
 
 /**
- * Язык интерфейса и реплик.
- *
- * <p>Игра сама присылает выбранный язык клиента. Если это английский,
- * {@link #т(String)} подставляет перевод из {@code lang/ui_en.json}, а
- * {@link Lines} читает реплики из папки {@code lines_en}. Русский остаётся
- * языком по умолчанию: незнакомые строки возвращаются как есть.
+ * Interface and dialogue language, isolated per client/owner context.
+ * All interface translations come from the standard ru_ru/en_us resources.
+ * The compatibility lookup resolves older raw status strings to the same resource keys.
+ * Dialogue scripts remain separate in Lines.
  */
 public final class Язык {
     private static final Gson GSON = new Gson();
     private static final String DEFAULT = "ru_ru";
     private static final ThreadLocal<String> код = ThreadLocal.withInitial(() -> DEFAULT);
-    private static volatile Map<String, String> словарь;
     private static final class UiResources {
         static final Map<String, String> RU = load("ru_ru.json");
         static final Map<String, String> EN = load("en_us.json");
+        static final Map<String, String> BY_RUSSIAN = indexRussian(RU);
     }
 
-    /** Stable resource key for plain-string client UI, respecting the existing language scope. */
+    private static Map<String, String> indexRussian(Map<String, String> russian) {
+        Map<String, String> result = new HashMap<>();
+        Map<String, String> sorted = new java.util.TreeMap<>(russian);
+        sorted.forEach((key, value) -> result.putIfAbsent(value, key));
+        // Explicit migrated text takes priority where older UI wording differed.
+        sorted.forEach((key, value) -> {
+            if (key.startsWith("mcfriend.text.")) result.put(value, key);
+        });
+        return Collections.unmodifiableMap(result);
+    }
+
     /** Canonical Russian label for compatibility with historical status audit. */
     public static String uiRussian(String key) {
         return UiResources.RU.getOrDefault(key, key);
@@ -89,26 +97,17 @@ public final class Язык {
         try (Scope ignored = scope(для(player))) { return т(russian); }
     }
 
-    /** Перевод строки интерфейса. Неизвестные строки не трогаем. */
-    public static String т(String русский) {
-        if (русский == null || русский.isEmpty()) return русский;
-        if (русский.startsWith("mcfriend.skill_text.") || русский.startsWith("mcfriend.wheel_text.")) {
-            return ui(русский);
-        }
-        if (!английский()) return русский;
-        Map<String, String> карта = словарь();
-        String перевод = карта.get(русский);
-        return перевод == null || перевод.isEmpty() ? русский : перевод;
-    }
-
-    private static Map<String, String> словарь() {
-        Map<String, String> готовый = словарь;
-        if (готовый != null) {
-            return готовый;
-        }
-        готовый = load("ui_en.json");
-        словарь = готовый;
-        return готовый;
+    /**
+     * Resolve a stable resource key or an older raw display string.
+     * Raw task labels and folder names remain accepted for compatibility.
+     * Unknown text is returned unchanged (for example player names).
+     */
+    public static String т(String text) {
+        if (text == null || text.isEmpty()) return text;
+        if (UiResources.RU.containsKey(text)) return ui(text);
+        if (!английский()) return text;
+        String key = UiResources.BY_RUSSIAN.get(text);
+        return key == null ? text : ui(key);
     }
 
     private static Map<String, String> load(String file) {

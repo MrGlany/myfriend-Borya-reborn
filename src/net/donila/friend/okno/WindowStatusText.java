@@ -16,10 +16,10 @@ public final class WindowStatusText {
         if (!Язык.английский()) return status;
         var match = WOOD.matcher(status);
         if (!match.matches()) return Язык.т(status);
-        String template = "Рубит ".equals(match.group(1)) ? "Рубит %s" : "Помогает, %s";
-        String result = String.format(Locale.ROOT, Язык.т(template), match.group(2));
+        String template = "Рубит ".equals(match.group(1)) ? "mcfriend.text.chopping_wood_s" : "mcfriend.text.helping_s";
+        String result = String.format(Locale.ROOT, Язык.ui(template), match.group(2));
         if (match.group(3) != null) {
-            result += String.format(Locale.ROOT, Язык.т(", на столбе %s"), match.group(3));
+            result += String.format(Locale.ROOT, Язык.ui("mcfriend.text.on_a_pillar_s"), match.group(3));
         }
         return result;
     }

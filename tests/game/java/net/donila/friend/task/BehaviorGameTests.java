@@ -52,6 +52,10 @@ public final class BehaviorGameTests implements FabricGameTest {
             }
             context.assertTrue("Sleeping".equals(net.donila.friend.okno.WindowStatusText.translate("Спит")), "sleep status untranslated");
             context.assertTrue("Sleeping".equals(net.donila.friend.okno.WindowStatusText.translate("mcfriend.status.sleeping")), "stable sleep status untranslated");
+            context.assertTrue("Building".equals(net.donila.friend.talk.Язык.т("Строительство")), "legacy UI wording lost");
+            context.assertTrue("next to you".equals(net.donila.friend.talk.Язык.т("рядом с тобой")), "legacy UI collision");
+            context.assertTrue("PlayerExample".equals(net.donila.friend.talk.Язык.т("PlayerExample")), "unknown text changed");
+            context.assertTrue("Go home".equals(net.donila.friend.talk.Язык.т("mcfriend.wheel_text.go_home")), "wheel key untranslated");
             context.assertTrue("Let\'s go".equals(net.donila.friend.talk.Язык.т("mcfriend.wheel_text.let_s_go")), "stable wheel label untranslated");
             context.assertTrue("Chopping wood: 3/8, on a pillar: 2".equals(
                     net.donila.friend.okno.WindowStatusText.translate("Рубит 3/8, на столбе 2")), "wood counters lost");
@@ -60,6 +64,8 @@ public final class BehaviorGameTests implements FabricGameTest {
         try (var language = net.donila.friend.talk.Язык.scope("ru_ru")) {
             context.assertTrue("Спит".equals(net.donila.friend.okno.WindowStatusText.translate("mcfriend.status.sleeping")), "stable Russian status untranslated");
             context.assertTrue("Пошли".equals(net.donila.friend.talk.Язык.т("mcfriend.wheel_text.let_s_go")), "stable Russian wheel label untranslated");
+            context.assertTrue("Строительство".equals(net.donila.friend.talk.Язык.т("Строительство")), "Russian legacy label changed");
+            context.assertTrue("Иди домой".equals(net.donila.friend.talk.Язык.т("mcfriend.wheel_text.go_home")), "Russian wheel key untranslated");
             context.assertTrue("Спит".equals(net.donila.friend.okno.WindowStatusText.translate("Спит"))
                     && "Рубит 3/8, на столбе 2".equals(net.donila.friend.okno.WindowStatusText.translate("Рубит 3/8, на столбе 2")), "Russian status changed");
         }

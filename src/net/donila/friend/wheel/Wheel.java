@@ -73,7 +73,7 @@ public final class Wheel {
     public static final double РАЗБУДИТЬ_РЯДОМ = 4.0;
     public static final double БОРЯ_ДАЛЬШЕ = 128.0;
     public static final double РУКА = 6.0;
-    static final String ПОКАЖИ_МЕСТО = "Сначала покажи место";
+    static final String ПОКАЖИ_МЕСТО = "mcfriend.text.show_me_the_spot_first";
     public static final String ВЕРСТАК_ПОКАЖУ = "верстак_покажу";
     public static final String ВЕРСТАК_ГДЕ_ХОЧЕШЬ = "верстак_где_хочешь";
     public static final String ПОКА_ТАК = "снаряжение_пока";
@@ -89,18 +89,18 @@ public final class Wheel {
     public static final String ИДИ_К_БЛОКУ = "иди_к_блоку";
     public static final String ЛУТАЙ_ДАНЖ = "лутай_данж";
     public static final String СОБЕРИ_РУДУ = "collect_nearby_ore";
-    static final String В_ШАХТУ_УЖЕ = "Боря и так уже это делает";
-    static final String В_ШАХТУ_ПОСЛЕ_ДОЖДЯ = "Пойдёт после дождя";
-    static final String В_ШАХТУ_РАНЕН = "Боря ранен";
-    static final String ЕДЫ_УЖЕ = "Боря и так уже это делает";
-    private static final String ПРОВОДЫ_ОТВЕТЬ = "Сначала ответь Боре";
-    static final String ШАХТА_ЗАПЕРТА = "Сначала выйдите из шахты";
-    static final String ДАЛЕКО_ОТ_ДОМА = "Сначала вернитесь к дому";
+    static final String В_ШАХТУ_УЖЕ = "mcfriend.text.borya_s_already_doing_that";
+    static final String В_ШАХТУ_ПОСЛЕ_ДОЖДЯ = "mcfriend.text.will_go_after_the_rain";
+    static final String В_ШАХТУ_РАНЕН = "mcfriend.text.borya_is_injured";
+    static final String ЕДЫ_УЖЕ = "mcfriend.text.borya_s_already_doing_that";
+    private static final String ПРОВОДЫ_ОТВЕТЬ = "mcfriend.text.answer_borya_first";
+    static final String ШАХТА_ЗАПЕРТА = "mcfriend.text.leave_the_mine_first";
+    static final String ДАЛЕКО_ОТ_ДОМА = "mcfriend.text.return_home_first";
     static final long ПРОСЬБЫ_ПОСЛЕ = 3600L;
-    static final String[] ПРОСЬБЫ_РАНО = new String[]{"Сначала сам хоть что-нибудь сделай", "Только пришёл, а уже просишь?", "Пару минут поиграй сам", "Начни сам, просьбы подождут", "Боря пока посмотрит, как ты сам", "Ты тут главный, вот и начни", "Руки есть? Вот и начни", "Сначала покажи, как ты умеешь", "Сначала докажи, что ты не лентяй", "Хоть пару минут без просьб", "Сначала ты, потом Боря"};
+    static final String[] ПРОСЬБЫ_РАНО = new String[]{"mcfriend.text.do_something_yourself_first", "mcfriend.text.just_got_here_and_already_asking", "mcfriend.text.play_by_yourself_for_a_few_minutes", "mcfriend.text.start_yourself_requests_can_wait", "mcfriend.text.borya_will_just_watch_you_do_it_yourself", "mcfriend.text.you_re_in_charge_here_so_you_start", "mcfriend.text.got_hands_then_get_to_it", "mcfriend.text.first_show_me_what_you_can_do", "mcfriend.text.first_prove_you_re_not_lazy", "mcfriend.text.at_least_a_few_minutes_without_requests", "mcfriend.text.you_first_then_borya"};
     public static boolean первыеМинутыНаСтенде;
     private static final boolean НА_СТЕНДЕ;
-    static final String ГЛУБОКО_В_ШАХТЕ = "Мы глубоко в шахте";
+    static final String ГЛУБОКО_В_ШАХТЕ = "mcfriend.text.we_re_deep_in_a_mine";
 
     private Wheel() {
     }
@@ -141,10 +141,10 @@ public final class Wheel {
             ответы.add(new WheelShow.Ответ(ЛУТАЙ_ДАНЖ, "mcfriend.wheel_text.loot_the_dungeon_and_bring_the_loot", true, ""));
         }
         if (вДанже && !боря.плохоОтносится()) {
-            String reason = боря.isSleeping() ? "Боря спит" : боря.вОбмороке() ? "Боря в обмороке" :
-                    боря.замуровал() != null ? "Боря замурован" : боря.свояШахта().вПоходе() ? В_ШАХТУ_УЖЕ :
-                    !Кирка.умеет() ? "Боря ещё не научился добывать руду" :
-                    !боря.естьКирка() ? "Нужна кирка" : ждёшь;
+            String reason = боря.isSleeping() ? "mcfriend.text.borya_is_sleeping" : боря.вОбмороке() ? "mcfriend.text.borya_has_fainted" :
+                    боря.замуровал() != null ? "mcfriend.text.borya_is_walled_in" : боря.свояШахта().вПоходе() ? В_ШАХТУ_УЖЕ :
+                    !Кирка.умеет() ? "mcfriend.text.borya_has_not_learned_to_mine_ore_yet" :
+                    !боря.естьКирка() ? "mcfriend.text.a_pickaxe_is_needed" : ждёшь;
             ответы.add(new WheelShow.Ответ(СОБЕРИ_РУДУ, "mcfriend.wheel_text.mine_nearby_ore", reason.isEmpty(), reason, ПОПРОСИТЬ));
         }
         if (цель != null && !боря.isSleeping() && !боря.вОбмороке() && боря.замуровал() == null && ждёшь.isEmpty()) {
@@ -165,8 +165,8 @@ public final class Wheel {
                 || current instanceof net.donila.friend.task.ЛутаетДанж;
         boolean caveHome = боря.шахта().заперта() || вДанже || боря.ведётДомойИзШахты();
         if (caveHome && !боря.ведётДомойИзШахты()) {
-            String reason = боря.дом().дом() == null ? "Дома нет" : боря.isSleeping() ? "Боря спит" :
-                    боря.вОбмороке() ? "Боря в обмороке" : боря.замуровал() != null ? "Боря замурован" :
+            String reason = боря.дом().дом() == null ? "mcfriend.text.no_home" : боря.isSleeping() ? "mcfriend.text.borya_is_sleeping" :
+                    боря.вОбмороке() ? "mcfriend.text.borya_has_fainted" : боря.замуровал() != null ? "mcfriend.text.borya_is_walled_in" :
                     боря.свояШахта().вПоходе() ? В_ШАХТУ_УЖЕ : ждёшь;
             ответы.add(new WheelShow.Ответ(ДОМОЙ, "mcfriend.wheel_text.go_home", reason.isEmpty(), reason));
         }
@@ -177,7 +177,7 @@ public final class Wheel {
                 boolean спит = боря.isSleeping();
                 boolean обморок = боря.вОбмороке();
                 boolean замурован = боря.замуровал() != null;
-                ответы.add(new WheelShow.Ответ(ДОМОЙ, "mcfriend.wheel_text.go_home", !заперта && !спит && !обморок && !замурован && ждёшь.isEmpty(), заперта ? ШАХТА_ЗАПЕРТА : (замурован ? "Боря замурован" : (обморок ? "Боря в обмороке" : (спит ? "Боря спит" : ждёшь)))));
+                ответы.add(new WheelShow.Ответ(ДОМОЙ, "mcfriend.wheel_text.go_home", !заперта && !спит && !обморок && !замурован && ждёшь.isEmpty(), заперта ? ШАХТА_ЗАПЕРТА : (замурован ? "mcfriend.text.borya_is_walled_in" : (обморок ? "mcfriend.text.borya_has_fainted" : (спит ? "mcfriend.text.borya_is_sleeping" : ждёшь)))));
             } else if (!caveHome) {
                 ответы.add(new WheelShow.Ответ(НЕ_ХОДИ, "mcfriend.wheel_text.you_don_t_have_to_follow_me", !заперта && ждёшь.isEmpty(), заперта ? ШАХТА_ЗАПЕРТА : ждёшь));
             }
@@ -191,14 +191,14 @@ public final class Wheel {
             boolean замурован = боря.замуровал() != null;
             // «Иди за мной» больше не прячется в первый день (issue #5): кнопка
             // видна всегда, а привязь в первый день всё равно короткая (16 блоков).
-            ответы.add(new WheelShow.Ответ(ИДИ, "mcfriend.wheel_text.follow_me", !спит && !обморок && !отказал && !злой && !провожаешь && !просит && !замурован, замурован ? "Боря замурован" : (обморок ? "Боря в обмороке" : (спит ? "Боря спит" : (злой ? "Боря злится" : (отказал ? "Боря без сил" : (провожаешь ? "Боря и так рядом" : ждёшь)))))));
+            ответы.add(new WheelShow.Ответ(ИДИ, "mcfriend.wheel_text.follow_me", !спит && !обморок && !отказал && !злой && !провожаешь && !просит && !замурован, замурован ? "mcfriend.text.borya_is_walled_in" : (обморок ? "mcfriend.text.borya_has_fainted" : (спит ? "mcfriend.text.borya_is_sleeping" : (злой ? "mcfriend.text.borya_is_angry" : (отказал ? "mcfriend.text.borya_is_exhausted" : (провожаешь ? "mcfriend.text.borya_is_already_nearby" : ждёшь)))))));
         }
         // Automatic companionship can follow even with the explicit switch off.
         // Give the owner a way to leave Borya at home in that state as well.
         if (!caveHome && боря.дом().дом() != null && !боря.домойПоКнопке()
                 && ответы.stream().noneMatch(answer -> ДОМОЙ.equals(answer.id()))) {
-            String reason = боря.isSleeping() ? "Боря спит" : боря.вОбмороке() ? "Боря в обмороке" :
-                    боря.замуровал() != null ? "Боря замурован" :
+            String reason = боря.isSleeping() ? "mcfriend.text.borya_is_sleeping" : боря.вОбмороке() ? "mcfriend.text.borya_has_fainted" :
+                    боря.замуровал() != null ? "mcfriend.text.borya_is_walled_in" :
                     боря.свояШахта().вПоходе() ? В_ШАХТУ_УЖЕ : ждёшь;
             ответы.add(new WheelShow.Ответ(ДОМОЙ, "mcfriend.wheel_text.go_home", reason.isEmpty(), reason));
         }
@@ -206,19 +206,19 @@ public final class Wheel {
             boolean есть = !боря.кирка().своя(боря).isEmpty();
             boolean спит = боря.isSleeping();
             boolean обморок = боря.вОбмороке();
-            ответы.add(new WheelShow.Ответ(ОТДАЙ_РУДУ, "mcfriend.wheel_text.give_me_the_ore", есть && !спит && !обморок && ждёшь.isEmpty(), обморок ? "Боря в обмороке" : (спит ? "Боря спит" : (!есть ? "У Бори нет руды" : ждёшь))));
+            ответы.add(new WheelShow.Ответ(ОТДАЙ_РУДУ, "mcfriend.wheel_text.give_me_the_ore", есть && !спит && !обморок && ждёшь.isEmpty(), обморок ? "mcfriend.text.borya_has_fainted" : (спит ? "mcfriend.text.borya_is_sleeping" : (!есть ? "mcfriend.text.borya_has_no_ore" : ждёшь))));
         }
         if (боря.isSleeping()) {
-            String нельзя = (double)игрок.distanceTo((Entity)боря) > 4.0 ? "Подойди к нему" : ждёшь;
+            String нельзя = (double)игрок.distanceTo((Entity)боря) > 4.0 ? "mcfriend.text.come_closer_to_him" : ждёшь;
             ответы.add(new WheelShow.Ответ(РАЗБУДИТЬ, "mcfriend.wheel_text.wake_borya_up", нельзя.isEmpty(), нельзя));
         }
         if (кровать != null) {
             HomeMemory.Дом дом = боря.дом().дом();
             String нельзя = "";
-            нельзя = дом == null ? "Дома нет" : (!BoryaBed.вДоме(дом, кровать) ? "Кровать не в доме" : (кровать.equals(боря.кровать().где()) ? "Она и так его" : ждёшь));
+            нельзя = дом == null ? "mcfriend.text.no_home" : (!BoryaBed.вДоме(дом, кровать) ? "mcfriend.text.bed_not_in_home" : (кровать.equals(боря.кровать().где()) ? "mcfriend.text.he_already_has_it" : ждёшь));
             ответы.add(new WheelShow.Ответ(КРОВАТЬ, "mcfriend.wheel_text.this_is_your_bed", нельзя.isEmpty(), нельзя));
         }
-        String string = пойти = боря.дом().дом() != null ? "Провожу" : "Пошли";
+        String string = пойти = боря.дом().дом() != null ? "mcfriend.text.escorting" : "mcfriend.wheel_text.let_s_go";
         if (боря.шахта().ждётОтвета()) {
             ответы.add(new WheelShow.Ответ(ШАХТА_ПОШЛИ, "mcfriend.wheel_text.let_s_go", true, ""));
             ответы.add(new WheelShow.Ответ(ШАХТА_НЕТ, "mcfriend.wheel_text.no", true, ""));
@@ -251,7 +251,7 @@ public final class Wheel {
         }
         if (net.donila.friend.build.BuildSkills.unlocked(боря)) {
             String reason = !ждёшь.isEmpty() ? ждёшь : repair.canRequest(боря,игрок,цель) ? "" :
-                    repair.activeFor(боря,игрок) ? "Боря уже засыпает яму" : "Посмотри на дно ямы";
+                    repair.activeFor(боря,игрок) ? "mcfriend.text.borya_is_already_filling_a_hole" : "mcfriend.text.look_at_the_bottom_of_the_hole";
             ответы.add(new WheelShow.Ответ(ЗАСЫПЬ_ЯМУ,"mcfriend.wheel_text.fill_this_hole",reason.isEmpty(),reason,ПОПРОСИТЬ));
         }
         if (вАду) {
@@ -275,7 +275,7 @@ public final class Wheel {
     private static void дрова(BoryaEntity боря, List<WheelShow.Ответ> ответы, String ждёшь) {
         Request р = боря.дрова();
         if (р != null && р.идёт() && !р.себе) {
-            ответы.add(new WheelShow.Ответ(ДЕРЕВО, "mcfriend.wheel_text.get_some_wood", !р.ужеГоворил && ждёшь.isEmpty(), р.ужеГоворил ? "Отстань от Бори, он и так уже это делает" : ждёшь, ПОПРОСИТЬ));
+            ответы.add(new WheelShow.Ответ(ДЕРЕВО, "mcfriend.wheel_text.get_some_wood", !р.ужеГоворил && ждёшь.isEmpty(), р.ужеГоворил ? "mcfriend.text.leave_borya_alone_he_s_already_doing_it" : ждёшь, ПОПРОСИТЬ));
             ответы.add(р.помощь ? new WheelShow.Ответ(НЕ_НАДО, "mcfriend.wheel_text.don_t", true, "") : new WheelShow.Ответ(ХВАТИТ, "mcfriend.wheel_text.stop", true, ""));
             if ("топор".equals(р.вопрос)) {
                 ответы.add(new WheelShow.Ответ(РУКАМИ, "mcfriend.wheel_text.chop_by_hand", true, ""));
@@ -293,7 +293,7 @@ public final class Wheel {
         }
         String отказ = боря.дроваОтказ();
         String проводы = Wheel.проводы(боря);
-        String нельзя = !Wheel.рано(боря, 0).isEmpty() ? Wheel.рано(боря, 0) : (!проводы.isEmpty() ? проводы : (боря.шахта().глубоко(боря) ? ГЛУБОКО_В_ШАХТЕ : (боря.шахта().заперта() ? ШАХТА_ЗАПЕРТА : (боря.замуровал() != null ? "Боря замурован" : (боря.вОбмороке() ? "Боря в обмороке" : (боря.isSleeping() ? "Боря спит" : (боря.злится() && боря.злойОтказал() ? "Боря злится" : ("дождь".equals(отказ) ? "Идёт дождь" : ("устал".equals(отказ) ? "Боря устал" : ждёшь)))))))));
+        String нельзя = !Wheel.рано(боря, 0).isEmpty() ? Wheel.рано(боря, 0) : (!проводы.isEmpty() ? проводы : (боря.шахта().глубоко(боря) ? ГЛУБОКО_В_ШАХТЕ : (боря.шахта().заперта() ? ШАХТА_ЗАПЕРТА : (боря.замуровал() != null ? "mcfriend.text.borya_is_walled_in" : (боря.вОбмороке() ? "mcfriend.text.borya_has_fainted" : (боря.isSleeping() ? "mcfriend.text.borya_is_sleeping" : (боря.злится() && боря.злойОтказал() ? "mcfriend.text.borya_is_angry" : ("дождь".equals(отказ) ? "mcfriend.text.it_s_raining" : ("устал".equals(отказ) ? "mcfriend.text.borya_is_tired" : ждёшь)))))))));
         int ступень = Axes.ступеньУ(боря);
         if (нельзя.isEmpty() && ступень >= 4) {
             int[] nArray;
@@ -329,19 +329,19 @@ public final class Wheel {
     private static WheelShow.Ответ рыбалка(BoryaEntity боря, String проводы, String ждёшь) {
         String нельзя = "";
         if (!BoryaSkills.есть(BoryaSkills.РЫБАЛКА)) {
-            нельзя = "Сначала выучи «Рыбалку»";
+            нельзя = "mcfriend.text.learn_fishing_first";
         } else if (!Wheel.естьУдочка(боря)) {
-            нельзя = "Нужна удочка";
+            нельзя = "mcfriend.text.need_a_fishing_rod";
         } else if (боря.рыбачитьПросили()) {
-            нельзя = "Боря и так уже это делает";
+            нельзя = "mcfriend.text.borya_s_already_doing_that";
         } else if (!проводы.isEmpty()) {
             нельзя = проводы;
         } else if (боря.isSleeping()) {
-            нельзя = "Боря спит";
+            нельзя = "mcfriend.text.borya_is_sleeping";
         } else if (боря.вОбмороке()) {
-            нельзя = "Боря в обмороке";
+            нельзя = "mcfriend.text.borya_has_fainted";
         } else if (!Wheel.естьВодаРядом(боря)) {
-            нельзя = "Рядом нет воды";
+            нельзя = "mcfriend.text.no_water_nearby";
         } else if (!ждёшь.isEmpty()) {
             нельзя = ждёшь;
         }
@@ -386,7 +386,7 @@ public final class Wheel {
 
     public static String вШахтуНельзя(BoryaEntity боря) {
         String проводы = Wheel.проводы(боря);
-        return !проводы.isEmpty() ? проводы : (боря.шахта().заперта() ? ШАХТА_ЗАПЕРТА : (боря.замуровал() != null ? "Боря замурован" : (боря.вОбмороке() ? "Боря в обмороке" : (боря.isSleeping() ? "Боря спит" : (боря.злится() ? "Боря злится" : (боря.свояШахта().вПоходе() ? "Боря и так уже это делает" : (!боря.естьКирка() ? "У Бори нет кирки" : (Tiredness.устал(боря) ? "Боря устал" : (боря.getHealth() <= боря.getMaxHealth() / 2.0f ? В_ШАХТУ_РАНЕН : "")))))))));
+        return !проводы.isEmpty() ? проводы : (боря.шахта().заперта() ? ШАХТА_ЗАПЕРТА : (боря.замуровал() != null ? "mcfriend.text.borya_is_walled_in" : (боря.вОбмороке() ? "mcfriend.text.borya_has_fainted" : (боря.isSleeping() ? "mcfriend.text.borya_is_sleeping" : (боря.злится() ? "mcfriend.text.borya_is_angry" : (боря.свояШахта().вПоходе() ? "mcfriend.text.borya_s_already_doing_that" : (!боря.естьКирка() ? "mcfriend.text.borya_has_no_pickaxe" : (Tiredness.устал(боря) ? "mcfriend.text.borya_is_tired" : (боря.getHealth() <= боря.getMaxHealth() / 2.0f ? В_ШАХТУ_РАНЕН : "")))))))));
     }
 
     private static boolean вШахтуНачать(ServerPlayerEntity игрок, BoryaEntity боря) {
@@ -419,12 +419,12 @@ public final class Wheel {
     }
 
     private static WheelShow.Ответ еды(BoryaEntity боря, String проводы, String ждёшь) {
-        String нельзя = !Wheel.рано(боря, 1).isEmpty() ? Wheel.рано(боря, 1) : (!проводы.isEmpty() ? проводы : (боря.шахта().глубоко(боря) ? ГЛУБОКО_В_ШАХТЕ : (боря.шахта().заперта() ? ШАХТА_ЗАПЕРТА : (боря.замуровал() != null ? "Боря замурован" : (боря.вОбмороке() ? "Боря в обмороке" : (боря.isSleeping() ? "Боря спит" : (боря.злится() && боря.злойОтказал() ? "Боря злится" : ("дождь".equals(боря.едаОтказ()) ? "Идёт дождь" : ("устал".equals(боря.едаОтказ()) ? "Боря устал" : (боря.найдиЕды() != null ? "Боря и так уже это делает" : ждёшь))))))))));
+        String нельзя = !Wheel.рано(боря, 1).isEmpty() ? Wheel.рано(боря, 1) : (!проводы.isEmpty() ? проводы : (боря.шахта().глубоко(боря) ? ГЛУБОКО_В_ШАХТЕ : (боря.шахта().заперта() ? ШАХТА_ЗАПЕРТА : (боря.замуровал() != null ? "mcfriend.text.borya_is_walled_in" : (боря.вОбмороке() ? "mcfriend.text.borya_has_fainted" : (боря.isSleeping() ? "mcfriend.text.borya_is_sleeping" : (боря.злится() && боря.злойОтказал() ? "mcfriend.text.borya_is_angry" : ("дождь".equals(боря.едаОтказ()) ? "mcfriend.text.it_s_raining" : ("устал".equals(боря.едаОтказ()) ? "mcfriend.text.borya_is_tired" : (боря.найдиЕды() != null ? "mcfriend.text.borya_s_already_doing_that" : ждёшь))))))))));
         return new WheelShow.Ответ(ЕДЫ, "mcfriend.wheel_text.find_food", нельзя.isEmpty(), нельзя, ПОПРОСИТЬ);
     }
 
     private static String проводы(BoryaEntity боря) {
-        return боря.проводить() == BoryaEntity.Проводить.ПРОСИТ || боря.шахта().ждётОтвета() ? ПРОВОДЫ_ОТВЕТЬ : (боря.проводить() == BoryaEntity.Проводить.ПРОВОЖАЮТ ? "Сначала проводи Борю" : "");
+        return боря.проводить() == BoryaEntity.Проводить.ПРОСИТ || боря.шахта().ждётОтвета() ? ПРОВОДЫ_ОТВЕТЬ : (боря.проводить() == BoryaEntity.Проводить.ПРОВОЖАЮТ ? "mcfriend.text.lead_borya_first" : "");
     }
 
     static String рано(BoryaEntity боря, int какая) {

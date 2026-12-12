@@ -48,7 +48,7 @@ extends Screen {
     private static final int ЗАТЕМНЕНИЕ = 0x40000000;
     private static final int НАЗАД = 10;
     private static final float НАЗАД_ШРИФТ = 0.8888889f;
-    private static final String НАЗАД_ТЕКСТ = "‹ назад";
+    private static final String НАЗАД_ТЕКСТ = "mcfriend.text.back";
     private static final int СМЕНА_УХОД = 140;
     private static final int СМЕНА_ВЫХОД = 120;
     private static final Identifier КНОПКА = Identifier.ofVanilla((String)"widget/button");
