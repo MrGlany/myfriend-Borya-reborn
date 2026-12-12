@@ -426,7 +426,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
                     }
                     boolean arrived=who.isAlive() && at.getSquaredDistance(target)<=4 && who.цельХода()==null;
                     if(arrived || deadline){
-                        c.assertTrue(arrived && sawBlind.get() && sawSurface.get(),"did not reject blind exit and reach goal: "+at);
+                        c.assertTrue(arrived && !sawBlind.get() && sawSurface.get(),"did not avoid blind exit and reach goal directly: "+at);
                         c.assertTrue(world.getBlockState(pos.up(2)).isOf(Blocks.STONE),"escape destroyed shallow roof");
                         finished.set(true);c.complete();
                     }
@@ -434,6 +434,36 @@ public final class AcceptanceGameTests implements FabricGameTest {
                 finally{if(finished.get()){who.discard();removePlayer(c,owner);}}
             });
         }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 500, batchId = "surfaceExitCost")
+    public void caveWorkerChoosesCheaperCompleteRoute(TestContext c) {
+        var world=c.getWorld();var pos=base(c).up(12);
+        floor(c,pos,-5,14,-5,5);
+        // Both openings lead outside. The west entrance is closer underground,
+        // but reaching the eastern destination from there requires a detour.
+        for(int x=-1;x<=4;x++){
+            world.setBlockState(pos.add(x,2,0),Blocks.STONE.getDefaultState(),18);
+            for(int z:new int[]{-1,1})for(int y=0;y<=3;y++)
+                world.setBlockState(pos.add(x,y,z),Blocks.OBSIDIAN.getDefaultState(),18);
+        }
+        var body=WalkerEntity.defaultBody();
+        var near=pos.west(2);var far=pos.east(5);var target=pos.east(10);
+        var west=Router.begin(world,near,target,body).surfaceOnly(true);west.grind();
+        var east=Router.begin(world,far,target,body).surfaceOnly(true);east.grind();
+        c.assertTrue(west.route().reached() && east.route().reached(),"both exits must have surface routes");
+        c.assertTrue(west.route().cost()+2*body.walkCost()>east.route().cost()+5*body.walkCost(),"fixture does not make the farther exit cheaper");
+        var request=Thinker.startCave(world,pos,target,body,Set.of(),Set.of(),Set.of());
+        c.runAtTick(400,()->{
+            try{
+                c.assertTrue(request.ready() && !request.deferred(),"goal-aware worker did not finish");
+                var result=request.caveResult();
+                c.assertTrue(result!=null && result.surfaceVerified() && result.probedExits()>=2,"worker did not compare confirmed surface routes");
+                c.assertTrue(result.exit().equals(far),"worker chose more expensive exit: "+result.exit());
+                c.assertTrue(result.route().positions().getFirst().equals(pos) && result.route().positions().getLast().equals(far),"selected underground route is not connected");
+                c.complete();
+            }finally{request.drop();}
+        });
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 700, batchId = "surfaceRiverCrossing")

@@ -55,13 +55,14 @@ public final class Thinker {
     private volatile int chunks;
     private final Runnable job = this::chew;
     private boolean cave;
+    private BlockPos caveDestination;
     private boolean surfaceOnly;
     private Set<BlockPos> caveExcluded=Set.of(), caveBlocked=Set.of();
     private double west,east,north,south;
     private boolean ceiling;
     private volatile CaveResult caveResult;
 
-    public record CaveResult(BlockPos exit,BlockPos ascent,Route route,int expanded,boolean limited) {
+    public record CaveResult(BlockPos exit,BlockPos ascent,Route route,int expanded,boolean limited,int probedExits,boolean surfaceVerified) {
         public java.util.List<BlockPos> path(){return route.moves().stream().map(Move::to).toList();}
     }
 
@@ -188,8 +189,14 @@ public final class Thinker {
     /** Use the same bounded capture queue and worker pool as ordinary routes. */
     public static Thinker startCave(ServerWorld world,BlockPos from,Moves.Body body,Set<BlockPos> excluded,
                                    Set<Router.Leap> banned,Set<BlockPos> blocked) {
+        return startCave(world,from,null,body,excluded,banned,blocked);
+    }
+
+    public static Thinker startCave(ServerWorld world,BlockPos from,BlockPos destination,Moves.Body body,
+                                   Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
         Thinker t=new Thinker(from,from,body,0,false,Set.of(),banned,Set.of(),Set.of(),Set.of());
-        t.cave=true; t.caveExcluded=Set.copyOf(excluded); t.caveBlocked=Set.copyOf(blocked);
+        t.cave=true;t.caveDestination=destination==null?null:destination.toImmutable();
+        t.caveExcluded=Set.copyOf(excluded);t.caveBlocked=Set.copyOf(blocked);
         if (server==null || world.getServer()!=server || !server.isOnThread() || pool==null || CAPTURES.size()>=CAPTURE_QUEUE) {
             t.defer(); return t;
         }
@@ -248,7 +255,7 @@ public final class Thinker {
     }
 
     private void chewCave(Snapshot view) {
-        var search=new CaveExitSearch(view,west,east,north,south,ceiling,from,body,caveExcluded,banned,caveBlocked);
+        var search=new CaveExitSearch(view,west,east,north,south,ceiling,from,caveDestination,body,caveExcluded,banned,caveBlocked);
         long began=System.nanoTime();
         while (!dropped && !Thread.currentThread().isInterrupted() && !search.finished()) {
             search.advance();
@@ -256,7 +263,7 @@ public final class Thinker {
             if (spent>=Math.max(3000,limits.longMillis*2)) search.finishLimited();
         }
         if (dropped || Thread.currentThread().isInterrupted()) return;
-        caveResult=new CaveResult(search.exit(),search.ascent(),search.route(),search.expanded(),search.limited());
+        caveResult=new CaveResult(search.exit(),search.ascent(),search.route(),search.expanded(),search.limited(),search.probedExits(),search.surfaceVerified());
         VISITED.add(search.expanded()); WORK_NANOS.add((long)(spent*1_000_000.0)); COMPLETED.increment();
         ready=true;
     }

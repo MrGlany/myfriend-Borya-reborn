@@ -20,13 +20,20 @@ public final class CaveExitSearch {
     private static final int RADIUS=128, MAX_CELLS=48000, PER_TICK=96;
     private static final long SLICE_NS=3_000_000L;
     public static final int MAX_SLICES=1200;
+    private static final int MAX_EXIT_PROBES=8, MAX_PROBE_CELLS=2400;
+    private record Candidate(BlockPos pos,double caveCost) {}
     private record Frontier(BlockPos pos,double cost,int order) {}
     private final BlockView view;
     private final java.util.function.IntBinaryOperator topAt;
     private final java.util.function.Predicate<BlockPos> border;
     private final boolean ceiling;
     private final BlockPos origin;
-    private final Moves.Body body;
+    private final Moves.Body body, surfaceBody;
+    private final BlockPos destination;
+    private Candidate firstExit, probing, verifiedExit, uncertainExit;
+    private Router.Search probe;
+    private double probeGoalCost, verifiedCost=Double.POSITIVE_INFINITY, uncertainCost=Double.POSITIVE_INFINITY;
+    private int probes, probeUnknown, surfaceExpanded;
     private final Set<BlockPos> excluded, blocked, settled=new HashSet<>();
     private final Set<Router.Leap> banned;
     private final Map<BlockPos,Double> best=new HashMap<>();
@@ -47,28 +54,32 @@ public final class CaveExitSearch {
 
     public CaveExitSearch(ServerWorld world,BlockPos origin,Moves.Body body,Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
         this(LoadedView.wrap(world),(x,z)->world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,x,z),
-                world.getWorldBorder()::contains,world.getDimension().hasCeiling(),origin,body,excluded,banned,blocked);
+                world.getWorldBorder()::contains,world.getDimension().hasCeiling(),origin,null,body,excluded,banned,blocked);
     }
 
     /** Detached worker entry: no live world, entity or chunk manager reference. */
     CaveExitSearch(Snapshot snapshot, double west,double east,double north,double south,boolean ceiling,
-                   BlockPos origin,Moves.Body body,Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
+                   BlockPos origin,BlockPos destination,Moves.Body body,Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
         this(snapshot,snapshot::top,p->p.getX()+1>west && p.getX()<east && p.getZ()+1>north && p.getZ()<south,
-                ceiling,origin,body,excluded,banned,blocked);
+                ceiling,origin,destination,body,excluded,banned,blocked);
     }
 
     private CaveExitSearch(BlockView view,java.util.function.IntBinaryOperator topAt,
                            java.util.function.Predicate<BlockPos> border,boolean ceiling,
-                           BlockPos origin,Moves.Body body,Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
+                           BlockPos origin,BlockPos destination,Moves.Body body,Set<BlockPos> excluded,Set<Router.Leap> banned,Set<BlockPos> blocked) {
         this.view=view; this.topAt=topAt; this.border=border; this.ceiling=ceiling; this.origin=origin.toImmutable();
-        this.body=body.digging(Moves.Digging.NO).laying(Moves.Laying.NO).afraidOfWater();
+        this.destination=destination==null?null:destination.toImmutable();
+        this.surfaceBody=body.digging(Moves.Digging.NO).laying(Moves.Laying.NO);
+        this.body=surfaceBody.afraidOfWater();
         this.excluded=Set.copyOf(excluded); this.banned=Set.copyOf(banned); this.blocked=Set.copyOf(blocked);
         if (LoadedView.known(view,origin)) enqueue(this.origin,0.0);
     }
 
     public boolean finished() { return finished; }
     public BlockPos exit() { return exit; }
-    public int expanded() { return expanded; }
+    public int expanded() { return expanded+surfaceExpanded; }
+    public int probedExits() { return probes; }
+    public boolean surfaceVerified() { return exit!=null && verifiedExit!=null && exit.equals(verifiedExit.pos()); }
     public int slices() { return slices; }
     public boolean limited() { return limited; }
     /** A real, connected ascent, not a purported exit. Only useful if the search was cut short. */
@@ -81,8 +92,8 @@ public final class CaveExitSearch {
     }
 
     private void enqueue(BlockPos pos,double cost) {
-        // Dijkstra on the movement graph: the first settled open-air cell has
-        // the lowest accumulated movement and danger cost in the explored graph.
+        // Dijkstra settles candidate entrances in order of underground cost.
+        // Goal-aware requests additionally compare the surface continuation.
         best.put(pos,cost);
         pending.add(new Frontier(pos,cost,order++));
     }
@@ -115,6 +126,11 @@ public final class CaveExitSearch {
     public void advance() {
         if (finished) return;
         slices++;
+        if(probe!=null){
+            advanceProbe();
+            if(slices>=MAX_SLICES && !finished)finishLimited();
+            return;
+        }
         long start=System.nanoTime();
         for(int i=0;i<PER_TICK && !pending.isEmpty() && best.size()<MAX_CELLS;i++) {
             Frontier node=pending.remove();
@@ -125,8 +141,15 @@ public final class CaveExitSearch {
             }
             expanded++;
             int depth=depth(at);
-            if (!excluded.contains(at) && depth==0 && openAir(at)) {
-                exit=at; finished=true; pending.clear(); return;
+            if (depth==0 && openAir(at)) {
+                if(!excluded.contains(at)){
+                    if(destination==null){exit=at;finished=true;pending.clear();return;}
+                    startProbe(new Candidate(at,node.cost()));
+                    return;
+                }
+                // Do not count neighbouring surface cells as different cave exits
+                // by exploring the outside from an already rejected exit.
+                if(destination!=null && !at.equals(origin))continue;
             }
             if (!excluded.contains(at) && depth!=Integer.MAX_VALUE && at.getY()>=origin.getY()+4 && depth<=depth(origin)-4
                     && depth<ascentDepth && Terrain.standable(view,at,body.height())
@@ -152,10 +175,54 @@ public final class CaveExitSearch {
             if (System.nanoTime()-start>=SLICE_NS) break;
         }
         limited=!pending.isEmpty() && (best.size()>=MAX_CELLS || slices>=MAX_SLICES);
-        finished=pending.isEmpty() || limited;
+        if(pending.isEmpty() || limited)finishChoice();
     }
 
-    void finishLimited() { if (!finished) { limited=true; finished=true; } }
+    /** Reuse the normal surface router, in small slices on the detached worker.
+     * Each candidate is a first exit from the underground graph. */
+    private void startProbe(Candidate candidate){
+        if(firstExit==null)firstExit=candidate;
+        probing=candidate;probes++;
+        probeUnknown=view instanceof Snapshot snapshot?snapshot.unknown():0;
+        probeGoalCost=0;
+        probe=Router.begin(view,candidate.pos(),destination,surfaceBody,(pos,cost)->{
+            if(pos.equals(destination))probeGoalCost=cost;
+        }).surfaceOnly(true).avoid(banned).cap(MAX_PROBE_CELLS);
+    }
+
+    private void advanceProbe(){
+        int before=probe.visited();
+        boolean done=probe.think(3.0);
+        surfaceExpanded+=probe.visited()-before;
+        if(!done)return;
+        Route route=probe.route();
+        if(route.reached()){
+            double total=probing.caveCost()+probeGoalCost;
+            if(total<verifiedCost){verifiedCost=total;verifiedExit=probing;}
+        }else if(!route.exhausted() || route.clipped()>0
+                || view instanceof Snapshot snapshot && snapshot.unknown()>probeUnknown){
+            // A bounded/partially loaded search is not proof of a dead end.
+            BlockPos last=route.isEmpty()?probing.pos():route.target(route.size()-1);
+            double total=probing.caveCost()+route.cost()
+                    +Math.sqrt(last.getSquaredDistance(destination))*surfaceBody.walkCost();
+            if(total<uncertainCost){uncertainCost=total;uncertainExit=probing;}
+        }
+        probe=null;probing=null;
+        if(pending.isEmpty()){finishChoice();return;}
+        // Underground cost alone is a lower bound on total cost, even if
+        // surface movement is faster. Never spend the whole cave budget once
+        // every remaining candidate necessarily costs more.
+        if(verifiedExit!=null && pending.peek().cost()>=verifiedCost){finishChoice();return;}
+        if(probes>=MAX_EXIT_PROBES || best.size()>=MAX_CELLS)finishLimited();
+    }
+
+    private void finishChoice(){
+        Candidate chosen=verifiedExit!=null?verifiedExit:uncertainExit!=null?uncertainExit:firstExit;
+        if(chosen!=null)exit=chosen.pos();
+        probe=null;probing=null;pending.clear();finished=true;
+    }
+
+    void finishLimited() { if (!finished) { limited=true; finishChoice(); } }
 
     private boolean openAir(BlockPos feet) {
         return !ceiling && border.test(feet) && LoadedView.known(view,feet) && LoadedView.known(view,feet.up())

@@ -955,11 +955,14 @@ extends PathAwareEntity {
     public Moves.Body body() {
         Moves.Body raw=this.body(this.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED), this.isSprinting());
         if(!surfaceNavigationActive())return raw;
-        Moves.Body restricted=raw.digging(surfaceExcavating()?raw.digging().only(Moves.Only.GUIDE_UP):Moves.Digging.NO)
-                .laying(surfaceExcavating()?raw.laying():Moves.Laying.NO);
-        // Keep cave escape conservative. Once outside, water is a normal,
-        // penalized movement option rather than an impassable obstacle.
-        return surfaceHomeRoute()?restricted:restricted.afraidOfWater();
+        if(surfaceHomeRoute())return surfaceTravelBody(raw);
+        return raw.digging(surfaceExcavating()?raw.digging().only(Moves.Only.GUIDE_UP):Moves.Digging.NO)
+                .laying(surfaceExcavating()?raw.laying():Moves.Laying.NO).afraidOfWater();
+    }
+
+    /** Same movement policy for preliminary surface estimates and real travel. */
+    protected Moves.Body surfaceTravelBody(Moves.Body raw){
+        return raw.digging(Moves.Digging.NO).laying(Moves.Laying.NO);
     }
 
     public static boolean runsFrom(double straight) {
@@ -1222,7 +1225,9 @@ extends PathAwareEntity {
         if(phase==WalkerSurfaceRequest.Phase.SEARCH){
             if(surfaceRequest.retryDue(age)){
                 running=false;applyDefaultSpeed();
-                surfaceRequest.start(Thinker.startCave(world,at,body(),surfaceRequest.excluded(),banned(),surfaceRequest.blocked()));
+                BlockPos destination=наверхПоход && !наверхКЦели?null:standIn(goal);
+                Moves.Body surfaceBody=surfaceTravelBody(this.body(this.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED),false));
+                surfaceRequest.start(Thinker.startCave(world,at,destination,surfaceBody,surfaceRequest.excluded(),banned(),surfaceRequest.blocked()));
             }
             Thinker job=surfaceRequest.pending();
             if(job==null)return;
@@ -1235,8 +1240,8 @@ extends PathAwareEntity {
             if(job.deferred()||result==null||!job.freshCave(world,at)){
                 surfaceRequest.search(age+20);return;
             }
-            McFriend.LOGGER.info("Ходок: связный поиск выхода — {} клеток, {} мс, выход={}, подъём={}",
-                    result.expanded(),Math.round(job.spent()),result.exit(),result.ascent());
+            McFriend.LOGGER.info("Ходок: связный поиск выхода — {} клеток, {} мс, выход={}, подъём={}, проверено выходов={}, путь до цели подтверждён={}",
+                    result.expanded(),Math.round(job.spent()),result.exit(),result.ascent(),result.probedExits(),result.surfaceVerified());
             BlockPos endpoint=result.exit()!=null?result.exit():result.ascent();
             if(endpoint==null || result.route().isEmpty()){
                 // A zero-step exit can be a transient airborne position.
