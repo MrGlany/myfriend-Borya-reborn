@@ -88,14 +88,14 @@ final class BlueprintPreview {
         double t=y+h;
         if(north)face(g,v.x(x,z),v.y(x,t,z),w*v.u,w*v.v,0,h*v.h,side,0x16000000);
         if(east)face(g,v.x(x+w,z),v.y(x+w,t,z),d*v.u,-d*v.v,0,h*v.h,side,0x40000000);
-        if(up)face(g,v.x(x,z),v.y(x,t,z),w*v.u,w*v.v,d*v.u,-d*v.v,top,0);
+        if(up)face(g,v.x(x,z),v.y(x,t,z),d*v.u,-d*v.v,w*v.u,w*v.v,top,0);
     }
     private static void sprite(DrawContext g,View v,double x,double y,double z,String name,double w,double h){
         face(g,v.x(x,z)-w/2,v.y(x,y,z)-h,w,0,0,h,name,0);
     }
     private static void flat(DrawContext g,View v,double x,double y,double z,int color){
         var p=g.getMatrices();p.push();
-        transform(p.peek().getPositionMatrix(),v.x(x,z),v.y(x,y,z),v.u,v.v,v.u,-v.v);
+        transform(p.peek().getPositionMatrix(),v.x(x,z),v.y(x,y,z),v.u,-v.v,v.u,v.v);
         g.fill(0,0,16,16,color);p.pop();
     }
     private static void face(DrawContext g,double x,double y,double ax,double ay,double bx,double by,String name,int shade){

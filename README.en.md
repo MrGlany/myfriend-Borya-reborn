@@ -170,8 +170,8 @@ The internal mod ID remains `mcfriend`. Do not install the fork alongside the or
 | Fill a pit | `R` → Ask… (construction skill required) |
 | Wake your fainted Borya | `/боря очнись` (within 25 blocks, no OP needed) |
 | Low graphics mode | `G` |
-| Farm / house / trade post | `/боря строй фарма` / `/боря строй дом` / `/боря строй торг` |
-| Cancel construction | `/боря строй стоп` |
+| Farm / house / trading yard | `J` — blueprint menu |
+| Cancel construction | Cancel order in the blueprint menu |
 | Bug report | `/боря баг <description>` |
 
 Controls are configurable. Some commands require operator privileges. Construction unlocks progressively: pit filling at tier 1, blueprint buildings at tier 3, independent material gathering at tier 4. Complex items still need to be supplied by the player. The former mining-order screen is temporarily unavailable; its return is planned separately.
