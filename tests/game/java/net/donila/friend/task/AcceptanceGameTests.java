@@ -602,6 +602,11 @@ public final class AcceptanceGameTests implements FabricGameTest {
         var world=c.getWorld();
         var start=base(c).up(8);
         var door=start.east().up();
+        // Clear all four blocks of jump headroom explicitly; the empty structure
+        // template does not guarantee air in the world outside its own bounds.
+        floor(c,start,-2,3,-2,2);
+        for(int x=-2;x<=3;x++) for(int z=-2;z<=2;z++)
+            world.setBlockState(start.add(x,3,z),Blocks.AIR.getDefaultState(),18);
         world.setBlockState(start.down(),Blocks.STONE.getDefaultState(),18);
         world.setBlockState(door.down(),Blocks.COBBLESTONE.getDefaultState(),18);
         var state=Blocks.OAK_DOOR.getDefaultState()
@@ -611,6 +616,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
         world.setBlockState(door.up(),state.with(net.minecraft.block.DoorBlock.HALF,
                 net.minecraft.block.enums.DoubleBlockHalf.UPPER),18);
         var body=WalkerEntity.defaultBody();
+        c.assertTrue(net.donila.friend.move.Terrain.standable(world,start,body.height()),"starting floor missing");
+        c.assertTrue(net.donila.friend.move.Terrain.fits(world,start.up(),body.height()),"jump headroom blocked");
         c.assertTrue(net.donila.friend.move.Terrain.standable(world,door,body.height()),"doorway floor missing");
         c.assertFalse(net.donila.friend.move.Terrain.standable(world,door.up(),body.height()),"door leaf became a fake floor");
         for(var from:List.of(start,door)) {
@@ -619,7 +626,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             net.donila.friend.move.Moves.from(world,from,body,moves);
             c.assertTrue(moves.stream().anyMatch(m -> m.to().equals(to)
                     && m.kind()==net.donila.friend.move.Move.Kind.DOOR && m.breaks().isEmpty()),
-                    "raised door transition missing: "+from+" -> "+to);
+                    "raised door transition missing: "+from+" -> "+to+"; moves="+moves);
         }
         c.assertTrue(Router.find(world,start,door,body).reached(),"router rejected the raised doorway");
         c.complete();

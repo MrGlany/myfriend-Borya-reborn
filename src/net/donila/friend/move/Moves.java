@@ -916,6 +916,11 @@ public final class Moves {
             Moves.rungStep(level, at, ahead, side, body, out);
             return;
         }
+        // A raised doorway may sit directly above a stair/landing that is itself
+        // standable. Evaluate the door edge before the ordinary same-Y early return.
+        BlockPos raised = ahead.up();
+        if ((Terrain.door(level, raised) || Terrain.shutGate(level, raised))
+                && Moves.door(level, at, raised, side, body, out)) return;
         if (Terrain.door(level, ahead) || Terrain.door(level, at) || Terrain.shutGate(level, ahead) || Terrain.shutGate(level, at)) {
             if (!Moves.door(level, at, ahead, side, body, out)) {
                 // Leaving a doorway onto a raised landing is also a door transition.
