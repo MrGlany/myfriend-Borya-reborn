@@ -271,6 +271,20 @@ final class FarmApproach {
         }
         aimTicks=0;
         if(treePillar!=null) {
+            if(treePillar.treeTop(who,world)) {
+                int now=treePillar.блоки.size();
+                double eyeHeight=who.getEyeY()-who.getY();
+                for(int height=now+1;height<=6;height++){
+                    Vec3d standing=Vec3d.ofBottomCenter(treePillar.низ.up(height));
+                    if(who.getBoundingBox().offset(standing.x-who.getX(),standing.y-who.getY(),standing.z-who.getZ()).intersects(avoid))continue;
+                    if(BlueprintWork.aim(who,world,standing.add(0,eyeHeight,0),pos,element)==null)continue;
+                    if(treePillar.extendBlueprint(who,world,height,project)){
+                        treeBase=treePillar.низ;
+                        return false;
+                    }
+                    break;
+                }
+            }
             attempted.add(treePillar.низ);
             blueprintDescending=true;
             finishBlueprint(who,world);

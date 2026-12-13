@@ -2773,6 +2773,11 @@ public final class BehaviorGameTests implements FabricGameTest {
             var aim=BlueprintWork.aim(who,world,eye,target,element);
             c.assertTrue(aim!=null&&aim.support().equals(target.down())&&aim.face()==net.minecraft.util.math.Direction.UP,
                     "empty target was used instead of the supporting face");
+            who.refreshPositionAndAngles(target.getX()+0.5,target.getY()+2,target.getZ()+0.5,0,90);
+            who.setPitch(90);
+            c.assertTrue(BlueprintWork.looking(who,world,aim),"downward head ray missed the selected face");
+            who.setPitch(0);
+            c.assertFalse(BlueprintWork.looking(who,world,aim),"looking straight ahead accepted downward placement");
             world.setBlockState(target.up(),Blocks.GLASS.getDefaultState(),18);
             c.assertTrue(BlueprintWork.aim(who,world,eye,target,element)==null,"transparent wall permitted remote placement");
             world.setBlockState(target.up(),Blocks.AIR.getDefaultState(),18);

@@ -84,7 +84,9 @@ final class BlueprintWork {
         if(Math.abs(pos.getX()-center.getX())<=radius&&Math.abs(pos.getZ()-center.getZ())<=radius)return false;
         if(!WorldAccess.available(world,pos)||!world.getBlockState(pos).isAir()
                 ||Placed.of(world).есть(pos)||Terrain.penWorkProtected(world,pos)
-                ||!WorldAccess.autonomous(who,world,pos,WorldAccess.Action.PLACE))return false;
+                ||!WorldAccess.autonomous(who,world,pos,WorldAccess.Action.PLACE)
+                ||!WorldAccess.autonomous(who,world,pos,WorldAccess.Action.BREAK)
+                ||!world.getOtherEntities(who,new net.minecraft.util.math.Box(pos),e->e instanceof net.minecraft.entity.LivingEntity&&e.isAlive()).isEmpty())return false;
         var home=who.дом().дом();
         return home==null||ЗапасБлоков.отКраяДома(home,pos.getX(),pos.getZ())>4;
     }

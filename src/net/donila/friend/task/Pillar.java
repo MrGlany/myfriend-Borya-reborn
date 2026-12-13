@@ -138,6 +138,27 @@ final class Pillar {
         return pillar;
     }
 
+    boolean extendBlueprint(BoryaEntity who,ServerWorld world,int height,net.donila.friend.build.Проект project) {
+        if(blueprint!=project||!treeTop(who,world)||height<=блоки.size()||height>6
+                ||scaffoldStock(who)<=height-блоки.size())return false;
+        int now=блоки.size();
+        for(int i=now;i<=height+(int)Math.ceil(who.getHeight());i++)
+            if(!BlueprintWork.scaffoldCell(who,world,project,низ.up(i)))return false;
+        высота=height;
+        return true;
+    }
+
+    private void showScaffold(BoryaEntity who) {
+        var task=who.tasks().current();
+        if(task==null)return;
+        if(scaffoldMaterial(who.getMainHandStack())){who.clearOffhand(task);return;}
+        for(int i=0;i<who.bag().size();i++) {
+            var stack=who.bag().getStack(i);
+            if(scaffoldMaterial(stack)){who.showOffhand(task,stack);return;}
+        }
+        who.clearOffhand(task);
+    }
+
     static int treeStock(BoryaEntity who) {
         int count=treeMaterial(who.getMainHandStack())?who.getMainHandStack().getCount():0;
         for(int i=0;i<who.bag().size();i++)if(treeMaterial(who.bag().getStack(i)))count+=who.bag().getStack(i).getCount();
@@ -194,6 +215,7 @@ final class Pillar {
         descentTicks = 0;
         abandoned = false;
         long сейчас = мир.getTime();
+        if(blueprint!=null)showScaffold(who);
         if (this.прыгнулС != null) {
             return this.прыжок(who, мир, сейчас);
         }
@@ -259,7 +281,7 @@ final class Pillar {
                 || net.donila.friend.home.Placed.of(мир).есть(клетка)
                 || treeWork && net.donila.friend.move.Terrain.penWorkProtected(мир,клетка)
                 || blueprint!=null&&!BlueprintWork.scaffoldCell(who,мир,blueprint,клетка)
-                || !(blueprint!=null?Burrow.поставить(who,мир,клетка,Pillar::scaffoldMaterial):treeWork?Burrow.поставить(who,мир,клетка,Pillar::treeMaterial):Burrow.поставить(who, мир, клетка))) {
+                || !(blueprint!=null?Burrow.поставить(who,мир,клетка,Pillar::scaffoldMaterial,who.tasks().current()):treeWork?Burrow.поставить(who,мир,клетка,Pillar::treeMaterial):Burrow.поставить(who, мир, клетка))) {
             McFriend.LOGGER.info("Боря: столб от зомби — не поставил в {} ({})", клетка.toShortString(), мир.getBlockState(клетка).getBlock());
             return false;
         }
@@ -312,6 +334,13 @@ final class Pillar {
         if (!placed.matches(мир, под)) {
             placed.forget(под);
             return abandon(who, мир);
+        }
+        if(blueprint!=null) {
+            if(!мир.getOtherEntities(who,new net.minecraft.util.math.Box(под).stretch(0,1,0),
+                    e->e instanceof net.minecraft.entity.LivingEntity&&e.isAlive()).isEmpty())return false;
+            var look=Vec3d.ofCenter(под);
+            Gaze.глазами(who,look);who.eyes().workAction(look,true);
+            if(!FarmApproach.faceAction(who,look))return false;
         }
         if (Burrow.выкопать(who, мир, под, this)) {
             placed.forget(под);

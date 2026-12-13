@@ -615,6 +615,10 @@ public final class Burrow {
     }
 
     static boolean поставить(BoryaEntity who, ServerWorld мир, BlockPos где, java.util.function.Predicate<ItemStack> material) {
+        return поставить(who,мир,где,material,null);
+    }
+
+    static boolean поставить(BoryaEntity who, ServerWorld мир, BlockPos где, java.util.function.Predicate<ItemStack> material,Task visualOwner) {
         Inventory object;
         ItemStack чем;
         ItemStack itemStack = чем = material.test(who.getMainHandStack()) ? who.getMainHandStack() : ItemStack.EMPTY;
@@ -640,7 +644,13 @@ public final class Burrow {
                 || !net.donila.friend.net.WorldAccess.placeExpected(who, мир, где, мир.getBlockState(где), s, 3) || !мир.getBlockState(где).equals(s)) return false;
         мир.playSound(null, где, s.getSoundGroup().getPlaceSound(), SoundCategory.BLOCKS, 1.0f, 0.8f);
         мир.emitGameEvent(GameEvent.BLOCK_PLACE, где, GameEvent.Emitter.of((Entity)who, (BlockState)s));
-        who.swingHand(Hand.MAIN_HAND);
+        if(visualOwner!=null&&чем!=who.getMainHandStack()){
+            who.showOffhand(visualOwner,чем);
+            who.swingHand(Hand.OFF_HAND);
+        } else {
+            if(visualOwner!=null)who.clearOffhand(visualOwner);
+            who.swingHand(Hand.MAIN_HAND);
+        }
         Gaze.глазами(who, Vec3d.ofCenter((Vec3i)где));
         who.eyes().workAction(Vec3d.ofCenter(где), true);
         чем.decrement(1);

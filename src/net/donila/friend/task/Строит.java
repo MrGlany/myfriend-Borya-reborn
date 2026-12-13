@@ -115,7 +115,7 @@ public final class Строит implements Task {
         this.refreshHomeAt = -1L;
         this.homeStores = List.of();
         this.следующая = -1L;
-        who.строить(true);
+        who.пешком(false);who.строить(true);
         // Пока строим — не прокапываем поставленные блоки. Иначе Боря
         // прокладывал дорогу сквозь собственные брёвна и стены (issue #5).
         who.копатьЗаБлоками(true);
@@ -134,7 +134,7 @@ public final class Строит implements Task {
         if(visitingStock) { stockVisit.стоп(who); if(who.getWorld() instanceof ServerWorld w) stockVisit.закрыть(w); visitingStock=false; }
         supply.stop(who); smelting.suspend(who);
         this.homeStores = List.of();
-        who.строить(false);
+        who.пешком(false);who.строить(false);
         who.копатьЗаБлоками(false);
         stopOwned(who);
         this.trip = -1;
@@ -228,7 +228,7 @@ public final class Строит implements Task {
             else who.clearOffhand(this);
         } else if (э.ресурс()!=null && !fenceRepair) who.showOffhand(this,new ItemStack(э.ресурс()));
         // Local building approaches may use only an explicitly planned temporary pillar.
-        who.строить(false);who.копатьЗаБлоками(false);
+        who.пешком(true);who.строить(false);who.копатьЗаБлоками(false);
         if (!hasPlacementSupport(мир,где,э)) {
             if(!workAim.finishBlueprint(who,мир))return;
             if (!проект.retryRoute()) failProject(who,мир,проект,"mcfriend.build.failure.placement");
@@ -514,7 +514,7 @@ public final class Строит implements Task {
         if (smelting.active() && smelting.resume(who,world,project)) {phase("build_smelting",Items.FURNACE);return false;}
         if (materialAvailable(who,item,requiredCount)) { if(!supply.finishWood(who,world))return false; supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }
         if(!workAim.finishBlueprint(who,world))return false;
-        who.строить(true);who.копатьЗаБлоками(true);
+        who.пешком(false);who.строить(true);who.копатьЗаБлоками(true);
         // A supply trip must not inherit the placement route or its deadline.
         if (workCell!=null) { workAim.stop(who); workCell=null; }
         if (ConstructionToolRules.equipment(item)?takeToolStock(who,world,item):requiredCount>0
