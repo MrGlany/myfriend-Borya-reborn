@@ -2711,6 +2711,28 @@ public final class BehaviorGameTests implements FabricGameTest {
         } finally {supply.stop(who);who.discard();world.getServer().getPlayerManager().remove(owner);}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildWoodBudget")
+    public void constructionWoodBudgetReservesStructuralLogsAndWholeBuild(TestContext c) {
+        var wood=net.donila.friend.build.WoodPalette.SPRUCE;
+        var bag=new net.minecraft.inventory.SimpleInventory(9);
+        var remaining=new java.util.LinkedHashMap<net.minecraft.item.Item,Integer>();
+        remaining.put(wood.log,42);remaining.put(wood.planks,50);remaining.put(wood.door,1);
+        bag.setStack(0,new ItemStack(wood.log,1));
+        bag.setStack(1,new ItemStack(Items.OAK_PLANKS,64));
+        var budget=ConstructionRecipes.woodBudget(bag,wood,remaining);
+        c.assertTrue(budget.get(wood.log)==57,"one log or unrelated planks satisfied the full wood budget");
+        bag.setStack(2,new ItemStack(wood.planks,50));
+        bag.setStack(3,new ItemStack(wood.door));
+        c.assertTrue(ConstructionRecipes.woodBudget(bag,wood,remaining).get(wood.log)==42,
+                "ready planks and door did not reduce log needs");
+        remaining.clear();remaining.put(wood.fence,30);remaining.put(wood.gate,2);
+        bag.clear();bag.setStack(0,new ItemStack(Items.CRAFTING_TABLE));
+        // 40 fence planks + 4 gate planks + 14 planks for 28 sticks.
+        c.assertTrue(ConstructionRecipes.woodBudget(bag,wood,remaining).get(wood.log)==15,
+                "fence/gate recipe batches or shared sticks counted incorrectly");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildWoodPalette")
     public void buildingWoodPalettePersistsAndCraftsMatchingSpecies(TestContext c) {
         floor(c);

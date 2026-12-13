@@ -69,6 +69,45 @@ final class ConstructionRecipes {
         return null;
     }
 
+    /** Vanilla wood recipe yields; planning only, real crafting still uses the recipe manager.
+     * Include the structural logs separately so they cannot be budgeted as planks. */
+    static Map<Item,Integer> woodBudget(Inventory bag,net.donila.friend.build.WoodPalette wood,Map<Item,Integer> remaining) {
+        Map<Item,Integer> result=new LinkedHashMap<>();
+        int planks=remaining.getOrDefault(wood.planks,0),sticks=0,slabs=remaining.getOrDefault(wood.slab,0);
+        boolean table=false;
+        for(Item item:List.of(wood.door,wood.fence,wood.gate,Items.CHEST,Items.BARREL)) {
+            int required=remaining.getOrDefault(item,0);
+            if(required==0)continue;
+            result.put(item,required);
+            int missing=Math.max(0,required-count(bag,item));
+            if(missing==0)continue;
+            table=true;
+            if(item==wood.door)planks+=6*((missing+2)/3);
+            else if(item==wood.fence){int crafts=(missing+2)/3;planks+=4*crafts;sticks+=2*crafts;}
+            else if(item==wood.gate){planks+=2*missing;sticks+=4*missing;}
+            else if(item==Items.CHEST)planks+=8*missing;
+            else if(item==Items.BARREL){planks+=6*missing;slabs+=2*missing;}
+        }
+        if(slabs>0) {
+            result.put(wood.slab,slabs);
+            int missing=Math.max(0,slabs-count(bag,wood.slab));
+            if(missing>0){planks+=3*((missing+5)/6);table=true;}
+        }
+        if(sticks>0) {
+            result.put(Items.STICK,sticks);
+            planks+=2*((Math.max(0,sticks-count(bag,Items.STICK))+3)/4);
+        }
+        // A portable table works throughout the construction, even away from home.
+        if(table) {
+            result.put(Items.CRAFTING_TABLE,1);
+            if(count(bag,Items.CRAFTING_TABLE)==0)planks+=4;
+        }
+        if(planks>0)result.put(wood.planks,planks);
+        int logs=remaining.getOrDefault(wood.log,0)+(Math.max(0,planks-count(bag,wood.planks))+3)/4;
+        result.put(wood.log,logs);
+        return result;
+    }
+
     static boolean plain(ItemStack stack, Item item) {
         return stack.isOf(item) && ItemStack.areItemsAndComponentsEqual(stack,new ItemStack(item));
     }
@@ -93,8 +132,11 @@ final class ConstructionRecipes {
         return needs(who,world,item,net.donila.friend.build.WoodPalette.OAK);
     }
     static List<Need> needs(BoryaEntity who, ServerWorld world, Item item,net.donila.friend.build.WoodPalette wood) {
+        return needs(who,world,item,1,wood);
+    }
+    static List<Need> needs(BoryaEntity who, ServerWorld world, Item item,int amount,net.donila.friend.build.WoodPalette wood) {
         List<Need> chain=new ArrayList<>();
-        needs(who,world,item,1,chain,0,wood);
+        needs(who,world,item,amount,chain,0,wood);
         return chain;
     }
 

@@ -41,6 +41,9 @@ public final class Строит implements Task {
     private boolean visitingStock;
     private Item stockItem;
     private boolean stockPlain, stockTool;
+    private int stockLimit=16;
+    private boolean woodPrepared;
+    private int woodShortage;
     private final java.util.Set<BlockPos> triedStock = new java.util.HashSet<>();
     private final java.util.Set<Item> exhaustedStock = new java.util.HashSet<>();
     private List<BlockPos> homeStores = List.of();
@@ -107,6 +110,7 @@ public final class Строит implements Task {
         if(watchedOrder!=active) { watchedOrder=active;watchedStep=-1;stalledTicks=0;supply.resetWood(); }
         if(reportOrder!=null)reportAim.begin(who);
         phase("building",Items.OAK_PLANKS);
+        woodPrepared=false;woodShortage=Integer.MAX_VALUE;
         workCell=null; workAim.begin(who); visitingStock=false; stockItem=null; triedStock.clear(); exhaustedStock.clear();
         this.refreshHomeAt = -1L;
         this.homeStores = List.of();
@@ -189,6 +193,11 @@ public final class Строит implements Task {
             this.проверкаВ = сейчас + 20L;
             verifyCompletion(who, мир, проект);
             return;
+        }
+        // IV procurement first prepares the whole remaining wood budget, not one block.
+        if(!woodPrepared && BuildSkills.procurement(who)) {
+            if(!woodReady(who,мир,проект)) {who.clearOffhand(this);return;}
+            woodPrepared=true;stalledTicks=0;
         }
         Чертёж.Элемент э = элементы.get(проект.шаг());
         BlockPos где = проект.место().add(э.смещение());
@@ -291,6 +300,39 @@ public final class Строит implements Task {
         var owner=world.getServer().getPlayerManager().getPlayer(project.хозяин());
         if(owner!=null)owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.build.wood_selected",choice.planks.getName()),false);
         return true;
+    }
+
+    /** Collect the raw wood for all unfinished wooden parts before starting placement.
+     * Ready components and planks from the bag/home reduce the log requirement. */
+    boolean woodReady(BoryaEntity who,ServerWorld world,Проект project) {
+        var remaining=new java.util.LinkedHashMap<Item,Integer>();
+        var wood=project.wood();
+        for(var element:project.elements()) {
+            Item item=element.ресурс();
+            if(item==null || !(WoodPalette.forItem(item)==wood||item==Items.CHEST||item==Items.BARREL))continue;
+            BlockPos pos=project.место().add(element.смещение());
+            if(matchesAt(world,pos,element.состояние()))continue;
+            // A correctly placed lower door half can be repaired without another door;
+            // likewise vanilla fence connections can be repaired without another post.
+            if(BehaviorMining.canChange(world,pos) && (element.состояние().getBlock() instanceof DoorBlock
+                    ||element.состояние().getBlock() instanceof net.minecraft.block.FenceBlock)
+                    && matches(world.getBlockState(pos),element.состояние()))continue;
+            remaining.merge(item,1,Integer::sum);
+        }
+        var budget=ConstructionRecipes.woodBudget(who.bag(),wood,remaining);
+        int target=budget.getOrDefault(wood.log,0);
+        int shortage=Math.max(0,target-ConstructionRecipes.count(who.bag(),wood.log));
+        if(shortage<woodShortage) {woodShortage=shortage;stalledTicks=0;}
+        if(shortage==0) {supply.stop(who);exhaustedStock.clear();stockItem=null;return true;}
+        // Prefer useful ready-made components over converting more trees to wood.
+        for(var need:budget.entrySet()) {
+            if(need.getKey()==wood.log)continue;
+            int missing=need.getValue()-ConstructionRecipes.count(who.bag(),need.getKey());
+            if(missing>0 && takeStock(who,world,need.getKey(),true,false,missing))return false;
+        }
+        materialReady(who,world,project,wood.log,false,target);
+        // Recalculate the budget after any physical transfer or tool craft.
+        return false;
     }
 
     static boolean tillBlueprint(BoryaEntity who,ServerWorld world,BlockPos pos) {
@@ -439,18 +481,28 @@ public final class Строит implements Task {
     }
 
     private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item,boolean gear) {
+        return materialReady(who,world,project,item,gear,0);
+    }
+
+    private boolean materialAvailable(BoryaEntity who,Item item,int required) {
+        return required==0?materialSlot(who.bag(),item)>=0:ConstructionRecipes.count(who.bag(),item)>=required;
+    }
+
+    private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item,boolean gear,int requiredCount) {
         if (visitingStock) { continueStock(who,world); return false; }
         if (smelting.active() && smelting.resume(who,world,project)) {phase("build_smelting",Items.FURNACE);return false;}
-        if (materialSlot(who.bag(), item) >= 0) { supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }
+        if (materialAvailable(who,item,requiredCount)) { supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }
         // A supply trip must not inherit the placement route or its deadline.
         if (workCell!=null) { workAim.stop(who); workCell=null; }
-        if (ConstructionToolRules.equipment(item)?takeToolStock(who,world,item):takeStock(who,world,item,false)) return false;
+        if (ConstructionToolRules.equipment(item)?takeToolStock(who,world,item):requiredCount>0
+                ?takeStock(who,world,item,true,false,Math.max(1,requiredCount-ConstructionRecipes.count(who.bag(),item)))
+                :takeStock(who,world,item,false)) return false;
         Item missing=item;
         Item equipment=ConstructionToolRules.equipment(item)?item:null;
         phase("build_search",item);
         int amount=1;
         if (BuildSkills.procurement(who) || gear && ConstructionToolRules.gearCraft(who)) {
-            List<ConstructionRecipes.Need> needs=ConstructionRecipes.needs(who,world,item,project.wood());
+            List<ConstructionRecipes.Need> needs=ConstructionRecipes.needs(who,world,item,Math.max(1,requiredCount),project.wood());
             for (int i=1;i<needs.size();i++) {
                 Item ingredient=needs.get(i).item();
                 if(ConstructionToolRules.equipment(ingredient)) {
@@ -477,7 +529,7 @@ public final class Строит implements Task {
                 nextCraftAt=world.getTime()+8;
                 phase("build_crafting",missing);
                 supply.stop(who);
-                return materialSlot(who.bag(),item)>=0;
+                return materialAvailable(who,item,requiredCount);
             }
             if (BuildSkills.procurement(who) && ConstructionSmelting.input(who,missing)!=null) {
                 supply.stop(who);
@@ -498,7 +550,8 @@ public final class Строит implements Task {
             спросилВ = world.getTime();
             Remark.сказать(who, Lines.СТРОЙ_ДАЙ, null);
             var owner = world.getServer().getPlayerManager().getPlayer(project.хозяин());
-            if (missing==item) {
+            if (missing==item && requiredCount>0) amount=Math.max(1,requiredCount-ConstructionRecipes.count(who.bag(),item));
+            else if (missing==item) {
                 int remaining=0;
                 for(var element:project.elements()) {
                     if(element.ресурс()==item && !matchesAt(world,project.место().add(element.смещение()),element.состояние())) remaining++;
@@ -523,9 +576,13 @@ public final class Строит implements Task {
         return takeStock(who,world,item,plain,false);
     }
     private boolean takeStock(BoryaEntity who, ServerWorld world, Item item, boolean plain,boolean tool) {
+        return takeStock(who,world,item,plain,tool,tool?1:16);
+    }
+    private boolean takeStock(BoryaEntity who, ServerWorld world, Item item, boolean plain,boolean tool,int limit) {
         if (visitingStock) { continueStock(who,world); return true; }
         if(exhaustedStock.contains(item)) return false;
         if(stockItem!=item || stockPlain!=plain || stockTool!=tool) { stockItem=item; stockPlain=plain;stockTool=tool;triedStock.clear(); }
+        stockLimit=Math.max(1,limit);
         java.util.function.Predicate<ItemStack> wanted = stack -> item==Items.AIR?WoodPalette.material(stack)
                 :tool?ConstructionToolRules.satisfies(who,stack,item)
                 :plain?ConstructionRecipes.plain(stack,item):stack.isOf(item);
@@ -556,7 +613,7 @@ public final class Строит implements Task {
             }
             net.donila.friend.box.Box.move(inv,who.bag(),
                 stack->stockTool?ConstructionToolRules.satisfies(who,stack,stockItem)
-                    :stockPlain?ConstructionRecipes.plain(stack,stockItem):stack.isOf(stockItem),stockTool?1:16);
+                    :stockPlain?ConstructionRecipes.plain(stack,stockItem):stack.isOf(stockItem),stockLimit);
         });
         if(result==ДоСундука.Итог.ИДЁТ) return;
         stockVisit.стоп(who);stockVisit.закрыть(world);visitingStock=false;
@@ -719,6 +776,7 @@ public final class Строит implements Task {
             unavailable(who, world, project);
         } else if (project.tryRepair()) {
             project.шаг(broken);
+            woodPrepared=false;woodShortage=Integer.MAX_VALUE;
         } else {
             failProject(who, world, project, "mcfriend.build.failure.repair");
         }
