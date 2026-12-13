@@ -37,7 +37,13 @@ final class OrderHarvest {
         if(!eligible(who,world,owner,pos,expected)||!net.donila.friend.wood.Trees.бревно(expected)
                 ||who.getEyePos().squaredDistanceTo(net.minecraft.util.math.Vec3d.ofCenter(pos))>20.25
                 ||ConstructionMaterialSearch.treeObstruction(who,world,pos)!=null)return false;
-        return harvestNatural(who,world,pos,expected,null);
+        return HarvestTransaction.collectConstruction(who,world,pos,expected,true);
+    }
+
+    static boolean harvestConstruction(BoryaEntity who,ServerWorld world,UUID owner,BlockPos pos,BlockState expected) {
+        return eligible(who,world,owner,pos,expected)
+                &&who.getEyePos().squaredDistanceTo(net.minecraft.util.math.Vec3d.ofCenter(pos))<=20.25
+                &&HarvestTransaction.collectConstruction(who,world,pos,expected,true);
     }
 
     // Package-private server transaction for already authorized callers and GameTest.

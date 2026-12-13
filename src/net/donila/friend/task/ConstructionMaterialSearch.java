@@ -37,6 +37,32 @@ final class ConstructionMaterialSearch {
     private Trees.Дерево unfinishedTree;
     private final Set<BlockPos> woodRejected=new HashSet<>();
     private final Set<BlockPos> startedTrees=new HashSet<>();
+    private final NearbyDropPickup constructionPickup=new NearbyDropPickup(net.donila.friend.drop.Drops::ownConstructionDrop,false);
+    private boolean pendingDrops;
+    private int sweepSince=-1;
+    private ServerWorld dropWorld;
+
+    /** Ground pickup owns movement only after the current strike/column is done.
+     * Low logs are collected first so real materials can fund a later pillar. */
+    boolean finishPendingDrops(BoryaEntity who,ServerWorld world) {
+        if(dropWorld!=world){constructionPickup.clear(who);pendingDrops=false;sweepSince=-1;dropWorld=world;}
+        if(!pendingDrops)return false;
+        if(approach.hasTreePillar()&&target!=null)return false;
+        if(!finishWood(who,world))return true;
+        if(!who.isOnGround())return true;
+        if(sweepSince<0){sweepSince=who.age;constructionPickup.scanNow();}
+        int elapsed=who.age-sweepSince;
+        if(elapsed<12)return true;
+        if(elapsed<160&&(constructionPickup.tick(who,world,()->approach.stop(who))
+                ||elapsed<30))return true;
+        constructionPickup.suspend(who);
+        pendingDrops=false;sweepSince=-1;
+        return false;
+    }
+
+    private void noteDrop(ServerWorld world) {
+        dropWorld=world;pendingDrops=true;sweepSince=-1;
+    }
 
     void prepareWood(BoryaEntity who,ServerWorld world,Проект order) {
         prepareWood(who,world,order,64);
@@ -118,7 +144,7 @@ final class ConstructionMaterialSearch {
     private final Set<java.util.UUID> woolDrops=new HashSet<>();
     private final NearbyDropPickup woolPickup=new NearbyDropPickup(e->woolDrops.contains(e.getUuid()));
     private int woolUntil;
-    boolean hasTarget(){return target!=null||sheep!=null;}
+    boolean hasTarget(){return target!=null||sheep!=null||pendingDrops;}
     static boolean hasShears(BoryaEntity who) {
         for(int i=0;i<who.bag().size();i++) if(who.bag().getStack(i).isOf(Items.SHEARS)) return true;
         return false;
@@ -135,6 +161,7 @@ final class ConstructionMaterialSearch {
 
     void stop(BoryaEntity who) {
         approach.stop(who);
+        constructionPickup.suspend(who);sweepSince=-1;
         if(material==Items.WHITE_WOOL && who.tasks().current()!=null)who.clearOffhand(who.tasks().current());
         woolPickup.suspend(who); sheep=null; sheepRejected.clear(); woolDrops.clear(); woolUntil=0;
         material=null;target=null;targetTree=null;survey=null;banks=null;rejected.clear();
@@ -290,7 +317,10 @@ final class ConstructionMaterialSearch {
     boolean hasTreePillar(){return approach.hasTreePillar();}
 
     boolean finishWood(BoryaEntity who,ServerWorld world) {
-        return approach.finishTree(who,world);
+        boolean had=approach.hasTreePillar();
+        if(!approach.finishTree(who,world))return false;
+        if(had)noteDrop(world);
+        return true;
     }
 
     Result tick(BoryaEntity who, ServerWorld world, Проект project, Item item) {
@@ -299,7 +329,9 @@ final class ConstructionMaterialSearch {
     }
 
     Result tick(BoryaEntity who, ServerWorld world, BlockPos center, java.util.UUID owner, Item item) {
+        if(finishPendingDrops(who,world))return Result.WORKING;
         if(target==null&&!finishWood(who,world))return Result.WORKING;
+        if(pendingDrops&&target==null)return Result.WORKING;
         if (!BuildSkills.procurement(who) || !supported(item)
                 || ConstructionToolRules.missingForRaw(who,item)!=null
                 || !world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS)
@@ -389,7 +421,8 @@ final class ConstructionMaterialSearch {
                 if(logs)woodRejected.add(target);else rejected.add(target);
                 target=null;targetTree=null;approach.stop(who);return Result.WORKING;
             }
-            if (harvested=(logs?OrderHarvest.harvestTree(who,world,owner,target,state):OrderHarvest.harvest(who,world,owner,target,state,null))) {
+            if (harvested=(logs?OrderHarvest.harvestTree(who,world,owner,target,state):OrderHarvest.harvestConstruction(who,world,owner,target,state))) {
+                noteDrop(world);
                 if(logs&&targetTree!=null){
                     startedTrees.add(targetTree.низ());
                     if(unfinishedTree==null)unfinishedTree=targetTree;

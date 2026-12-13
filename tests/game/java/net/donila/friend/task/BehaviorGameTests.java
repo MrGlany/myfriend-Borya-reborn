@@ -2699,7 +2699,16 @@ public final class BehaviorGameTests implements FabricGameTest {
                 for(int i=0;i<200&&wood==null;i++)wood=supply.chooseWood(who,world,order);
                 c.assertTrue(wood==net.donila.friend.build.WoodPalette.SPRUCE,"construction scan ignored nearby spruce");
                 order.selectWood(wood);
-                for(int i=0;i<160&&ConstructionRecipes.count(who.bag(),Items.SPRUCE_LOG)==0;i++){
+                for(int i=0;i<160&&world.getBlockState(base).isOf(Blocks.SPRUCE_LOG)&&world.getBlockState(base.up()).isOf(Blocks.SPRUCE_LOG);i++){
+                    who.age++;supply.tick(who,world,order,Items.SPRUCE_LOG);
+                }
+                c.assertTrue(ConstructionRecipes.count(who.bag(),Items.SPRUCE_LOG)==0,"harvest went directly into bag");
+                var drops=world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,who.getBoundingBox().expand(8))
+                    .stream().filter(e->net.donila.friend.drop.Drops.ownConstructionDrop(who,e)).toList();
+                c.assertTrue(drops.size()==1&&drops.get(0).getStack().isOf(Items.SPRUCE_LOG),"missing physical log");
+                c.assertFalse(net.donila.friend.drop.Drops.ownMiningDrop(who,drops.get(0)),"construction credited mining");
+                for(int i=0;i<60&&ConstructionRecipes.count(who.bag(),Items.SPRUCE_LOG)==0;i++){
+                    settleConstructionDrops(who,world);
                     who.age++;supply.tick(who,world,order,Items.SPRUCE_LOG);
                 }
                 c.assertTrue(ConstructionRecipes.count(who.bag(),Items.SPRUCE_LOG)>0,"construction did not harvest the discovered spruce");
@@ -2713,9 +2722,10 @@ public final class BehaviorGameTests implements FabricGameTest {
                 supply.stop(who);
                 for(int i=0;i<240;i++){
                     who.age++;
-                    if(!supply.finishStartedWood(who,world,order))break;
+                    settleConstructionDrops(who,world);
+                    if(!supply.finishPendingDrops(who,world)&&!supply.finishStartedWood(who,world,order))break;
                 }
-                c.assertTrue(!supply.finishStartedWood(who,world,order),"started-tree completion did not terminate");
+                c.assertTrue(!supply.finishPendingDrops(who,world)&&!supply.finishStartedWood(who,world,order),"started-tree completion did not terminate");
                 for(int y=0;y<3;y++)c.assertFalse(world.getBlockState(base.up(y)).isOf(Blocks.SPRUCE_LOG),
                         "quota reached but a log of the started tree remained");
                 c.assertTrue(ConstructionRecipes.count(who.bag(),Items.SPRUCE_LOG)==3,
@@ -2724,6 +2734,16 @@ public final class BehaviorGameTests implements FabricGameTest {
             } finally {net.donila.friend.skills.WorldSkills.назад();}
             c.complete();
         } finally {supply.stop(who);who.discard();world.getServer().getPlayerManager().remove(owner);}
+    }
+
+    // The synchronous fixture does not advance item physics. Put already
+    // spawned entities at the companion's feet, then use the real pickup task.
+    private static void settleConstructionDrops(BoryaEntity who,ServerWorld world) {
+        for(var e:world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,who.getBoundingBox().expand(8))){
+            if(!net.donila.friend.drop.Drops.ownConstructionDrop(who,e))continue;
+            e.setPosition(who.getX(),who.getY()+0.1,who.getZ());
+            e.setVelocity(0,0,0);e.setPickupDelay(0);
+        }
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildVineApproach")

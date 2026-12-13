@@ -46,6 +46,11 @@ public final class DeathReturns extends PersistentState {
         if (!spawn(world, pos, stack, companion, tag)) of(world).retain(pos, stack, companion, tag);
     }
 
+    public static void construction(ServerWorld world,BlockPos pos,ItemStack stack,UUID companion) {
+        if(!spawn(world,pos,stack,companion,Drops.CONSTRUCTION_LOOT))
+            of(world).retain(pos,stack,companion,Drops.CONSTRUCTION_LOOT);
+    }
+
     private static boolean spawn(ServerWorld world, BlockPos pos, ItemStack stack, UUID recipient, String miningTag) {
         if (stack.isEmpty()) return true;
         if (!world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) return false;
@@ -106,7 +111,8 @@ public final class DeathReturns extends PersistentState {
                     result.retain(BlockPos.fromLong(entry.getLong("pos")), stack,
                             entry.containsUuid("recipient") ? entry.getUuid("recipient") : null,
                             Drops.MINED_ORE.equals(entry.getString("miningTag")) ? Drops.MINED_ORE :
-                            Drops.MINING_FIND.equals(entry.getString("miningTag")) ? Drops.MINING_FIND : null));
+                            Drops.MINING_FIND.equals(entry.getString("miningTag")) ? Drops.MINING_FIND :
+                            Drops.CONSTRUCTION_LOOT.equals(entry.getString("miningTag")) ? Drops.CONSTRUCTION_LOOT : null));
         }
         return result;
     }

@@ -52,6 +52,33 @@ final class HarvestTransaction {
         return true;
     }
 
+    /** Natural building loot uses the same physical transaction as mining,
+     * but has separate provenance and never earns mining credit. */
+    static boolean collectConstruction(BoryaEntity who,ServerWorld world,BlockPos pos,BlockState expected,boolean chargeTool) {
+        if(who.getWorld()!=world||!WorldAccess.available(world,pos)||!singleBlock(expected)
+                ||!world.getBlockState(pos).equals(expected)||expected.isAir())return false;
+        ItemStack tool=who.getMainHandStack();
+        if(!Breaking.сДобычей(expected,tool))return false;
+        boolean drops=world.getGameRules().getBoolean(GameRules.DO_TILE_DROPS);
+        List<ItemStack> loot=drops?Block.getDroppedStacks(expected,world,pos,null,who,tool)
+                .stream().filter(stack->!stack.isEmpty()).toList():List.of();
+        return physical(who,world,pos,expected,loot,drops,chargeTool,true);
+    }
+
+    private static boolean physical(BoryaEntity who,ServerWorld world,BlockPos pos,BlockState expected,
+                                    List<ItemStack> loot,boolean drops,boolean chargeTool,boolean construction) {
+        ItemStack tool=who.getMainHandStack();
+        if(!WorldAccess.breakExpected(who,world,pos,expected,false))return false;
+        for(ItemStack stack:loot) {
+            if(construction)net.donila.friend.drop.DeathReturns.construction(world,pos,stack,who.getUuid());
+            else net.donila.friend.drop.DeathReturns.mining(world,pos,stack,who.getUuid(),true);
+        }
+        if(drops)expected.onStacksDropped(world,pos,tool,true);
+        if(chargeTool&&tool.isDamageable()&&expected.getHardness(world,pos)>0)
+            tool.damage(tool.getItem() instanceof SwordItem?2:1,who,EquipmentSlot.MAINHAND);
+        return true;
+    }
+
     private static boolean collectInternal(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState expected,
                                    UUID recipient, boolean ownOre, int rolls, boolean chargeTool) {
         if (who.getWorld() != world || !WorldAccess.available(world, pos) || !singleBlock(expected)
@@ -69,13 +96,7 @@ final class HarvestTransaction {
         // survives the world queue when a spawn is rejected. Explicit delivery orders
         // still use their separate transaction and recipient accounting.
         if (ownOre && recipient == null) {
-            if (!WorldAccess.breakExpected(who, world, pos, expected, false)) return false;
-            for (ItemStack stack : loot)
-                net.donila.friend.drop.DeathReturns.mining(world, pos, stack, who.getUuid(), true);
-            if (drops) expected.onStacksDropped(world, pos, tool, true);
-            if (chargeTool && tool.isDamageable() && expected.getHardness(world, pos) > 0)
-                tool.damage(tool.getItem() instanceof SwordItem ? 2 : 1, who, EquipmentSlot.MAINHAND);
-            return true;
+            return physical(who,world,pos,expected,loot,drops,chargeTool,false);
         }
         PendingReturns pending = who.снаряжение().returns();
         if (!pending.hasRoom(loot.size())) return false;

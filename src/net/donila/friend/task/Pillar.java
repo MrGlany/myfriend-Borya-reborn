@@ -346,7 +346,7 @@ final class Pillar {
             Gaze.глазами(who,look);who.eyes().workAction(look,true);
             if(!FarmApproach.faceAction(who,look))return false;
         }
-        if (Burrow.выкопать(who, мир, под, this)) {
+        if (Burrow.выкопать(who, мир, под, this,treeWork&&blueprint==null)) {
             placed.forget(под);
             if(treeWork)who.постройка().забыть(под);
             this.блоки.remove(i);

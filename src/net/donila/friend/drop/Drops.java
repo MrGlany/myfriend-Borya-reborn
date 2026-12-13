@@ -20,6 +20,17 @@ import net.minecraft.util.math.Box;
 
 public final class Drops {
     public static final String MINED_ORE = "mcfriend_mined_ore", MINING_FIND = "mcfriend_mining_find";
+    public static final String CONSTRUCTION_LOOT = "mcfriend_construction_loot";
+
+    public static boolean publicWorkDrop(ItemEntity item) {
+        return miningDrop(item)||item.getCommandTags().contains(CONSTRUCTION_LOOT);
+    }
+
+    public static boolean ownConstructionDrop(Entity who,ItemEntity item) {
+        return availableTo(who,item)&&who.getUuid().equals(((ItemAgeAccess)item).mcfriend$pickupRecipient())
+                &&item.getCommandTags().contains(CONSTRUCTION_LOOT);
+    }
+
     public static final Predicate<ItemEntity> ЛЮБОЕ = dropped -> true;
     public static final Predicate<ItemEntity> ОТЛЕЖАВШЕЕСЯ = dropped -> !dropped.cannotPickup();
 

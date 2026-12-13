@@ -18,13 +18,13 @@ abstract class MiningDropPlayerPickup {
     @Inject(method = "onPlayerCollision", at = @At("HEAD"), cancellable = true)
     private void mcfriend$preventStaleMiningPickup(PlayerEntity player, CallbackInfo ci) {
         ItemEntity item = (ItemEntity) (Object) this;
-        if (Drops.miningDrop(item) && !item.isAlive()) ci.cancel();
+        if (Drops.publicWorkDrop(item) && !item.isAlive()) ci.cancel();
     }
 
     @Redirect(method = "onPlayerCollision", at = @At(value = "FIELD",
             target = "Lnet/minecraft/entity/ItemEntity;owner:Ljava/util/UUID;",
             opcode = org.objectweb.asm.Opcodes.GETFIELD))
     private UUID mcfriend$playerPickupRecipient(ItemEntity item) {
-        return Drops.miningDrop(item) ? null : ((ItemAgeAccess) item).mcfriend$pickupRecipient();
+        return Drops.publicWorkDrop(item) ? null : ((ItemAgeAccess) item).mcfriend$pickupRecipient();
     }
 }

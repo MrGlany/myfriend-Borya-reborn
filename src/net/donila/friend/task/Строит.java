@@ -180,6 +180,7 @@ public final class Строит implements Task {
             return;
         }
         if(visitingStock) { continueStock(who,мир); return; }
+        if(supply.finishPendingDrops(who,мир)){phase("build_gather",проект.wood().log);return;}
         if(!проект.woodSelected()&&!selectWood(who,мир,проект))return;
         List<Чертёж.Элемент> элементы = проект.elements();
         long сейчас = мир.getTime();
@@ -330,6 +331,7 @@ public final class Строит implements Task {
         int target=budget.getOrDefault(wood.log,0);
         int shortage=Math.max(0,target-ConstructionRecipes.count(who.bag(),wood.log));
         if(shortage<woodShortage) {woodShortage=shortage;stalledTicks=0;}
+        if(supply.finishPendingDrops(who,world))return false;
         if(finishStartedWood(who,world,project))return false;
         if(shortage==0) {if(!supply.finishWood(who,world))return false;supply.stop(who);exhaustedStock.clear();stockItem=null;return true;}
         // Do not hand movement to a chest/crafting route while the wood worker
@@ -510,6 +512,7 @@ public final class Строит implements Task {
 
     private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item,boolean gear,int requiredCount) {
         if (visitingStock) { continueStock(who,world); return false; }
+        if(supply.finishPendingDrops(who,world))return false;
         if(finishStartedWood(who,world,project))return false;
         if (smelting.active() && smelting.resume(who,world,project)) {phase("build_smelting",Items.FURNACE);return false;}
         if (materialAvailable(who,item,requiredCount)) { if(!supply.finishWood(who,world))return false; supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }

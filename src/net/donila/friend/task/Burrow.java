@@ -547,6 +547,10 @@ public final class Burrow {
     }
 
     static boolean выкопать(BoryaEntity who, ServerWorld мир, BlockPos где, Object чей) {
+        return выкопать(who,мир,где,чей,false);
+    }
+
+    static boolean выкопать(BoryaEntity who, ServerWorld мир, BlockPos где, Object чей,boolean constructionDrop) {
         if (who.getWorld() != мир || !BehaviorMining.canChange(мир, где)) return false;
         BlockState s = мир.getBlockState(где);
         if (s.isAir() || s.getHardness(мир, где) < 0) {
@@ -584,7 +588,9 @@ public final class Burrow {
         }
         мир.setBlockBreakingInfo(who.getId(), где, -1);
         ХОДЫ.remove(чей);
-        if (!BehaviorMining.digExpected(who, мир, где, s, true)) return false;
+        if(constructionDrop) {
+            if(net.donila.friend.home.Placed.of(мир).есть(где)||!HarvestTransaction.collectConstruction(who,мир,где,s,false))return false;
+        } else if (!BehaviorMining.digExpected(who, мир, где, s, true)) return false;
         return true;
     }
 

@@ -27,7 +27,7 @@ implements Task {
     private final Посылка route = new Посылка();
     private net.minecraft.world.World sessionWorld;
     private long revision;
-    private final NearbyDropPickup loose = new NearbyDropPickup((who,item) -> Drops.ownMiningDrop(who,item)
+    private final NearbyDropPickup loose = new NearbyDropPickup((who,item) -> Drops.ownMiningDrop(who,item)||Drops.ownConstructionDrop(who,item)
             || !who.подЗемлёй().playerOre(item), true);
     private boolean looseMode, looseFinished;
     private int nextLooseScan;
