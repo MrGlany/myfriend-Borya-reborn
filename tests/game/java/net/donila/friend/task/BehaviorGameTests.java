@@ -2809,6 +2809,37 @@ public final class BehaviorGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildTradeRim")
+    public void tradeYardHasContinuousPlankFloorAndRaisedFence(TestContext c) {
+        var trade=net.donila.friend.build.Чертёж.of(net.donila.friend.build.Чертёж.Вид.ТОРГ);
+        var map=new java.util.HashMap<BlockPos,net.donila.friend.build.Чертёж.Элемент>();
+        int lastFloor=-1,firstFence=Integer.MAX_VALUE,lastDetail=-1;
+        for(int j=0;j<trade.элементы().size();j++){
+            var e=trade.элементы().get(j);
+            c.assertTrue(map.put(e.смещение(),e)==null,"duplicate trade cell");
+            if(e.y()==0)lastFloor=j;
+            else if(e.состояние().isOf(Blocks.OAK_FENCE)||e.состояние().isOf(Blocks.OAK_FENCE_GATE))firstFence=Math.min(firstFence,j);
+            else lastDetail=j;
+        }
+        for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){
+            var at=new BlockPos(x,0,z);
+            c.assertTrue(map.get(at)!=null&&map.get(at).состояние().isOf(Blocks.OAK_PLANKS),"incomplete plank foundation");
+            if(Math.abs(x)==4||Math.abs(z)==4)
+                c.assertTrue(map.get(at.up()).состояние().isOf(x==0&&Math.abs(z)==4?Blocks.OAK_FENCE_GATE:Blocks.OAK_FENCE),"incorrect fence or gate height");
+        }
+        c.assertTrue(trade.цена().get(Items.OAK_PLANKS)==81&&trade.цена().get(Items.OAK_FENCE)==30&&trade.цена().get(Items.OAK_FENCE_GATE)==2,"incorrect trade price");
+        c.assertTrue(lastFloor<firstFence&&lastDetail<firstFence,"yard fenced before interior work");
+        var project=new net.donila.friend.build.Проект(trade.вид(),BlockPos.ORIGIN,null,java.util.UUID.randomUUID());
+        project.selectWood(net.donila.friend.build.WoodPalette.JUNGLE);
+        c.assertTrue(project.elements().stream().filter(e->e.y()==0&&e.состояние().isOf(Blocks.JUNGLE_PLANKS)).count()==81,"mixed floor species");
+        var saved=project.writeNbt();saved.putInt("blueprintOrder",4);saved.putInt("шаг",10);
+        var old=net.donila.friend.build.Проект.readNbt(saved);
+        c.assertTrue(old!=null&&old.шаг()==10&&old.elements().stream().filter(e->e.y()==0&&e.состояние().isOf(Blocks.JUNGLE_PLANKS)).count()==49,"legacy trade footprint lost");
+        var restored=net.donila.friend.build.Проект.readNbt(old.writeNbt());
+        c.assertTrue(restored!=null&&restored.шаг()==10&&restored.elements().stream().anyMatch(e->e.y()==0&&e.состояние().isOf(Blocks.JUNGLE_FENCE)),"legacy trade cursor lost");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildFarmRim")
     public void farmFenceHasPaidDirtRimAndLegacyOrdersKeepTheirLayout(TestContext c) {
         var farm=net.donila.friend.build.Чертёж.of(net.donila.friend.build.Чертёж.Вид.ФАРМА);

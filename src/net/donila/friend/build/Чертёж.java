@@ -50,7 +50,7 @@ public final class Чертёж {
         }
     }
 
-    public static final int ORDER_VERSION = 4;
+    public static final int ORDER_VERSION = 5;
     private final Вид вид;
     private final List<Элемент> элементы;
     private final Map<Item, Integer> цена;
@@ -88,6 +88,8 @@ public final class Чертёж {
             }
         }
         if (kind == Вид.ФАРМА && e.y()==1 && e.состояние().isOf(Blocks.WHEAT)) return 1;
+        if (kind==Вид.ТОРГ && e.y()==1 && (e.состояние().isOf(Blocks.OAK_FENCE)
+                ||e.состояние().isOf(Blocks.OAK_FENCE_GATE))) return 1;
         if (e.состояние().getBlock() instanceof net.minecraft.block.WallTorchBlock) return 1;
         return 0;
     }
@@ -108,7 +110,7 @@ public final class Чертёж {
         static final Map<Вид, Чертёж> BLUEPRINTS = Map.of(
                 Вид.ФАРМА, new Чертёж(Вид.ФАРМА, фарма(true)),
                 Вид.ДОМ, new Чертёж(Вид.ДОМ, дом()),
-                Вид.ТОРГ, new Чертёж(Вид.ТОРГ, торг()));
+                Вид.ТОРГ, new Чертёж(Вид.ТОРГ, торг(true)));
     }
 
     // Only unfinished orders saved with the previous footprint need this layout.
@@ -117,6 +119,12 @@ public final class Чертёж {
     }
 
     static Чертёж legacyFarm() { return LegacyFarm.BLUEPRINT; }
+
+    private static final class LegacyTrade {
+        static final Чертёж BLUEPRINT = new Чертёж(Вид.ТОРГ, торг(false));
+    }
+
+    static Чертёж legacyTrade() { return LegacyTrade.BLUEPRINT; }
 
     public static Чертёж of(Вид вид) {
         return Cache.BLUEPRINTS.get(вид);
@@ -210,22 +218,18 @@ public final class Чертёж {
         return list;
     }
 
-    private static List<Элемент> торг() {
-        ArrayList<Элемент> list = new ArrayList<Элемент>();
-        for (int x = -3; x <= 3; ++x) {
-            for (int z = -3; z <= 3; ++z) {
-                Чертёж.добавить(list, x, 0, z, Blocks.OAK_PLANKS.getDefaultState(), Items.OAK_PLANKS);
-            }
+    private static List<Элемент> торг(boolean raisedFence) {
+        ArrayList<Элемент> list = new ArrayList<>();
+        int floorRadius=raisedFence?4:3;
+        for(int x=-floorRadius;x<=floorRadius;x++)for(int z=-floorRadius;z<=floorRadius;z++)
+            добавить(list,x,0,z,Blocks.OAK_PLANKS.getDefaultState(),Items.OAK_PLANKS);
+        int fenceY=raisedFence?1:0;
+        for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++) {
+            if(Math.abs(x)!=4&&Math.abs(z)!=4)continue;
+            boolean gate=x==0&&Math.abs(z)==4;
+            добавить(list,x,fenceY,z,gate?Blocks.OAK_FENCE_GATE.getDefaultState():Blocks.OAK_FENCE.getDefaultState(),
+                    gate?Items.OAK_FENCE_GATE:Items.OAK_FENCE);
         }
-        for (int i = -4; i <= 4; ++i) {
-            Чертёж.добавить(list, i, 0, -4, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
-            Чертёж.добавить(list, i, 0, 4, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
-            Чертёж.добавить(list, -4, 0, i, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
-            Чертёж.добавить(list, 4, 0, i, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
-        }
-        list.removeIf(e -> e.y()==0 && e.x()==0 && Math.abs(e.z())==4);
-        Чертёж.добавить(list,0,0,-4,Blocks.OAK_FENCE_GATE.getDefaultState(),Items.OAK_FENCE_GATE);
-        Чертёж.добавить(list,0,0,4,Blocks.OAK_FENCE_GATE.getDefaultState(),Items.OAK_FENCE_GATE);
         Чертёж.добавить(list, -2, 1, 0, Blocks.CHEST.getDefaultState(), Items.CHEST);
         Чертёж.добавить(list, 2, 1, 0, Blocks.BARREL.getDefaultState(), Items.BARREL);
         Чертёж.добавить(list, -2, 1, 1, Blocks.LANTERN.getDefaultState(), Items.LANTERN);

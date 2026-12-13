@@ -16,7 +16,7 @@ public final class Проект {
     private int шаг;
     private WoodPalette wood;
     private java.util.List<Чертёж.Элемент> adapted;
-    private boolean legacyFarm;
+    private boolean legacyFarm,legacyTrade;
 
     public WoodPalette wood() { return wood==null?WoodPalette.OAK:wood; }
     public boolean woodSelected() { return wood!=null; }
@@ -26,7 +26,7 @@ public final class Проект {
         wood=choice;adapted=null;return true;
     }
     public java.util.List<Чертёж.Элемент> elements() {
-        if(adapted==null)adapted=wood().elements(legacyFarm?Чертёж.legacyFarm():Чертёж.of(вид));
+        if(adapted==null)adapted=wood().elements(legacyFarm?Чертёж.legacyFarm():legacyTrade?Чертёж.legacyTrade():Чертёж.of(вид));
         return adapted;
     }
     private boolean готов;
@@ -158,7 +158,7 @@ public final class Проект {
         if (dimension != null) nbt.putString("dimension", dimension);
         nbt.putInt("шаг", this.шаг);
         if(wood!=null)nbt.putString("wood",wood.name());
-        nbt.putInt("blueprintOrder", legacyFarm?3:Чертёж.ORDER_VERSION);
+        nbt.putInt("blueprintOrder", legacyFarm?3:legacyTrade?4:Чертёж.ORDER_VERSION);
         nbt.putBoolean("готов", this.готов);
         nbt.putInt("repairAttempts", repairAttempts);
         nbt.putInt("routeFailures", routeFailures);
@@ -205,13 +205,18 @@ public final class Проект {
             try { проект.selectWood(WoodPalette.valueOf(nbt.getString("wood"))); }
             catch(IllegalArgumentException invalid) { проект.selectWood(WoodPalette.OAK); }
         } else if(nbt.getInt("шаг")>0) проект.selectWood(WoodPalette.OAK);
-        // A started legacy farm must not overwrite its existing protected fence.
+        // A started old order keeps its original footprint and protected fence.
         int version=nbt.getInt("blueprintOrder");
-        проект.legacyFarm=вид==Чертёж.Вид.ФАРМА&&version<4&&nbt.getInt("шаг")>0;
+        boolean started=nbt.getInt("шаг")>0||nbt.getBoolean("готов");
+        проект.legacyFarm=вид==Чертёж.Вид.ФАРМА&&version<4&&started;
+        проект.legacyTrade=вид==Чертёж.Вид.ТОРГ&&version<5&&started;
         проект.adapted=null;
-        // Version 4 changes only the farm layout; preserve compatible cursors.
+        // v4 raised the farm fence; v5 raises the trade fence. Older cursors
+        // before v3 are rescanned without changing the saved footprint.
         boolean sameOrder=version==Чертёж.ORDER_VERSION
-                ||version==3&&(вид!=Чертёж.Вид.ФАРМА||проект.legacyFarm);
+                ||version==4&&(вид!=Чертёж.Вид.ТОРГ||проект.legacyTrade)
+                ||version==3&&(вид!=Чертёж.Вид.ФАРМА||проект.legacyFarm)
+                    &&(вид!=Чертёж.Вид.ТОРГ||проект.legacyTrade);
         проект.шаг(sameOrder?nbt.getInt("шаг"):0);
         проект.готов(nbt.getBoolean("готов"));
         проект.repairAttempts = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("repairAttempts")));
