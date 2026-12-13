@@ -12,7 +12,8 @@ final class BoryaPagesTest {
             for(String id:p.ids){
                 assertTrue(seen.add(id),id);
                 assertTrue(p.x(id)>=28&&p.x(id)<=342);
-                assertTrue(p.y(id)>=90&&p.labelTop(id)+BoryaPages.LABEL_HEIGHT<=176);
+                assertTrue(p.y(id)-BoryaPages.NODE_RADIUS>=BoryaPages.BODY_TOP+2);
+                assertTrue(p.labelTop(id)+BoryaPages.LABEL_HEIGHT<=BoryaPages.BODY_BOTTOM-6);
                 assertEquals(1,p.reveal(id,600),.001);
                 for(String b:p.ids){
                     assertEquals(p.tool(id)&&p.tool(b)&&p.ids.indexOf(b)==p.ids.indexOf(id)+1,p.linked(id,b));
@@ -46,6 +47,19 @@ final class BoryaPagesTest {
         assertTrue(nether.labelTop("nether_travel")+BoryaPages.LABEL_HEIGHT<=BoryaPages.NETHER_NOTICE_Y-2);
         assertFalse(nether.contains("nether_travel",60,94));
         assertFalse(nether.contains("nether_travel",310,94));
+    }
+    @Test void skillRowsUseTheMenuSpaceSymmetrically(){
+        for(var p:BoryaPages.values()){
+            for(int y:p.ids.stream().map(p::y).distinct().toList()){
+                var row=p.ids.stream().filter(id->p.y(id)==y).toList();
+                assertEquals(370,p.x(row.getFirst())+p.x(row.getLast()),p.name());
+                for(int i=2;i<row.size();i++)
+                    assertEquals(p.x(row.get(1))-p.x(row.get(0)),p.x(row.get(i))-p.x(row.get(i-1)));
+            }
+        }
+        assertEquals(1,BoryaPages.NETHER.ids.size());
+        assertTrue(BoryaPages.HOME.y("подарки")>BoryaPages.HOME.y("грядка"));
+        assertTrue(BoryaPages.EXPLORE.y("дозор")>BoryaPages.EXPLORE.y("бой"));
     }
     @Test void onlyRealToolLevelsLinkAndOtherSkillsStayIndependent(){
         assertTrue(BoryaPages.TOOLS.linked("и4","и5"));

@@ -25,22 +25,27 @@ enum BoryaPages {
         if(i<0)throw new IllegalArgumentException(id);
         return switch(this){
             case TOOLS -> i<5?45+70*i:80+70*(i-5);
-            case HOME -> 45+70*i;
-            case EXPLORE -> 40+58*i;
+            case HOME -> i<3?65+120*i:125+120*(i-3);
+            case EXPLORE -> 65+120*(i%3);
             case NETHER -> 185;
         };
     }
     int y(String id) {
         int i=ids.indexOf(id);
         if(i<0)throw new IllegalArgumentException(id);
-        return this==TOOLS?(i<5?94:137):this==NETHER?94:102;
+        return switch(this){
+            case TOOLS -> i<5?103:177;
+            case HOME, EXPLORE -> i<3?103:177;
+            case NETHER -> 94;
+        };
     }
     // The visible ring and its caption share one anchor; these are also the hit bounds.
     static final int NODE_RADIUS=18, LABEL_OFFSET=19, LABEL_HEIGHT=20;
+    static final int BODY_LEFT=10,BODY_RIGHT=360,BODY_TOP=73,BODY_BOTTOM=235;
     static final int NETHER_NOTICE_Y=135;
     int labelWidth(String id) {
         return tool(id)?30:switch(this){
-            case EXPLORE -> 54;
+            case HOME, EXPLORE -> 100;
             case NETHER -> 138;
             default -> 66;
         };
