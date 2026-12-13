@@ -323,6 +323,7 @@ public final class Строит implements Task {
         int target=budget.getOrDefault(wood.log,0);
         int shortage=Math.max(0,target-ConstructionRecipes.count(who.bag(),wood.log));
         if(shortage<woodShortage) {woodShortage=shortage;stalledTicks=0;}
+        if(finishStartedWood(who,world,project))return false;
         if(shortage==0) {if(!supply.finishWood(who,world))return false;supply.stop(who);exhaustedStock.clear();stockItem=null;return true;}
         // Do not hand movement to a chest/crafting route while the wood worker
         // is on a temporary column. Finish or safely descend first.
@@ -494,10 +495,17 @@ public final class Строит implements Task {
         return required==0?materialSlot(who.bag(),item)>=0:ConstructionRecipes.count(who.bag(),item)>=required;
     }
 
+    private boolean finishStartedWood(BoryaEntity who,ServerWorld world,Проект project) {
+        if(!supply.finishStartedWood(who,world,project))return false;
+        phase("build_gather",project.wood().log);
+        return true;
+    }
+
     private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item,boolean gear,int requiredCount) {
         if (visitingStock) { continueStock(who,world); return false; }
+        if(finishStartedWood(who,world,project))return false;
         if (smelting.active() && smelting.resume(who,world,project)) {phase("build_smelting",Items.FURNACE);return false;}
-        if (materialAvailable(who,item,requiredCount)) { supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }
+        if (materialAvailable(who,item,requiredCount)) { if(!supply.finishWood(who,world))return false; supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }
         // A supply trip must not inherit the placement route or its deadline.
         if (workCell!=null) { workAim.stop(who); workCell=null; }
         if (ConstructionToolRules.equipment(item)?takeToolStock(who,world,item):requiredCount>0

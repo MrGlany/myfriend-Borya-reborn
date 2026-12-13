@@ -33,6 +33,8 @@ final class ConstructionMaterialSearch {
     private Проект woodOrder;
     private ServerWorld woodWorld;
     private Trees.Дерево targetTree;
+    // Pin only after an actual successful harvest, not merely after selecting a tree.
+    private Trees.Дерево unfinishedTree;
     private final Set<BlockPos> woodRejected=new HashSet<>();
     private final Set<BlockPos> startedTrees=new HashSet<>();
 
@@ -41,20 +43,55 @@ final class ConstructionMaterialSearch {
     }
     void prepareWood(BoryaEntity who,ServerWorld world,Проект order,int radius) {
         if(woodOrder==order&&woodWorld==world&&woodSurvey!=null)return;
-        woodOrder=order;woodWorld=world;woodRejected.clear();startedTrees.clear();targetTree=null;
+        woodOrder=order;woodWorld=world;woodRejected.clear();startedTrees.clear();targetTree=null;unfinishedTree=null;
         woodSurvey=new Trees.Поиск(who.getBlockPos(),radius);
     }
     boolean woodSearchDone(){return woodSurvey!=null&&woodSurvey.готов();}
-    void resetWood(){woodOrder=null;woodWorld=null;woodSurvey=null;targetTree=null;woodRejected.clear();startedTrees.clear();}
+    void resetWood(){woodOrder=null;woodWorld=null;woodSurvey=null;targetTree=null;unfinishedTree=null;woodRejected.clear();startedTrees.clear();}
 
     private record LogCandidate(Trees.Дерево tree,BlockPos pos) {}
     private LogCandidate candidate(BoryaEntity who,ServerWorld world,BlockPos center,Item desired) {
+        if(unfinishedTree!=null)return remainingCandidate(who,world,center,desired);
         if(woodSurvey==null)woodSurvey=new Trees.Поиск(who.getBlockPos(),64);
         var best=knownCandidate(who,world,center,desired);
         if(best!=null||woodSurvey.готов())return best;
         woodSurvey.шаг(world);
         // The last search slice can discover the only matching tree.
         return knownCandidate(who,world,center,desired);
+    }
+
+    private LogCandidate remainingCandidate(BoryaEntity who,ServerWorld world,BlockPos center,Item desired) {
+        var tree=unfinishedTree;
+        if(tree==null||tree.порода().asItem()!=desired)return null;
+        BlockPos best=null;double distance=Double.MAX_VALUE;
+        for(var pos:tree.брёвна()){
+            if(woodRejected.contains(pos)||!safe(who,world,center,pos,desired,false))continue;
+            double d=pos.getSquaredDistance(who.getBlockPos());
+            if(d<distance){distance=d;best=pos;}
+        }
+        return best==null?null:new LogCandidate(tree,best);
+    }
+
+    private void closeStartedTree(ServerWorld world,String reason) {
+        if(unfinishedTree==null)return;
+        int left=0;
+        for(var pos:unfinishedTree.брёвна())
+            if(!WorldAccess.available(world,pos)||world.getBlockState(pos).isOf(unfinishedTree.порода()))left++;
+        if(left>0)net.donila.friend.McFriend.LOGGER.warn("Боря: стройка — не смог дорубить дерево у {}, осталось {}: {}",
+                unfinishedTree.низ().toShortString(),left,reason);
+        else net.donila.friend.McFriend.LOGGER.info("Боря: стройка — дорубил дерево у {} целиком",unfinishedTree.низ().toShortString());
+        unfinishedTree=null;
+    }
+
+    /** Give an already started tree exclusive supply ticks even when the
+     * requested quantity has been reached. Never start another tree here. */
+    boolean finishStartedWood(BoryaEntity who,ServerWorld world,Проект order) {
+        if(unfinishedTree==null||woodOrder!=order||woodWorld!=world)return false;
+        Item item=unfinishedTree.порода().asItem();
+        if(tick(who,world,order,item)==Result.MISSING) {
+            closeStartedTree(world,"нет инструмента, места в мешке или доступа");
+        }
+        return true;
     }
 
     private LogCandidate knownCandidate(BoryaEntity who,ServerWorld world,BlockPos center,Item desired) {
@@ -279,6 +316,13 @@ final class ConstructionMaterialSearch {
             if(logs) {
                 var candidate=candidate(who,world,center,item);
                 if(candidate==null) {
+                    if(unfinishedTree!=null) {
+                        // This tick belongs exclusively to the committed tree.
+                        // The caller can recheck the material budget next tick.
+                        closeStartedTree(world,"доступных оставшихся брёвен нет");
+                        approach.stop(who);
+                        return Result.WORKING;
+                    }
                     if(woodSearchDone()){
                         net.donila.friend.McFriend.LOGGER.info("Боря: стройка — нет доступных деревьев {}, проверено {} деревьев, отказы {}",
                             net.minecraft.registry.Registries.ITEM.getId(item),woodSurvey.найдено().size(),woodSurvey.негодные());
@@ -346,7 +390,10 @@ final class ConstructionMaterialSearch {
                 target=null;targetTree=null;approach.stop(who);return Result.WORKING;
             }
             if (harvested=(logs?OrderHarvest.harvestTree(who,world,owner,target,state):OrderHarvest.harvest(who,world,owner,target,state,null))) {
-                if(logs&&targetTree!=null)startedTrees.add(targetTree.низ());
+                if(logs&&targetTree!=null){
+                    startedTrees.add(targetTree.низ());
+                    if(unfinishedTree==null)unfinishedTree=targetTree;
+                }
                 who.swingHand(Hand.MAIN_HAND);
             }
         }

@@ -2706,6 +2706,21 @@ public final class BehaviorGameTests implements FabricGameTest {
                 c.assertTrue(!world.getBlockState(base).isOf(Blocks.SPRUCE_LOG)
                         ||!world.getBlockState(base.up()).isOf(Blocks.SPRUCE_LOG),"wood created without breaking tree");
                 c.assertTrue(who.getMainHandStack().isOf(Items.IRON_AXE)&&who.getMainHandStack().getDamage()>0,"axe not used or not charged");
+                c.assertTrue(ConstructionRecipes.count(who.bag(),Items.SPRUCE_LOG)==1,"fixture must stop on the first harvested log");
+                var other=base.west(2).south(3);
+                world.setBlockState(other,Blocks.SPRUCE_LOG.getDefaultState(),18);
+                // Simulate a normal task interruption after the quota was reached.
+                supply.stop(who);
+                for(int i=0;i<240;i++){
+                    who.age++;
+                    if(!supply.finishStartedWood(who,world,order))break;
+                }
+                c.assertTrue(!supply.finishStartedWood(who,world,order),"started-tree completion did not terminate");
+                for(int y=0;y<3;y++)c.assertFalse(world.getBlockState(base.up(y)).isOf(Blocks.SPRUCE_LOG),
+                        "quota reached but a log of the started tree remained");
+                c.assertTrue(ConstructionRecipes.count(who.bag(),Items.SPRUCE_LOG)==3,
+                        "remaining logs were not collected exactly once");
+                c.assertTrue(world.getBlockState(other).isOf(Blocks.SPRUCE_LOG),"completion began a different tree");
             } finally {net.donila.friend.skills.WorldSkills.назад();}
             c.complete();
         } finally {supply.stop(who);who.discard();world.getServer().getPlayerManager().remove(owner);}
