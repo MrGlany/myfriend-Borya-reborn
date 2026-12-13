@@ -151,7 +151,8 @@ public final class GardenRepair implements Task, Мастерит {
     @Override public boolean claims(BoryaEntity who) {
         // Preserve the explicit build's stock search cursor and route. A
         // remembered bed is still pending and may be repaired after the order.
-        if(who.tasks().current() instanceof Строит)return false;
+        if(who.tasks().current() instanceof Строит || who.tasks().current() instanceof Поесть
+                || who.tasks().current() instanceof КБлоку)return false;
         if (!(who.getWorld() instanceof ServerWorld current) || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who)) return false;
         prepare(current);
         if (current.getTime() < nextTry || who.вПутиДомой() || who.ordered()) return false;

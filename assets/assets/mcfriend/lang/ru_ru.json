@@ -181,7 +181,7 @@
   "mcfriend.command.build.unknown": "Такого чертежа нет: %1$s.",
   "mcfriend.command.build.busy": "Боря ещё достраивает прошлую постройку. Отменить заказ можно в меню строительства.",
   "mcfriend.command.build.select_storage": "Посмотри на верхнюю грань земли (до 5 блоков) и открой меню заново.",
-  "mcfriend.command.build.started": "Боря принял заказ: %1$s. Нужно: %2$s. Сначала проверит мешок, затем домашние сундуки.",
+  "mcfriend.command.build.started": "Боря принял заказ: %1$s. Нужно: %2$s. Деревянные детали — из одной выбранной породы. Сначала проверит мешок, затем домашние сундуки.",
   "mcfriend.command.build.farm": "Пшеничная ферма",
   "mcfriend.command.build.house": "Деревянный дом",
   "mcfriend.command.build.trade": "Торговый двор",
@@ -890,5 +890,10 @@
   "mcfriend.build.tool.shears": "ножницы",
   "mcfriend.build.tool.bucket": "ведро",
   "mcfriend.build.wood_needed": "Боря: для постройки нужны брёвна или доски одной породы. Подходящих деревьев в доступной местности не нашёл.",
-  "mcfriend.build.wood_selected": "Боря выбрал древесину для всей постройки: %s."
+  "mcfriend.build.wood_selected": "Боря выбрал древесину для всей постройки: %s.",
+  "mcfriend.build.wood_generic.log": "Брёвна",
+  "mcfriend.build.wood_generic.planks": "Доски",
+  "mcfriend.build.wood_generic.fence": "Забор",
+  "mcfriend.build.wood_generic.gate": "Калитка",
+  "mcfriend.build.wood_generic.door": "Дверь"
 }

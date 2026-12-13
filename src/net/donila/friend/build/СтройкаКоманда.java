@@ -15,6 +15,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
+import net.minecraft.item.Items;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
@@ -148,7 +149,11 @@ public final class СтройкаКоманда {
         boolean first = true;
         for (Map.Entry<Item, Integer> entry : чертёж.цена().entrySet()) {
             if (!first) list.append(", ");
-            list.append(entry.getKey().getName()).append(" ×").append(String.valueOf(entry.getValue()));
+            Item item=entry.getKey();
+            String key=item==Items.OAK_LOG?"log":item==Items.OAK_PLANKS?"planks"
+                    :item==Items.OAK_FENCE?"fence":item==Items.OAK_FENCE_GATE?"gate":item==Items.OAK_DOOR?"door":null;
+            list.append(key==null?item.getName():Text.translatable("mcfriend.build.wood_generic."+key))
+                    .append(" ×").append(String.valueOf(entry.getValue()));
             first = false;
         }
         return first ? Text.translatable("mcfriend.command.build.nothing") : list;

@@ -2668,6 +2668,49 @@ public final class BehaviorGameTests implements FabricGameTest {
 
 
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildNaturalWood")
+    public void constructionSearchUsesNaturalSpruceAndHarvestsWithIronAxe(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var who=companion(c,1,1);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        var supply=new ConstructionMaterialSearch();
+        try {
+            who.хозяин(owner.getUuid());
+            who.setOnGround(true);
+            owner.refreshPositionAndAngles(who.getX()-1,who.getY(),who.getZ(),0,0);
+            net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+            try {
+                for(String id:List.of("oak_log","bricks","iron_pickaxe","chest"))
+                    net.donila.friend.skills.OpenSkills.открыть("build",id);
+                for(String id:List.of("и1","и2","и3"))
+                    net.donila.friend.skills.OpenSkills.открыть("borya",id);
+                var base=c.getAbsolutePos(new BlockPos(3,1,1));
+                world.setBlockState(base.down(),Blocks.DIRT.getDefaultState(),18);
+                for(int y=0;y<3;y++)world.setBlockState(base.up(y),Blocks.SPRUCE_LOG.getDefaultState(),18);
+                for(var direction:net.minecraft.util.math.Direction.Type.HORIZONTAL)
+                    world.setBlockState(base.up(2).offset(direction),Blocks.SPRUCE_LEAVES.getDefaultState(),18);
+                var order=new net.donila.friend.build.Проект(net.donila.friend.build.Чертёж.Вид.ДОМ,
+                    base.east(12),null,owner.getUuid(),world.getRegistryKey().getValue().toString());
+                who.bag().setStack(0,new ItemStack(Items.IRON_AXE));
+                supply.prepareWood(who,world,order,4);
+                net.donila.friend.build.WoodPalette wood=null;
+                for(int i=0;i<200&&wood==null;i++)wood=supply.chooseWood(who,world,order);
+                c.assertTrue(wood==net.donila.friend.build.WoodPalette.SPRUCE,"construction scan ignored nearby spruce");
+                order.selectWood(wood);
+                for(int i=0;i<160&&ConstructionRecipes.count(who.bag(),Items.SPRUCE_LOG)==0;i++){
+                    who.age++;supply.tick(who,world,order,Items.SPRUCE_LOG);
+                }
+                c.assertTrue(ConstructionRecipes.count(who.bag(),Items.SPRUCE_LOG)>0,"construction did not harvest the discovered spruce");
+                c.assertTrue(!world.getBlockState(base).isOf(Blocks.SPRUCE_LOG)
+                        ||!world.getBlockState(base.up()).isOf(Blocks.SPRUCE_LOG),"wood created without breaking tree");
+                c.assertTrue(who.getMainHandStack().isOf(Items.IRON_AXE)&&who.getMainHandStack().getDamage()>0,"axe not used or not charged");
+            } finally {net.donila.friend.skills.WorldSkills.назад();}
+            c.complete();
+        } finally {supply.stop(who);who.discard();world.getServer().getPlayerManager().remove(owner);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildWoodPalette")
     public void buildingWoodPalettePersistsAndCraftsMatchingSpecies(TestContext c) {
         floor(c);

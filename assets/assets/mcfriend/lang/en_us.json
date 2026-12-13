@@ -890,5 +890,10 @@
   "mcfriend.build.tool.shears": "shears",
   "mcfriend.build.tool.bucket": "a bucket",
   "mcfriend.build.wood_needed": "Borya: the build needs logs or planks of one wood type. No suitable trees found in the accessible area.",
-  "mcfriend.build.wood_selected": "Borya selected wood for the entire build: %s."
+  "mcfriend.build.wood_selected": "Borya selected wood for the entire build: %s.",
+  "mcfriend.build.wood_generic.log": "Logs",
+  "mcfriend.build.wood_generic.planks": "Planks",
+  "mcfriend.build.wood_generic.fence": "Fence",
+  "mcfriend.build.wood_generic.gate": "Fence gate",
+  "mcfriend.build.wood_generic.door": "Door"
 }

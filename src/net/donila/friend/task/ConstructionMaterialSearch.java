@@ -37,9 +37,12 @@ final class ConstructionMaterialSearch {
     private final Set<BlockPos> startedTrees=new HashSet<>();
 
     void prepareWood(BoryaEntity who,ServerWorld world,Проект order) {
+        prepareWood(who,world,order,64);
+    }
+    void prepareWood(BoryaEntity who,ServerWorld world,Проект order,int radius) {
         if(woodOrder==order&&woodWorld==world&&woodSurvey!=null)return;
         woodOrder=order;woodWorld=world;woodRejected.clear();startedTrees.clear();targetTree=null;
-        woodSurvey=new Trees.Поиск(who.getBlockPos(),64);
+        woodSurvey=new Trees.Поиск(who.getBlockPos(),radius);
     }
     boolean woodSearchDone(){return woodSurvey!=null&&woodSurvey.готов();}
     void resetWood(){woodOrder=null;woodWorld=null;woodSurvey=null;targetTree=null;woodRejected.clear();startedTrees.clear();}
@@ -47,19 +50,26 @@ final class ConstructionMaterialSearch {
     private record LogCandidate(Trees.Дерево tree,BlockPos pos) {}
     private LogCandidate candidate(BoryaEntity who,ServerWorld world,BlockPos center,Item desired) {
         if(woodSurvey==null)woodSurvey=new Trees.Поиск(who.getBlockPos(),64);
+        var best=knownCandidate(who,world,center,desired);
+        if(best!=null||woodSurvey.готов())return best;
+        woodSurvey.шаг(world);
+        // The last search slice can discover the only matching tree.
+        return knownCandidate(who,world,center,desired);
+    }
+
+    private LogCandidate knownCandidate(BoryaEntity who,ServerWorld world,BlockPos center,Item desired) {
         LogCandidate best=null;double distance=Double.MAX_VALUE;
         for(var tree:woodSurvey.найдено()){
             Item item=tree.порода().asItem();
-            if(tree.твоё()||WoodPalette.forLog(item)==null||desired!=null&&item!=desired)continue;
+            if(tree.твоё()||WoodPalette.forLog(item)==null||desired!=null&&item!=desired
+                    ||tree.брёвна().stream().anyMatch(pos->nearProject(center,pos)))continue;
             for(var pos:tree.брёвна()){
                 if(woodRejected.contains(pos)||!safe(who,world,center,pos,item,false))continue;
                 double d=pos.getSquaredDistance(who.getBlockPos());
                 if(d<distance){distance=d;best=new LogCandidate(tree,pos);}
             }
         }
-        if(best!=null)return best;
-        if(!woodSurvey.готов())woodSurvey.шаг(world);
-        return null;
+        return best;
     }
     WoodPalette chooseWood(BoryaEntity who,ServerWorld world,Проект project) {
         prepareWood(who,world,project);
@@ -108,10 +118,14 @@ final class ConstructionMaterialSearch {
                 || item==Items.SAND || item==Items.RAW_IRON || item==Items.POPPY || item==Items.CORNFLOWER || item==Items.WHITE_WOOL;
     }
 
+    private static boolean nearProject(BlockPos center,BlockPos pos) {
+        // Entire 9x9 footprint plus a one-block margin, independent of height.
+        return Math.abs(pos.getX()-center.getX())<=5&&Math.abs(pos.getZ()-center.getZ())<=5;
+    }
     private static boolean safe(BoryaEntity who, ServerWorld world, BlockPos center, BlockPos pos, Item item, boolean inspectTree) {
         if (item==Items.DIRT || item==Items.COBBLESTONE)
             return CraterMaterialSearch.safe(who,world,center,pos,item);
-        if (!WorldAccess.available(world,pos) || pos.getSquaredDistance(center)<(WoodPalette.forLog(item)!=null?6*6:10*10)
+        if (!WorldAccess.available(world,pos) || (WoodPalette.forLog(item)!=null?nearProject(center,pos):pos.getSquaredDistance(center)<10*10)
                 || Placed.of(world).есть(pos) || !WorldAccess.autonomous(who,world,pos,WorldAccess.Action.BREAK)) return false;
         var home=who.дом().дом();
         // Natural trees may be near the house, but never inside its footprint.
@@ -223,7 +237,11 @@ final class ConstructionMaterialSearch {
             if(logs) {
                 var candidate=candidate(who,world,center,item);
                 if(candidate==null) {
-                    if(woodSearchDone()){stop(who);return Result.MISSING;}
+                    if(woodSearchDone()){
+                        net.donila.friend.McFriend.LOGGER.info("Боря: стройка — нет доступных деревьев {}, проверено {} деревьев, отказы {}",
+                            net.minecraft.registry.Registries.ITEM.getId(item),woodSurvey.найдено().size(),woodSurvey.негодные());
+                        stop(who);resetWood();return Result.MISSING;
+                    }
                     return Result.WORKING;
                 }
                 target=candidate.pos();targetTree=candidate.tree();
