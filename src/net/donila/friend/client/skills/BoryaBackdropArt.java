@@ -41,64 +41,29 @@ final class BoryaBackdropArt {
     private static void workshop(DrawContext g,long now,ToDoubleFunction<String> skill){
         double[] tier=new double[5];
         for(int i=0;i<5;i++)tier[i]=skill.applyAsDouble("и"+(i+1));
-        double strength=skill.applyAsDouble("сила"),armor=skill.applyAsDouble("защита");
-        double speed=skill.applyAsDouble("быстро"),life=skill.applyAsDouble("долгожитель");
+        double strength=skill.applyAsDouble("сила"),life=skill.applyAsDouble("долгожитель");
         lamp(g,132,183,now,0xF5C77C);
         lamp(g,254,183,now+340,0xF5C77C);
-        // Each acquired tool tier contributes its own inset light on the forge,
-        // never a duplicate inventory item or a new clickable object.
-        int[] metals={0xC4A06A,0xB9B2A0,0xF3BA6A,0x83D8CA,0xCF9AE5};
-        for(int i=0;i<5;i++){
-            int x=150+i*9;
-            double power=tier[i];
-            rect(g,x,191,7,2,metals[i],.8*power);
-            rect(g,x+1,193,5,1,metals[i],.28*power);
-        }
-        // Warm furnace embers and forge sparks only after the relevant tier.
+        // Keep only restrained effects attached to the existing furnace and target.
         double heat=.22*tier[0]+.18*tier[1]+.20*tier[2]+.20*tier[3]+.20*tier[4];
         if(heat>0){
-            rect(g,149,204,31,9,0xD36B35,.34*heat);
-            for(int i=0;i<9;i++){
-                int x=151+i*3,y=209-(int)(3*BoryaBackdropMotion.pulse(now,i*7,4));
-                rect(g,x,y,2,213-y,0xFFCA70,.88*heat);
-            }
-            for(int i=0;i<5;i++){
-                int age=(int)Math.floorMod(now/45+i*9L,35);
-                int x=73+(i-2)*3+(i%2==0?age/8:-age/8);
-                int y=201-age/4;
-                rect(g,x,y,1,1,metals[i],tier[i]*(1-age/35.0));
-            }
+            rect(g,150,201,29,12,0xD36B35,.14*heat);
+            rect(g,156,205,18,3,0xFFCA70,.18*heat);
         }
-        // Armor: a soft metal highlight on the existing anvil, not a floating icon.
-        if(armor>0){
-            rect(g,49,195,27,2,0xC4D5DB,.6*armor);
-            int x=50+(int)Math.floorMod(now/95,24);
-            rect(g,x,195,3,1,0xFFFFFF,.8*armor);
-        }
-        // Strength: the painted practice target flashes with a restrained impact.
-        double impact=Math.max(0,1-Math.floorMod(now,2800)/420.0)*strength;
-        for(int i=0;i<4;i++){
-            int d=(int)(2+9*(1-impact));
-            rect(g,291+d,197+i-2,2,1,0xFFCD84,impact*.9);
-            rect(g,291-d,197-i+2,2,1,0xFFCD84,impact*.9);
-        }
-        if(speed>0){
-            // A quick light sweep along the bench edge, confined to its surface.
-            int x=210+(int)Math.floorMod(now/24,53);
-            rect(g,x,198,5,1,0xD6E4E4,.72*speed);
-            rect(g,x-4,199,3,1,0xD6E4E4,.28*speed);
+        if(strength>0){
+            double pulse=.45+.55*BoryaBackdropMotion.pulse(now,291,197);
+            rect(g,288,193,8,8,0xF3B46B,.11*strength*pulse);
+            rect(g,286,191,12,12,0xE48552,.05*strength*pulse);
         }
         if(life>0){
-            // Steady golden hearth glow signifies longevity without an item sprite.
-            double glow=(.15+.12*BoryaBackdropMotion.pulse(now,9,3))*life;
-            rect(g,145,200,39,16,0xE9B56A,glow);
-            rect(g,151,213,27,2,0xF8D38B,.45*life);
+            double glow=(.12+.08*BoryaBackdropMotion.pulse(now,9,3))*life;
+            rect(g,149,200,32,13,0xE9B56A,glow);
         }
     }
 
     private static void meadow(DrawContext g,long now,ToDoubleFunction<String> skill){
         double growth=skill.applyAsDouble("грядка"),animals=skill.applyAsDouble("звери");
-        double fishing=skill.applyAsDouble("рыбалка"),catching=skill.applyAsDouble("улов");
+        double catching=skill.applyAsDouble("улов");
         double gifts=skill.applyAsDouble("подарки");
         int warm=28+(int)(22*BoryaBackdropMotion.pulse(now,35,181));
         g.fill(34,178,38,182,(warm<<24)|0xFFE5A3);
@@ -118,16 +83,6 @@ final class BoryaBackdropArt {
             }
         }
         if(animals>0)sheep(g,now,animals);
-        if(fishing>0){
-            // A bobber floats at the shoreline; expanding water rings indicate bites.
-            int x=267,y=204+(int)Math.round(Math.sin(now/370.0));
-            rect(g,x-1,y-3,3,2,0xF4EEE0,fishing);
-            rect(g,x-1,y-1,3,2,0xC95748,fishing);
-            double p=Math.floorMod(now,1800)/1800.0;
-            int span=2+(int)(9*p);
-            rect(g,x-span,y+2,2*span+1,1,0xC2E8E4,fishing*(1-p)*.6);
-            rect(g,x-span/2,y+4,span+1,1,0x9CCBCD,fishing*(1-p)*.4);
-        }
         if(catching>0)fish(g,now,catching);
         if(gifts>0){
             // A small flowerbed at the fence brightens the homestead.
@@ -145,7 +100,7 @@ final class BoryaBackdropArt {
         int x=BoryaBackdropMotion.sheepX(now),y=BoryaBackdropMotion.SHEEP_Y;
         boolean right=Math.floorMod(now,6800)<3400;
         int step=(int)(now/260)%2;
-        rect(g,x-10,y-1,21,2,0x34472E,.28*power);
+        rect(g,x-10,y-1,21,2,0x34472E,.20*power);
         rect(g,x-7,y-14,15,10,0xC8C5AD,power);
         rect(g,x-9,y-12,19,7,0xE0DEC9,power);
         rect(g,x-7,y-15,13,5,0xF0ECD9,power);
@@ -176,14 +131,11 @@ final class BoryaBackdropArt {
             int sx=phase<180?BoryaBackdropMotion.FISH_X:BoryaBackdropMotion.FISH_X+18;
             int d=2+(int)(7*(1-splash)),wy=BoryaBackdropMotion.FISH_WATER_Y;
             rect(g,sx-d,wy-2,d*2+1,1,0xC2E7E7,power*splash*.8);
-            rect(g,sx-d,wy-5,1,2,0xDEEFE4,power*splash);
-            rect(g,sx+d,wy-6,1,2,0xDEEFE4,power*splash);
         }
     }
     private static void cavern(DrawContext g,long now,ToDoubleFunction<String> skill){
         double light=skill.applyAsDouble("фонарик"),mine=skill.applyAsDouble("шахта");
         double loot=skill.applyAsDouble("добыча"),luck=skill.applyAsDouble("удача");
-        double fight=skill.applyAsDouble("бой"),watch=skill.applyAsDouble("дозор");
         // Darken the actual cavern before the skill, then light it gradually.
         // This is background illumination only: the buttons and captions render later.
         rect(g,10,145,350,90,0x10151F,.68*(1-light));
@@ -215,23 +167,7 @@ final class BoryaBackdropArt {
                 if(glint>.75)rect(g,x+1,y-1,1,4,0xE1FCF4,luck*.8);
             }
         }
-        if(fight>0){
-            // A brief metallic impact against a distant rock, never a floating sword.
-            double p=Math.floorMod(now,2700)/2700.0;
-            if(p<.19){
-                double k=p/.19;
-                for(int i=0;i<5;i++){
-                    int x=77+(int)((i-2)*8*k),y=195-(int)(9*Math.sin(k*Math.PI)+i%2*4);
-                    rect(g,x,y,2,1,0xE6D0AD,fight*(1-k));
-                }
-            }
-        }
-        if(watch>0){
-            // A small watch-light sweeps the distant tunnel without a character.
-            int x=BoryaBackdropMotion.pingPong(now,5200,204,247);
-            rect(g,x-7,186,15,2,0xB6CFD6,.14*watch);
-            rect(g,x-3,188,7,1,0xD1E6E5,.65*watch);
-        }
+        // No detached battle sparks or moving watch-light bars.
         if(mine>0)cart(g,now,mine,loot);
     }
     private static void crate(DrawContext g,int x,int y,double power){
