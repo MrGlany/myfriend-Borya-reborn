@@ -550,10 +550,11 @@ public final class Строит implements Task {
         var result=stockVisit.тик(world,who,inv->{
             if(stockItem==Items.AIR) {
                 var wood=WoodPalette.best(inv);
-                return wood==null?0:net.donila.friend.box.Box.move(inv,who.bag(),
+                if(wood!=null)net.donila.friend.box.Box.move(inv,who.bag(),
                     stack->WoodPalette.material(stack)&&WoodPalette.forItem(stack.getItem())==wood,16);
+                return;
             }
-            return net.donila.friend.box.Box.move(inv,who.bag(),
+            net.donila.friend.box.Box.move(inv,who.bag(),
                 stack->stockTool?ConstructionToolRules.satisfies(who,stack,stockItem)
                     :stockPlain?ConstructionRecipes.plain(stack,stockItem):stack.isOf(stockItem),stockTool?1:16);
         });
