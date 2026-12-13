@@ -2758,8 +2758,14 @@ public final class BehaviorGameTests implements FabricGameTest {
             who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND,ItemStack.EMPTY);
             who.bag().setStack(0,new ItemStack(Items.JUNGLE_LOG,3));
             c.assertTrue(Pillar.treeStock(who)==3,"harvested jungle logs not usable as temporary supports");
-            c.assertTrue(base.equals(FarmApproach.treeColumnBase(who,world,base.up(2),base.east().up(6))),
+            c.assertTrue(base.equals(FarmApproach.treeColumnBase(who,world,base.up(2),base.east().up(6),base.east(20))),
                     "raised work spot did not resolve to a real grounded base");
+            world.setBlockState(base.up(),Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.EAST,true),18);
+            c.assertTrue(base.equals(FarmApproach.treeColumnBase(who,world,base.up(2),base.east().up(6),base.east(20))),
+                    "natural vines prevented planning a clearable column");
+            net.donila.friend.home.Placed.of(world).отметить(base.up());
+            c.assertTrue(FarmApproach.treeColumnBase(who,world,base.up(2),base.east().up(6),base.east(20))==null,
+                    "protected vine was accepted inside a temporary column");
             c.assertTrue(Burrow.поставить(who,world,base,Pillar::treeMaterial),"real log support placement failed");
             c.assertTrue(world.getBlockState(base).isOf(Blocks.JUNGLE_LOG)&&Pillar.treeStock(who)==2,
                     "support was fabricated or wrong material spent");

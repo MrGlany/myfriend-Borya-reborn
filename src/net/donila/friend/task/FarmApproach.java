@@ -34,6 +34,7 @@ final class FarmApproach {
     private int treeHeight;
     private Pillar treePillar;
     private ServerWorld pillarWorld;
+    private BlockPos treeProject;
 
     FarmApproach() { this(TIMEOUT); }
     FarmApproach(int timeout) { this.timeout = timeout; }
@@ -83,11 +84,11 @@ final class FarmApproach {
 
     /** Woodcutting has the normal player reach and may use a real raised work spot.
      * Do not choose a floating vine as a standing platform. */
-    boolean readyTree(BoryaEntity who,ServerWorld world,BlockPos log) {
+    boolean readyTree(BoryaEntity who,ServerWorld world,BlockPos log,BlockPos projectCenter) {
+        treeProject=projectCenter;
         if(treeBase!=null) {
             if(treePillar==null) {
-                if(!who.isOnGround()||!who.getBlockPos().equals(treeBase)
-                        ||Math.hypot(who.getX()-treeBase.getX()-0.5,who.getZ()-treeBase.getZ()-0.5)>0.35) {
+                if(!who.isOnGround()||!who.getBlockPos().equals(treeBase)) {
                     if(!route.идёт(who)&&who.age-nextPlan>=0) {
                         attempted.add(treeBase);treeBase=null;nextPlan=who.age;
                     }
@@ -95,7 +96,7 @@ final class FarmApproach {
                 }
                 if(route.идёт(who))who.stop();
                 route.сброс();
-                treePillar=Pillar.forTree(who,world,treeBase,treeHeight);
+                treePillar=Pillar.forTree(who,world,treeBase,treeHeight,projectCenter);
                 pillarWorld=world;
                 if(treePillar==null){treeBase=null;impossible=true;return false;}
                 net.donila.friend.McFriend.LOGGER.info("Боря: стройка — поднимаюсь столбом {} блоков у {}",treeHeight,treeBase.toShortString());
@@ -107,6 +108,7 @@ final class FarmApproach {
             if(!who.isOnGround())return false;
             treeBase=null;
         }
+        if(treePillar!=null && !treeVisible(who,world,who.getEyePos(),Vec3d.ofCenter(log),log)) {impossible=true;return false;}
         return ready(who,world,Vec3d.ofCenter(log),log,null,null,new Box(log).stretch(0,1,0),6,PLACE_REACH_SQ,true);
     }
 
@@ -124,18 +126,17 @@ final class FarmApproach {
 
     /** A bounded clear column for the existing route planner's PILLAR moves.
      * The planner/executor still owns placement, material costs and permissions. */
-    static BlockPos treeColumnBase(BoryaEntity who,ServerWorld world,BlockPos feet,BlockPos log) {
+    static BlockPos treeColumnBase(BoryaEntity who,ServerWorld world,BlockPos feet,BlockPos log,BlockPos projectCenter) {
         if(Math.abs(feet.getX()-log.getX())>2||Math.abs(feet.getZ()-log.getZ())>2
                 ||feet.getX()==log.getX()&&feet.getZ()==log.getZ())return null;
         int depth=0;
         for(BlockPos cell=feet;depth<=12;cell=cell.down(),depth++) {
             if(!WorldAccess.available(world,cell)||!WorldAccess.available(world,cell.up())
                     ||!WorldAccess.available(world,cell.down()))return null;
+            if(!ConstructionMaterialSearch.treeWorkCell(who,world,projectCenter,cell)
+                    ||!ConstructionMaterialSearch.treeWorkCell(who,world,projectCenter,cell.up())
+                    ||!ConstructionMaterialSearch.treeWorkCell(who,world,projectCenter,cell.up(2)))return null;
             if(treeStanding(world,cell,who.getHeight()))return depth>0&&Pillar.treeStock(who)>=depth?cell.toImmutable():null;
-            if(!world.getBlockState(cell).isAir()||!world.getBlockState(cell.up()).isAir()
-                    ||net.donila.friend.home.Placed.of(world).есть(cell)
-                    ||!WorldAccess.autonomous(who,world,cell,WorldAccess.Action.PLACE)
-                    ||Terrain.penWorkProtected(world,cell))return null;
         }
         return null;
     }
@@ -241,7 +242,7 @@ final class FarmApproach {
             // existing physical Pillar worker. Never route to empty sky.
             for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)for(int dy=-4;dy<=-1;dy++) {
                 BlockPos feet=origin.add(dx,dy,dz);
-                BlockPos base=treeColumnBase(who,world,feet,origin);
+                BlockPos base=treeColumnBase(who,world,feet,origin,treeProject);
                 if(base==null||attempted.contains(base))continue;
                 Vec3d standing=standingPosition(world,feet);
                 if(avoid!=null&&who.getBoundingBox().offset(standing.x-who.getX(),standing.y-who.getY(),standing.z-who.getZ()).intersects(avoid))continue;
@@ -252,8 +253,7 @@ final class FarmApproach {
             if(best!=null) {
                 treeBase=best;
                 nextPlan=who.age+40;
-                if(!who.getBlockPos().equals(best)||!who.isOnGround()
-                        ||Math.hypot(who.getX()-best.getX()-0.5,who.getZ()-best.getZ()-0.5)>0.35)
+                if(!who.getBlockPos().equals(best)||!who.isOnGround())
                     route.exact(who,best,standingPosition(world,best),1.0);
                 return false;
             }

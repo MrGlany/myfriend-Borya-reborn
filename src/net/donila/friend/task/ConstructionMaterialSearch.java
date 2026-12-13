@@ -222,11 +222,26 @@ final class ConstructionMaterialSearch {
         return hit.getType()==net.minecraft.util.hit.HitResult.Type.MISS||hit.getBlockPos().equals(target)?null:hit.getBlockPos();
     }
 
+    static boolean treeVegetation(net.minecraft.block.BlockState state) {
+        return state.isOf(Blocks.VINE)||state.isOf(Blocks.SHORT_GRASS)||state.isOf(Blocks.FERN)
+                ||state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES);
+    }
+
+    static boolean treeWorkCell(BoryaEntity who,ServerWorld world,BlockPos center,BlockPos pos) {
+        if(center==null||!WorldAccess.available(world,pos)||nearProject(center,pos)
+                ||Placed.of(world).есть(pos)||net.donila.friend.move.Terrain.penWorkProtected(world,pos)
+                ||!WorldAccess.autonomous(who,world,pos,WorldAccess.Action.PLACE))return false;
+        var home=who.дом().дом();
+        if(home!=null&&ЗапасБлоков.отКраяДома(home,pos.getX(),pos.getZ())<=4)return false;
+        var state=world.getBlockState(pos);
+        return state.isAir()||treeVegetation(state)&&WorldAccess.autonomous(who,world,pos,WorldAccess.Action.BREAK);
+    }
+
     static boolean clearTreeVegetation(BoryaEntity who,ServerWorld world,BlockPos center,BlockPos pos,net.minecraft.block.BlockState state) {
         if(!WorldAccess.available(world,pos)||nearProject(center,pos)||Placed.of(world).есть(pos)
                 ||who.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos))>20.25
                 ||!Wood.мягкое(world,pos,state)
-                ||!(state.isOf(Blocks.VINE)||state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)))return false;
+                ||!treeVegetation(state))return false;
         var home=who.дом().дом();
         if(home!=null&&ЗапасБлоков.отКраяДома(home,pos.getX(),pos.getZ())<=4)return false;
         if(who.getBoundingBox().expand(0.1).intersects(new Box(pos))
@@ -290,7 +305,7 @@ final class ConstructionMaterialSearch {
             if(logs)woodRejected.add(target);else rejected.add(target);
             target=null;targetTree=null;approach.stop(who);return Result.WORKING;
         }
-        if (!(logs?approach.readyTree(who,world,target)
+        if (!(logs?approach.readyTree(who,world,target,center)
                 :approach.readyOutside(who,world,Vec3d.ofCenter(target),target,new Box(target).stretch(0,1,0))))
             return Result.WORKING;
         boolean valid=safe(who,world,center,target,item,!logs);

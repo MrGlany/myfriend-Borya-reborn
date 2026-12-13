@@ -38,6 +38,7 @@ final class Pillar {
     private int descentTicks;
     private boolean abandoned;
     private boolean treeWork;
+    private BlockPos treeProject;
 
     boolean abandoned() { return abandoned; }
     void suspendTreeJump() { if(treeWork)прыгнулС=null; }
@@ -111,11 +112,12 @@ final class Pillar {
         return count;
     }
 
-    static Pillar forTree(BoryaEntity who,ServerWorld world,BlockPos base,int height) {
+    static Pillar forTree(BoryaEntity who,ServerWorld world,BlockPos base,int height,BlockPos projectCenter) {
         if(height<1||height>12||treeStock(who)<height||!who.isOnGround()
                 ||!who.getBlockPos().equals(base)||!FarmApproach.treeStanding(world,base,who.getHeight()))return null;
         var pillar=new Pillar(base,height);
         pillar.treeWork=true;
+        pillar.treeProject=projectCenter;
         return pillar;
     }
 
@@ -171,6 +173,18 @@ final class Pillar {
         this.неНаЗемле = 0;
         BlockPos ноги = who.getBlockPos();
         int рост = MathHelper.ceil((float)who.getHeight());
+        if(treeWork) {
+            for(int i=0;i<=рост;i++) {
+                BlockPos cell=ноги.up(i);
+                if(!ConstructionMaterialSearch.treeWorkCell(who,мир,treeProject,cell))return false;
+                var vegetation=мир.getBlockState(cell);
+                if(!vegetation.isAir()) {
+                    if(!ConstructionMaterialSearch.clearTreeVegetation(who,мир,treeProject,cell,vegetation))return false;
+                    who.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+                    return true;
+                }
+            }
+        }
         for (int i = 1; i <= рост; ++i) {
             BlockPos над = ноги.up(i);
             if (мир.getBlockState(над).getCollisionShape((BlockView)мир, над).isEmpty()) continue;
