@@ -2743,6 +2743,21 @@ public final class BehaviorGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildTreeGround")
+    public void constructionTreeWorkRejectsCanopyAsGround(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        BlockPos ground=c.getAbsolutePos(new BlockPos(2,1,2));
+        world.setBlockState(ground.down(),Blocks.DIRT.getDefaultState(),18);
+        c.assertTrue(FarmApproach.treeGround(world,ground,1.8),"solid ground rejected");
+        BlockPos canopy=ground.up(5);
+        world.setBlockState(canopy.down(),Blocks.JUNGLE_LEAVES.getDefaultState(),18);
+        c.assertFalse(FarmApproach.treeGround(world,canopy,1.8),"canopy selected as grounded work spot");
+        world.setBlockState(canopy.down(),Blocks.JUNGLE_LOG.getDefaultState(),18);
+        c.assertFalse(FarmApproach.treeGround(world,canopy,1.8),"tree trunk selected as grounded work spot");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildTreePillar")
     public void constructionTreePillarUsesHarvestedLogsAndGroundedBase(TestContext c) {
         floor(c);

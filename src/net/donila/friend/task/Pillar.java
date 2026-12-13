@@ -27,7 +27,7 @@ final class Pillar {
     static final int НЕ_НА_ЗЕМЛЕ = 20;
     static final double НА_СТОЛБЕ = 0.8;
     final BlockPos низ;
-    final int высота;
+    int высота;
     final List<BlockPos> блоки = new ArrayList<BlockPos>();
     private final ShelterMemory placed = new ShelterMemory();
     boolean сказал;
@@ -42,6 +42,18 @@ final class Pillar {
 
     boolean abandoned() { return abandoned; }
     void suspendTreeJump() { if(treeWork)прыгнулС=null; }
+
+    /** Only the confirmed top of our own column is a tree work platform. */
+    boolean treeTop(BoryaEntity who,ServerWorld world) {
+        if(!treeWork||блоки.isEmpty()||!who.isOnGround()||!who.getBlockPos().equals(низ.up(блоки.size())))return false;
+        return placed.matches(world,who.getBlockPos().down());
+    }
+
+    boolean extendTree(BoryaEntity who,ServerWorld world,int height) {
+        if(!treeTop(who,world)||height<блоки.size()||height>12||treeStock(who)<height-блоки.size())return false;
+        высота=height;
+        return true;
+    }
 
     private boolean abandon(BoryaEntity who, ServerWorld world) {
         abandoned = true;
@@ -114,7 +126,7 @@ final class Pillar {
 
     static Pillar forTree(BoryaEntity who,ServerWorld world,BlockPos base,int height,BlockPos projectCenter) {
         if(height<1||height>12||treeStock(who)<height||!who.isOnGround()
-                ||!who.getBlockPos().equals(base)||!FarmApproach.treeStanding(world,base,who.getHeight()))return null;
+                ||!who.getBlockPos().equals(base)||!FarmApproach.treeGround(world,base,who.getHeight()))return null;
         var pillar=new Pillar(base,height);
         pillar.treeWork=true;
         pillar.treeProject=projectCenter;

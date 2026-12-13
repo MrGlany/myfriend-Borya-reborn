@@ -250,6 +250,8 @@ final class ConstructionMaterialSearch {
         return WorldAccess.breakExpected(who,world,pos,state,true);
     }
 
+    boolean hasTreePillar(){return approach.hasTreePillar();}
+
     boolean finishWood(BoryaEntity who,ServerWorld world) {
         return approach.finishTree(who,world);
     }
@@ -332,6 +334,7 @@ final class ConstructionMaterialSearch {
             }
         }
         var state=world.getBlockState(target);
+        boolean harvested=false;
         if (item==Items.WATER_BUCKET) {
             if (fillBucket(who,world,owner,target,state)) who.swingHand(Hand.MAIN_HAND);
         } else {
@@ -342,12 +345,28 @@ final class ConstructionMaterialSearch {
                 if(logs)woodRejected.add(target);else rejected.add(target);
                 target=null;targetTree=null;approach.stop(who);return Result.WORKING;
             }
-            if (logs?OrderHarvest.harvestTree(who,world,owner,target,state):OrderHarvest.harvest(who,world,owner,target,state,null)) {
+            if (harvested=(logs?OrderHarvest.harvestTree(who,world,owner,target,state):OrderHarvest.harvest(who,world,owner,target,state,null))) {
                 if(logs&&targetTree!=null)startedTrees.add(targetTree.низ());
                 who.swingHand(Hand.MAIN_HAND);
             }
         }
         if(logs)woodRejected.add(target);else rejected.add(target);
+        if(logs&&harvested&&targetTree!=null&&approach.hasTreePillar()){
+            BlockPos next=null;int height=Integer.MAX_VALUE;double distance=Double.MAX_VALUE;
+            for(var pos:targetTree.брёвна()){
+                if(woodRejected.contains(pos)||!safe(who,world,center,pos,item,false))continue;
+                int h=approach.treePillarHeight(who,world,pos,center);
+                if(h<0)continue;
+                double d=who.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos));
+                if(h<height||h==height&&d<distance){next=pos;height=h;distance=d;}
+            }
+            if(next!=null){
+                target=next;
+                approach.begin(who);
+                net.donila.friend.McFriend.LOGGER.info("Боря: стройка — продолжаю рубить с того же столба, бревно {}",next.toShortString());
+                return Result.WORKING;
+            }
+        }
         target=null;targetTree=null;approach.stop(who);
         return Result.WORKING;
     }

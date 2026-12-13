@@ -86,6 +86,16 @@ final class FarmApproach {
      * Do not choose a floating vine as a standing platform. */
     boolean readyTree(BoryaEntity who,ServerWorld world,BlockPos log,BlockPos projectCenter) {
         treeProject=projectCenter;
+        if(treePillar!=null&&treeBase==null) {
+            if(!who.isOnGround())return false;
+            if(!treePillar.treeTop(who,world)){impossible=true;return false;}
+            int height=treePillarHeight(who,world,log,projectCenter);
+            if(height<0){impossible=true;return false;}
+            if(height>treePillar.блоки.size()) {
+                if(!treePillar.extendTree(who,world,height)){impossible=true;return false;}
+                treeBase=treePillar.низ;
+            }
+        }
         if(treeBase!=null) {
             if(treePillar==null) {
                 if(!who.isOnGround()||!who.getBlockPos().equals(treeBase)) {
@@ -108,11 +118,33 @@ final class FarmApproach {
             if(!who.isOnGround())return false;
             treeBase=null;
         }
-        if(treePillar!=null && !treeVisible(who,world,who.getEyePos(),Vec3d.ofCenter(log),log)) {impossible=true;return false;}
+        if(treePillar!=null && (!treePillar.treeTop(who,world)
+                ||!treeVisible(who,world,who.getEyePos(),Vec3d.ofCenter(log),log))) {impossible=true;return false;}
         return ready(who,world,Vec3d.ofCenter(log),log,null,null,new Box(log).stretch(0,1,0),6,PLACE_REACH_SQ,true);
     }
 
-    /** Finish a real temporary column before changing the harvest target. */
+    boolean hasTreePillar(){return treePillar!=null;}
+
+    /** Find a work height on the same confirmed column. Do not descend for
+     * another log that can be cut here or reached by a few more jumps. */
+    int treePillarHeight(BoryaEntity who,ServerWorld world,BlockPos log,BlockPos projectCenter) {
+        if(treePillar==null||pillarWorld!=world||!treePillar.treeTop(who,world))return -1;
+        int now=treePillar.блоки.size();
+        double eyeHeight=who.getEyeY()-who.getY();
+        for(int height=now;height<=Math.min(12,now+Pillar.treeStock(who));height++){
+            BlockPos feet=treePillar.низ.up(height);
+            if(height>now&&!ConstructionMaterialSearch.treeWorkCell(who,world,projectCenter,feet.up(2)))break;
+            if(height>now&&!ConstructionMaterialSearch.treeWorkCell(who,world,projectCenter,feet.up()))break;
+            if(height>now&&!ConstructionMaterialSearch.treeWorkCell(who,world,projectCenter,feet))break;
+            Vec3d standing=Vec3d.ofBottomCenter(feet);
+            if(who.getBoundingBox().offset(standing.x-who.getX(),standing.y-who.getY(),standing.z-who.getZ())
+                    .intersects(new Box(log).stretch(0,1,0)))continue;
+            if(treeVisible(who,world,standing.add(0,eyeHeight,0),Vec3d.ofCenter(log),log))return height;
+        }
+        return -1;
+    }
+
+    /** Finish a real temporary column before leaving this tree or supply phase. */
     boolean finishTree(BoryaEntity who,ServerWorld world) {
         if(treePillar==null)return true;
         if(pillarWorld!=world){treePillar=null;pillarWorld=null;return true;}
@@ -124,8 +156,22 @@ final class FarmApproach {
         return dryStanding(world,feet,height)&&Terrain.supported(world,feet);
     }
 
-    /** A bounded clear column for the existing route planner's PILLAR moves.
-     * The planner/executor still owns placement, material costs and permissions. */
+    /** Natural canopy and trunk are not grounded work spots. A vine over a
+     * real floor is OK; climbing routes remain available to other tasks. */
+    static boolean treeGround(ServerWorld world,BlockPos feet,double height) {
+        if(!treeStanding(world,feet,height))return false;
+        var support=world.getBlockState(Terrain.support(world,feet));
+        return !support.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)
+                &&!support.isIn(net.minecraft.registry.tag.BlockTags.LOGS)
+                &&!Terrain.climbable(support);
+    }
+
+    private boolean treeWorkStanding(BoryaEntity who,ServerWorld world) {
+        return who.isOnGround()&&(treePillar!=null?treePillar.treeTop(who,world)
+                :treeGround(world,who.getBlockPos(),who.getHeight()));
+    }
+
+    /** A bounded clear column for the existing physical Pillar worker. */
     static BlockPos treeColumnBase(BoryaEntity who,ServerWorld world,BlockPos feet,BlockPos log,BlockPos projectCenter) {
         if(Math.abs(feet.getX()-log.getX())>2||Math.abs(feet.getZ()-log.getZ())>2
                 ||feet.getX()==log.getX()&&feet.getZ()==log.getZ())return null;
@@ -136,7 +182,7 @@ final class FarmApproach {
             if(!ConstructionMaterialSearch.treeWorkCell(who,world,projectCenter,cell)
                     ||!ConstructionMaterialSearch.treeWorkCell(who,world,projectCenter,cell.up())
                     ||!ConstructionMaterialSearch.treeWorkCell(who,world,projectCenter,cell.up(2)))return null;
-            if(treeStanding(world,cell,who.getHeight()))return depth>0&&Pillar.treeStock(who)>=depth?cell.toImmutable():null;
+            if(treeStanding(world,cell,who.getHeight()))return depth>0&&treeGround(world,cell,who.getHeight())&&Pillar.treeStock(who)>=depth?cell.toImmutable():null;
         }
         return null;
     }
@@ -188,7 +234,8 @@ final class FarmApproach {
 
     private boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
                           Vec3d second, BlockPos secondHit, Box avoid, int settleTicks,double reachSq,boolean tree) {
-        if ((avoid == null || !who.getBoundingBox().intersects(avoid))
+        if ((!tree||treeWorkStanding(who,world))
+                && (avoid == null || !who.getBoundingBox().intersects(avoid))
                 && (tree?treeVisible(who,world,who.getEyePos(),target,allowedHit):reachable(who, world, target, allowedHit,reachSq))
                 && (second == null || reachable(who, world, second, secondHit,reachSq))) {
             if (route.идёт(who)) who.stop();
@@ -222,7 +269,7 @@ final class FarmApproach {
             for (int dy = tree?-5:-1; dy <= (tree?1:reachSq>REACH_SQ ? 4 : 1); dy++) {
                 BlockPos feet = origin.add(dx, dy, dz);
                 if (!WorldAccess.available(world, feet) || !WorldAccess.available(world, feet.down())
-                        || !(tree?treeStanding(world,feet,who.getHeight()):dryStanding(world, feet, who.getHeight()))) continue;
+                        || !(tree?treeGround(world,feet,who.getHeight()):dryStanding(world, feet, who.getHeight()))) continue;
                 if (attempted.contains(feet)) continue;
                 Vec3d standing = standingPosition(world, feet);
                 if (avoid != null && who.getBoundingBox().offset(standing.x-who.getX(),

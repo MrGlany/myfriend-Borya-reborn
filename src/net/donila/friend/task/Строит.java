@@ -324,6 +324,12 @@ public final class Строит implements Task {
         int shortage=Math.max(0,target-ConstructionRecipes.count(who.bag(),wood.log));
         if(shortage<woodShortage) {woodShortage=shortage;stalledTicks=0;}
         if(shortage==0) {if(!supply.finishWood(who,world))return false;supply.stop(who);exhaustedStock.clear();stockItem=null;return true;}
+        // Do not hand movement to a chest/crafting route while the wood worker
+        // is on a temporary column. Finish or safely descend first.
+        if(supply.hasTreePillar()) {
+            supply.tick(who,world,project,wood.log);
+            return false;
+        }
         // Prefer useful ready-made components over converting more trees to wood.
         for(var need:budget.entrySet()) {
             if(need.getKey()==wood.log)continue;
