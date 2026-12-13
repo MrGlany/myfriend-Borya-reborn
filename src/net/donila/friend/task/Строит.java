@@ -184,6 +184,7 @@ public final class Строит implements Task {
         List<Чертёж.Элемент> элементы = проект.elements();
         long сейчас = мир.getTime();
         if (проект.шаг() >= элементы.size()) {
+            if(!workAim.finishBlueprint(who,мир))return;
             // Перед «готово» проверяем, что стройка цела. Боря мог утоптать
             // грядку или сломать своё бревно, пока ходил вокруг: тогда шаг
             // откатывается на первый испорченный блок и он его возвращает.
@@ -196,6 +197,7 @@ public final class Строит implements Task {
         }
         // IV procurement first prepares the whole remaining wood budget, not one block.
         if(!woodPrepared && BuildSkills.procurement(who)) {
+            if(!workAim.finishBlueprint(who,мир))return;
             if(!woodReady(who,мир,проект)) {who.clearOffhand(this);return;}
             woodPrepared=true;stalledTicks=0;
         }
@@ -210,6 +212,7 @@ public final class Строит implements Task {
         boolean soilReady=farmland && GardenRepair.needsTilling(мир.getBlockState(где).getBlock());
         boolean fenceRepair=э.состояние().getBlock() instanceof net.minecraft.block.FenceBlock
                 && мир.getBlockState(где).isOf(э.состояние().getBlock());
+        if(farmland&&!workAim.finishBlueprint(who,мир))return;
         if(farmland && !hoeReady(who,мир,проект)) { who.clearOffhand(this); return; }
         // Fetch materials before walking to the target, so two routes do not compete.
         if (!soilReady && !fenceRepair && э.ресурс() != null && !materialReady(who, мир, проект, э.ресурс())) {
@@ -224,18 +227,21 @@ public final class Строит implements Task {
             if(hoe.hand()==Hand.OFF_HAND)who.showOffhand(this,hoe.stack());
             else who.clearOffhand(this);
         } else if (э.ресурс()!=null && !fenceRepair) who.showOffhand(this,new ItemStack(э.ресурс()));
+        // Local building approaches may use only an explicitly planned temporary pillar.
+        who.строить(false);who.копатьЗаБлоками(false);
         if (!hasPlacementSupport(мир,где,э)) {
+            if(!workAim.finishBlueprint(who,мир))return;
             if (!проект.retryRoute()) failProject(who,мир,проект,"mcfriend.build.failure.placement");
             else pause(who);
             return;
         }
         if (!где.equals(workCell)) { workCell=где.toImmutable(); workAim.begin(who); }
-        if (workAim.expired(who)) { if (!проект.retryRoute()) failProject(who,мир,проект,"mcfriend.build.failure.approach"); else pause(who); return; }
+        if (workAim.expired(who)) { if(!workAim.finishBlueprint(who,мир))return; if (!проект.retryRoute()) failProject(who,мир,проект,"mcfriend.build.failure.approach"); else pause(who); return; }
         boolean door = э.состояние().getBlock() instanceof DoorBlock;
         if (soilReady) {
             if(!workAim.readyOutside(who,мир,GardenRepair.tillPoint(где),где,new net.minecraft.util.math.Box(где),
                     BuildSkills.placementTicks(who)))return;
-        } else if (!workAim.readyBlueprintPlacement(who,мир,где,door,BuildSkills.placementTicks(who))) return;
+        } else if (!workAim.readyBlueprintPlacement(who,мир,где,э,проект,BuildSkills.placementTicks(who))) return;
         if (!who.isOnGround() || occupied(мир,где,door)) {
             if (workAim.expired(who)) pause(who);
             return;
@@ -260,6 +266,7 @@ public final class Строит implements Task {
         // cell until a later physical hoe action succeeds.
         var placement=farmland?new Чертёж.Элемент(э.x(),э.y(),э.z(),Blocks.DIRT.getDefaultState(),Items.DIRT):э;
         if (!placeElement(мир, где, placement, who.bag())) {
+            if(!workAim.finishBlueprint(who,мир))return;
             if (!проект.retryRoute()) failProject(who, мир, проект, "mcfriend.build.failure.placement");
             else pause(who);
             return;
@@ -506,6 +513,8 @@ public final class Строит implements Task {
         if(finishStartedWood(who,world,project))return false;
         if (smelting.active() && smelting.resume(who,world,project)) {phase("build_smelting",Items.FURNACE);return false;}
         if (materialAvailable(who,item,requiredCount)) { if(!supply.finishWood(who,world))return false; supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }
+        if(!workAim.finishBlueprint(who,world))return false;
+        who.строить(true);who.копатьЗаБлоками(true);
         // A supply trip must not inherit the placement route or its deadline.
         if (workCell!=null) { workAim.stop(who); workCell=null; }
         if (ConstructionToolRules.equipment(item)?takeToolStock(who,world,item):requiredCount>0

@@ -35,6 +35,8 @@ final class FarmApproach {
     private Pillar treePillar;
     private ServerWorld pillarWorld;
     private BlockPos treeProject;
+    private boolean blueprintDescending;
+    private boolean blueprintLanding;
 
     FarmApproach() { this(TIMEOUT); }
     FarmApproach(int timeout) { this.timeout = timeout; }
@@ -221,10 +223,113 @@ final class FarmApproach {
         return ready(who,world,placementPoint(who,world,pos),pos,null,null,new Box(pos),settleTicks,PLACE_REACH_SQ);
     }
 
-    boolean readyBlueprintPlacement(BoryaEntity who,ServerWorld world,BlockPos pos,boolean door,int settleTicks) {
+    /** Blueprint work uses the shared route, aim and physical pillar worker.
+     * Never choose a high wall as a route destination from the floor. */
+    boolean readyBlueprintPlacement(BoryaEntity who,ServerWorld world,BlockPos pos,
+            net.donila.friend.build.Чертёж.Элемент element,net.donila.friend.build.Проект project,int settleTicks) {
         Box avoid=new Box(pos);
-        if(door) avoid=avoid.stretch(0,1,0);
-        return ready(who,world,placementPoint(who,world,pos),pos,null,null,avoid,settleTicks,PLACE_REACH_SQ);
+        if(element.состояние().getBlock() instanceof net.minecraft.block.DoorBlock)avoid=avoid.stretch(0,1,0);
+        if(blueprintDescending||blueprintLanding) {
+            finishBlueprint(who,world);
+            return false;
+        }
+        if(treeBase!=null) {
+            if(treePillar==null) {
+                if(!who.isOnGround()||!who.getBlockPos().equals(treeBase)) {
+                    if(!route.идёт(who)&&who.age-nextPlan>=0) {
+                        attempted.add(treeBase);treeBase=null;nextPlan=who.age;
+                    }
+                    return false;
+                }
+                if(route.идёт(who))who.stop();
+                route.сброс();
+                treePillar=Pillar.forBlueprint(who,world,treeBase,treeHeight,project);
+                pillarWorld=world;
+                if(treePillar==null){attempted.add(treeBase);treeBase=null;return false;}
+                net.donila.friend.McFriend.LOGGER.info("Боря: стройка — временная опора {} блоков у {}",treeHeight,treeBase.toShortString());
+            }
+            if(!treePillar.готов()) {
+                if(!treePillar.строить(who,world)){attempted.add(treeBase);treeBase=null;blueprintDescending=true;}
+                return false;
+            }
+            if(!who.isOnGround())return false;
+            treeBase=null;
+        }
+        var aim=BlueprintWork.aim(who,world,who.getEyePos(),pos,element);
+        boolean stable=who.isOnGround()&&(treePillar==null||treePillar.treeTop(who,world));
+        if(stable&&!who.getBoundingBox().intersects(avoid)&&aim!=null) {
+            if(route.идёт(who))who.stop();
+            route.сброс();
+            if(gaze==null||gaze.squaredDistanceTo(aim.point())>0.01) {
+                aimTicks=0;settleVariation=who.getRandom().nextInt(4);
+            }
+            gaze=aim.point();
+            Gaze.глазами(who,gaze);
+            who.eyes().workAction(gaze,gaze.y<who.getY()+0.5);
+            if(!faceAction(who,gaze)||!BlueprintWork.looking(who,world,aim)){aimTicks=0;return false;}
+            return ++aimTicks>=settleTicks+settleVariation;
+        }
+        aimTicks=0;
+        if(treePillar!=null) {
+            attempted.add(treePillar.низ);
+            blueprintDescending=true;
+            finishBlueprint(who,world);
+            return false;
+        }
+        if(who.age-nextPlan<0||route.идёт(who)||expired(who))return false;
+        if(attempted.size()>=MAX_APPROACHES){impossible=true;return false;}
+        nextPlan=who.age+20;
+        BlockPos best=null;double score=Double.MAX_VALUE;
+        double eyeHeight=who.getEyeY()-who.getY();
+        // Prefer normal walkable work cells, including below the target.
+        for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++)for(int dy=-5;dy<=1;dy++) {
+            BlockPos feet=pos.add(dx,dy,dz);
+            if(feet.getY()>who.getBlockY()+1||attempted.contains(feet)||!treeStanding(world,feet,who.getHeight()))continue;
+            Vec3d standing=standingPosition(world,feet);
+            double cost=who.getPos().squaredDistanceTo(standing);
+            if(cost<0.25||cost>=score||who.getBoundingBox().offset(standing.x-who.getX(),standing.y-who.getY(),standing.z-who.getZ()).intersects(avoid))continue;
+            if(BlueprintWork.aim(who,world,standing.add(0,eyeHeight,0),pos,element)==null)continue;
+            best=feet;score=cost;
+        }
+        // Build a real column from a reachable low base outside the entire
+        // footprint, including future roof cells. Never route into empty sky.
+        if(best==null) {
+            int stock=Math.min(6,Pillar.scaffoldStock(who)-1);
+            for(int dx=-4;dx<=4;dx++)for(int dz=-4;dz<=4;dz++)for(int dy=-6;dy<=0;dy++) {
+                BlockPos base=pos.add(dx,dy,dz);
+                if(base.getY()>who.getBlockY()+1||attempted.contains(base)||!treeGround(world,base,who.getHeight()))continue;
+                for(int height=1;height<=stock;height++) {
+                    if(!BlueprintWork.column(who,world,project,base,height))break;
+                    Vec3d standing=Vec3d.ofBottomCenter(base.up(height));
+                    double cost=who.getPos().squaredDistanceTo(Vec3d.ofBottomCenter(base))+4.0*height;
+                    if(cost>=score||who.getBoundingBox().offset(standing.x-who.getX(),standing.y-who.getY(),standing.z-who.getZ()).intersects(avoid))continue;
+                    if(BlueprintWork.aim(who,world,standing.add(0,eyeHeight,0),pos,element)==null)continue;
+                    best=base;score=cost;treeHeight=height;
+                }
+            }
+            if(best!=null) {
+                treeBase=best;nextPlan=who.age+40;
+                if(!who.getBlockPos().equals(best)||!who.isOnGround())route.exact(who,best,standingPosition(world,best),1.0);
+                return false;
+            }
+        }
+        if(best==null){impossible=true;return false;}
+        attempted.add(best.toImmutable());
+        who.eyes().clearWork(who.tasks().current());
+        route.exact(who,best,standingPosition(world,best),1.0);
+        return false;
+    }
+
+    boolean finishBlueprint(BoryaEntity who,ServerWorld world) {
+        treeBase=null;
+        if(treePillar!=null){
+            blueprintDescending=true;
+            if(!finishTree(who,world))return false;
+            blueprintDescending=false;blueprintLanding=true;
+        }
+        if(blueprintLanding&&!who.isOnGround())return false;
+        blueprintLanding=false;
+        return true;
     }
 
     private boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
@@ -318,7 +423,7 @@ final class FarmApproach {
 
     /** Turn the whole companion toward the physical action, not merely its pupils.
      * Each call advances at most one bounded step; the action waits for alignment. */
-    private static boolean faceAction(BoryaEntity who, Vec3d target) {
+    static boolean faceAction(BoryaEntity who, Vec3d target) {
         double dx = target.x - who.getX();
         double dz = target.z - who.getZ();
         who.getLookControl().lookAt(target.x, target.y, target.z);

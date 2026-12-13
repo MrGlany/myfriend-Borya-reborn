@@ -2758,6 +2758,36 @@ public final class BehaviorGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildPhysicalFace")
+    public void blueprintRequiresVisibleSupportingFaceAndExteriorScaffold(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var who=companion(c,1,1);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        try {
+            who.хозяин(owner.getUuid());
+            var target=c.getAbsolutePos(new BlockPos(3,3,2));
+            world.setBlockState(target.down(),Blocks.STONE.getDefaultState(),18);
+            var element=new net.donila.friend.build.Чертёж.Элемент(0,3,0,Blocks.OAK_PLANKS.getDefaultState(),Items.OAK_PLANKS);
+            var eye=net.minecraft.util.math.Vec3d.ofCenter(target.up(2));
+            var aim=BlueprintWork.aim(who,world,eye,target,element);
+            c.assertTrue(aim!=null&&aim.support().equals(target.down())&&aim.face()==net.minecraft.util.math.Direction.UP,
+                    "empty target was used instead of the supporting face");
+            world.setBlockState(target.up(),Blocks.GLASS.getDefaultState(),18);
+            c.assertTrue(BlueprintWork.aim(who,world,eye,target,element)==null,"transparent wall permitted remote placement");
+            world.setBlockState(target.up(),Blocks.AIR.getDefaultState(),18);
+            var center=c.getAbsolutePos(new BlockPos(2,1,2));
+            var project=new net.donila.friend.build.Проект(net.donila.friend.build.Чертёж.Вид.ДОМ,center,null,owner.getUuid(),world.getRegistryKey().getValue().toString());
+            var outside=center.east(3);
+            world.setBlockState(outside.down(),Blocks.STONE.getDefaultState(),18);
+            c.assertFalse(BlueprintWork.scaffoldCell(who,world,project,center.up(3)),"temporary column overlaps future roof");
+            c.assertTrue(BlueprintWork.column(who,world,project,outside,2),"valid exterior scaffold rejected");
+            world.setBlockState(outside.up(2),Blocks.GLASS.getDefaultState(),18);
+            c.assertFalse(BlueprintWork.column(who,world,project,outside,2),"scaffold cuts through existing block");
+        } finally {who.discard();world.getServer().getPlayerManager().remove(owner);}
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildTreeGround")
     public void constructionTreeWorkRejectsCanopyAsGround(TestContext c) {
         floor(c);
