@@ -216,6 +216,23 @@ final class ConstructionMaterialSearch {
         return Result.WORKING;
     }
 
+    static BlockPos treeObstruction(BoryaEntity who,ServerWorld world,BlockPos target) {
+        var hit=world.raycast(new net.minecraft.world.RaycastContext(who.getEyePos(),Vec3d.ofCenter(target),
+                net.minecraft.world.RaycastContext.ShapeType.OUTLINE,net.minecraft.world.RaycastContext.FluidHandling.NONE,who));
+        return hit.getType()==net.minecraft.util.hit.HitResult.Type.MISS||hit.getBlockPos().equals(target)?null:hit.getBlockPos();
+    }
+
+    static boolean clearTreeVegetation(BoryaEntity who,ServerWorld world,BlockPos center,BlockPos pos,net.minecraft.block.BlockState state) {
+        if(!WorldAccess.available(world,pos)||nearProject(center,pos)||Placed.of(world).есть(pos)
+                ||who.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos))>20.25
+                ||!Wood.мягкое(world,pos,state)
+                ||!(state.isOf(Blocks.VINE)||state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)))return false;
+        var home=who.дом().дом();
+        if(home!=null&&ЗапасБлоков.отКраяДома(home,pos.getX(),pos.getZ())<=4)return false;
+        if(!who.isOnGround()&&who.getBoundingBox().expand(0.1).intersects(new Box(pos)))return false;
+        return WorldAccess.breakExpected(who,world,pos,state,true);
+    }
+
     Result tick(BoryaEntity who, ServerWorld world, Проект project, Item item) {
         if(WoodPalette.forLog(item)!=null)prepareWood(who,world,project);
         return tick(who,world,project.место(),project.хозяин(),item);
@@ -265,7 +282,8 @@ final class ConstructionMaterialSearch {
             if(logs)woodRejected.add(target);else rejected.add(target);
             target=null;targetTree=null;approach.stop(who);return Result.WORKING;
         }
-        if (!approach.readyOutside(who,world,Vec3d.ofCenter(target),target,new Box(target).stretch(0,1,0)))
+        if (!(logs?approach.readyTree(who,world,target)
+                :approach.readyOutside(who,world,Vec3d.ofCenter(target),target,new Box(target).stretch(0,1,0))))
             return Result.WORKING;
         boolean valid=safe(who,world,center,target,item,!logs);
         if(logs&&valid) {
@@ -278,6 +296,18 @@ final class ConstructionMaterialSearch {
             if(logs)woodRejected.add(target);else rejected.add(target);
             target=null;targetTree=null;approach.stop(who);return Result.WORKING;
         }
+        if(logs) {
+            var obstruction=treeObstruction(who,world,target);
+            if(obstruction!=null) {
+                var vegetation=world.getBlockState(obstruction);
+                // Only clear natural foliage in the work ray; never remove a
+                // vine currently supporting the companion in mid-air.
+                if(!clearTreeVegetation(who,world,center,obstruction,vegetation)) {
+                    woodRejected.add(target);target=null;targetTree=null;approach.stop(who);
+                } else who.swingHand(Hand.MAIN_HAND);
+                return Result.WORKING;
+            }
+        }
         var state=world.getBlockState(target);
         if (item==Items.WATER_BUCKET) {
             if (fillBucket(who,world,owner,target,state)) who.swingHand(Hand.MAIN_HAND);
@@ -289,7 +319,7 @@ final class ConstructionMaterialSearch {
                 if(logs)woodRejected.add(target);else rejected.add(target);
                 target=null;targetTree=null;approach.stop(who);return Result.WORKING;
             }
-            if (OrderHarvest.harvest(who,world,owner,target,state,null)) {
+            if (logs?OrderHarvest.harvestTree(who,world,owner,target,state):OrderHarvest.harvest(who,world,owner,target,state,null)) {
                 if(logs&&targetTree!=null)startedTrees.add(targetTree.низ());
                 who.swingHand(Hand.MAIN_HAND);
             }

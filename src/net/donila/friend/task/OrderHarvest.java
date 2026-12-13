@@ -32,6 +32,14 @@ final class OrderHarvest {
         return harvestNatural(who, world, pos, expected, recipient);
     }
 
+    /** Tree work uses the actual eye-to-log reach, including logs above the head. */
+    static boolean harvestTree(BoryaEntity who,ServerWorld world,UUID owner,BlockPos pos,BlockState expected) {
+        if(!eligible(who,world,owner,pos,expected)||!net.donila.friend.wood.Trees.бревно(expected)
+                ||who.getEyePos().squaredDistanceTo(net.minecraft.util.math.Vec3d.ofCenter(pos))>20.25
+                ||ConstructionMaterialSearch.treeObstruction(who,world,pos)!=null)return false;
+        return harvestNatural(who,world,pos,expected,null);
+    }
+
     // Package-private server transaction for already authorized callers and GameTest.
     static boolean harvestNatural(BoryaEntity who, ServerWorld world, BlockPos pos,
                                   BlockState expected, UUID recipient) {

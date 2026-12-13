@@ -77,6 +77,34 @@ final class FarmApproach {
         return ready(who, world, target, allowedHit, null, null, avoid, settleTicks,REACH_SQ);
     }
 
+    /** Woodcutting has the normal player reach and may use a real raised work spot.
+     * Do not choose a floating vine as a standing platform. */
+    boolean readyTree(BoryaEntity who,ServerWorld world,BlockPos log) {
+        return ready(who,world,Vec3d.ofCenter(log),log,null,null,new Box(log).stretch(0,1,0),6,PLACE_REACH_SQ,true);
+    }
+
+    static boolean treeStanding(ServerWorld world,BlockPos feet,double height) {
+        return dryStanding(world,feet,height)&&Terrain.supported(world,feet);
+    }
+
+    /** A bounded clear column for the existing route planner's PILLAR moves.
+     * The planner/executor still owns placement, material costs and permissions. */
+    static boolean treeColumn(BoryaEntity who,ServerWorld world,BlockPos feet,BlockPos log) {
+        if(Math.abs(feet.getX()-log.getX())>2||Math.abs(feet.getZ()-log.getZ())>2
+                ||feet.getX()==log.getX()&&feet.getZ()==log.getZ())return false;
+        int depth=0;
+        for(BlockPos cell=feet;depth<=12;cell=cell.down(),depth++) {
+            if(!WorldAccess.available(world,cell)||!WorldAccess.available(world,cell.up())
+                    ||!WorldAccess.available(world,cell.down()))return false;
+            if(treeStanding(world,cell,who.getHeight()))return depth>0;
+            if(!world.getBlockState(cell).isAir()||!world.getBlockState(cell.up()).isAir()
+                    ||net.donila.friend.home.Placed.of(world).есть(cell)
+                    ||!WorldAccess.autonomous(who,world,cell,WorldAccess.Action.PLACE)
+                    ||Terrain.penWorkProtected(world,cell))return false;
+        }
+        return false;
+    }
+
     // Place through the open top of a cell, rather than looking through its side wall.
     // Vanilla-like block interaction range; other farm actions retain their short reach.
     private static Vec3d placementPoint(BoryaEntity who,ServerWorld world,BlockPos pos) {
@@ -107,6 +135,11 @@ final class FarmApproach {
 
     private boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
                           Vec3d second, BlockPos secondHit, Box avoid, int settleTicks,double reachSq) {
+        return ready(who,world,target,allowedHit,second,secondHit,avoid,settleTicks,reachSq,false);
+    }
+
+    private boolean ready(BoryaEntity who, ServerWorld world, Vec3d target, BlockPos allowedHit,
+                          Vec3d second, BlockPos secondHit, Box avoid, int settleTicks,double reachSq,boolean tree) {
         if ((avoid == null || !who.getBoundingBox().intersects(avoid))
                 && reachable(who, world, target, allowedHit,reachSq)
                 && (second == null || reachable(who, world, second, secondHit,reachSq))) {
@@ -138,10 +171,10 @@ final class FarmApproach {
         double score = Double.MAX_VALUE;
         double eyeHeight = who.getEyeY() - who.getY();
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
-            for (int dy = -1; dy <= (reachSq>REACH_SQ ? 4 : 1); dy++) {
+            for (int dy = tree?-5:-1; dy <= (tree?1:reachSq>REACH_SQ ? 4 : 1); dy++) {
                 BlockPos feet = origin.add(dx, dy, dz);
                 if (!WorldAccess.available(world, feet) || !WorldAccess.available(world, feet.down())
-                        || !dryStanding(world, feet, who.getHeight())) continue;
+                        || !(tree?treeStanding(world,feet,who.getHeight()):dryStanding(world, feet, who.getHeight()))) continue;
                 if (attempted.contains(feet)) continue;
                 Vec3d standing = standingPosition(world, feet);
                 if (avoid != null && who.getBoundingBox().offset(standing.x-who.getX(),
@@ -154,6 +187,19 @@ final class FarmApproach {
                 if (world.getBlockState(feet).getBlock() instanceof FarmlandBlock
                         || world.getBlockState(feet.down()).getBlock() instanceof FarmlandBlock) cost += 6.0;
                 if (cost < score) { best = feet; score = cost; }
+            }
+        }
+        if(best==null&&tree) {
+            // No existing perch: request a reachable work height in a clear
+            // column beside the trunk instead of a fictitious ladder floor.
+            for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)for(int dy=-4;dy<=-1;dy++) {
+                BlockPos feet=origin.add(dx,dy,dz);
+                if(attempted.contains(feet)||!treeColumn(who,world,feet,origin))continue;
+                Vec3d standing=standingPosition(world,feet);
+                if(avoid!=null&&who.getBoundingBox().offset(standing.x-who.getX(),standing.y-who.getY(),standing.z-who.getZ()).intersects(avoid))continue;
+                if(!visible(who,world,standing.add(0,eyeHeight,0),target,allowedHit,reachSq))continue;
+                double cost=who.getPos().squaredDistanceTo(standing);
+                if(cost<score){best=feet;score=cost;}
             }
         }
         if (best == null) {

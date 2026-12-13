@@ -1093,7 +1093,9 @@ extends PathAwareEntity {
         BlockPos опора;
         BlockPos feet = this.getBlockPos();
         double height = this.body().height();
-        if (!Terrain.standable((BlockView)this.getWorld(), feet, height) && Terrain.standable((BlockView)this.getWorld(), feet.up(), height)) {
+        if (!Terrain.standable((BlockView)this.getWorld(), feet, height) && Terrain.standable((BlockView)this.getWorld(), feet.up(), height)
+                && (!this.isOnGround() || Terrain.supported(this.getWorld(),feet.up())
+                    || !Terrain.climbable(this.getWorld(),feet.up()))) {
             return feet.up();
         }
         if (this.isOnGround() && !this.isTouchingWater() && !Terrain.standable((BlockView)this.getWorld(), feet, height) && (опора = this.клеткаОпоры()) != null) {

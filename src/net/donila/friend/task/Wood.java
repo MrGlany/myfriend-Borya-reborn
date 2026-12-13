@@ -1843,7 +1843,7 @@ implements Task {
         if (Placed.of(мир).есть(где)) {
             return false;
         }
-        return s.getBlock() instanceof LeavesBlock || s.isReplaceable() || s.isOf(Blocks.COCOA) || s.isOf(Blocks.MANGROVE_PROPAGULE) || s.isOf(Blocks.MANGROVE_ROOTS) || s.isOf(Blocks.MUDDY_MANGROVE_ROOTS) || s.isOf(Blocks.MOSS_CARPET) || s.isOf(Blocks.SNOW);
+        return s.getBlock() instanceof LeavesBlock || s.isOf(Blocks.VINE) || s.isReplaceable() || s.isOf(Blocks.COCOA) || s.isOf(Blocks.MANGROVE_PROPAGULE) || s.isOf(Blocks.MANGROVE_ROOTS) || s.isOf(Blocks.MUDDY_MANGROVE_ROOTS) || s.isOf(Blocks.MOSS_CARPET) || s.isOf(Blocks.SNOW);
     }
 
     private void запомнить(Request р, Trees.Дерево д) {

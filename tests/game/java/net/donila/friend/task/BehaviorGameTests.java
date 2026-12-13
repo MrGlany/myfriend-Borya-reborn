@@ -2711,6 +2711,22 @@ public final class BehaviorGameTests implements FabricGameTest {
         } finally {supply.stop(who);who.discard();world.getServer().getPlayerManager().remove(owner);}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildVineApproach")
+    public void constructionTreeApproachDoesNotTreatVinesAsSolidPlatforms(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var foot=c.getAbsolutePos(new BlockPos(2,1,2));
+        world.setBlockState(foot.down(),Blocks.DIRT.getDefaultState(),18);
+        for(int y=0;y<4;y++) {
+            world.setBlockState(foot.east().up(y),Blocks.JUNGLE_LOG.getDefaultState(),18);
+            world.setBlockState(foot.up(y),Blocks.VINE.getDefaultState().with(net.minecraft.block.VineBlock.EAST,true),18);
+        }
+        c.assertTrue(FarmApproach.treeStanding(world,foot,1.8),"grounded vine excluded");
+        c.assertFalse(FarmApproach.treeStanding(world,foot.up(2),1.8),"floating vine counted as solid work platform");
+        c.assertTrue(Wood.мягкое(world,foot.up(),world.getBlockState(foot.up())),"vine not recognized as clearable vegetation");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildWoodBudget")
     public void constructionWoodBudgetReservesStructuralLogsAndWholeBuild(TestContext c) {
         var wood=net.donila.friend.build.WoodPalette.SPRUCE;
