@@ -2,7 +2,6 @@ package net.donila.friend.client.skills;
 
 import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import net.donila.friend.McFriend;
 import net.donila.friend.skills.OpenSkills;
@@ -18,6 +17,10 @@ import net.minecraft.util.math.RotationAxis;
 /** Full-width illustrated skill windows, using the same rings as MineScreen.
  * Geometry is in BoryaPages; purchases remain in BranchScreen / ClientSkillSync. */
 final class BoryaWindowArt {
+    // The original ring sprites have transparent margins. Scale the ring and
+    // item together around one center, without the opaque branch_shadow sprite.
+    private static final int RING_SIZE=52;
+    private static final float ICON_SCALE=1.35f;
     private static final Identifier FACE=McFriend.id("textures/gui/sprites/skills/face_1.png");
     private static final Identifier LOCK=Identifier.ofVanilla("container/cartography_table/locked");
     private static final Map<BoryaPages,Identifier> BACKDROPS=new EnumMap<>(BoryaPages.class);
@@ -57,7 +60,27 @@ final class BoryaWindowArt {
         g.drawCenteredTextWithShadow(text,line,x,y,color);
     }
 
-    void background(DrawContext g,TextRenderer text,List<Branches.Узел> nodes,long now){
+    private void caption(DrawContext g,TextRenderer text,String value,String id,int color){
+        int x=page.x(id),top=page.labelTop(id),width=page.labelWidth(id);
+        int left=x-width/2,right=left+width;
+        // A small, consistent caption rail is independent of the animated icon.
+        g.fill(left,top,right,top+BoryaPages.LABEL_HEIGHT,0xD42F2B29);
+        g.fill(left+1,top,right-1,top+1,0x806C6050);
+        g.fill(left+1,top+BoryaPages.LABEL_HEIGHT-1,right-1,top+BoryaPages.LABEL_HEIGHT,0x80534A40);
+        var lines=text.wrapLines(Text.literal(value),width-6);
+        if(lines.isEmpty())return;
+        float scale=Math.min(1f,(BoryaPages.LABEL_HEIGHT-4f)/(lines.size()*text.fontHeight));
+        var m=g.getMatrices();m.push();
+        m.translate(x,top+(BoryaPages.LABEL_HEIGHT-lines.size()*text.fontHeight*scale)/2f,0);
+        m.scale(scale,scale,1);
+        for(int i=0;i<lines.size();i++){
+            var line=lines.get(i);
+            g.drawTextWithShadow(text,line,-text.getWidth(line)/2,i*text.fontHeight,color);
+        }
+        m.pop();
+    }
+
+    void background(DrawContext g,TextRenderer text,long now){
         g.drawTexture(BACKDROPS.get(page),-2,-7,0f,0f,374,253,374,253);
         g.drawCenteredTextWithShadow(text,Язык.т("mcfriend.skill_text.borya"),185,3,0xFFFFE0AB);
         for(var p:BoryaPages.values()){
@@ -79,7 +102,7 @@ final class BoryaWindowArt {
         if(page==BoryaPages.TOOLS){
             for(int i=1;i<5;i++){
                 String a=page.ids.get(i-1),b=page.ids.get(i);
-                int x1=page.x(a)+18,x2=page.x(b)-18,y=page.y(a);
+                int x1=page.x(a)+BoryaPages.NODE_RADIUS,x2=page.x(b)-BoryaPages.NODE_RADIUS,y=page.y(a);
                 double progress=BoryaPages.smooth((now-opened-38L*(i-1)-95)/175.0);
                 int end=x1+(int)Math.round((x2-x1)*progress);
                 boolean done=owned(a)&&owned(b);
@@ -93,9 +116,12 @@ final class BoryaWindowArt {
         }
         if(page==BoryaPages.NETHER){
             // The unreleased paths are drawn as distant ruined gates, never clickable nodes.
-            g.drawGuiTexture(LOCK,55,96,10,14);
-            g.drawGuiTexture(LOCK,305,96,10,14);
-            centered(text,g,Язык.ui(page.key("future")),185,128,250,0xFFD4B7AF);
+            int cy=page.y("nether_travel");
+            g.drawGuiTexture(LOCK,55,cy-7,10,14);
+            g.drawGuiTexture(LOCK,305,cy-7,10,14);
+            int notice=BoryaPages.NETHER_NOTICE_Y;
+            g.fill(70,notice-2,300,notice+11,0xD43B2931);
+            centered(text,g,Язык.ui(page.key("future")),185,notice,222,0xFFD4B7AF);
         }
     }
 
@@ -104,33 +130,24 @@ final class BoryaWindowArt {
         double show=page.reveal(n.id(),Math.max(0,now-opened));
         if(show<.01)return;
         var m=g.getMatrices();m.push();m.translate(x,y,0);
-        float scale=(float)show;
+        double focus=Math.max(0,Math.min(1,hover));
+        float scale=(float)(show*(1+.07*focus));
         m.scale(scale,scale,1);m.translate(-x,-y,0);
-        int grow=hover>.66?2:hover>.2?1:0;
         int tier=page.tool(n.id())?page.ids.indexOf(n.id())+1:page==BoryaPages.NETHER?5:3;
-        // Exact MineScreen art, rather than a new flat approximation of its medallions.
-        String ring="skills/fight/ring_"+tier+"_"+grow;
-        g.drawGuiTexture(McFriend.id("skills/branch_shadow"),x-26,y-24,52,52);
-        g.drawGuiTexture(McFriend.id(ring+(owned?"":"_dark")),x-24,y-24,48,48);
-        float iconScale=(float)(1.75+.13*Math.max(0,hover));
-        if(page.tool(n.id())&&hover>.01){
-            for(var fan:n.веер())item(g,fan.что(),x,y,iconScale*.85f,fan.угол()*hover);
-        }
-        item(g,n.значок(),x,y-1,iconScale,0);
-        if(!owned&&!available)g.drawGuiTexture(LOCK,x+9,y+8,10,14);
-        if(!owned&&available&&hover>.1){
-            g.fill(x-2,y+18,x+3,y+20,0xFFDBBB77);
+        String ring="skills/fight/ring_"+tier+"_0"+(owned?"":"_dark");
+        g.drawGuiTexture(McFriend.id(ring),x-RING_SIZE/2,y-RING_SIZE/2,RING_SIZE,RING_SIZE);
+        // No fan layers or per-icon offset: the item remains centered on the ring.
+        item(g,n.значок(),x,y,ICON_SCALE,0);
+        if(!owned&&!available)g.drawGuiTexture(LOCK,x+10,y+5,9,12);
+        if(!owned&&available&&focus>.1){
+            g.fill(x-2,y+15,x+3,y+17,accent());
         }
         m.pop();
         if(show>.90){
-            int color=owned?0xFFFFD993:available?0xFFE1D9BD:0xFFB2A99B;
-            if(page.tool(n.id())){
-                String[] numeral={"I","II","III","IV","V"};
-                centered(text,g,numeral[page.ids.indexOf(n.id())],x,y+21,60,color);
-            }else if(page!=BoryaPages.NETHER){
-                // On the two-row workshop use compact labels; long names remain in tooltips.
-                centered(text,g,n.имя(),x,y+21,page==BoryaPages.EXPLORE?55:65,color);
-            }else centered(text,g,n.имя(),x,y+21,220,color);
+            int color=owned?0xFFFFD993:available?0xFFF1E6CA:0xFFBEB5A9;
+            String value=page.tool(n.id())
+                    ?new String[]{"I","II","III","IV","V"}[page.ids.indexOf(n.id())]:n.имя();
+            caption(g,text,value,n.id(),color);
         }
         Long purchase=bought.get(n.id());
         if(purchase!=null&&now-purchase<760){

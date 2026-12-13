@@ -192,11 +192,16 @@ extends Screen {
     }
 
     private Branches.Узел найти(double x, double y) {
+        if(boryaArt!=null){
+            for(var n:visibleNodes())
+                if(boryaArt.page().contains(n.id(),x+.5,y+.5))return n;
+            return null;
+        }
         if (this.под != null && Math.hypot(x + 0.5 - (double)this.цх(this.под), y + 0.5 - (double)this.цу(this.под)) <= 19.0) {
             return this.под;
         }
         for (Branches.Узел n : visibleNodes()) {
-            if (!(Math.hypot(x + 0.5 - (double)this.цх(n), y + 0.5 - (double)this.цу(n)) <= (boryaArt!=null?19.0:16.0))) continue;
+            if (!(Math.hypot(x + 0.5 - (double)this.цх(n), y + 0.5 - (double)this.цу(n)) <= 16.0)) continue;
             return n;
         }
         return null;
@@ -241,7 +246,7 @@ extends Screen {
         RenderSystem.enableBlend();
         if(boryaArt!=null){
             var nodes=visibleNodes();
-            boryaArt.background(context,textRenderer,nodes,now);
+            boryaArt.background(context,textRenderer,now);
             for(var n:nodes)boryaArt.node(context,textRenderer,n,вид(n)==Branches.Вид.ЕСТЬ,можно(n),ход(n).v,now);
             опыт(context);
             if(под!=null)подсказка(context,под,now,((float)width-x0)/k);

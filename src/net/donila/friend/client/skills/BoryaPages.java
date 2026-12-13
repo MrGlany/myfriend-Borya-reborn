@@ -33,7 +33,23 @@ enum BoryaPages {
     int y(String id) {
         int i=ids.indexOf(id);
         if(i<0)throw new IllegalArgumentException(id);
-        return this==TOOLS?(i<5?94:145):this==EXPLORE?104:106;
+        return this==TOOLS?(i<5?94:137):this==NETHER?94:102;
+    }
+    // The visible ring and its caption share one anchor; these are also the hit bounds.
+    static final int NODE_RADIUS=18, LABEL_OFFSET=19, LABEL_HEIGHT=20;
+    static final int NETHER_NOTICE_Y=135;
+    int labelWidth(String id) {
+        return tool(id)?30:switch(this){
+            case EXPLORE -> 54;
+            case NETHER -> 138;
+            default -> 66;
+        };
+    }
+    int labelTop(String id){return y(id)+LABEL_OFFSET;}
+    boolean contains(String id,double px,double py){
+        int cx=x(id),cy=y(id),half=labelWidth(id)/2;
+        return Math.hypot(px-cx,py-cy)<=NODE_RADIUS
+                ||px>=cx-half&&px<cx+half&&py>=labelTop(id)&&py<labelTop(id)+LABEL_HEIGHT;
     }
     boolean tool(String id){return this==TOOLS&&ids.indexOf(id)>=0&&ids.indexOf(id)<5;}
     boolean linked(String a,String b) {

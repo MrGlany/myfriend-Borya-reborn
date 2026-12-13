@@ -12,7 +12,7 @@ final class BoryaPagesTest {
             for(String id:p.ids){
                 assertTrue(seen.add(id),id);
                 assertTrue(p.x(id)>=28&&p.x(id)<=342);
-                assertTrue(p.y(id)>=90&&p.y(id)<=192);
+                assertTrue(p.y(id)>=90&&p.labelTop(id)+BoryaPages.LABEL_HEIGHT<=176);
                 assertEquals(1,p.reveal(id,600),.001);
                 for(String b:p.ids){
                     assertEquals(p.tool(id)&&p.tool(b)&&p.ids.indexOf(b)==p.ids.indexOf(id)+1,p.linked(id,b));
@@ -23,6 +23,29 @@ final class BoryaPagesTest {
         }
         assertEquals(Set.of("и1","и2","и3","и4","и5","бой","шахта","добыча","фонарик","грядка","звери","удача","сила","быстро","долгожитель","рыбалка","дозор","защита","подарки","улов","nether_travel"),seen);
         assertNull(BoryaPages.tab(360,60));assertNull(BoryaPages.tab(45,71));
+    }
+    @Test void captionsAndHoverTargetsDoNotOverlapAndNetherNoticeIsSeparate(){
+        for(var p:BoryaPages.values())for(String id:p.ids){
+            int x=p.x(id),y=p.y(id),top=p.labelTop(id),half=p.labelWidth(id)/2;
+            assertTrue(p.contains(id,x,y));
+            assertTrue(p.contains(id,x,top+10));
+            assertTrue(x-half>=10&&x+half<=360,id);
+            assertTrue(top>y+BoryaPages.NODE_RADIUS,id);
+            for(String other:p.ids){
+                if(id.equals(other))continue;
+                int ox=p.x(other),oy=p.y(other),ot=p.labelTop(other),oh=p.labelWidth(other)/2;
+                assertTrue(Math.abs(x-ox)>=half+oh||top>=ot+BoryaPages.LABEL_HEIGHT||ot>=top+BoryaPages.LABEL_HEIGHT,
+                        "caption overlap "+id+" / "+other);
+                assertTrue(Math.abs(x-ox)>=half+BoryaPages.NODE_RADIUS||top>=oy+BoryaPages.NODE_RADIUS||top+BoryaPages.LABEL_HEIGHT<=oy-BoryaPages.NODE_RADIUS,
+                        "caption intersects medallion "+id+" / "+other);
+                assertFalse(p.contains(other,x,y),id);
+                assertFalse(p.contains(other,x,top+10),id);
+            }
+        }
+        var nether=BoryaPages.NETHER;
+        assertTrue(nether.labelTop("nether_travel")+BoryaPages.LABEL_HEIGHT<=BoryaPages.NETHER_NOTICE_Y-2);
+        assertFalse(nether.contains("nether_travel",60,94));
+        assertFalse(nether.contains("nether_travel",310,94));
     }
     @Test void onlyRealToolLevelsLinkAndOtherSkillsStayIndependent(){
         assertTrue(BoryaPages.TOOLS.linked("и4","и5"));
