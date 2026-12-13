@@ -25,8 +25,8 @@ enum BoryaPages {
         if(i<0)throw new IllegalArgumentException(id);
         return switch(this){
             case TOOLS -> i<5?45+70*i:80+70*(i-5);
-            case HOME -> i<3?65+120*i:125+120*(i-3);
-            case EXPLORE -> 65+120*(i%3);
+            case HOME -> 45+70*i;
+            case EXPLORE -> 40+58*i;
             case NETHER -> 185;
         };
     }
@@ -34,8 +34,8 @@ enum BoryaPages {
         int i=ids.indexOf(id);
         if(i<0)throw new IllegalArgumentException(id);
         return switch(this){
-            case TOOLS -> i<5?103:177;
-            case HOME, EXPLORE -> i<3?103:177;
+            case TOOLS -> i<5?95:145;
+            case HOME, EXPLORE -> 103;
             case NETHER -> 94;
         };
     }
@@ -45,12 +45,14 @@ enum BoryaPages {
     static final int NETHER_NOTICE_Y=135;
     int labelWidth(String id) {
         return tool(id)?30:switch(this){
-            case HOME, EXPLORE -> 100;
+            case EXPLORE -> 54;
             case NETHER -> 138;
             default -> 66;
         };
     }
     int labelTop(String id){return y(id)+LABEL_OFFSET;}
+    int captionBottom(){return ids.stream().mapToInt(id->labelTop(id)+LABEL_HEIGHT).max().orElse(BODY_TOP);}
+    int sceneTop(){return this==NETHER?151:captionBottom()+10;}
     boolean contains(String id,double px,double py){
         int cx=x(id),cy=y(id),half=labelWidth(id)/2;
         return Math.hypot(px-cx,py-cy)<=NODE_RADIUS

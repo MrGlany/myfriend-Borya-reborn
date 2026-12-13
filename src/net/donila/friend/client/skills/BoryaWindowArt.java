@@ -1,6 +1,5 @@
 package net.donila.friend.client.skills;
 
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
 import net.donila.friend.McFriend;
@@ -12,7 +11,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
-/** Focused skill menu with the original medallions and a themed frame.
+/** Focused skill menu with original medallions above animated landscapes.
  * Geometry is in BoryaPages; purchases remain in BranchScreen / ClientSkillSync. */
 final class BoryaWindowArt {
     // The original ring sprites have transparent margins. Scale the ring and
@@ -20,10 +19,6 @@ final class BoryaWindowArt {
     private static final int RING_SIZE=52;
     private static final float ICON_SCALE=1.35f;
     private static final Identifier LOCK=Identifier.ofVanilla("container/cartography_table/locked");
-    private static final Map<BoryaPages,Identifier> BACKDROPS=new EnumMap<>(BoryaPages.class);
-    static {
-        for(var p:BoryaPages.values())BACKDROPS.put(p,McFriend.id("textures/gui/skills/borya/"+p.key+".png"));
-    }
     private final Map<String,Long> bought=new HashMap<>();
     private BoryaPages page=BoryaPages.TOOLS;
     private long opened=-1;
@@ -69,7 +64,9 @@ final class BoryaWindowArt {
     }
 
     void background(DrawContext g,TextRenderer text,long now){
-        g.drawTexture(BACKDROPS.get(page),-2,-7,0f,0f,374,253,374,253);
+        double portal=BoryaBackdropMotion.reveal(owned("nether_travel"),bought.get("nether_travel"),now);
+        double crops=BoryaBackdropMotion.reveal(owned("грядка"),bought.get("грядка"),now);
+        BoryaBackdropArt.draw(g,page,now,portal,crops);
         g.drawCenteredTextWithShadow(text,Язык.т("mcfriend.skill_text.borya"),185,3,0xFFFFE0AB);
         for(var p:BoryaPages.values()){
             int x=BoryaPages.TAB_X+p.ordinal()*BoryaPages.TAB_W;
@@ -80,9 +77,6 @@ final class BoryaWindowArt {
             if(selected)g.fill(x+3,68,x+83,69,opaque(p.accent));
             centered(text,g,Язык.ui(p.key("title")),x+43,57,79,selected?0xFFFFE0AE:0xFFD4C8B2);
         }
-        // Keep the frame/header; replace the busy scenery with a quiet skill surface.
-        // Nether's existing portal illustration is retained without actors or fake locks.
-        if(page!=BoryaPages.NETHER) skillSurface(g);
         if(page==BoryaPages.TOOLS){
             for(int i=1;i<5;i++){
                 String a=page.ids.get(i-1),b=page.ids.get(i);
@@ -141,36 +135,4 @@ final class BoryaWindowArt {
         }
     }
 
-    /** Pixel-aligned, restrained masonry. The page accent is used only for
-     * inset trim, while the actual nodes and their animations carry the focus. */
-    private void skillSurface(DrawContext g){
-        int l=BoryaPages.BODY_LEFT,r=BoryaPages.BODY_RIGHT,t=BoryaPages.BODY_TOP,b=BoryaPages.BODY_BOTTOM;
-        int base=switch(page){
-            case TOOLS -> 0xFF35312E;
-            case HOME -> 0xFF303A30;
-            case EXPLORE -> 0xFF30383E;
-            case NETHER -> throw new IllegalStateException("Nether uses its portal");
-        };
-        g.fill(l,t,r,b,base);
-        // Subtle brick texture; no objects, characters, or decorative mini-scenes.
-        for(int y=t+1,row=0;y<b-1;y+=16,row++){
-            int bottom=Math.min(b-1,y+16);
-            g.fill(l+1,y,r-1,y+1,0x12FFFFFF);
-            g.fill(l+1,bottom-1,r-1,bottom,0x25000000);
-            for(int x=l+1+(row%2)*24;x<r-1;x+=48){
-                if(x>l+1){
-                    g.fill(x,y+1,x+1,bottom-1,0x23000000);
-                    g.fill(x+1,y+1,x+2,bottom-1,0x10FFFFFF);
-                }
-            }
-        }
-        // One quiet inset frame, no separate cards or fake skill slots.
-        g.fill(l,t,r,t+1,0x705D5145);
-        g.fill(l,b-1,r,b,0xA0191918);
-        g.fill(l,t,l+1,b,0xA0191918);
-        g.fill(r-1,t,r,b,0xA0191918);
-        int trim=0x65000000|page.accent;
-        g.fill(l+5,t+4,r-5,t+5,trim);
-        g.fill(l+5,b-5,r-5,b-4,trim);
-    }
 }

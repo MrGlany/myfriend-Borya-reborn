@@ -58,8 +58,14 @@ final class BoryaPagesTest {
             }
         }
         assertEquals(1,BoryaPages.NETHER.ids.size());
-        assertTrue(BoryaPages.HOME.y("подарки")>BoryaPages.HOME.y("грядка"));
-        assertTrue(BoryaPages.EXPLORE.y("дозор")>BoryaPages.EXPLORE.y("бой"));
+        assertEquals(BoryaPages.HOME.y("подарки"),BoryaPages.HOME.y("грядка"));
+        assertEquals(BoryaPages.EXPLORE.y("дозор"),BoryaPages.EXPLORE.y("бой"));
+        for(var p:BoryaPages.values()){
+            assertTrue(p.sceneTop()>p.captionBottom(),p.name());
+            assertTrue(p.sceneTop()<BoryaPages.BODY_BOTTOM-30,p.name());
+            for(String id:p.ids)assertFalse(p.contains(id,p.x(id),p.sceneTop()),id);
+        }
+        assertTrue(BoryaPages.NETHER.sceneTop()>BoryaPages.NETHER_NOTICE_Y+11);
     }
     @Test void onlyRealToolLevelsLinkAndOtherSkillsStayIndependent(){
         assertTrue(BoryaPages.TOOLS.linked("и4","и5"));
