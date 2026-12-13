@@ -4957,15 +4957,17 @@ public final class BehaviorGameTests implements FabricGameTest {
         int cx=remote.getX()>>4,cz=remote.getZ()>>4;
         boolean added=destination.setChunkForced(cx,cz,true);
         destination.getChunk(remote);
-        // The long-distance capture probe moves a real entity outside the
-        // structure's immediate loaded area. Keep that specific chunk loaded
-        // before the probe, just like the destination portal fixture.
-        var far=base.add(41,0,2);
+        // A separate real portal for the >32-block capture probe. Keep the
+        // companion in the GameTest's indexed entity section; moving a newly
+        // spawned mob into a terrain-only chunk can hide it from entity lookup.
+        var farBase=base.add(40,0,2);
+        var far=farBase.add(1,1,0);
         int farCx=far.getX()>>4,farCz=far.getZ()>>4;
         boolean addedFar=source.setChunkForced(farCx,farCz,true);
         source.getChunk(far);
         context.runAtTick(40, () -> {
             var saved=new java.util.HashMap<BlockPos,net.minecraft.block.BlockState>();
+            var savedFar=new java.util.HashMap<BlockPos,net.minecraft.block.BlockState>();
             var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
             BoryaEntity who=companion(context,2,2);
             UUID id=who.getUuid();
@@ -5019,14 +5021,33 @@ public final class BehaviorGameTests implements FabricGameTest {
                         +" border="+destination.getWorldBorder().contains(remote));
                 var target=new net.minecraft.world.TeleportTarget(destination,exit,
                         net.minecraft.util.math.Vec3d.ZERO,0,0,net.minecraft.world.TeleportTarget.NO_OP);
-                // Capture also when the companion is beyond the old 32-block cutoff.
-                var approachStart=who.getPos();
-                who.refreshPositionAndAngles(ownerPos.x+40,ownerPos.y-1,ownerPos.z+2.0,0,0);
-                context.assertTrue(who.squaredDistanceTo(owner)>32*32
+                // Test actual horizontal long-range capture without moving the
+                // freshly spawned companion across asynchronously loaded entity sections.
+                // The connected owner stands inside a second valid portal.
+                for(int x=0;x<=3;x++)for(int y=0;y<=4;y++){
+                    var p=farBase.add(x,y,0);
+                    source.getChunk(p);
+                    savedFar.put(p,source.getBlockState(p));
+                    source.setBlockState(p,(x==0||x==3||y==0||y==4)
+                        ?Blocks.OBSIDIAN.getDefaultState():Blocks.AIR.getDefaultState(),18);
+                }
+                for(int x=1;x<=2;x++)for(int y=1;y<=3;y++)
+                    source.setBlockState(farBase.add(x,y,0),Blocks.NETHER_PORTAL.getDefaultState()
+                        .with(net.minecraft.state.property.Properties.HORIZONTAL_AXIS,net.minecraft.util.math.Direction.Axis.X),18);
+                var farOwner=net.minecraft.util.math.Vec3d.ofBottomCenter(far);
+                owner.refreshPositionAndAngles(farOwner.x,farOwner.y,farOwner.z,0,0);
+                double distance=who.squaredDistanceTo(owner);
+                context.assertTrue(distance>32*32&&distance<=64*64
                                 && source.getEntitiesByType(ModEntities.BORYA,b->b==who).contains(who),
-                        "long-distance capture fixture must be indexed in a loaded source chunk");
+                        "long-distance capture fixture must be indexed: distance="+distance);
+                NetherJourney.capture(source,owner,far,target);
+                context.assertTrue(who.другойМир().netherJourney().active(who),
+                        "actual owner portal beyond 32 blocks was not captured");
+                who.другойМир().netherJourney().clear();
+                owner.refreshPositionAndAngles(ownerPos.x,ownerPos.y,ownerPos.z,0,0);
+                // Now separately exercise the real walk, transfer and exit using
+                // the near portal; neither probe teleports the test companion.
                 NetherJourney.capture(source,owner,base.add(1,1,0),target);
-                who.refreshPositionAndAngles(approachStart.x,approachStart.y,approachStart.z,0,0);
                 context.assertTrue(NetherJourney.frameContact(source,base.add(1,1,0),who)==null,
                         "delayed follower fixture must begin outside the portal");
                 owner.teleportTo(target);
@@ -5079,6 +5100,7 @@ public final class BehaviorGameTests implements FabricGameTest {
                         who.discard();
                         source.getServer().getPlayerManager().remove(owner);
                         saved.forEach((p,state)->destination.setBlockState(p,state,18));
+                        savedFar.forEach((p,state)->source.setBlockState(p,state,18));
                         if(added) destination.setChunkForced(cx,cz,false);
                         if(addedFar) source.setChunkForced(farCx,farCz,false);
                     }
@@ -5090,6 +5112,7 @@ public final class BehaviorGameTests implements FabricGameTest {
                     who.discard();
                     source.getServer().getPlayerManager().remove(owner);
                     saved.forEach((p,state)->destination.setBlockState(p,state,18));
+                        savedFar.forEach((p,state)->source.setBlockState(p,state,18));
                     if(added) destination.setChunkForced(cx,cz,false);
                     if(addedFar) source.setChunkForced(farCx,farCz,false);
                 }
