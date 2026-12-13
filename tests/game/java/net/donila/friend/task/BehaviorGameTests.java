@@ -2667,6 +2667,44 @@ public final class BehaviorGameTests implements FabricGameTest {
 
 
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildWoodPalette")
+    public void buildingWoodPalettePersistsAndCraftsMatchingSpecies(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var who=companion(c,1,1);
+        var owner=UUID.randomUUID();
+        who.хозяин(owner);
+        var kind=net.donila.friend.build.Чертёж.Вид.ДОМ;
+        var order=new net.donila.friend.build.Проект(kind,who.getBlockPos().east(4),null,owner,world.getRegistryKey().getValue().toString());
+        var wood=net.donila.friend.build.WoodPalette.SPRUCE;
+        var bag=who.bag();
+        bag.setStack(0,new ItemStack(Items.SPRUCE_LOG,4));
+        bag.setStack(1,new ItemStack(Items.OAK_PLANKS,2));
+        c.assertTrue(net.donila.friend.build.WoodPalette.best(bag)==wood,"inventory preference");
+        c.assertTrue(order.selectWood(wood)&&!order.selectWood(net.donila.friend.build.WoodPalette.BIRCH),"changed locked palette");
+        var restored=net.donila.friend.build.Проект.readNbt(order.writeNbt());
+        c.assertTrue(restored!=null&&restored.wood()==wood&&restored.woodSelected(),"wood palette lost on reload");
+        c.assertTrue(restored.elements().stream().noneMatch(e->e.ресурс()==Items.OAK_LOG||e.ресурс()==Items.OAK_PLANKS||e.ресурс()==Items.OAK_DOOR)
+            &&restored.elements().stream().anyMatch(e->e.состояние().isOf(Blocks.SPRUCE_DOOR))
+            &&restored.elements().stream().anyMatch(e->e.состояние().isOf(Blocks.SPRUCE_LOG)),"mixed blueprint");
+        net.donila.friend.skills.WorldSkills.под(owner);
+        try {
+            for(String id:List.of("oak_log","bricks","iron_pickaxe","chest"))
+                net.donila.friend.skills.OpenSkills.открыть("build",id);
+            net.donila.friend.skills.OpenSkills.открыть("borya","и1");
+            net.donila.friend.skills.OpenSkills.открыть("borya","и2");
+            net.donila.friend.skills.OpenSkills.открыть("borya","и3");
+            bag.setStack(2,new ItemStack(Items.IRON_AXE));
+            c.assertTrue(ConstructionToolRules.missingForRaw(who,Items.SPRUCE_LOG)==null,"learned iron axe rejected for spruce");
+            c.assertTrue(ConstructionRecipes.craft(who,world,Items.SPRUCE_PLANKS,false,wood),"spruce log recipe failed");
+            c.assertTrue(ConstructionRecipes.count(bag,Items.SPRUCE_PLANKS)==4&&ConstructionRecipes.count(bag,Items.SPRUCE_LOG)==3
+                &&ConstructionRecipes.count(bag,Items.OAK_PLANKS)==2,"recipe mixed wood");
+            c.assertTrue(ConstructionRecipes.craft(who,world,Items.CRAFTING_TABLE,false,wood)==true,"spruce crafting table failed");
+        } finally {net.donila.friend.skills.WorldSkills.назад();who.discard();}
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildToolBlocker")
     public void buildingReportsMissingToolAndCancelsOnlyItsOrder(TestContext c) {
         floor(c);

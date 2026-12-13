@@ -4,6 +4,7 @@ import java.util.List;
 import net.donila.friend.build.BuildSkills;
 import net.donila.friend.build.Проект;
 import net.donila.friend.build.Чертёж;
+import net.donila.friend.build.WoodPalette;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.perception.Weather;
 import net.donila.friend.home.Placed;
@@ -103,7 +104,7 @@ public final class Строит implements Task {
     public void begin(BoryaEntity who) {
         this.active = who.стройки().первый();
         if(reportOrder!=active) { reportOrder=null;reportTool=null; }
-        if(watchedOrder!=active) { watchedOrder=active;watchedStep=-1;stalledTicks=0; }
+        if(watchedOrder!=active) { watchedOrder=active;watchedStep=-1;stalledTicks=0;supply.resetWood(); }
         if(reportOrder!=null)reportAim.begin(who);
         phase("building",Items.OAK_PLANKS);
         workCell=null; workAim.begin(who); visitingStock=false; stockItem=null; triedStock.clear(); exhaustedStock.clear();
@@ -175,8 +176,8 @@ public final class Строит implements Task {
             return;
         }
         if(visitingStock) { continueStock(who,мир); return; }
-        Чертёж чертёж = Чертёж.of(проект.вид());
-        List<Чертёж.Элемент> элементы = чертёж.элементы();
+        if(!проект.woodSelected()&&!selectWood(who,мир,проект))return;
+        List<Чертёж.Элемент> элементы = проект.elements();
         long сейчас = мир.getTime();
         if (проект.шаг() >= элементы.size()) {
             // Перед «готово» проверяем, что стройка цела. Боря мог утоптать
@@ -263,6 +264,33 @@ public final class Строит implements Task {
         }
         if(!farmland) проект.шаг(проект.шаг() + 1);
         else { workAim.stop(who); workCell=null; }
+    }
+
+    private boolean selectWood(BoryaEntity who,ServerWorld world,Проект project) {
+        // Existing legacy partial orders already have an oak palette.
+        WoodPalette choice=project.шаг()>0?WoodPalette.OAK:WoodPalette.best(who.bag());
+        if(choice==null) {
+            if(takeStock(who,world,Items.AIR,false))return false;
+            if(BuildSkills.procurement(who)) {
+                phase("build_search",Items.OAK_LOG);
+                choice=supply.chooseWood(who,world,project);
+                if(choice==null&&!supply.woodSearchDone())return false;
+            }
+        }
+        if(choice==null) {
+            if(world.getTime()-спросилВ>600) {
+                спросилВ=world.getTime();
+                var owner=world.getServer().getPlayerManager().getPlayer(project.хозяин());
+                if(owner!=null)owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.build.wood_needed"),false);
+            }
+            supply.resetWood();exhaustedStock.clear();pause(who);pauseUntil=who.age+600;return false;
+        }
+        project.selectWood(choice);
+        exhaustedStock.clear();stockItem=null;
+        net.donila.friend.McFriend.LOGGER.info("Боря: стройка {} — порода {}",project.вид(),choice);
+        var owner=world.getServer().getPlayerManager().getPlayer(project.хозяин());
+        if(owner!=null)owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.build.wood_selected",choice.planks.getName()),false);
+        return true;
     }
 
     static boolean tillBlueprint(BoryaEntity who,ServerWorld world,BlockPos pos) {
@@ -422,7 +450,7 @@ public final class Строит implements Task {
         phase("build_search",item);
         int amount=1;
         if (BuildSkills.procurement(who) || gear && ConstructionToolRules.gearCraft(who)) {
-            List<ConstructionRecipes.Need> needs=ConstructionRecipes.needs(who,world,item);
+            List<ConstructionRecipes.Need> needs=ConstructionRecipes.needs(who,world,item,project.wood());
             for (int i=1;i<needs.size();i++) {
                 Item ingredient=needs.get(i).item();
                 if(ConstructionToolRules.equipment(ingredient)) {
@@ -445,7 +473,7 @@ public final class Строит implements Task {
                 missingTool(who,world,project,required,!ConstructionToolRules.allows(who,required));
                 return false;
             }
-            if (ConstructionRecipes.craft(who,world,missing,gear)) {
+            if (ConstructionRecipes.craft(who,world,missing,gear,project.wood())) {
                 nextCraftAt=world.getTime()+8;
                 phase("build_crafting",missing);
                 supply.stop(who);
@@ -472,7 +500,7 @@ public final class Строит implements Task {
             var owner = world.getServer().getPlayerManager().getPlayer(project.хозяин());
             if (missing==item) {
                 int remaining=0;
-                for(var element:Чертёж.of(project.вид()).элементы()) {
+                for(var element:project.elements()) {
                     if(element.ресурс()==item && !matchesAt(world,project.место().add(element.смещение()),element.состояние())) remaining++;
                 }
                 amount=Math.max(1,remaining-net.donila.friend.box.Box.count(who.bag(),stack->stack.isOf(item)));
@@ -498,7 +526,8 @@ public final class Строит implements Task {
         if (visitingStock) { continueStock(who,world); return true; }
         if(exhaustedStock.contains(item)) return false;
         if(stockItem!=item || stockPlain!=plain || stockTool!=tool) { stockItem=item; stockPlain=plain;stockTool=tool;triedStock.clear(); }
-        java.util.function.Predicate<ItemStack> wanted = stack -> tool?ConstructionToolRules.satisfies(who,stack,item)
+        java.util.function.Predicate<ItemStack> wanted = stack -> item==Items.AIR?WoodPalette.material(stack)
+                :tool?ConstructionToolRules.satisfies(who,stack,item)
                 :plain?ConstructionRecipes.plain(stack,item):stack.isOf(item);
         if (world.getTime()>=refreshHomeAt) {
             homeStores=ДеревянныеВещи.сундукиДома(who,world);
@@ -518,9 +547,16 @@ public final class Строит implements Task {
     }
 
     private void continueStock(BoryaEntity who,ServerWorld world) {
-        var result=stockVisit.тик(world,who,inv->net.donila.friend.box.Box.move(inv,who.bag(),
+        var result=stockVisit.тик(world,who,inv->{
+            if(stockItem==Items.AIR) {
+                var wood=WoodPalette.best(inv);
+                return wood==null?0:net.donila.friend.box.Box.move(inv,who.bag(),
+                    stack->WoodPalette.material(stack)&&WoodPalette.forItem(stack.getItem())==wood,16);
+            }
+            return net.donila.friend.box.Box.move(inv,who.bag(),
                 stack->stockTool?ConstructionToolRules.satisfies(who,stack,stockItem)
-                    :stockPlain?ConstructionRecipes.plain(stack,stockItem):stack.isOf(stockItem),stockTool?1:16));
+                    :stockPlain?ConstructionRecipes.plain(stack,stockItem):stack.isOf(stockItem),stockTool?1:16);
+        });
         if(result==ДоСундука.Итог.ИДЁТ) return;
         stockVisit.стоп(who);stockVisit.закрыть(world);visitingStock=false;
     }
@@ -673,7 +709,7 @@ public final class Строит implements Task {
         if (!BuildSkills.buildings(who) || who.getWorld() != world || project == null || project.готов()
                 || who.стройки().первый() != project || !java.util.Objects.equals(who.хозяин(), project.хозяин())
                 || !project.inDimension(world.getRegistryKey().getValue().toString())) return;
-        List<Чертёж.Элемент> elements = Чертёж.of(project.вид()).элементы();
+        List<Чертёж.Элемент> elements = project.elements();
         if (project.шаг() < elements.size()) return;
         int broken = первыйСломанный(world, project, elements);
         if (broken < 0) {

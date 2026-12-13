@@ -5,6 +5,8 @@ import java.util.Iterator;
 import java.util.Set;
 import net.donila.friend.build.BuildSkills;
 import net.donila.friend.build.Проект;
+import net.donila.friend.build.WoodPalette;
+import net.donila.friend.wood.Trees;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.home.Placed;
 import net.donila.friend.net.WorldAccess;
@@ -27,6 +29,43 @@ final class ConstructionMaterialSearch {
     private BlockPos target;
     private Iterator<BlockPos> survey;
     private CraterMaterialSearch banks;
+    private Trees.Поиск woodSurvey;
+    private Проект woodOrder;
+    private ServerWorld woodWorld;
+    private Trees.Дерево targetTree;
+    private final Set<BlockPos> woodRejected=new HashSet<>();
+    private final Set<BlockPos> startedTrees=new HashSet<>();
+
+    void prepareWood(BoryaEntity who,ServerWorld world,Проект order) {
+        if(woodOrder==order&&woodWorld==world&&woodSurvey!=null)return;
+        woodOrder=order;woodWorld=world;woodRejected.clear();startedTrees.clear();targetTree=null;
+        woodSurvey=new Trees.Поиск(who.getBlockPos(),64);
+    }
+    boolean woodSearchDone(){return woodSurvey!=null&&woodSurvey.готов();}
+    void resetWood(){woodOrder=null;woodWorld=null;woodSurvey=null;targetTree=null;woodRejected.clear();startedTrees.clear();}
+
+    private record LogCandidate(Trees.Дерево tree,BlockPos pos) {}
+    private LogCandidate candidate(BoryaEntity who,ServerWorld world,BlockPos center,Item desired) {
+        if(woodSurvey==null)woodSurvey=new Trees.Поиск(who.getBlockPos(),64);
+        LogCandidate best=null;double distance=Double.MAX_VALUE;
+        for(var tree:woodSurvey.найдено()){
+            Item item=tree.порода().asItem();
+            if(tree.твоё()||WoodPalette.forLog(item)==null||desired!=null&&item!=desired)continue;
+            for(var pos:tree.брёвна()){
+                if(woodRejected.contains(pos)||!safe(who,world,center,pos,item,false))continue;
+                double d=pos.getSquaredDistance(who.getBlockPos());
+                if(d<distance){distance=d;best=new LogCandidate(tree,pos);}
+            }
+        }
+        if(best!=null)return best;
+        if(!woodSurvey.готов())woodSurvey.шаг(world);
+        return null;
+    }
+    WoodPalette chooseWood(BoryaEntity who,ServerWorld world,Проект project) {
+        prepareWood(who,world,project);
+        var candidate=candidate(who,world,project.место(),null);
+        return candidate==null?null:WoodPalette.forLog(candidate.tree().порода().asItem());
+    }
     private net.minecraft.entity.passive.SheepEntity sheep;
     private final Set<java.util.UUID> sheepRejected=new HashSet<>();
     private final Set<java.util.UUID> woolDrops=new HashSet<>();
@@ -51,23 +90,20 @@ final class ConstructionMaterialSearch {
         approach.stop(who);
         if(material==Items.WHITE_WOOL && who.tasks().current()!=null)who.clearOffhand(who.tasks().current());
         woolPickup.suspend(who); sheep=null; sheepRejected.clear(); woolDrops.clear(); woolUntil=0;
-        material=null;target=null;survey=null;banks=null;rejected.clear();
+        material=null;target=null;targetTree=null;survey=null;banks=null;rejected.clear();
     }
 
     private void begin(BoryaEntity who, BlockPos center, Item item) {
         stop(who);
         material=item;
         if (item==Items.DIRT || item==Items.COBBLESTONE) banks=new CraterMaterialSearch(center,item);
-        else {
-            // The protected home radius is 24 blocks; a 24-block tree search
-            // centered at home barely reached outside that exclusion.
-            int radius=item==Items.OAK_LOG?40:24;
-            survey=BlockPos.iterateOutwards(who.getBlockPos(),radius,item==Items.RAW_IRON?16:item==Items.OAK_LOG?12:5,radius).iterator();
+        else if(WoodPalette.forLog(item)==null) {
+            survey=BlockPos.iterateOutwards(who.getBlockPos(),24,item==Items.RAW_IRON?16:5,24).iterator();
         }
     }
 
     private static boolean supported(Item item) {
-        return item==Items.DIRT || item==Items.COBBLESTONE || item==Items.OAK_LOG
+        return item==Items.DIRT || item==Items.COBBLESTONE || WoodPalette.forLog(item)!=null
                 || item==Items.WHEAT_SEEDS || item==Items.COAL || item==Items.WATER_BUCKET
                 || item==Items.SAND || item==Items.RAW_IRON || item==Items.POPPY || item==Items.CORNFLOWER || item==Items.WHITE_WOOL;
     }
@@ -75,10 +111,14 @@ final class ConstructionMaterialSearch {
     private static boolean safe(BoryaEntity who, ServerWorld world, BlockPos center, BlockPos pos, Item item, boolean inspectTree) {
         if (item==Items.DIRT || item==Items.COBBLESTONE)
             return CraterMaterialSearch.safe(who,world,center,pos,item);
-        if (!WorldAccess.available(world,pos) || pos.getSquaredDistance(center)<10*10
+        if (!WorldAccess.available(world,pos) || pos.getSquaredDistance(center)<(WoodPalette.forLog(item)!=null?6*6:10*10)
                 || Placed.of(world).есть(pos) || !WorldAccess.autonomous(who,world,pos,WorldAccess.Action.BREAK)) return false;
         var home=who.дом().дом();
-        if (home!=null && Math.hypot(pos.getX()-home.x(),pos.getZ()-home.z())<24) return false;
+        // Natural trees may be near the house, but never inside its footprint.
+        // Placed/player-grown logs and tree-adjacent structures remain protected.
+        if (home!=null && (WoodPalette.forLog(item)!=null
+                ?ЗапасБлоков.отКраяДома(home,pos.getX(),pos.getZ())<=4
+                :Math.hypot(pos.getX()-home.x(),pos.getZ()-home.z())<24)) return false;
         var state=world.getBlockState(pos);
         if (item==Items.SAND) return (state.isOf(Blocks.SAND)||state.isOf(Blocks.RED_SAND)) && WorldAccess.available(world,pos.up()) && world.getBlockState(pos.up()).isAir();
         if (item==Items.RAW_IRON) return state.isOf(Blocks.IRON_ORE)||state.isOf(Blocks.DEEPSLATE_IRON_ORE);
@@ -87,7 +127,7 @@ final class ConstructionMaterialSearch {
         if (item==Items.WATER_BUCKET) return state.isOf(Blocks.WATER) && state.getFluidState().isStill();
         if (item==Items.WHEAT_SEEDS) return state.isOf(Blocks.SHORT_GRASS);
         if (item==Items.COAL) return state.isOf(Blocks.COAL_ORE)||state.isOf(Blocks.DEEPSLATE_COAL_ORE);
-        if (item!=Items.OAK_LOG || !state.isOf(Blocks.OAK_LOG)) return false;
+        if (WoodPalette.forLog(item)==null || state.getBlock().asItem()!=item) return false;
         if (!inspectTree) return true;
         var tree=net.donila.friend.wood.Trees.разглядеть(world,pos,new StringBuilder());
         return tree!=null && !tree.твоё();
@@ -163,6 +203,7 @@ final class ConstructionMaterialSearch {
     }
 
     Result tick(BoryaEntity who, ServerWorld world, Проект project, Item item) {
+        if(WoodPalette.forLog(item)!=null)prepareWood(who,world,project);
         return tick(who,world,project.место(),project.хозяин(),item);
     }
 
@@ -177,8 +218,17 @@ final class ConstructionMaterialSearch {
         if (material!=item) begin(who,center,item);
         if (item==Items.WHITE_WOOL) return wool(who,world,center);
         if (rejected.size()>=64) { stop(who);return Result.MISSING; }
+        boolean logs=WoodPalette.forLog(item)!=null;
         if (target==null) {
-            if (banks!=null) {
+            if(logs) {
+                var candidate=candidate(who,world,center,item);
+                if(candidate==null) {
+                    if(woodSearchDone()){stop(who);return Result.MISSING;}
+                    return Result.WORKING;
+                }
+                target=candidate.pos();targetTree=candidate.tree();
+                net.donila.friend.McFriend.LOGGER.info("Боря: стройка — дерево {} у {}",net.minecraft.registry.Registries.ITEM.getId(item),target.toShortString());
+            } else if (banks!=null) {
                 target=banks.step(who,world,rejected);
                 if (target==null && banks.done()) { stop(who);return Result.MISSING; }
             } else {
@@ -194,12 +244,21 @@ final class ConstructionMaterialSearch {
             return Result.WORKING;
         }
         if (!safe(who,world,center,target,item,false) || approach.expired(who)) {
-            rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
+            if(logs)woodRejected.add(target);else rejected.add(target);
+            target=null;targetTree=null;approach.stop(who);return Result.WORKING;
         }
         if (!approach.readyOutside(who,world,Vec3d.ofCenter(target),target,new Box(target).stretch(0,1,0)))
             return Result.WORKING;
-        if (!safe(who,world,center,target,item,true)) {
-            rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
+        boolean valid=safe(who,world,center,target,item,!logs);
+        if(logs&&valid) {
+            // A previously inspected, partially harvested tree can lose its
+            // leaves; only its original known logs may use the started flag.
+            var fresh=Trees.разглядеть(world,target,null,targetTree!=null&&startedTrees.contains(targetTree.низ()));
+            valid=fresh!=null&&!fresh.твоё()&&targetTree!=null&&targetTree.брёвна().contains(target);
+        }
+        if (!valid) {
+            if(logs)woodRejected.add(target);else rejected.add(target);
+            target=null;targetTree=null;approach.stop(who);return Result.WORKING;
         }
         var state=world.getBlockState(target);
         if (item==Items.WATER_BUCKET) {
@@ -208,12 +267,17 @@ final class ConstructionMaterialSearch {
             who.инструментДля(state);
             if((item==Items.COBBLESTONE||item==Items.COAL||item==Items.RAW_IRON)
                     && (!who.getMainHandStack().isSuitableFor(state)||!ConstructionToolRules.allows(who,who.getMainHandStack()))
-                    ||item==Items.OAK_LOG&&!ConstructionToolRules.satisfies(who,who.getMainHandStack(),Items.WOODEN_AXE)) {
-                rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
+                    ||logs&&!ConstructionToolRules.satisfies(who,who.getMainHandStack(),Items.WOODEN_AXE)) {
+                if(logs)woodRejected.add(target);else rejected.add(target);
+                target=null;targetTree=null;approach.stop(who);return Result.WORKING;
             }
-            if (OrderHarvest.harvest(who,world,owner,target,state,null)) who.swingHand(Hand.MAIN_HAND);
+            if (OrderHarvest.harvest(who,world,owner,target,state,null)) {
+                if(logs&&targetTree!=null)startedTrees.add(targetTree.низ());
+                who.swingHand(Hand.MAIN_HAND);
+            }
         }
-        rejected.add(target);target=null;approach.stop(who);
+        if(logs)woodRejected.add(target);else rejected.add(target);
+        target=null;targetTree=null;approach.stop(who);
         return Result.WORKING;
     }
 }

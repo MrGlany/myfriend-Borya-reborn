@@ -58,7 +58,7 @@ final class ConstructionToolRules {
         return false;
     }
     static Item missingForRaw(BoryaEntity who,Item raw) {
-        Item minimum=raw==Items.OAK_LOG?Items.WOODEN_AXE:raw==Items.RAW_IRON?Items.STONE_PICKAXE
+        Item minimum=net.donila.friend.build.WoodPalette.forLog(raw)!=null?Items.WOODEN_AXE:raw==Items.RAW_IRON?Items.STONE_PICKAXE
                 :raw==Items.COBBLESTONE||raw==Items.COAL?Items.WOODEN_PICKAXE
                 :raw==Items.WHITE_WOOL?Items.SHEARS:raw==Items.WATER_BUCKET?Items.BUCKET:null;
         return minimum!=null&&!hasEquipment(who,minimum)?minimum:null;

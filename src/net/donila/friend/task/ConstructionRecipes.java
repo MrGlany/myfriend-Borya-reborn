@@ -33,15 +33,17 @@ final class ConstructionRecipes {
         return new Pattern(width,height,List.of(items));
     }
 
-    private static Pattern recipe(Item item, Inventory bag) {
-        Item p=Items.OAK_PLANKS, s=Items.STICK, a=Items.AIR, slab=Items.OAK_SLAB;
-        if (item==p) return pattern(1,1,Items.OAK_LOG);
+    private static Pattern recipe(Item item, Inventory bag,net.donila.friend.build.WoodPalette preferred) {
+        var family=net.donila.friend.build.WoodPalette.forItem(item);
+        if(family==null)family=preferred;
+        Item p=family.planks, s=Items.STICK, a=Items.AIR, slab=family.slab;
+        if (item==p) return pattern(1,1,family.log);
         if (item==s) return pattern(1,2,p,p);
         if (item==Items.CRAFTING_TABLE) return pattern(2,2,p,p,p,p);
-        if (item==Items.OAK_SLAB) return pattern(3,1,p,p,p);
-        if (item==Items.OAK_FENCE) return pattern(3,2,p,s,p,p,s,p);
-        if (item==Items.OAK_FENCE_GATE) return pattern(3,2,s,p,s,s,p,s);
-        if (item==Items.OAK_DOOR) return pattern(2,3,p,p,p,p,p,p);
+        if (item==family.slab) return pattern(3,1,p,p,p);
+        if (item==family.fence) return pattern(3,2,p,s,p,p,s,p);
+        if (item==family.gate) return pattern(3,2,s,p,s,s,p,s);
+        if (item==family.door) return pattern(2,3,p,p,p,p,p,p);
         if (item==Items.CHEST) return pattern(3,3,p,p,p,p,a,p,p,p,p);
         if (item==Items.BARREL) return pattern(3,3,p,slab,p,p,a,p,p,slab,p);
         if (item==Items.TORCH) return pattern(1,2,count(bag,Items.CHARCOAL)>0?Items.CHARCOAL:Items.COAL,s);
@@ -88,38 +90,41 @@ final class ConstructionRecipes {
     /** Ordered needs from the final component down to the first missing raw ingredient.
      * Each intermediate is offered to authorized storage before creating or mining it. */
     static List<Need> needs(BoryaEntity who, ServerWorld world, Item item) {
+        return needs(who,world,item,net.donila.friend.build.WoodPalette.OAK);
+    }
+    static List<Need> needs(BoryaEntity who, ServerWorld world, Item item,net.donila.friend.build.WoodPalette wood) {
         List<Need> chain=new ArrayList<>();
-        needs(who,world,item,1,chain,0);
+        needs(who,world,item,1,chain,0,wood);
         return chain;
     }
 
     private static void needs(BoryaEntity who, ServerWorld world, Item item, int amount,
-                              List<Need> chain, int depth) {
+                              List<Need> chain, int depth,net.donila.friend.build.WoodPalette wood) {
         boolean cycle=chain.stream().anyMatch(need->need.item()==item);
         chain.add(new Need(item,amount));
         if (cycle || depth>=14 || count(who.bag(),item)>=amount) return;
         Item tool=ConstructionToolRules.missingForRaw(who,item);
         if(tool!=null) {
-            if(ConstructionToolRules.allows(who,tool))needs(who,world,tool,1,chain,depth+1);
+            if(ConstructionToolRules.allows(who,tool))needs(who,world,tool,1,chain,depth+1,wood);
             return;
         }
         Item raw=ConstructionSmelting.input(who,item);
         if (raw!=null) {
-            if (count(who.bag(),raw)==0) needs(who,world,raw,1,chain,depth+1);
-            else if (!ConstructionSmelting.hasFuel(who)) needs(who,world,Items.OAK_PLANKS,1,chain,depth+1);
+            if (count(who.bag(),raw)==0) needs(who,world,raw,1,chain,depth+1,wood);
+            else if (!ConstructionSmelting.hasFuel(who)) needs(who,world,wood.planks,1,chain,depth+1,wood);
             else if (count(who.bag(),Items.FURNACE)==0 && ConstructionSmelting.find(who,world)==null)
-                needs(who,world,Items.FURNACE,1,chain,depth+1);
+                needs(who,world,Items.FURNACE,1,chain,depth+1,wood);
             return;
         }
-        Pattern plan=recipe(item,who.bag());
+        Pattern plan=recipe(item,who.bag(),wood);
         if (plan==null) return;
         if (plan.needsTable() && !table(who,world)) {
-            needs(who,world,Items.CRAFTING_TABLE,1,chain,depth+1);
+            needs(who,world,Items.CRAFTING_TABLE,1,chain,depth+1,wood);
             return;
         }
         for (var ingredient:plan.counts().entrySet()) {
             if (count(who.bag(),ingredient.getKey())<ingredient.getValue()) {
-                needs(who,world,ingredient.getKey(),ingredient.getValue(),chain,depth+1);
+                needs(who,world,ingredient.getKey(),ingredient.getValue(),chain,depth+1,wood);
                 return;
             }
         }
@@ -130,12 +135,15 @@ final class ConstructionRecipes {
     }
 
     static boolean craft(BoryaEntity who, ServerWorld world, Item item,boolean gear) {
+        return craft(who,world,item,gear,net.donila.friend.build.WoodPalette.OAK);
+    }
+    static boolean craft(BoryaEntity who, ServerWorld world, Item item,boolean gear,net.donila.friend.build.WoodPalette wood) {
         if ((!BuildSkills.procurement(who) && !(gear && ConstructionToolRules.gearCraft(who)
-                && (item==Items.WOODEN_HOE||item==Items.STONE_HOE||item==Items.OAK_PLANKS
+                && (item==Items.WOODEN_HOE||item==Items.STONE_HOE||net.donila.friend.build.WoodPalette.forItem(item)!=null && item==net.donila.friend.build.WoodPalette.forItem(item).planks
                     ||item==Items.STICK||item==Items.CRAFTING_TABLE))) || who.getWorld()!=world) return false;
         var tool=new ItemStack(item);
         if(ConstructionToolRules.equipment(item)&&!ConstructionToolRules.allows(who,tool))return false;
-        Pattern plan=recipe(item,who.bag());
+        Pattern plan=recipe(item,who.bag(),wood);
         if (plan==null || plan.needsTable() && !table(who,world)) return false;
         var pending=who.снаряжение().returns();
         if (!pending.hasRoom()) return false;

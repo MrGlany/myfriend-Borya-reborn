@@ -888,5 +888,7 @@
   "mcfriend.build.tool.stone_pickaxe": "каменная кирка",
   "mcfriend.build.tool.wooden_hoe": "деревянная мотыга",
   "mcfriend.build.tool.shears": "ножницы",
-  "mcfriend.build.tool.bucket": "ведро"
+  "mcfriend.build.tool.bucket": "ведро",
+  "mcfriend.build.wood_needed": "Боря: для постройки нужны брёвна или доски одной породы. Подходящих деревьев в доступной местности не нашёл.",
+  "mcfriend.build.wood_selected": "Боря выбрал древесину для всей постройки: %s."
 }

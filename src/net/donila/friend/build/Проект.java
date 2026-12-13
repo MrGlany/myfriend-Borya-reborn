@@ -14,6 +14,20 @@ public final class Проект {
     private final UUID хозяин;
     private String dimension;
     private int шаг;
+    private WoodPalette wood;
+    private java.util.List<Чертёж.Элемент> adapted;
+
+    public WoodPalette wood() { return wood==null?WoodPalette.OAK:wood; }
+    public boolean woodSelected() { return wood!=null; }
+    public boolean selectWood(WoodPalette choice) {
+        if(choice==null)return false;
+        if(wood!=null)return wood==choice;
+        wood=choice;adapted=null;return true;
+    }
+    public java.util.List<Чертёж.Элемент> elements() {
+        if(adapted==null)adapted=wood().elements(вид);
+        return adapted;
+    }
     private boolean готов;
     private int repairAttempts;
     private int routeFailures;
@@ -142,6 +156,7 @@ public final class Проект {
         }
         if (dimension != null) nbt.putString("dimension", dimension);
         nbt.putInt("шаг", this.шаг);
+        if(wood!=null)nbt.putString("wood",wood.name());
         nbt.putInt("blueprintOrder", Чертёж.ORDER_VERSION);
         nbt.putBoolean("готов", this.готов);
         nbt.putInt("repairAttempts", repairAttempts);
@@ -185,6 +200,10 @@ public final class Проект {
             dimension = nbt.getString("dimension");
         }
         Проект проект = new Проект(вид, место, сундук, хозяин, dimension);
+        if(nbt.contains("wood",NbtElement.STRING_TYPE)) {
+            try { проект.selectWood(WoodPalette.valueOf(nbt.getString("wood"))); }
+            catch(IllegalArgumentException invalid) { проект.selectWood(WoodPalette.OAK); }
+        } else if(nbt.getInt("шаг")>0) проект.selectWood(WoodPalette.OAK);
         // An old cursor refers to the previous order, not to the same block.
         // Re-scan from the start; matching blocks never consume resources again.
         проект.шаг(nbt.getInt("blueprintOrder")==Чертёж.ORDER_VERSION
