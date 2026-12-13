@@ -76,6 +76,7 @@ implements ScreenHandlerProvider<ОкноБори> {
     private static final int КАРТ_В = 253;
     private static final Identifier РАМКА;
     private static final Identifier ТАБЛИЧКА;
+    private static final Identifier ТАБЛИЧКА_EN = McFriend.id("textures/gui/okno/borya_window_plaque_en.png");
     private static final int ТАБЛ_Ш = 84;
     private static final int ТАБЛ_В = 26;
     private static final int ТАБЛ_X = 143;
@@ -378,12 +379,13 @@ implements ScreenHandlerProvider<ОкноБори> {
         pose.translate(this.x0, this.y0, 500.0f);
         pose.scale(this.k, this.k, 1.0f);
         RenderSystem.enableBlend();
+        Identifier plaque = net.donila.friend.talk.Язык.английский()?ТАБЛИЧКА_EN:ТАБЛИЧКА;
         if (м == 1.0) {
-            g.drawTexture(ТАБЛИЧКА, 143, тy, 0.0f, 0.0f, 84, 26, 84, 26);
+            g.drawTexture(plaque, 143, тy, 0.0f, 0.0f, 84, 26, 84, 26);
         } else {
             pose.translate(185.0, (double)тy + 13.0, 0.0);
             pose.scale((float)м, (float)м, 1.0f);
-            g.drawTexture(ТАБЛИЧКА, -42, -13, 0.0f, 0.0f, 84, 26, 84, 26);
+            g.drawTexture(plaque, -42, -13, 0.0f, 0.0f, 84, 26, 84, 26);
         }
         pose.pop();
     }

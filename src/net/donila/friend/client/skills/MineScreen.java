@@ -82,6 +82,7 @@ extends Screen {
     static final Identifier РАМКА_ШИРЕ = MineScreen.т("frame_wide");
     static final Identifier ТАБЛ = MineScreen.т("plaque");
     static final Identifier ТАБЛ_БУКВЫ = MineScreen.т("plaque_letters");
+    static final Identifier ТАБЛ_БУКВЫ_EN = MineScreen.т("plaque_letters_en");
     static final Identifier ТАБЛ_ТЕНЬ = MineScreen.т("plaque_shadow");
     static final Identifier ШАПКА = MineScreen.т("header");
     static final Identifier СТУПЕНИ = MineScreen.т("steps");
@@ -1173,7 +1174,8 @@ extends Screen {
     private void табличка(DrawContext g, double x, double y) {
         MineScreen.картинка(g, ТАБЛ, x, y, 144.0, 26.0, 0, 0, 144, 26, 144, 26);
         MineScreen.картинка(g, ТАБЛ_ТЕНЬ, x, y, 144.0, 26.0, 0, 0, 576, 104, 576, 104);
-        MineScreen.картинка(g, ТАБЛ_БУКВЫ, x, y, 144.0, 26.0, 0, 0, 144, 26, 144, 26);
+        MineScreen.картинка(g, net.donila.friend.talk.Язык.английский()?ТАБЛ_БУКВЫ_EN:ТАБЛ_БУКВЫ,
+                x, y, 144.0, 26.0, 0, 0, 144, 26, 144, 26);
     }
 
     private void опыт(DrawContext g, double а) {
