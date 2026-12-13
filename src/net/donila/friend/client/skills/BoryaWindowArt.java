@@ -1,5 +1,6 @@
 package net.donila.friend.client.skills;
 
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -12,11 +13,22 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.RotationAxis;
 
-/** Five illustrated pages of Borya's journal. All state here is presentation only. */
+/** Full-width illustrated skill windows, using the same rings as MineScreen.
+ * Geometry is in BoryaPages; purchases remain in BranchScreen / ClientSkillSync. */
 final class BoryaWindowArt {
     private static final Identifier FACE=McFriend.id("textures/gui/sprites/skills/face_1.png");
-    private static final Map<String,Identifier> TILES=new HashMap<>();
+    private static final Identifier LOCK=Identifier.ofVanilla("container/cartography_table/locked");
+    private static final Map<BoryaPages,Identifier> BACKDROPS=new EnumMap<>(BoryaPages.class);
+    private static final Map<String,Identifier> TEXTURES=new HashMap<>();
+    private static final ItemStack HAMMER=new ItemStack(Items.IRON_AXE), PICK=new ItemStack(Items.IRON_PICKAXE),
+            SWORD=new ItemStack(Items.IRON_SWORD), ROD=new ItemStack(Items.FISHING_ROD),
+            GRAIN=new ItemStack(Items.WHEAT), FISH=new ItemStack(Items.COD), FLOWER=new ItemStack(Items.POPPY),
+            SHIELD=new ItemStack(Items.SHIELD), APPLE=new ItemStack(Items.GOLDEN_APPLE);
+    static {
+        for(var p:BoryaPages.values())BACKDROPS.put(p,McFriend.id("textures/gui/skills/borya/"+p.key+".png"));
+    }
     private final Map<String,Long> bought=new HashMap<>();
     private BoryaPages page=BoryaPages.TOOLS;
     private long opened=-1;
@@ -31,75 +43,59 @@ final class BoryaWindowArt {
     private boolean owned(String id){return OpenSkills.открыт("borya",id);}
     private static int opaque(int c){return 0xFF000000|c;}
     private int accent(){return opaque(page.accent);}
-    private static void tile(DrawContext g,String name,int x,int y,int w,int h) {
-        var id=TILES.computeIfAbsent(name,n->Identifier.ofVanilla("textures/block/"+n+".png"));
-        g.drawTexture(id,x,y,0f,0f,w,h,16,16);
+    private static Identifier texture(String name){return TEXTURES.computeIfAbsent(name,n->Identifier.ofVanilla("textures/block/"+n+".png"));}
+    private static void block(DrawContext g,String name,int x,int y,int w,int h){
+        g.drawTexture(texture(name),x,y,w,h,0f,0f,16,16,16,16);
     }
-    private static void tiled(DrawContext g,String name,int x,int y,int w,int h) {
-        for(int dx=0;dx<w;dx+=16)for(int dy=0;dy<h;dy+=16)
-            tile(g,name,x+dx,y+dy,Math.min(16,w-dx),Math.min(16,h-dy));
-    }
-    private static void item(DrawContext g,ItemStack stack,int x,int y,float scale){
-        var m=g.getMatrices();m.push();m.translate(x,y,0);m.scale(scale,scale,1);
-        g.drawItem(stack,-8,-8);m.pop();
-    }
-    private static void panel(DrawContext g,int x,int y,int w,int h,int fill,int edge){
-        g.fill(x,y,x+w,y+h,0xFF111719);
-        g.fill(x+1,y+1,x+w-1,y+h-1,fill);
-        g.drawBorder(x+1,y+1,w-2,h-2,edge);
+    private static void item(DrawContext g,ItemStack stack,int x,int y,float scale,double angle){
+        var m=g.getMatrices();m.push();m.translate(x,y,0);
+        if(angle!=0)m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)angle));
+        m.scale(scale,scale,1);g.drawItem(stack,-8,-8);m.pop();
     }
     private static void centered(TextRenderer text,DrawContext g,String value,int x,int y,int width,int color){
-        String line=text.getWidth(value)>width?text.trimToWidth(value,width-6)+"…":value;
+        String line=text.getWidth(value)>width?text.trimToWidth(value,Math.max(1,width-6))+"…":value;
         g.drawCenteredTextWithShadow(text,line,x,y,color);
     }
 
     void background(DrawContext g,TextRenderer text,List<Branches.Узел> nodes,long now){
-        g.fill(-2,-7,372,246,0xFF261D18);
-        tiled(g,"dark_oak_planks",0,-5,370,248);
-        g.fill(0,-5,370,243,0x7C161B20);
-        g.drawBorder(1,-4,368,246,0xFFC9A575);
-        g.drawBorder(4,-1,362,240,0xFF715B42);
-        g.fill(8,19,362,235,0xFF20292A);
-        for(int x:new int[]{4,359})for(int y:new int[]{-1,232}){
-            g.fill(x,y,x+7,y+7,0xFFCAAA78);g.fill(x+2,y+2,x+5,y+5,0xFF554637);
-        }
-        panel(g,103,-5,164,24,0xFF49382A,0xFFE1BD7D);
-        g.drawCenteredTextWithShadow(text,Язык.т("mcfriend.skill_text.borya"),185,3,0xFFFFE6B1);
+        g.drawTexture(BACKDROPS.get(page),-2,-7,0f,0f,374,253,374,253);
+        g.drawCenteredTextWithShadow(text,Язык.т("mcfriend.skill_text.borya"),185,3,0xFFFFE0AB);
         for(var p:BoryaPages.values()){
             int x=BoryaPages.TAB_X+p.ordinal()*BoryaPages.TAB_W;
             boolean selected=p==page;
-            panel(g,x,51,69,20,selected?0xFF4A4437:0xFF263033,selected?opaque(p.accent):0xFF59605B);
-            if(selected)g.fill(x+3,68,x+66,70,opaque(p.accent));
-            centered(text,g,Язык.ui(p.key("title")),x+34,57,63,selected?opaque(p.accent):0xFFC3C9C4);
+            g.fill(x,52,x+86,70,selected?0xFF725436:0xFF3B332C);
+            g.fill(x+1,53,x+85,68,selected?0xFF4F3D2B:0xFF2D2925);
+            g.fill(x+1,52,x+85,53,selected?opaque(p.accent):0xFF887355);
+            if(selected)g.fill(x+3,68,x+83,69,opaque(p.accent));
+            centered(text,g,Язык.ui(p.key("title")),x+43,57,79,selected?0xFFFFE0AE:0xFFD4C8B2);
+        }
+        // One illustrated world per page, not cards or a separate sidebar.
+        switch(page){
+            case TOOLS -> workshop(g,now);
+            case HOME -> home(g,now);
+            case EXPLORE -> explore(g,now);
+            case NETHER -> nether(g,now);
         }
         if(page==BoryaPages.TOOLS){
-            panel(g,10,76,350,68,0xFF34352E,0xFF6D6851);
-            panel(g,10,148,350,84,0xFF483A2C,0xFF937652);
-            workshop(g,now);
-            for(int i=1;i<page.ids.size();i++){
+            for(int i=1;i<5;i++){
                 String a=page.ids.get(i-1),b=page.ids.get(i);
-                int x1=page.x(a)+19,x2=page.x(b)-19;
-                g.fill(x1,107,x2+1,112,0xFF191E1C);
-                g.fill(x1,108,x2+1,111,owned(a)&&owned(b)?accent():0xFF73746A);
-                g.fill((x1+x2)/2,106,(x1+x2)/2+2,113,owned(a)&&owned(b)?0xFFFFE0A1:0xFF98958A);
-            }
-        }else{
-            panel(g,10,76,112,156,0xFF343C37,accent());
-            panorama(g,now);
-            if(page==BoryaPages.NETHER)future(g,text);
-            for(var n:nodes){
-                int x=x(n),y=y(n);
-                int width=page==BoryaPages.NETHER?132:70;
-                panel(g,x-width/2,y-26,width,70,0xFF303A39,0xFF56645E);
+                int x1=page.x(a)+18,x2=page.x(b)-18,y=page.y(a);
+                double progress=BoryaPages.smooth((now-opened-38L*(i-1)-95)/175.0);
+                int end=x1+(int)Math.round((x2-x1)*progress);
+                boolean done=owned(a)&&owned(b);
+                g.fill(x1,y-2,end+1,y+3,0xC01A1B19);
+                g.fill(x1,y-1,end+1,y+1,done?0xFFE6D5A1:0xFF7F8176);
+                if(done&&end>x1){
+                    int q=x1+(int)Math.floorMod(now/40+i*7L,end-x1+1);
+                    g.fill(q,y-1,Math.min(q+3,end+1),y+1,0xFFFFF1BB);
+                }
             }
         }
-        int count=(int)page.ids.stream().filter(this::owned).count();
-        if(page!=BoryaPages.TOOLS){
-            g.fill(13,216,119,229,0xE51A2424);
-            centered(text,g,Язык.ui(page.key("title"))+"  "+count+"/"+page.ids.size(),66,219,102,accent());
-        }else{
-            g.fill(13,215,357,229,0xEE2B251E);
-            centered(text,g,Язык.ui(page.key("hint"))+"  "+count+"/"+page.ids.size(),185,218,338,accent());
+        if(page==BoryaPages.NETHER){
+            // The unreleased paths are drawn as distant ruined gates, never clickable nodes.
+            g.drawGuiTexture(LOCK,55,96,10,14);
+            g.drawGuiTexture(LOCK,305,96,10,14);
+            centered(text,g,Язык.ui(page.key("future")),185,128,250,0xFFD4B7AF);
         }
     }
 
@@ -108,162 +104,182 @@ final class BoryaWindowArt {
         double show=page.reveal(n.id(),Math.max(0,now-opened));
         if(show<.01)return;
         var m=g.getMatrices();m.push();m.translate(x,y,0);
-        float scale=(float)(show*(1+.07*Math.max(0,hover)));
+        float scale=(float)show;
         m.scale(scale,scale,1);m.translate(-x,-y,0);
-        int color=owned?accent():available?0xFFD2D0AD:0xFF757C77;
-        g.fill(x-16,y-18,x+17,y+19,0xFF151B1C);
-        g.fill(x-19,y-14,x+20,y+15,0xFF151B1C);
-        g.fill(x-15,y-16,x+16,y+17,color);
-        g.fill(x-17,y-13,x+18,y+14,color);
-        g.fill(x-13,y-14,x+14,y+15,owned?0xFF4B5442:0xFF293535);
-        g.fill(x-15,y-11,x+16,y+12,owned?0xFF4B5442:0xFF293535);
-        item(g,n.значок(),x,y,1.35f);
-        if(owned){
-            g.fill(x+10,y+9,x+19,y+18,0xFF2D4932);
-            g.fill(x+12,y+13,x+14,y+15,0xFFC9F0A5);
-            g.fill(x+14,y+11,x+17,y+13,0xFFC9F0A5);
-            g.fill(x+13,y+14,x+15,y+16,0xFFC9F0A5);
-        }else if(!available){
-            g.drawGuiTexture(Identifier.ofVanilla("container/cartography_table/locked"),x+9,y+6,10,14);
+        int grow=hover>.66?2:hover>.2?1:0;
+        int tier=page.tool(n.id())?page.ids.indexOf(n.id())+1:page==BoryaPages.NETHER?5:3;
+        // Exact MineScreen art, rather than a new flat approximation of its medallions.
+        String ring="skills/fight/ring_"+tier+"_"+grow;
+        g.drawGuiTexture(McFriend.id("skills/branch_shadow"),x-26,y-24,52,52);
+        g.drawGuiTexture(McFriend.id(ring+(owned?"":"_dark")),x-24,y-24,48,48);
+        float iconScale=(float)(1.75+.13*Math.max(0,hover));
+        if(page.tool(n.id())&&hover>.01){
+            for(var fan:n.веер())item(g,fan.что(),x,y,iconScale*.85f,fan.угол()*hover);
+        }
+        item(g,n.значок(),x,y-1,iconScale,0);
+        if(!owned&&!available)g.drawGuiTexture(LOCK,x+9,y+8,10,14);
+        if(!owned&&available&&hover>.1){
+            g.fill(x-2,y+18,x+3,y+20,0xFFDBBB77);
         }
         m.pop();
-        String label=n.имя();
-        if(page==BoryaPages.TOOLS){
-            String[] roman={"I","II","III","IV","V"};
-            centered(text,g,roman[page.ids.indexOf(n.id())],x,y+22,64,color);
-        }else{
-            int width=page==BoryaPages.NETHER?124:64;
-            var lines=text.wrapLines(Text.literal(label),width);
-            for(int j=0;j<Math.min(2,lines.size());j++){
-                var line=lines.get(j);
-                g.drawText(text,line,x-text.getWidth(line)/2,y+21+j*9,color,true);
-            }
+        if(show>.90){
+            int color=owned?0xFFFFD993:available?0xFFE1D9BD:0xFFB2A99B;
+            if(page.tool(n.id())){
+                String[] numeral={"I","II","III","IV","V"};
+                centered(text,g,numeral[page.ids.indexOf(n.id())],x,y+21,60,color);
+            }else if(page!=BoryaPages.NETHER){
+                // On the two-row workshop use compact labels; long names remain in tooltips.
+                centered(text,g,n.имя(),x,y+21,page==BoryaPages.EXPLORE?55:65,color);
+            }else centered(text,g,n.имя(),x,y+21,220,color);
         }
         Long purchase=bought.get(n.id());
-        if(purchase!=null&&now-purchase<650){
-            double p=Math.max(0,(now-purchase)/650.0);
-            for(int j=0;j<8;j++){
-                double a=j*Math.PI/4;
-                int px=x+(int)(Math.cos(a)*(16+9*p)),py=y+(int)(Math.sin(a)*(16+9*p));
-                g.fill(px,py,px+2,py+2,((int)(220*(1-p))<<24)|page.accent);
+        if(purchase!=null&&now-purchase<760){
+            double p=Math.max(0,(now-purchase)/760.0);
+            for(int j=0;j<12;j++){
+                double angle=j*Math.PI/6;
+                int px=x+(int)(Math.cos(angle)*(17+13*p)),py=y+(int)(Math.sin(angle)*(17+13*p)-7*p);
+                g.fill(px,py,px+2,py+2,((int)(220*(1-p))<<24)|(j%3==0?0xFFF6D6:page.accent));
             }
         }
     }
 
+    private double unlocked(String id,long now){
+        if(!owned(id))return 0;
+        Long t=bought.get(id);
+        return t==null?1:BoryaPages.smooth((now-t)/700.0);
+    }
     private void workshop(DrawContext g,long now){
-        tiled(g,"oak_planks",13,151,344,63);g.fill(13,151,357,214,0xA04B3727);
-        g.fill(13,200,357,214,0xFF543A2A);
-        for(int i=0;i<5;i++){
-            int cx=45+70*i;
-            g.fill(cx-29,155,cx+29,200,0xFF382E25);
-            g.drawBorder(cx-29,155,58,45,0xFF8F7350);
-            g.fill(cx-26,194,cx+26,198,0xFFAC8352);
-            if(i<4)g.fill(cx+34,151,cx+35,214,0xFF6E5235);
+        int tier=0;for(int i=1;i<=5;i++)if(owned("и"+i))tier=i;
+        ItemStack tool=tier==0?ItemStack.EMPTY:Branches.БОРЯ.узлы().get(tier-1).значок();
+        // One character at an anvil; his whole body shares the same bob and the tool pivots at the hand.
+        double phase=(now%1200)/1200.0;
+        double swing=tier>0?Math.sin(phase*Math.PI)*-88:0;
+        actor(g,81,224,now,tool,swing,false,owned("защита"));
+        if(tier>0&&phase>.58&&phase<.86)for(int j=0;j<7;j++){
+            double p=(phase-.58)/.28;
+            int x=65+(int)((j-3)*p*4),y=188-(int)(Math.sin(p*Math.PI)*9+j%3);
+            g.fill(x,y,x+1,y+2,((int)(230*(1-p))<<24)|0xFFD083);
         }
-        // Each acquired material tier lights up its own display rack.
-        var tools=Branches.БОРЯ.узлы().stream().filter(n->page.ids.contains(n.id())).toList();
-        for(var n:tools){
-            int cx=page.x(n.id());
-            if(!owned(n.id())){
-                g.fill(cx-10,174,cx+10,176,0xFF746047);
-                g.fill(cx-1,164,cx+1,188,0xFF746047);
-                continue;
-            }
-            item(g,n.значок(),cx-13,176,1.15f);
-            for(int j=0;j<n.веер().size();j++)item(g,n.веер().get(j).что(),cx+4+j*16,178,1f);
-            int spark=(int)((now/100+cx)%17);
-            g.fill(cx-22+spark,160,cx-21+spark,162,0xFFF9D998);
-        }
-    }
-
-    private void panorama(DrawContext g,long now){
-        int x=13,y=79;
-        // The illustration has its own bounds and never draws into skill labels.
-        g.fill(x,y,119,216,switch(page){case HOME->0xFF91BBA6;case EXPLORE->0xFF3B5667;case BODY->0xFFBA9276;default->0xFF542B34;});
-        switch(page){
-            case HOME -> {
-                g.fill(13,147,119,216,0xFF718C48);
-                for(int j=0;j<3;j++){
-                    int cx=16+(int)Math.floorMod(now/190+j*36L,77);
-                    g.fill(cx,91+j*12,cx+23,95+j*12,0xFFE5E1C0);
-                }
-                tiled(g,"oak_planks",19,117,43,37);
-                for(int j=0;j<8;j++)g.fill(15+j*3,117-j,66-j*3,118-j,0xFF704B34);
-                g.fill(34,135,45,154,0xFF503B2A);
-                g.fill(72,159,115,209,0xFF507C8E);
-                for(int j=0;j<4;j++){int yy=166+j*10;int xx=75+(int)Math.floorMod(now/180+j*9L,27);g.fill(xx,yy,xx+9,yy+1,0xFF9CC4C2);}
-                if(owned("грядка"))for(int j=0;j<4;j++)item(g,new ItemStack(Items.WHEAT),24+j*11,181+(j%2)*8,.75f);
-                if(owned("звери"))item(g,new ItemStack(Items.WHEAT_SEEDS),29,163,1);
-                if(owned("рыбалка"))item(g,new ItemStack(Items.FISHING_ROD),89,158,1);
-                if(owned("улов"))item(g,new ItemStack(Items.COD),100,194,1);
-                if(owned("подарки"))item(g,new ItemStack(Items.POPPY),48,160,1);
-                borya(g,59,208,now);
-            }
-            case EXPLORE -> {
-                for(int j=0;j<14;j++){int xx=13+j*8,yy=119+(int)(8*Math.sin(j*.7));g.fill(xx,yy,Math.min(xx+8,119),216,0xFF414D51);}
-                tiled(g,"stone",13,175,106,41);
-                g.fill(23,129,57,175,0xFF262D32);
-                if(owned("шахта"))item(g,new ItemStack(Items.IRON_PICKAXE),39,155,1.3f);
-                if(owned("добыча"))item(g,new ItemStack(Items.CRAFTING_TABLE),97,188,1.3f);
-                if(owned("фонарик")){int glow=70+(int)(15*Math.sin(now/210.0));g.fill(73,116,102,149,(glow<<24)|0xFFD173);item(g,new ItemStack(Items.LANTERN),87,132,1);}
-                if(owned("удача"))item(g,new ItemStack(Items.DIAMOND),26,193,1);
-                if(owned("дозор"))item(g,new ItemStack(Items.SHIELD),105,160,1);
-                if(owned("бой"))item(g,new ItemStack(Items.IRON_SWORD),68,173,1);
-                borya(g,64,212,now);
-            }
-            case BODY -> {
-                tiled(g,"oak_planks",13,170,106,46);
-                g.fill(13,170,119,173,0xFF714C39);
-                g.fill(25,107,107,169,0xFF6F5146);
-                g.drawBorder(25,107,82,62,0xFFD3A57B);
-                borya(g,66,182,now);
-                if(owned("защита"))item(g,new ItemStack(Items.IRON_CHESTPLATE),32,144,1.2f);
-                if(owned("сила"))item(g,new ItemStack(Items.IRON_SWORD),100,144,1.2f);
-                if(owned("быстро"))item(g,new ItemStack(Items.FEATHER),36+(int)(4*Math.sin(now/200.0)),195,1);
-                if(owned("долгожитель"))item(g,new ItemStack(Items.GOLDEN_APPLE),96,195,1);
-            }
-            case NETHER -> {
-                tiled(g,"netherrack",13,173,106,43);
-                g.fill(13,201,119,216,0xFF7E3025);
-                tiled(g,"obsidian",34,105,64,88);
-                g.fill(46,117,86,181,0xFF392142);
-                if(owned("nether_travel")){
-                    for(int j=0;j<16;j++){
-                        int xx=46+(int)Math.floorMod(now/90+j*13L,38);
-                        int yy=117+(int)Math.floorMod(now/120+j*9L,62);
-                        g.fill(xx,yy,xx+2,yy+2,0xFFD082E7);
-                    }
-                    g.fill(46,117,86,181,0x407F3BD0);
-                    borya(g,66,209,now);
-                }else borya(g,25,211,now);
-                for(int j=0;j<4;j++){
-                    int xx=15+(int)Math.floorMod(now/125+j*23L,100);
-                    int yy=98+(int)Math.floorMod(now/150+j*27L,100);
-                    g.fill(xx,yy,xx+1,yy+2,0xFFEAA06F);
-                }
-            }
-            default -> {}
-        }
-    }
-
-    private static void borya(DrawContext g,int x,int feet,long now){
-        int bob=(int)Math.round(Math.sin(now/400.0));
-        g.fill(x-10,feet-1,x+11,feet+1,0x55402924);
-        g.fill(x-5,feet-16,x+5,feet-5,0xFF302D34);
-        g.fill(x-5,feet-6,x-1,feet,0xFF211F25);
-        g.fill(x+1,feet-6,x+5,feet,0xFF211F25);
-        g.fill(x-8,feet-15+bob,x-5,feet-7+bob,0xFF423941);
-        g.fill(x+5,feet-15-bob,x+8,feet-7-bob,0xFF423941);
-        g.drawTexture(FACE,x-13,feet-32+bob,26,26,0f,0f,64,64,64,64);
-    }
-
-    private void future(DrawContext g,TextRenderer text){
-        // No fake prerequisites: unreleased Nether sections are not skill nodes.
+        // Real furnace face and animated fire, not a row of item cards.
+        block(g,"furnace_front_on",153,187,26,26);
         for(int j=0;j<4;j++){
-            int x=130+j*57;
-            panel(g,x,158,52,55,0xFF303033,0xFF57555A);
-            g.drawGuiTexture(Identifier.ofVanilla("container/cartography_table/locked"),x+21,177,10,14);
+            int y=201+(int)((now/120+j*3)%6);
+            g.fill(160+j*3,y,162+j*3,y+2,0xFFFFC56D);
         }
-        centered(text,g,Язык.ui(page.key("future")),241,218,214,0xFFB5AEAC);
+        ItemStack gear=owned("сила")?SWORD:ItemStack.EMPTY;
+        int run=owned("быстро")?(int)(Math.sin(now/260.0)*13):0;
+        actor(g,238+run,225,now,gear,owned("сила")?Math.sin(now/170.0)*47:0,false,owned("защита"));
+        if(owned("долгожитель"))item(g,APPLE,211,189,.75f,0);
+        // Warm light flickers in the static lantern sockets.
+        glow(g,132,180,now,0xF5C36D);glow(g,254,180,now+310,0xF5C36D);
+    }
+
+    private void home(DrawContext g,long now){
+        // Water ripples and wheat stay inside the painted pond and tilled soil.
+        for(int j=0;j<7;j++){
+            int x=254+(int)Math.floorMod(now/145+j*13L,72),y=188+j%3*9;
+            g.fill(x,y,x+7,y+1,0x887DC0C3);
+        }
+        int stage=(int)(7*unlocked("грядка",now));
+        for(int j=0;j<7;j++){
+            int x=151+j%4*17+(j/4)*9,y=189+j/4*12-j%4*2;
+            int sway=stage>5?(int)Math.round(Math.sin(now/490.0+j)*1.1):0;
+            block(g,"wheat_stage"+stage,x+sway,y,16,16);
+        }
+        if(owned("звери")){
+            int x=111+(int)Math.round(Math.sin(now/620.0)*8),y=218;
+            g.fill(x-9,y-11,x+10,y-4,0xFFEEE5CF);g.fill(x-8,y-12,x+8,y-10,0xFFFFF4DF);
+            g.fill(x-12,y-10,x-6,y-3,0xFFC5B393);g.fill(x-11,y-8,x-9,y-6,0xFF34322C);
+            g.fill(x-6,y-4,x-4,y,0xFF856F56);g.fill(x+6,y-4,x+8,y,0xFF856F56);
+        }
+        if(owned("рыбалка")){
+            actor(g,242,219,now,ROD,-38,true,false);
+            int bob=199+(int)Math.round(Math.sin(now/320.0)*2);
+            stroke(g,257,188,298,bob,0xFFD4D5C0);
+            g.fill(297,bob,300,bob+2,0xFFD96253);
+            if(owned("улов")&&(now%2600)<700)item(g,FISH,285,191-(int)(9*Math.sin((now%2600)/700.0*Math.PI)),.65f,-24);
+        }else actor(g,139,220,now,owned("грядка")?GRAIN:ItemStack.EMPTY,0,false,false);
+        if(owned("подарки")){
+            // Planted flowers by the house instead of floating inventory icons.
+            block(g,"poppy",75,203,12,12);block(g,"poppy",88,209,12,12);
+        }
+        for(int j=0;j<3;j++){
+            int x=35+(int)Math.floorMod(now/190+j*11L,35),y=145-j*4-(int)(now/260%5);
+            g.fill(x,y,x+2,y+2,0x66D9D5C0);
+        }
+    }
+
+    private void explore(DrawContext g,long now){
+        for(int x:new int[]{42,155,278,356})glow(g,x,148,now+x*7L,0xF1BC76);
+        double phase=(now%1150)/1150.0;
+        actor(g,103,214,now,owned("шахта")?PICK:ItemStack.EMPTY,owned("шахта")?-70*Math.sin(phase*Math.PI):0,false,false);
+        if(owned("шахта")&&phase>.65&&phase<.9)for(int i=0;i<5;i++){
+            int x=90-i*3,y=185+(int)((phase-.65)*32)+i%3;
+            g.fill(x,y,x+2,y+1,0xFFC2BDA8);
+        }
+        if(owned("добыча"))block(g,"crafting_table_front",169,190,20,20);
+        if(owned("фонарик"))glow(g,206,183,now,0xFFE0A0);
+        if(owned("удача"))block(g,"diamond_ore",293,184,20,20);
+        int step=owned("дозор")?(int)Math.round(Math.sin(now/520.0)*22):0;
+        actor(g,239+step,214,now,owned("бой")?SWORD:owned("дозор")?SHIELD:ItemStack.EMPTY,
+                owned("бой")?Math.sin(now/220.0)*38:0,true,false);
+        // A little ore cart rolls on the visible rails, with actual wheels.
+        int cart=20+(int)Math.floorMod(now/70,295);
+        g.fill(cart,211,cart+25,221,0xFF343D3D);g.fill(cart+2,212,cart+23,217,0xFF798382);
+        g.fill(cart+4,220,cart+8,224,0xFF242A2A);g.fill(cart+17,220,cart+21,224,0xFF242A2A);
+    }
+
+    private void nether(DrawContext g,long now){
+        double reveal=unlocked("nether_travel",now);
+        if(reveal>0){
+            for(int j=0;j<20;j++){
+                int x=160+(int)Math.floorMod(now/105+j*17L,50),y=160+(int)Math.floorMod(now/130+j*9L,44);
+                g.fill(x,y,x+2,y+2,((int)(175*reveal)<<24)|0xDFA3E9);
+            }
+            int x=185+(int)Math.round(Math.sin(now/600.0)*10);
+            actor(g,x,216,now,ItemStack.EMPTY,0,false,false);
+        }else actor(g,124,224,now,ItemStack.EMPTY,0,true,false);
+        for(int j=0;j<9;j++){
+            int x=12+(int)Math.floorMod(now/105+j*43L,345),y=228-(int)Math.floorMod(now/95+j*13L,64);
+            int alpha=70+(int)(90*(1-Math.floorMod(now/95+j*13L,64)/64.0));
+            g.fill(x,y,x+1,y+2,(alpha<<24)|0xF8A062);
+        }
+    }
+
+    private static void glow(DrawContext g,int x,int y,long now,int color){
+        int a=19+(int)(8*Math.sin(now/150.0));
+        g.fill(x-12,y-10,x+12,y+11,(a<<24)|color);
+        g.fill(x-7,y-6,x+7,y+7,((a+10)<<24)|color);
+        g.fill(x-3,y-3,x+3,y+4,((a+22)<<24)|color);
+    }
+    private static void stroke(DrawContext g,int x1,int y1,int x2,int y2,int c){
+        int n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1));
+        for(int j=0;j<=n;j++){
+            int x=x1+(x2-x1)*j/Math.max(1,n),y=y1+(y2-y1)*j/Math.max(1,n);
+            g.fill(x,y,x+1,y+1,c);
+        }
+    }
+
+    /** Single anchored pixel character; item rotates from wrist, head stays on shoulders. */
+    private static void actor(DrawContext g,int x,int feet,long now,ItemStack held,double swing,boolean right,boolean armor){
+        int bob=(int)Math.round(Math.sin(now/370.0));
+        g.fill(x-9,feet-1,x+10,feet+1,0x60302826);
+        int bodyY=feet+bob;
+        g.fill(x-5,bodyY-18,x+5,bodyY-7,0xFF29272C);
+        g.fill(x-5,bodyY-8,x-1,feet,0xFF232126);g.fill(x+1,bodyY-8,x+5,feet,0xFF232126);
+        g.fill(x-4,feet-2,x-1,feet,0xFF393238);g.fill(x+2,feet-2,x+5,feet,0xFF393238);
+        if(armor){g.fill(x-5,bodyY-17,x+5,bodyY-9,0xFF8A9291);g.fill(x-3,bodyY-16,x+3,bodyY-14,0xFFD1D4CC);}
+        g.fill(x-7,bodyY-17,x-4,bodyY-8,0xFF3A3439);
+        g.fill(x+4,bodyY-17,x+7,bodyY-8,0xFF3A3439);
+        // Face sprite alpha bounds: x=[9,55), y=[9,49) of 64. Lower visible edge overlaps body.
+        g.drawTexture(FACE,x-13,bodyY-36,26,26,0f,0f,64,64,64,64);
+        if(!held.isEmpty()){
+            int wrist=x+(right?7:-7),wy=bodyY-10;
+            var m=g.getMatrices();m.push();m.translate(wrist,wy,0);
+            m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees((float)(right?-swing:swing)));
+            g.fill(-2,-6,2,2,0xFF403A40);
+            item(g,held,right?5:-5,-5,.9f,right?30:-30);
+            g.fill(-2,-1,2,2,0xFF343035);m.pop();
+        }
     }
 }

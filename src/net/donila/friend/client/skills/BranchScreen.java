@@ -196,7 +196,7 @@ extends Screen {
             return this.под;
         }
         for (Branches.Узел n : visibleNodes()) {
-            if (!(Math.hypot(x + 0.5 - (double)this.цх(n), y + 0.5 - (double)this.цу(n)) <= 16.0)) continue;
+            if (!(Math.hypot(x + 0.5 - (double)this.цх(n), y + 0.5 - (double)this.цу(n)) <= (boryaArt!=null?19.0:16.0))) continue;
             return n;
         }
         return null;
@@ -536,7 +536,7 @@ extends Screen {
         for (net.minecraft.text.OrderedText кусок : this.textRenderer.wrapLines(Text.literal(n.что()), 220)) {
             стр.add(new FightScreen.Строка(BranchScreen.строка(кусок), 0xAAAAAA));
         }
-        if(boryaArt!=null&&boryaArt.page()!=BoryaPages.TOOLS)
+        if(boryaArt!=null&&!boryaArt.page().tool(n.id()))
             стр.add(new FightScreen.Строка(Язык.ui("mcfriend.ui.borya_page.independent"),0xA3AAA1));
         стр.add(как);
         return стр;
