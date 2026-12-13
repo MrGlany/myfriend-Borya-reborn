@@ -92,12 +92,6 @@ final class BoryaWindowArt {
                 }
             }
         }
-        if(page==BoryaPages.NETHER){
-            // No empty lock icons: only actual skills may display a lock.
-            int notice=BoryaPages.NETHER_NOTICE_Y;
-            g.fill(70,notice-2,300,notice+11,0xD43B2931);
-            centered(text,g,Язык.ui(page.key("future")),185,notice,222,0xFFD4B7AF);
-        }
     }
 
     void node(DrawContext g,TextRenderer text,Branches.Узел n,boolean owned,boolean available,double hover,long now){

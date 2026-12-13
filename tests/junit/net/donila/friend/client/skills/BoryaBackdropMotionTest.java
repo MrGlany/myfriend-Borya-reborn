@@ -51,6 +51,28 @@ final class BoryaBackdropMotionTest {
         assertEquals(0xFF123456,BoryaBackdropMotion.color(0x123456,1));
     }
 
+    @Test void workshopDisplaysOnlyHighestUnlockedAxeAndKeepsEffectsInScene(){
+        var values=new java.util.HashMap<String,Double>();
+        java.util.function.ToDoubleFunction<String> skill=id->values.getOrDefault(id,0.0);
+        assertEquals(0,BoryaBackdropMotion.axeTier(skill));
+        for(int i=1;i<=5;i++){
+            values.put("и"+i,.1);
+            assertEquals(i,BoryaBackdropMotion.axeTier(skill));
+            values.put("и"+i,1.0);
+            assertEquals(i,BoryaBackdropMotion.axeTier(skill));
+        }
+        values.clear();
+        assertEquals(0,BoryaBackdropMotion.axeTier(skill));
+        for(long now=0;now<3600;now+=33)for(int col=0;col<BoryaBackdropMotion.FIRE_W;col++){
+            assertEquals(0,BoryaBackdropMotion.fireHeight(now,col,0));
+            assertTrue(BoryaBackdropMotion.fireHeight(now,col,.5)<=BoryaBackdropMotion.fireHeight(now,col,1));
+        }
+        int caption=BoryaPages.TOOLS.captionBottom();
+        assertTrue(BoryaBackdropMotion.AXE_BASE-12>=caption);
+        assertTrue(BoryaBackdropMotion.ARMOR_BASE-34>=caption);
+        assertTrue(BoryaBackdropMotion.ARMOR_BASE+2<BoryaPages.BODY_BOTTOM);
+        assertTrue(BoryaBackdropMotion.ARMOR_X+11<BoryaPages.BODY_RIGHT);
+    }
     @Test void fireplaceFlameStaysCenteredAndConnectedToTheHearth(){
         assertEquals(2*BoryaBackdropMotion.FIRE_OPEN_X+BoryaBackdropMotion.FIRE_OPEN_W,
                 2*BoryaBackdropMotion.FIRE_X+BoryaBackdropMotion.FIRE_W);

@@ -5,12 +5,15 @@ import java.util.Map;
 import java.util.function.ToDoubleFunction;
 import net.donila.friend.McFriend;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.util.Identifier;
 
 /** Skill-reactive scenery, no extra controls or Borya avatars. All effects are client-only. */
 final class BoryaBackdropArt {
     private static final Map<BoryaPages,Identifier> BACKDROPS=new EnumMap<>(BoryaPages.class);
     private static final Identifier[] WHEAT=new Identifier[8];
+    private static final ItemStack LEATHER_ARMOR=new ItemStack(Items.LEATHER_CHESTPLATE);
     static {
         for(var p:BoryaPages.values())
             BACKDROPS.put(p,McFriend.id("textures/gui/skills/borya/"+p.key+".png"));
@@ -41,13 +44,18 @@ final class BoryaBackdropArt {
     private static void workshop(DrawContext g,long now,ToDoubleFunction<String> skill){
         // The centered recess and logs are painted into tools.png. Draw the flame
         // inside that opening, not translucent rectangles across the furniture.
-        double heat=0;
-        for(int i=1;i<=5;i++)heat+=.2*skill.applyAsDouble("и"+i);
-        heat=Math.min(1,.82*heat+.18*skill.applyAsDouble("долгожитель"));
+        int tier=BoryaBackdropMotion.axeTier(skill);
+        if(tier>0)axeDisplay(g,tier,skill.applyAsDouble("и"+tier));
+        double armor=skill.applyAsDouble("защита");
+        if(armor>0)armorDisplay(g,armor);
+        // The hearth belongs exclusively to Long-lived; tool upgrades do not ignite it.
+        double heat=skill.applyAsDouble("долгожитель");
+        if(heat<=0)return;
         int left=BoryaBackdropMotion.FIRE_X,base=BoryaBackdropMotion.FIRE_BASE;
         int width=BoryaBackdropMotion.FIRE_W;
         for(int i=0;i<width;i++){
             int height=BoryaBackdropMotion.fireHeight(now,i,heat);
+            if(height==0)continue;
             int x=left+i;
             g.fill(x,base-height,x+1,base,0xFFC64F23);
             int gold=Math.max(1,height-3);
@@ -59,6 +67,46 @@ final class BoryaBackdropArt {
                     g.fill(x,base-3,x+1,base,0xFFFFF1A2);
             }
         }
+    }
+
+    /** One actual tool icon, taken from the same node that the player unlocked.
+     * The rack rests on the left workbench; it never floats or overlaps captions. */
+    private static void axeDisplay(DrawContext g,int tier,double reveal){
+        int x=BoryaBackdropMotion.AXE_X,y=BoryaBackdropMotion.AXE_BASE;
+        rect(g,x-10,y-2,20,2,0x563C29,1);
+        rect(g,x-9,y-3,18,1,0xBA9362,1);
+        rect(g,x-8,y-12,2,10,0x745235,1);
+        rect(g,x+6,y-12,2,10,0x745235,1);
+        rect(g,x-8,y-12,16,2,0x987044,1);
+        ItemStack axe=Branches.БОРЯ.узлы().get(tier-1).значок();
+        displayItem(g,axe,x,y-6,.75f*(float)(.65+.35*reveal));
+    }
+
+    /** Grounded armor display at the empty right edge of the workshop.
+     * Its entire silhouette grows from the floor on unlock. */
+    private static void armorDisplay(DrawContext g,double reveal){
+        int x=BoryaBackdropMotion.ARMOR_X,y=BoryaBackdropMotion.ARMOR_BASE;
+        float scale=(float)(.70+.30*reveal);
+        var m=g.getMatrices();m.push();
+        m.translate(x,y,0);m.scale(scale,scale,1);m.translate(-x,-y,0);
+        // Solid pedestal, wooden post, legs and shoulders.
+        rect(g,x-11,y-1,22,3,0x44332A,1);
+        rect(g,x-10,y-2,20,1,0xA29B87,1);
+        rect(g,x-8,y-4,16,2,0x797567,1);
+        rect(g,x-2,y-31,4,27,0x785339,1);
+        rect(g,x-1,y-31,1,27,0xB08758,1);
+        rect(g,x-9,y-25,18,3,0x92704B,1);
+        rect(g,x-6,y-12,3,8,0x9E7851,1);
+        rect(g,x+3,y-12,3,8,0x9E7851,1);
+        rect(g,x-3,y-34,6,6,0x9D784D,1);
+        rect(g,x-2,y-33,2,4,0xC19B66,1);
+        displayItem(g,LEATHER_ARMOR,x,y-20,1.05f);
+        m.pop();
+    }
+
+    private static void displayItem(DrawContext g,ItemStack stack,int x,int y,float scale){
+        var m=g.getMatrices();m.push();m.translate(x,y,0);
+        m.scale(scale,scale,1);g.drawItem(stack,-8,-8);m.pop();
     }
 
     private static void meadow(DrawContext g,long now,ToDoubleFunction<String> skill){

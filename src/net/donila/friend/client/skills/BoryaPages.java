@@ -42,7 +42,6 @@ enum BoryaPages {
     // The visible ring and its caption share one anchor; these are also the hit bounds.
     static final int NODE_RADIUS=18, LABEL_OFFSET=19, LABEL_HEIGHT=20;
     static final int BODY_LEFT=10,BODY_RIGHT=360,BODY_TOP=73,BODY_BOTTOM=235;
-    static final int NETHER_NOTICE_Y=135;
     int labelWidth(String id) {
         return tool(id)?30:switch(this){
             case EXPLORE -> 54;
@@ -52,7 +51,7 @@ enum BoryaPages {
     }
     int labelTop(String id){return y(id)+LABEL_OFFSET;}
     int captionBottom(){return ids.stream().mapToInt(id->labelTop(id)+LABEL_HEIGHT).max().orElse(BODY_TOP);}
-    int sceneTop(){return this==NETHER?151:captionBottom()+10;}
+    int sceneTop(){return this==NETHER?143:captionBottom()+10;}
     boolean contains(String id,double px,double py){
         int cx=x(id),cy=y(id),half=labelWidth(id)/2;
         return Math.hypot(px-cx,py-cy)<=NODE_RADIUS

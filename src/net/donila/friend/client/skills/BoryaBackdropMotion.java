@@ -6,6 +6,11 @@ final class BoryaBackdropMotion {
     static final int PORTAL_X=159,PORTAL_Y=159,PORTAL_W=52,PORTAL_H=45;
     static final int FIRE_OPEN_X=147,FIRE_OPEN_Y=188,FIRE_OPEN_W=33,FIRE_OPEN_H=26;
     static final int FIRE_X=151,FIRE_W=25,FIRE_BASE=209;
+    static final int AXE_X=97,AXE_BASE=196,ARMOR_X=331,ARMOR_BASE=228;
+    static int axeTier(java.util.function.ToDoubleFunction<String> skill){
+        for(int i=5;i>=1;i--)if(skill.applyAsDouble("и"+i)>0)return i;
+        return 0;
+    }
     /** Connected flame silhouette: every column reaches the hearth; no sparks
      * or detached pixels, no movement outside the actual brick opening. */
     static int fireHeight(long now,int column,double heat){
@@ -16,7 +21,8 @@ final class BoryaBackdropMotion {
         double right=Math.max(0,1-Math.abs(x-6+.9*Math.cos(t*2))/6.0);
         double flame=Math.max(left*(.70+.14*Math.sin(t*5)),Math.max(mid*(.88+.12*Math.cos(t*4)),right*(.70+.15*Math.cos(t*5))));
         double power=Math.max(0,Math.min(1,heat));
-        return 2+(int)Math.round((11+7*power)*flame);
+        if(power<=0)return 0;
+        return Math.max(1,(int)Math.round(power*(2+18*flame)));
     }
     static final long REVEAL_MS=1050;
     private BoryaBackdropMotion(){}
