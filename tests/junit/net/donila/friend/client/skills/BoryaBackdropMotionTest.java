@@ -31,4 +31,23 @@ final class BoryaBackdropMotionTest {
         assertTrue(BoryaBackdropMotion.PORTAL_Y>BoryaPages.NETHER.sceneTop());
         assertTrue(190>BoryaPages.HOME.sceneTop());
     }
+
+    @Test void sceneMotionIsBoundedAndContinuousAtLoopSeams(){
+        assertEquals(BoryaBackdropMotion.CART_MIN,BoryaBackdropMotion.cartX(0));
+        assertEquals(BoryaBackdropMotion.CART_MAX,BoryaBackdropMotion.cartX(4500));
+        assertEquals(BoryaBackdropMotion.cartX(0),BoryaBackdropMotion.cartX(9000));
+        assertEquals(BoryaBackdropMotion.sheepX(0),BoryaBackdropMotion.sheepX(6800));
+        for(long now=0;now<27000;now+=17){
+            int cart=BoryaBackdropMotion.cartX(now),sheep=BoryaBackdropMotion.sheepX(now);
+            assertTrue(cart>=24&&cart+26<=360);
+            assertTrue(sheep-13>=10&&sheep+15<=145);
+            assertTrue(BoryaBackdropMotion.fishX(now)>=292&&BoryaBackdropMotion.fishX(now)<=310);
+            assertTrue(BoryaBackdropMotion.fishY(now)>=184&&BoryaBackdropMotion.fishY(now)<=204);
+            assertTrue(BoryaBackdropMotion.fishJump(now)>=0&&BoryaBackdropMotion.fishJump(now)<=1);
+        }
+        assertEquals(0,BoryaBackdropMotion.fishJump(1100),.001);
+        assertEquals(1,BoryaBackdropMotion.fishJump(525),.001);
+        assertEquals(0x00123456,BoryaBackdropMotion.color(0x123456,0));
+        assertEquals(0xFF123456,BoryaBackdropMotion.color(0x123456,1));
+    }
 }

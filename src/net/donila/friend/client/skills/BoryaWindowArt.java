@@ -64,9 +64,9 @@ final class BoryaWindowArt {
     }
 
     void background(DrawContext g,TextRenderer text,long now){
-        double portal=BoryaBackdropMotion.reveal(owned("nether_travel"),bought.get("nether_travel"),now);
-        double crops=BoryaBackdropMotion.reveal(owned("грядка"),bought.get("грядка"),now);
-        BoryaBackdropArt.draw(g,page,now,portal,crops);
+        // A reset or lost ownership removes its effect immediately, even while the screen is open.
+        bought.keySet().removeIf(id->!owned(id));
+        BoryaBackdropArt.draw(g,page,now,id->BoryaBackdropMotion.reveal(owned(id),bought.get(id),now));
         g.drawCenteredTextWithShadow(text,Язык.т("mcfriend.skill_text.borya"),185,3,0xFFFFE0AB);
         for(var p:BoryaPages.values()){
             int x=BoryaPages.TAB_X+p.ordinal()*BoryaPages.TAB_W;

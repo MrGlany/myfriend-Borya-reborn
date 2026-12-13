@@ -22,4 +22,28 @@ final class BoryaBackdropMotion {
         return 250+(int)Math.floorMod(now/150+i*13L,70);
     }
     static int rippleY(int i){return 190+i%3*9;}
+
+    static final int CART_MIN=24,CART_MAX=320,CART_Y=221;
+    static final int SHEEP_MIN=105,SHEEP_MAX=129,SHEEP_Y=222;
+    static final int FISH_X=292,FISH_WATER_Y=204;
+    static int pingPong(long now,long period,int min,int max){
+        double phase=Math.floorMod(now,period)/(double)period;
+        double t=.5-.5*Math.cos(phase*2*Math.PI);
+        return min+(int)Math.round((max-min)*t);
+    }
+    static int cartX(long now){return pingPong(now,9000,CART_MIN,CART_MAX);}
+    static int sheepX(long now){return pingPong(now,6800,SHEEP_MIN,SHEEP_MAX);}
+    static double fishJump(long now){
+        long phase=Math.floorMod(now,4200);
+        if(phase>=1050)return 0;
+        return Math.sin(Math.PI*phase/1050.0);
+    }
+    static int fishX(long now){
+        return FISH_X+(int)Math.round(18*Math.min(1,Math.floorMod(now,4200)/1050.0));
+    }
+    static int fishY(long now){return FISH_WATER_Y-(int)Math.round(20*fishJump(now));}
+    static int color(int rgb,double opacity){
+        int alpha=(int)Math.round(255*Math.max(0,Math.min(1,opacity)));
+        return (alpha<<24)|(rgb&0xFFFFFF);
+    }
 }
