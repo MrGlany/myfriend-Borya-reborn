@@ -50,4 +50,37 @@ final class BoryaBackdropMotionTest {
         assertEquals(0x00123456,BoryaBackdropMotion.color(0x123456,0));
         assertEquals(0xFF123456,BoryaBackdropMotion.color(0x123456,1));
     }
+
+    @Test void fireplaceFlameStaysCenteredAndConnectedToTheHearth(){
+        assertEquals(2*BoryaBackdropMotion.FIRE_OPEN_X+BoryaBackdropMotion.FIRE_OPEN_W,
+                2*BoryaBackdropMotion.FIRE_X+BoryaBackdropMotion.FIRE_W);
+        assertTrue(BoryaBackdropMotion.FIRE_BASE<BoryaBackdropMotion.FIRE_OPEN_Y+BoryaBackdropMotion.FIRE_OPEN_H);
+        boolean varies=false;
+        for(long now=0;now<7200;now+=23)for(int col=0;col<BoryaBackdropMotion.FIRE_W;col++){
+            int h=BoryaBackdropMotion.fireHeight(now,col,1);
+            assertTrue(h>=2);
+            assertTrue(BoryaBackdropMotion.FIRE_BASE-h>BoryaBackdropMotion.FIRE_OPEN_Y);
+            assertEquals(h,BoryaBackdropMotion.fireHeight(now+3600,col,1));
+            varies|=h!=BoryaBackdropMotion.fireHeight(0,col,1);
+        }
+        assertTrue(varies);
+    }
+    @Test void paintedSceneryContainsNoDetachedOreDotsAndHasCenteredHearth() throws java.io.IOException {
+        try(var in=getClass().getResourceAsStream("/assets/mcfriend/textures/gui/skills/borya/explore.png")){
+            assertNotNull(in);
+            var im=javax.imageio.ImageIO.read(in);
+            assertEquals(374,im.getWidth());assertEquals(253,im.getHeight());
+            for(int y=165;y<218;y++)for(int x=70;x<335;x++){
+                int rgb=im.getRGB(x,y)&0xffffff;
+                assertTrue(rgb!=0x8B9C9C&&rgb!=0x719A91,"detached ore speck "+x+","+y);
+            }
+        }
+        try(var in=getClass().getResourceAsStream("/assets/mcfriend/textures/gui/skills/borya/tools.png")){
+            assertNotNull(in);
+            var im=javax.imageio.ImageIO.read(in);
+            for(int y=195;y<221;y++){
+                assertEquals(im.getRGB(149,y),im.getRGB(181,y),"asymmetric hearth jamb");
+            }
+        }
+    }
 }

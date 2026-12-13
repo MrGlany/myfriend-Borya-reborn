@@ -2,7 +2,22 @@ package net.donila.friend.client.skills;
 
 /** Deterministic, presentation-only motion in the fixed 374x253 panorama coordinates. */
 final class BoryaBackdropMotion {
-    static final int PORTAL_X=158,PORTAL_Y=158,PORTAL_W=56,PORTAL_H=48;
+    // Panorama drawn at (-2,-7); these are its measured inner apertures.
+    static final int PORTAL_X=159,PORTAL_Y=159,PORTAL_W=52,PORTAL_H=45;
+    static final int FIRE_OPEN_X=147,FIRE_OPEN_Y=188,FIRE_OPEN_W=33,FIRE_OPEN_H=26;
+    static final int FIRE_X=151,FIRE_W=25,FIRE_BASE=209;
+    /** Connected flame silhouette: every column reaches the hearth; no sparks
+     * or detached pixels, no movement outside the actual brick opening. */
+    static int fireHeight(long now,int column,double heat){
+        double x=column-(FIRE_W-1)/2.0;
+        double t=Math.floorMod(now,3600)/3600.0*2*Math.PI;
+        double left=Math.max(0,1-Math.abs(x+6+1.2*Math.sin(t*2))/6.0);
+        double mid=Math.max(0,1-Math.abs(x-1.1*Math.sin(t*3))/7.0);
+        double right=Math.max(0,1-Math.abs(x-6+.9*Math.cos(t*2))/6.0);
+        double flame=Math.max(left*(.70+.14*Math.sin(t*5)),Math.max(mid*(.88+.12*Math.cos(t*4)),right*(.70+.15*Math.cos(t*5))));
+        double power=Math.max(0,Math.min(1,heat));
+        return 2+(int)Math.round((11+7*power)*flame);
+    }
     static final long REVEAL_MS=1050;
     private BoryaBackdropMotion(){}
     static double reveal(boolean owned,Long purchasedAt,long now){

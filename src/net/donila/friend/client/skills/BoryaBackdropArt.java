@@ -39,25 +39,25 @@ final class BoryaBackdropArt {
         if(opacity>0&&w>0&&h>0)g.fill(x,y,x+w,y+h,tint(rgb,opacity));
     }
     private static void workshop(DrawContext g,long now,ToDoubleFunction<String> skill){
-        double[] tier=new double[5];
-        for(int i=0;i<5;i++)tier[i]=skill.applyAsDouble("и"+(i+1));
-        double strength=skill.applyAsDouble("сила"),life=skill.applyAsDouble("долгожитель");
-        lamp(g,132,183,now,0xF5C77C);
-        lamp(g,254,183,now+340,0xF5C77C);
-        // Keep only restrained effects attached to the existing furnace and target.
-        double heat=.22*tier[0]+.18*tier[1]+.20*tier[2]+.20*tier[3]+.20*tier[4];
-        if(heat>0){
-            rect(g,150,201,29,12,0xD36B35,.14*heat);
-            rect(g,156,205,18,3,0xFFCA70,.18*heat);
-        }
-        if(strength>0){
-            double pulse=.45+.55*BoryaBackdropMotion.pulse(now,291,197);
-            rect(g,288,193,8,8,0xF3B46B,.11*strength*pulse);
-            rect(g,286,191,12,12,0xE48552,.05*strength*pulse);
-        }
-        if(life>0){
-            double glow=(.12+.08*BoryaBackdropMotion.pulse(now,9,3))*life;
-            rect(g,149,200,32,13,0xE9B56A,glow);
+        // The centered recess and logs are painted into tools.png. Draw the flame
+        // inside that opening, not translucent rectangles across the furniture.
+        double heat=0;
+        for(int i=1;i<=5;i++)heat+=.2*skill.applyAsDouble("и"+i);
+        heat=Math.min(1,.82*heat+.18*skill.applyAsDouble("долгожитель"));
+        int left=BoryaBackdropMotion.FIRE_X,base=BoryaBackdropMotion.FIRE_BASE;
+        int width=BoryaBackdropMotion.FIRE_W;
+        for(int i=0;i<width;i++){
+            int height=BoryaBackdropMotion.fireHeight(now,i,heat);
+            int x=left+i;
+            g.fill(x,base-height,x+1,base,0xFFC64F23);
+            int gold=Math.max(1,height-3);
+            g.fill(x,base-gold,x+1,base,0xFFFF9C33);
+            if(i>2&&i<width-3){
+                int inner=Math.max(1,(int)(height*.54));
+                g.fill(x,base-inner,x+1,base,0xFFFFD35C);
+                if(i>5&&i<width-6&&height>7)
+                    g.fill(x,base-3,x+1,base,0xFFFFF1A2);
+            }
         }
     }
 
@@ -135,39 +135,21 @@ final class BoryaBackdropArt {
     }
     private static void cavern(DrawContext g,long now,ToDoubleFunction<String> skill){
         double light=skill.applyAsDouble("фонарик"),mine=skill.applyAsDouble("шахта");
-        double loot=skill.applyAsDouble("добыча"),luck=skill.applyAsDouble("удача");
-        // Darken the actual cavern before the skill, then light it gradually.
-        // This is background illumination only: the buttons and captions render later.
-        rect(g,10,145,350,90,0x10151F,.68*(1-light));
-        for(int x:new int[]{42,155,278,356}){
-            // Dark lantern core disappears as the skill becomes active.
-            rect(g,x-3,144,6,7,0x272B2D,.92*(1-light));
-            if(light>0){
-                int left=Math.max(11,x-18),right=Math.min(359,x+18);
-                for(int band=0;band<3;band++){
-                    int inset=band*4,l=Math.max(left,x-18+inset),r=Math.min(right,x+18-inset);
-                    rect(g,l,145+band*2,r-l,22-band*5,0xE7B878,light*(.045+band*.025));
-                }
-                rect(g,x-2,146,4,4,0xFFE1A0,.95*light);
-                if(x<350)lamp(g,x,148,now+x*7L,0xF1BC76);
-            }
-        }
+        double loot=skill.applyAsDouble("добыча");
+        // Restore the painted lanterns and scene through a single continuous fade.
+        // No loose bars, battle particles or arbitrary ore specks (including
+        // those removed from explore.png); no effects attached to empty air.
+        double darkness=1-light;
+        rect(g,10,144,350,91,0x10151F,.64*darkness);
+        // Pixel bounds measured from explore.png minus the (-2,-7) draw offset.
+        for(int left:new int[]{38,151,274,352})
+            rect(g,left,144,9,10,0x28272A,.82*darkness);
         if(loot>0){
-            // A compact stack of ore crates on the floor, shaded as part of the mine.
             crate(g,171,210,loot);
             crate(g,187,210,loot);
             rect(g,174,205,10,4,0x9BAEAB,loot*.85);
             rect(g,178,204,5,2,0xD0D9C6,loot*.85);
         }
-        if(luck>0){
-            for(int i=0;i<6;i++){
-                int x=285+(i%3)*8,y=171+(i/3)*10;
-                double glint=BoryaBackdropMotion.pulse(now,x,y);
-                rect(g,x,y,2,2,0x8ACBC9,luck*(.25+.5*glint));
-                if(glint>.75)rect(g,x+1,y-1,1,4,0xE1FCF4,luck*.8);
-            }
-        }
-        // No detached battle sparks or moving watch-light bars.
         if(mine>0)cart(g,now,mine,loot);
     }
     private static void crate(DrawContext g,int x,int y,double power){
@@ -221,19 +203,5 @@ final class BoryaBackdropArt {
                 g.fill(px,py,px+1+i%2,py+1+i%2,(alpha<<24)|0xE8C4F8);
             }
         }
-        // The lava is ambient background even when the skill is closed.
-        for(int i=0;i<7;i++){
-            int px=15+(int)Math.floorMod(now/150+i*47L,333);
-            int py=225+(i%3)*3;
-            int alpha=22+(int)(40*BoryaBackdropMotion.pulse(now,px,py));
-            g.fill(px,py,px+3,py+1,(alpha<<24)|0xF6AF6B);
-        }
-    }
-    private static void lamp(DrawContext g,int x,int y,long now,int color){
-        int alpha=12+(int)(12*BoryaBackdropMotion.pulse(now,x,y));
-        // Tapered pixel highlights stay inside the backdrop, away from labels.
-        g.fill(x-7,y-4,x+8,y+5,(alpha<<24)|color);
-        g.fill(x-4,y-7,x+5,y+8,(alpha<<24)|color);
-        g.fill(x-2,y-3,x+3,y+4,((alpha+25)<<24)|color);
     }
 }
