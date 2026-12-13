@@ -86,6 +86,8 @@ public final class ДелоСтрокой {
         if (!б.ordered() && дело instanceof net.donila.friend.task.КБлоку && !дело.doing().isBlank()) {
             return new Дело("mcfriend.status.waiting_at_the_requested_spot", new ItemStack(Items.COMPASS), 0);
         }
+        if(!б.ordered() && дело instanceof net.donila.friend.task.Строит build)
+            return new Дело(build.statusKey(),new ItemStack(build.statusItem()),0);
         Как как = б.ordered() ? ПРИКАЗ : (дело == null ? НИЧЕГО : ДЕЛА.get(дело.name()));
         if (как == null) {
             String имя = дело == null ? "" : дело.name();

@@ -871,5 +871,22 @@
   "mcfriend.skill_text.friend.perk_2": "Пауза между реакциями на цветы сокращается до 50 секунд.",
   "mcfriend.skill_text.friend.perk_3": "Пауза между реакциями на цветы сокращается до 40 секунд.",
   "mcfriend.skill_text.friend.perk_4": "Вдвое короче паузы реакций на цветы, повторных реплик и получения очков дружбы за цветы.",
-  "mcfriend.skill_text.friend.perk_5": "Подаренный цветок повышает уважение вдвое сильнее."
+  "mcfriend.skill_text.friend.perk_5": "Подаренный цветок повышает уважение вдвое сильнее.",
+  "mcfriend.status.building": "Строит",
+  "mcfriend.status.build_tilling": "Вспахивает грядки",
+  "mcfriend.status.build_reporting": "Идёт сообщить о проблеме",
+  "mcfriend.status.build_search": "Ищет материалы для стройки",
+  "mcfriend.status.build_gather": "Добывает материалы",
+  "mcfriend.status.build_crafting": "Крафтит материалы",
+  "mcfriend.status.build_smelting": "Переплавляет материалы",
+  "mcfriend.status.build_stock": "Проверяет домашние сундуки",
+  "mcfriend.build.failure.stalled": "Боря отменил стройку: не удалось продолжить работу. Материалы остались у него, поставленные блоки не удалены.",
+  "mcfriend.build.failure.tool": "Боря отменил стройку: нужен инструмент — %s. Без него не получится. Дай инструмент и закажи постройку снова.",
+  "mcfriend.build.failure.tool_skill": "Боря отменил стройку: нужен инструмент — %s, но он ещё не умеет им пользоваться. Изучи подходящий навык и дай инструмент или закажи его изготовление.",
+  "mcfriend.build.tool.wooden_axe": "деревянный топор",
+  "mcfriend.build.tool.wooden_pickaxe": "деревянная кирка",
+  "mcfriend.build.tool.stone_pickaxe": "каменная кирка",
+  "mcfriend.build.tool.wooden_hoe": "деревянная мотыга",
+  "mcfriend.build.tool.shears": "ножницы",
+  "mcfriend.build.tool.bucket": "ведро"
 }

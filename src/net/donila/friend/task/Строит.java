@@ -39,7 +39,7 @@ public final class Строит implements Task {
     private final ДоСундука stockVisit = new ДоСундука();
     private boolean visitingStock;
     private Item stockItem;
-    private boolean stockPlain;
+    private boolean stockPlain, stockTool;
     private final java.util.Set<BlockPos> triedStock = new java.util.HashSet<>();
     private final java.util.Set<Item> exhaustedStock = new java.util.HashSet<>();
     private List<BlockPos> homeStores = List.of();
@@ -51,6 +51,18 @@ public final class Строит implements Task {
     private BlockPos routeTarget;
     private int pauseUntil;
     private Проект active;
+    private Проект reportOrder, watchedOrder;
+    private Item reportTool;
+    private boolean reportLocked;
+    private int reportDeadline, watchedStep=-1, stalledTicks;
+    private final FarmApproach reportAim=new FarmApproach(240);
+    private String phase="mcfriend.status.building";
+    private Item phaseItem=Items.OAK_PLANKS;
+
+    private void phase(String key,Item item) { phase="mcfriend.status."+key;phaseItem=item; }
+    public String statusKey() { return phase; }
+    public Item statusItem() { return phaseItem; }
+    @Override public String doing() { return phase; }
 
     @Override
     public String name() {
@@ -90,6 +102,10 @@ public final class Строит implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.active = who.стройки().первый();
+        if(reportOrder!=active) { reportOrder=null;reportTool=null; }
+        if(watchedOrder!=active) { watchedOrder=active;watchedStep=-1;stalledTicks=0; }
+        if(reportOrder!=null)reportAim.begin(who);
+        phase("building",Items.OAK_PLANKS);
         workCell=null; workAim.begin(who); visitingStock=false; stockItem=null; triedStock.clear(); exhaustedStock.clear();
         this.refreshHomeAt = -1L;
         this.homeStores = List.of();
@@ -107,6 +123,8 @@ public final class Строит implements Task {
     @Override
     public void end(BoryaEntity who) {
         this.active = null;
+        reportAim.stop(who);
+        if(reportOrder!=who.стройки().первый()) { reportOrder=null;reportTool=null; }
         workAim.stop(who); workCell=null; who.clearOffhand(this);
         if(visitingStock) { stockVisit.стоп(who); if(who.getWorld() instanceof ServerWorld w) stockVisit.закрыть(w); visitingStock=false; }
         supply.stop(who); smelting.suspend(who);
@@ -144,6 +162,14 @@ public final class Строит implements Task {
         ServerWorld мир = (ServerWorld)who.getWorld();
         Проект проект = who.стройки().первый();
         if (проект != active || !eligible(who, мир, проект)) return;
+        if(reportOrder==проект) { reportToOwner(who,мир,проект);return; }
+        // Bound time on one blueprint cell across ordinary task interruptions.
+        // Never fail a long build just because it has many successful placements.
+        if(watchedStep!=проект.шаг()) { watchedStep=проект.шаг();stalledTicks=0; }
+        if(++stalledTicks>3600) {
+            failProject(who,мир,проект,"mcfriend.build.failure.stalled");
+            return;
+        }
         if (!BehaviorMining.canChange(мир, проект.место())) {
             unavailable(who, мир, проект);
             return;
@@ -180,7 +206,9 @@ public final class Строит implements Task {
             who.clearOffhand(this);
             return;
         }
+        phase("building",э.ресурс()==null?Items.OAK_PLANKS:э.ресурс());
         if (soilReady) {
+            phase("build_tilling",Items.WOODEN_HOE);
             var hoe=ConstructionToolRules.hoe(who);
             if(hoe==null)return;
             if(hoe.hand()==Hand.OFF_HAND)who.showOffhand(this,hoe.stack());
@@ -251,18 +279,55 @@ public final class Строит implements Task {
     private boolean hoeReady(BoryaEntity who,ServerWorld world,Проект project) {
         if(ConstructionToolRules.hoe(who)!=null)return true;
         if(!ConstructionToolRules.allows(who,Items.WOODEN_HOE)) {
-            if(world.getTime()-спросилВ>600) {
-                спросилВ=world.getTime();
-                var player=world.getServer().getPlayerManager().getPlayer(project.хозяин());
-                if(player!=null)player.sendMessage(net.minecraft.text.Text.translatable("mcfriend.build.hoe_skill"),false);
-            }
-            pause(who);return false;
+            missingTool(who,world,project,Items.WOODEN_HOE,true);
+            return false;
         }
-        for(Item item:ConstructionToolRules.HOES)
-            if(ConstructionToolRules.allows(who,item)&&takeStock(who,world,item,false))return false;
+        if(takeToolStock(who,world,Items.WOODEN_HOE))return false;
         // A normal gear-crafting skill may make a hoe even without IV supplies.
         // IV allows gathering for the tool but cannot unlock its material tier.
         return materialReady(who,world,project,Items.WOODEN_HOE,true);
+    }
+
+    /** A terminal tool blocker is reported once. Approach the owner if reachable;
+     * a failed route must not trap the order in yet another infinite wait. */
+    void missingTool(BoryaEntity who,ServerWorld world,Проект project,Item tool,boolean locked) {
+        if(who.стройки().первый()!=project)return;
+        if(reportOrder!=project) {
+            if(visitingStock) {stockVisit.стоп(who);stockVisit.закрыть(world);visitingStock=false;}
+            supply.stop(who);smelting.suspend(who);workAim.stop(who);workCell=null;
+            releaseRoute(who);who.clearOffhand(this);
+            reportOrder=project;reportTool=tool;reportLocked=locked;
+            reportAim.begin(who);reportDeadline=who.age+240;
+            net.donila.friend.McFriend.LOGGER.info("Боря: стройка {} — не хватает инструмента {} (навык закрыт: {})",
+                    project.вид(),net.minecraft.registry.Registries.ITEM.getId(tool),locked);
+        }
+        reportToOwner(who,world,project);
+    }
+
+    private void reportToOwner(BoryaEntity who,ServerWorld world,Проект project) {
+        phase("build_reporting",reportTool);
+        var owner=world.getServer().getPlayerManager().getPlayer(project.хозяин());
+        boolean near=owner!=null && owner.getWorld()==world && who.squaredDistanceTo(owner)<=9 && who.canSee(owner);
+        if(!near && owner!=null && owner.getWorld()==world && who.age-reportDeadline<0 && !reportAim.expired(who)) {
+            reportAim.ready(who,world,owner.getBoundingBox().getCenter(),null,null,null);
+            return;
+        }
+        reportAim.stop(who);
+        if(near) {
+            Gaze.глазами(who,owner.getEyePos());
+            String toolName;
+            try(var scope=net.donila.friend.talk.Язык.scope(who)) {
+                toolName=net.donila.friend.talk.Язык.ui("mcfriend.build.tool."+net.minecraft.registry.Registries.ITEM.getId(reportTool).getPath());
+            }
+            Remark.сказать(who,net.donila.friend.McFriend.id("build_tool_missing"),null,
+                    java.util.Set.of(),java.util.Set.of(),java.util.Map.of("tool",toolName));
+        }
+        if(owner!=null)owner.sendMessage(net.minecraft.text.Text.translatable(
+                reportLocked?"mcfriend.build.failure.tool_skill":"mcfriend.build.failure.tool",
+                new ItemStack(reportTool).getName()),false);
+        who.стройки().убрать(project);
+        who.clearOffhand(this);who.строить(false);who.копатьЗаБлоками(false);
+        reportOrder=null;reportTool=null;
     }
 
     private static boolean permissionForElement(ServerWorld world, Проект project, BlockPos pos, Чертёж.Элемент element) {
@@ -347,18 +412,23 @@ public final class Строит implements Task {
 
     private boolean materialReady(BoryaEntity who, ServerWorld world, Проект project, Item item,boolean gear) {
         if (visitingStock) { continueStock(who,world); return false; }
-        if (smelting.active() && smelting.resume(who,world,project)) return false;
+        if (smelting.active() && smelting.resume(who,world,project)) {phase("build_smelting",Items.FURNACE);return false;}
         if (materialSlot(who.bag(), item) >= 0) { supply.stop(who); smelting.suspend(who); exhaustedStock.clear(); stockItem=null; return true; }
         // A supply trip must not inherit the placement route or its deadline.
         if (workCell!=null) { workAim.stop(who); workCell=null; }
-        if (takeStock(who,world,item,false)) return false;
+        if (ConstructionToolRules.equipment(item)?takeToolStock(who,world,item):takeStock(who,world,item,false)) return false;
         Item missing=item;
+        Item equipment=ConstructionToolRules.equipment(item)?item:null;
+        phase("build_search",item);
         int amount=1;
         if (BuildSkills.procurement(who) || gear && ConstructionToolRules.gearCraft(who)) {
             List<ConstructionRecipes.Need> needs=ConstructionRecipes.needs(who,world,item);
             for (int i=1;i<needs.size();i++) {
                 Item ingredient=needs.get(i).item();
-                if (takeStock(who,world,ingredient,true)) return false;
+                if(ConstructionToolRules.equipment(ingredient)) {
+                    equipment=ingredient;
+                    if(takeToolStock(who,world,ingredient))return false;
+                } else if (takeStock(who,world,ingredient,true)) return false;
                 if (ingredient==Items.RAW_IRON && (takeStock(who,world,Items.IRON_ORE,true)
                         ||takeStock(who,world,Items.DEEPSLATE_IRON_ORE,true))) return false;
                 if (ingredient==Items.SAND && takeStock(who,world,Items.RED_SAND,true)) return false;
@@ -369,17 +439,33 @@ public final class Строит implements Task {
             amount=Math.max(1,need.count()-ConstructionRecipes.count(who.bag(),missing));
             if (world.getTime()<nextCraftAt) return false;
             releaseRoute(who);
+            Item required=ConstructionToolRules.missingForRaw(who,missing);
+            if(required!=null && BuildSkills.procurement(who)) {
+                if(takeToolStock(who,world,required))return false;
+                missingTool(who,world,project,required,!ConstructionToolRules.allows(who,required));
+                return false;
+            }
             if (ConstructionRecipes.craft(who,world,missing,gear)) {
                 nextCraftAt=world.getTime()+8;
+                phase("build_crafting",missing);
                 supply.stop(who);
                 return materialSlot(who.bag(),item)>=0;
             }
             if (BuildSkills.procurement(who) && ConstructionSmelting.input(who,missing)!=null) {
                 supply.stop(who);
-                if (smelting.tick(who,world,project,missing)) return false;
+                if (smelting.tick(who,world,project,missing)) {phase("build_smelting",Items.FURNACE);return false;}
             }
-            if (supply.tick(who,world,project,missing)==ConstructionMaterialSearch.Result.WORKING) return false;
+            if (supply.tick(who,world,project,missing)==ConstructionMaterialSearch.Result.WORKING) {
+                phase(supply.hasTarget()?"build_gather":"build_search",missing);
+                return false;
+            }
         } else supply.stop(who);
+        // Tool acquisition failed (including its recipe dependencies). Ask for
+        // the usable tool rather than restarting the same impossible chain.
+        if(equipment!=null && !ConstructionToolRules.hasEquipment(who,equipment)) {
+            missingTool(who,world,project,equipment,!ConstructionToolRules.allows(who,equipment));
+            return false;
+        }
         if (world.getTime() - спросилВ > 600L) {
             спросилВ = world.getTime();
             Remark.сказать(who, Lines.СТРОЙ_ДАЙ, null);
@@ -393,17 +479,27 @@ public final class Строит implements Task {
             }
             if (owner != null) owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.build.missing_material",new ItemStack(missing).getName(),amount), false);
         }
+        // Ordinary materials can still be supplied by the owner; do not
+        // re-scan the world every five seconds while waiting for them.
         pause(who);
+        pauseUntil=who.age+600;
         return false;
     }
 
     /** True means a stock operation owns this tick (including a retry or a route). */
+    private boolean takeToolStock(BoryaEntity who,ServerWorld world,Item tool) {
+        if(!ConstructionToolRules.allows(who,tool))return false;
+        return takeStock(who,world,tool,false,true);
+    }
     private boolean takeStock(BoryaEntity who, ServerWorld world, Item item, boolean plain) {
+        return takeStock(who,world,item,plain,false);
+    }
+    private boolean takeStock(BoryaEntity who, ServerWorld world, Item item, boolean plain,boolean tool) {
         if (visitingStock) { continueStock(who,world); return true; }
         if(exhaustedStock.contains(item)) return false;
-        if(stockItem!=item || stockPlain!=plain) { stockItem=item; stockPlain=plain; triedStock.clear(); }
-        java.util.function.Predicate<ItemStack> wanted = stack -> plain
-                ? ConstructionRecipes.plain(stack,item) : stack.isOf(item);
+        if(stockItem!=item || stockPlain!=plain || stockTool!=tool) { stockItem=item; stockPlain=plain;stockTool=tool;triedStock.clear(); }
+        java.util.function.Predicate<ItemStack> wanted = stack -> tool?ConstructionToolRules.satisfies(who,stack,item)
+                :plain?ConstructionRecipes.plain(stack,item):stack.isOf(item);
         if (world.getTime()>=refreshHomeAt) {
             homeStores=ДеревянныеВещи.сундукиДома(who,world);
             refreshHomeAt=world.getTime()+40;
@@ -415,7 +511,7 @@ public final class Строит implements Task {
         for (BlockPos home:candidates) {
             if (triedStock.contains(home) || net.donila.friend.box.Box.autonomousAt(who,world,home)==null) continue;
             triedStock.add(home); workAim.stop(who); supply.stop(who); smelting.suspend(who); releaseRoute(who);
-            stockVisit.начать(who,home); visitingStock=true; return true;
+            stockVisit.начать(who,home); visitingStock=true;phase("build_stock",Items.CHEST);return true;
         }
         exhaustedStock.add(item);
         return false;
@@ -423,7 +519,8 @@ public final class Строит implements Task {
 
     private void continueStock(BoryaEntity who,ServerWorld world) {
         var result=stockVisit.тик(world,who,inv->net.donila.friend.box.Box.move(inv,who.bag(),
-                stack->stockPlain?ConstructionRecipes.plain(stack,stockItem):stack.isOf(stockItem),16));
+                stack->stockTool?ConstructionToolRules.satisfies(who,stack,stockItem)
+                    :stockPlain?ConstructionRecipes.plain(stack,stockItem):stack.isOf(stockItem),stockTool?1:16));
         if(result==ДоСундука.Итог.ИДЁТ) return;
         stockVisit.стоп(who);stockVisit.закрыть(world);visitingStock=false;
     }

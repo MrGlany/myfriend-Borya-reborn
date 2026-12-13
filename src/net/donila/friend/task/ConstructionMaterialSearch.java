@@ -32,6 +32,7 @@ final class ConstructionMaterialSearch {
     private final Set<java.util.UUID> woolDrops=new HashSet<>();
     private final NearbyDropPickup woolPickup=new NearbyDropPickup(e->woolDrops.contains(e.getUuid()));
     private int woolUntil;
+    boolean hasTarget(){return target!=null||sheep!=null;}
     static boolean hasShears(BoryaEntity who) {
         for(int i=0;i<who.bag().size();i++) if(who.bag().getStack(i).isOf(Items.SHEARS)) return true;
         return false;
@@ -57,7 +58,12 @@ final class ConstructionMaterialSearch {
         stop(who);
         material=item;
         if (item==Items.DIRT || item==Items.COBBLESTONE) banks=new CraterMaterialSearch(center,item);
-        else survey=BlockPos.iterateOutwards(who.getBlockPos(),24,item==Items.RAW_IRON?16:5,24).iterator();
+        else {
+            // The protected home radius is 24 blocks; a 24-block tree search
+            // centered at home barely reached outside that exclusion.
+            int radius=item==Items.OAK_LOG?40:24;
+            survey=BlockPos.iterateOutwards(who.getBlockPos(),radius,item==Items.RAW_IRON?16:item==Items.OAK_LOG?12:5,radius).iterator();
+        }
     }
 
     private static boolean supported(Item item) {
@@ -162,7 +168,7 @@ final class ConstructionMaterialSearch {
 
     Result tick(BoryaEntity who, ServerWorld world, BlockPos center, java.util.UUID owner, Item item) {
         if (!BuildSkills.procurement(who) || !supported(item)
-                || (item==Items.COBBLESTONE || item==Items.COAL || item==Items.RAW_IRON) && !hasMiningTool(who,item)
+                || ConstructionToolRules.missingForRaw(who,item)!=null
                 || !world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS)
                 || item==Items.WATER_BUCKET && ConstructionRecipes.count(who.bag(),Items.BUCKET)==0
                 || item!=Items.WATER_BUCKET && !NearbyDropPickup.fits(who.bag(),new ItemStack(item))) {
@@ -201,7 +207,8 @@ final class ConstructionMaterialSearch {
         } else {
             who.инструментДля(state);
             if((item==Items.COBBLESTONE||item==Items.COAL||item==Items.RAW_IRON)
-                    && (!who.getMainHandStack().isSuitableFor(state)||!ConstructionToolRules.allows(who,who.getMainHandStack()))) {
+                    && (!who.getMainHandStack().isSuitableFor(state)||!ConstructionToolRules.allows(who,who.getMainHandStack()))
+                    ||item==Items.OAK_LOG&&!ConstructionToolRules.satisfies(who,who.getMainHandStack(),Items.WOODEN_AXE)) {
                 rejected.add(target);target=null;approach.stop(who);return Result.WORKING;
             }
             if (OrderHarvest.harvest(who,world,owner,target,state,null)) who.swingHand(Hand.MAIN_HAND);

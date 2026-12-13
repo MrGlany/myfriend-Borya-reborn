@@ -34,6 +34,33 @@ final class ConstructionToolRules {
         WorldSkills.под(who.хозяин());
         try { return OpenSkills.добыча(); } finally { WorldSkills.назад(); }
     }
+    static boolean equipment(Item item) {
+        var stack=new ItemStack(item);
+        return stack.isIn(ItemTags.PICKAXES)||stack.isIn(ItemTags.AXES)||stack.isIn(ItemTags.HOES)
+                ||item==Items.SHEARS||item==Items.BUCKET;
+    }
+    static boolean satisfies(BoryaEntity who,ItemStack stack,Item minimum) {
+        if(stack.isEmpty()||!allows(who,stack))return false;
+        var min=new ItemStack(minimum);
+        if(min.isIn(ItemTags.PICKAXES))return stack.isIn(ItemTags.PICKAXES)
+                && stack.isSuitableFor((minimum==Items.STONE_PICKAXE?net.minecraft.block.Blocks.IRON_ORE:net.minecraft.block.Blocks.STONE).getDefaultState());
+        if(min.isIn(ItemTags.AXES))return ДеревянныеВещи.годна(ДеревянныеВещи.Вещь.ТОПОР,stack);
+        if(min.isIn(ItemTags.HOES))return ДеревянныеВещи.годна(ДеревянныеВещи.Вещь.МОТЫГА,stack);
+        return stack.isOf(minimum);
+    }
+    static boolean hasEquipment(BoryaEntity who,Item minimum) {
+        if(minimum==Items.WOODEN_HOE)return hoe(who)!=null;
+        if(minimum!=Items.SHEARS && minimum!=Items.BUCKET && satisfies(who,who.getMainHandStack(),minimum))return true;
+        for(int i=0;i<who.bag().size();i++)if(satisfies(who,who.bag().getStack(i),minimum))return true;
+        return false;
+    }
+    static Item missingForRaw(BoryaEntity who,Item raw) {
+        Item minimum=raw==Items.OAK_LOG?Items.WOODEN_AXE:raw==Items.RAW_IRON?Items.STONE_PICKAXE
+                :raw==Items.COBBLESTONE||raw==Items.COAL?Items.WOODEN_PICKAXE
+                :raw==Items.WHITE_WOOL?Items.SHEARS:raw==Items.WATER_BUCKET?Items.BUCKET:null;
+        return minimum!=null&&!hasEquipment(who,minimum)?minimum:null;
+    }
+
     static final java.util.List<Item> HOES=java.util.List.of(Items.NETHERITE_HOE,Items.DIAMOND_HOE,
             Items.IRON_HOE,Items.STONE_HOE,Items.GOLDEN_HOE,Items.WOODEN_HOE);
     record Hoe(ItemStack stack, Hand hand) {}

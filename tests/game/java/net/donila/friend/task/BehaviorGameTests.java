@@ -2666,6 +2666,40 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildToolBlocker")
+    public void buildingReportsMissingToolAndCancelsOnlyItsOrder(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var who=companion(c,1,1);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        try {
+            who.хозяин(owner.getUuid());
+            owner.refreshPositionAndAngles(who.getX()+1,who.getY(),who.getZ(),0,0);
+            var kind=net.donila.friend.build.Чертёж.Вид.ДОМ;
+            var p=new net.donila.friend.build.Проект(kind,who.getBlockPos().east(4),null,owner.getUuid(),world.getRegistryKey().getValue().toString());
+            c.assertTrue(who.стройки().tryOrder(p),"fixture order");
+            var task=who.tasks().find(Строит.class);
+            who.bag().setStack(0,new ItemStack(Items.GLASS,4));
+            net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+            try {
+                c.assertTrue(ConstructionToolRules.missingForRaw(who,Items.OAK_LOG)==Items.WOODEN_AXE,"missing axe not detected");
+                net.donila.friend.skills.OpenSkills.открыть("borya","и1");
+                var axe=new ItemStack(Items.WOODEN_AXE);axe.setDamage(3);
+                who.bag().setStack(1,axe);
+                c.assertTrue(ConstructionToolRules.missingForRaw(who,Items.OAK_LOG)==null,"used allowed axe rejected");
+                who.bag().setStack(1,ItemStack.EMPTY);
+                var needs=ConstructionRecipes.needs(who,world,Items.OAK_LOG);
+                c.assertTrue(needs.stream().anyMatch(n->n.item()==Items.WOODEN_AXE)&&needs.size()<16,"wood/axe bootstrap cycle not bounded");
+            } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            task.missingTool(who,world,p,Items.WOODEN_AXE,false);
+            for(int i=0;i<250&&who.стройки().первый()==p;i++){who.age++;task.missingTool(who,world,p,Items.WOODEN_AXE,false);}
+            c.assertTrue(who.стройки().первый()==null&&!p.готов(),"missing tool order did not cancel");
+            c.assertTrue(who.howMany(Items.GLASS)==4,"cancel consumed supplies");
+            c.complete();
+        } finally {who.discard();world.getServer().getPlayerManager().remove(owner);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildHoeFence")
     public void buildingNeedsRealUnlockedHoeAndConnectsFences(TestContext c) {
         floor(c);

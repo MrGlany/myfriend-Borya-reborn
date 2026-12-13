@@ -871,5 +871,22 @@
   "mcfriend.skill_text.friend.perk_2": "Flower reaction cooldown falls to 50 seconds.",
   "mcfriend.skill_text.friend.perk_3": "Flower reaction cooldown falls to 40 seconds.",
   "mcfriend.skill_text.friend.perk_4": "Halves flower reaction, repeated dialogue and flower friendship-point cooldowns.",
-  "mcfriend.skill_text.friend.perk_5": "Gifted flowers increase respect twice as much."
+  "mcfriend.skill_text.friend.perk_5": "Gifted flowers increase respect twice as much.",
+  "mcfriend.status.building": "Building",
+  "mcfriend.status.build_tilling": "Tilling farmland",
+  "mcfriend.status.build_reporting": "Coming to explain a problem",
+  "mcfriend.status.build_search": "Searching for building materials",
+  "mcfriend.status.build_gather": "Gathering materials",
+  "mcfriend.status.build_crafting": "Crafting materials",
+  "mcfriend.status.build_smelting": "Smelting materials",
+  "mcfriend.status.build_stock": "Checking home chests",
+  "mcfriend.build.failure.stalled": "Borya cancelled the build: unable to continue. Materials and placed blocks remain.",
+  "mcfriend.build.failure.tool": "Borya cancelled the build: he needs %s and cannot continue without it. Give him the tool and order the build again.",
+  "mcfriend.build.failure.tool_skill": "Borya cancelled the build: he needs %s but has not learned to use it. Unlock the appropriate skill and supply or craft the tool.",
+  "mcfriend.build.tool.wooden_axe": "a wooden axe",
+  "mcfriend.build.tool.wooden_pickaxe": "a wooden pickaxe",
+  "mcfriend.build.tool.stone_pickaxe": "a stone pickaxe",
+  "mcfriend.build.tool.wooden_hoe": "a wooden hoe",
+  "mcfriend.build.tool.shears": "shears",
+  "mcfriend.build.tool.bucket": "a bucket"
 }
