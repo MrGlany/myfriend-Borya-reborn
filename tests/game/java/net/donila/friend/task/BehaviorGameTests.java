@@ -2724,6 +2724,22 @@ public final class BehaviorGameTests implements FabricGameTest {
         c.assertTrue(FarmApproach.treeStanding(world,foot,1.8),"grounded vine excluded");
         c.assertFalse(FarmApproach.treeStanding(world,foot.up(2),1.8),"floating vine counted as solid work platform");
         c.assertTrue(Wood.мягкое(world,foot.up(),world.getBlockState(foot.up())),"vine not recognized as clearable vegetation");
+        var who=companion(c,1,1);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        try {
+            who.хозяин(owner.getUuid());
+            who.setOnGround(true);
+            var vine=foot.up();
+            var state=world.getBlockState(vine);
+            net.donila.friend.home.Placed.of(world).отметить(vine);
+            c.assertFalse(ConstructionMaterialSearch.clearTreeVegetation(who,world,foot.east(20),vine,state),
+                    "construction removed a player-placed vine");
+            c.assertTrue(world.getBlockState(vine).equals(state),"protected vine was changed");
+            c.assertTrue(ConstructionMaterialSearch.clearTreeVegetation(who,world,foot.east(20),foot,state),
+                    "nearby natural vine could not be cleared");
+            c.assertTrue(world.getBlockState(foot).isAir(),"natural vine was not physically removed");
+            c.assertTrue(world.getBlockState(foot.east()).isOf(Blocks.JUNGLE_LOG),"clearing damaged the trunk");
+        } finally {who.discard();world.getServer().getPlayerManager().remove(owner);}
         c.complete();
     }
 

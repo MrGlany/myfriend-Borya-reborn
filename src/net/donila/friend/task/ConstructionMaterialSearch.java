@@ -229,7 +229,9 @@ final class ConstructionMaterialSearch {
                 ||!(state.isOf(Blocks.VINE)||state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)))return false;
         var home=who.дом().дом();
         if(home!=null&&ЗапасБлоков.отКраяДома(home,pos.getX(),pos.getZ())<=4)return false;
-        if(!who.isOnGround()&&who.getBoundingBox().expand(0.1).intersects(new Box(pos)))return false;
+        if(who.getBoundingBox().expand(0.1).intersects(new Box(pos))
+                && (!who.isOnGround()||state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES)))return false;
+        if(net.donila.friend.move.Terrain.support(world,who.getBlockPos()).equals(pos))return false;
         return WorldAccess.breakExpected(who,world,pos,state,true);
     }
 
