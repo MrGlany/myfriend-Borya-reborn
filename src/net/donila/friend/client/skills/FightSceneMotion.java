@@ -4,12 +4,19 @@ package net.donila.friend.client.skills;
 final class FightSceneMotion {
     static final int WIDTH = 370, HEIGHT = 332;
     static final int SCENE_TOP = 248, GROUND = 306, CAPTION_TOP = 312;
-    static final int CAPTION_INSET = 1;
+    static final int CAPTION_BORDER = 1, CAPTION_BOTTOM = HEIGHT - 9;
     static final float CAPTION_SCALE = .9f;
     static final int HEAD_SIZE = 28, HEAD_Y = -41;
     static final int HALF_STAGE = 34;
     static final double NODE_DURATION = 600;
     private FightSceneMotion() {}
+
+    /** Center the visible vanilla glyph band, including its shadow, below the top divider. */
+    static float captionTextY(int fontHeight, float scale) {
+        float top = CAPTION_TOP + CAPTION_BORDER;
+        float glyphHeight = Math.max(1, fontHeight - 1) * scale;
+        return top + (CAPTION_BOTTOM - top - glyphHeight) / 2f;
+    }
 
     static double pixelScale(int width, int height) {
         double fit = Math.min(width * .78 / WIDTH, height * .88 / HEIGHT);

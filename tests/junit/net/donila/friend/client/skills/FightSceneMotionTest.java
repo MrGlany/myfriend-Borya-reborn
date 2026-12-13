@@ -18,8 +18,8 @@ final class FightSceneMotionTest {
     @Test void sceneAndOriginalTreeFitEvenAtSmallFramebufferSizes() {
         assertTrue(FightSceneMotion.SCENE_TOP>235);
         assertTrue(FightSceneMotion.GROUND+5<FightSceneMotion.CAPTION_TOP);
-        assertTrue(FightSceneMotion.CAPTION_TOP+FightSceneMotion.CAPTION_INSET
-                +10*FightSceneMotion.CAPTION_SCALE<=FightSceneMotion.HEIGHT-10);
+        assertTrue(FightSceneMotion.CAPTION_TOP+FightSceneMotion.CAPTION_BORDER
+                <FightSceneMotion.CAPTION_BOTTOM);
         for(int[] resolution:new int[][]{{640,360},{1280,720},{1920,1080},{2560,1440}}) {
             double scale=FightSceneMotion.pixelScale(resolution[0],resolution[1]);
             assertTrue(scale*FightSceneMotion.WIDTH<=resolution[0]);
@@ -28,6 +28,17 @@ final class FightSceneMotionTest {
         for(int col=1;col<=5;col++) {
             int cx=FightSceneMotion.center(col);
             assertTrue(cx-34>=9 && cx+34<=361);
+        }
+    }
+
+    @Test void arenaCaptionHasEqualVerticalPaddingAtEveryLabelScale() {
+        for(float scale:new float[]{.5f,.65f,.75f,FightSceneMotion.CAPTION_SCALE}) {
+            float y=FightSceneMotion.captionTextY(9,scale);
+            float above=y-FightSceneMotion.CAPTION_TOP-FightSceneMotion.CAPTION_BORDER;
+            float below=FightSceneMotion.CAPTION_BOTTOM-(y+8*scale);
+            assertTrue(above>0 && below>0);
+            assertEquals(above,below,.0001f);
+            assertTrue(y>FightSceneMotion.CAPTION_TOP+1);
         }
     }
 
