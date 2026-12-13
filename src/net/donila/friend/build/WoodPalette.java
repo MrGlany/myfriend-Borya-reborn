@@ -60,7 +60,10 @@ public enum WoodPalette {
         return original;
     }
     public List<Чертёж.Элемент> elements(Чертёж.Вид kind) {
-        var original=Чертёж.of(kind).элементы();
+        return elements(Чертёж.of(kind));
+    }
+    List<Чертёж.Элемент> elements(Чертёж blueprint) {
+        var original=blueprint.элементы();
         if(this==OAK)return original;
         List<Чертёж.Элемент> result=new ArrayList<>(original.size());
         for(var e:original){

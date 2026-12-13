@@ -16,6 +16,7 @@ public final class Проект {
     private int шаг;
     private WoodPalette wood;
     private java.util.List<Чертёж.Элемент> adapted;
+    private boolean legacyFarm;
 
     public WoodPalette wood() { return wood==null?WoodPalette.OAK:wood; }
     public boolean woodSelected() { return wood!=null; }
@@ -25,7 +26,7 @@ public final class Проект {
         wood=choice;adapted=null;return true;
     }
     public java.util.List<Чертёж.Элемент> elements() {
-        if(adapted==null)adapted=wood().elements(вид);
+        if(adapted==null)adapted=wood().elements(legacyFarm?Чертёж.legacyFarm():Чертёж.of(вид));
         return adapted;
     }
     private boolean готов;
@@ -80,7 +81,7 @@ public final class Проект {
     }
 
     public void шаг(int n) {
-        int next = Math.max(0, Math.min(n, Чертёж.of(вид).элементы().size()));
+        int next = Math.max(0, Math.min(n, elements().size()));
         if (next != шаг) { routeFailures = 0; unavailableAttempts = 0; }
         this.шаг = next;
     }
@@ -157,7 +158,7 @@ public final class Проект {
         if (dimension != null) nbt.putString("dimension", dimension);
         nbt.putInt("шаг", this.шаг);
         if(wood!=null)nbt.putString("wood",wood.name());
-        nbt.putInt("blueprintOrder", Чертёж.ORDER_VERSION);
+        nbt.putInt("blueprintOrder", legacyFarm?3:Чертёж.ORDER_VERSION);
         nbt.putBoolean("готов", this.готов);
         nbt.putInt("repairAttempts", repairAttempts);
         nbt.putInt("routeFailures", routeFailures);
@@ -204,10 +205,14 @@ public final class Проект {
             try { проект.selectWood(WoodPalette.valueOf(nbt.getString("wood"))); }
             catch(IllegalArgumentException invalid) { проект.selectWood(WoodPalette.OAK); }
         } else if(nbt.getInt("шаг")>0) проект.selectWood(WoodPalette.OAK);
-        // An old cursor refers to the previous order, not to the same block.
-        // Re-scan from the start; matching blocks never consume resources again.
-        проект.шаг(nbt.getInt("blueprintOrder")==Чертёж.ORDER_VERSION
-                ? Math.min(nbt.getInt("шаг"), Чертёж.of(вид).элементы().size()) : 0);
+        // A started legacy farm must not overwrite its existing protected fence.
+        int version=nbt.getInt("blueprintOrder");
+        проект.legacyFarm=вид==Чертёж.Вид.ФАРМА&&version<4&&nbt.getInt("шаг")>0;
+        проект.adapted=null;
+        // Version 4 changes only the farm layout; preserve compatible cursors.
+        boolean sameOrder=version==Чертёж.ORDER_VERSION
+                ||version==3&&(вид!=Чертёж.Вид.ФАРМА||проект.legacyFarm);
+        проект.шаг(sameOrder?nbt.getInt("шаг"):0);
         проект.готов(nbt.getBoolean("готов"));
         проект.repairAttempts = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("repairAttempts")));
         проект.routeFailures = Math.max(0, Math.min(MAX_ATTEMPTS, nbt.getInt("routeFailures")));

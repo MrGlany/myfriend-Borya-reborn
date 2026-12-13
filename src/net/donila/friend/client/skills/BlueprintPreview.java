@@ -36,6 +36,9 @@ final class BlueprintPreview {
         for(var e:m.blocks()){
             var b=e.состояние();
             double x=e.x(),y=e.y(),z=e.z();
+            // GUI item icons bypass the axonometric occlusion order. The
+            // closed house's two interior torches are not exterior details.
+            if(kind==Чертёж.Вид.ДОМ&&b.isOf(Blocks.WALL_TORCH))continue;
             if(b.isOf(Blocks.WHEAT)){
                 // A mature crop is illustrative: planting still uses real seeds.
                 sprite(g,v,x+.5,y,z+.5,"wheat_stage7",5.5,8);
@@ -66,6 +69,7 @@ final class BlueprintPreview {
                 double height=1;
                 if(b.isOf(Blocks.OAK_LOG)){side="oak_log";top="oak_log_top";}
                 else if(b.isOf(Blocks.GLASS)){side="glass";top=side;}
+                else if(b.isOf(Blocks.DIRT)){side="dirt";top=side;}
                 else if(b.isOf(Blocks.FARMLAND)){side="dirt";top="farmland_moist";height=.94;}
                 else if(b.isOf(Blocks.OAK_DOOR)){
                     side=b.get(net.minecraft.block.DoorBlock.HALF)==net.minecraft.block.enums.DoubleBlockHalf.UPPER?"oak_door_top":"oak_door_bottom";
@@ -81,7 +85,7 @@ final class BlueprintPreview {
         var e=m.byPos().get(p);
         if(e==null)return false;
         var b=e.состояние();
-        return b.isOf(Blocks.OAK_LOG)||b.isOf(Blocks.OAK_PLANKS)||b.isOf(Blocks.GLASS)||b.isOf(Blocks.FARMLAND);
+        return b.isOf(Blocks.OAK_LOG)||b.isOf(Blocks.OAK_PLANKS)||b.isOf(Blocks.GLASS)||b.isOf(Blocks.FARMLAND)||b.isOf(Blocks.DIRT);
     }
     private static void cuboid(DrawContext g,View v,double x,double y,double z,double w,double h,double d,
                                String side,String top,boolean up,boolean east,boolean north){

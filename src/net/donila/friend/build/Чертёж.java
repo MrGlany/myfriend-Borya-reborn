@@ -50,7 +50,7 @@ public final class Чертёж {
         }
     }
 
-    public static final int ORDER_VERSION = 3;
+    public static final int ORDER_VERSION = 4;
     private final Вид вид;
     private final List<Элемент> элементы;
     private final Map<Item, Integer> цена;
@@ -87,6 +87,7 @@ public final class Чертёж {
                 return 3;
             }
         }
+        if (kind == Вид.ФАРМА && e.y()==1 && e.состояние().isOf(Blocks.WHEAT)) return 1;
         if (e.состояние().getBlock() instanceof net.minecraft.block.WallTorchBlock) return 1;
         return 0;
     }
@@ -105,10 +106,17 @@ public final class Чертёж {
 
     private static final class Cache {
         static final Map<Вид, Чертёж> BLUEPRINTS = Map.of(
-                Вид.ФАРМА, new Чертёж(Вид.ФАРМА, фарма()),
+                Вид.ФАРМА, new Чертёж(Вид.ФАРМА, фарма(true)),
                 Вид.ДОМ, new Чертёж(Вид.ДОМ, дом()),
                 Вид.ТОРГ, new Чертёж(Вид.ТОРГ, торг()));
     }
+
+    // Only unfinished orders saved with the previous footprint need this layout.
+    private static final class LegacyFarm {
+        static final Чертёж BLUEPRINT = new Чертёж(Вид.ФАРМА, фарма(false));
+    }
+
+    static Чертёж legacyFarm() { return LegacyFarm.BLUEPRINT; }
 
     public static Чертёж of(Вид вид) {
         return Cache.BLUEPRINTS.get(вид);
@@ -118,22 +126,18 @@ public final class Чертёж {
         list.add(new Элемент(x, y, z, состояние, ресурс));
     }
 
-    private static List<Элемент> фарма() {
+    private static List<Элемент> фарма(boolean raisedFence) {
         ArrayList<Элемент> list = new ArrayList<Элемент>();
-        // Сначала забор, потом грядки. Раньше забор ставился последним:
-        // Боря успевал походить по будущим грядкам, утоптать землю и сломать
-        // пшеницу, а без забора ферма оставалась открытой (issue #5).
-        for (int i = -4; i <= 4; ++i) {
-            Чертёж.добавить(list, i, 0, -4, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
-            Чертёж.добавить(list, i, 0, 4, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
-            Чертёж.добавить(list, -4, 0, i, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
-            Чертёж.добавить(list, 4, 0, i, Blocks.OAK_FENCE.getDefaultState(), Items.OAK_FENCE);
+        // New farms have a continuous 32-block dirt rim at the soil level.
+        // Fences and both gates sit on top, not inside the ground.
+        int fenceY=raisedFence?1:0;
+        for (int x=-4;x<=4;x++) for (int z=-4;z<=4;z++) {
+            if(Math.abs(x)!=4&&Math.abs(z)!=4)continue;
+            if(raisedFence)добавить(list,x,0,z,Blocks.DIRT.getDefaultState(),Items.DIRT);
+            boolean gate=x==0&&Math.abs(z)==4;
+            добавить(list,x,fenceY,z,gate?Blocks.OAK_FENCE_GATE.getDefaultState():Blocks.OAK_FENCE.getDefaultState(),
+                    gate?Items.OAK_FENCE_GATE:Items.OAK_FENCE);
         }
-        // Калитка: без неё забор наглухо запирал грядки, и к ним было
-        // никак не добраться. Ставим её с юга и севера, убирая забор.
-        list.removeIf(э -> э.y() == 0 && э.x() == 0 && (э.z() == 4 || э.z() == -4));
-        Чертёж.добавить(list, 0, 0, 4, Blocks.OAK_FENCE_GATE.getDefaultState(), Items.OAK_FENCE_GATE);
-        Чертёж.добавить(list, 0, 0, -4, Blocks.OAK_FENCE_GATE.getDefaultState(), Items.OAK_FENCE_GATE);
         // Земля и вода — до пшеницы. Два ведра вместо семи: два блока в
         // центре грядки увлажняют все 7×7 (радиус 4). Раньше в чертеже было
         // семь водяных блоков подряд — семь вёдер, и игрок справедливо

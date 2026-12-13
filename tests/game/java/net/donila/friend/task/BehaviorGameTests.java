@@ -2758,6 +2758,39 @@ public final class BehaviorGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildFarmRim")
+    public void farmFenceHasPaidDirtRimAndLegacyOrdersKeepTheirLayout(TestContext c) {
+        var farm=net.donila.friend.build.Чертёж.of(net.donila.friend.build.Чертёж.Вид.ФАРМА);
+        var map=new java.util.HashMap<BlockPos,net.donila.friend.build.Чертёж.Элемент>();
+        int lastFence=-1,firstSeed=Integer.MAX_VALUE;
+        for(int i=0;i<farm.элементы().size();i++){
+            var e=farm.элементы().get(i);
+            c.assertTrue(map.put(e.смещение(),e)==null,"duplicate farm cell");
+            if(e.состояние().isOf(Blocks.OAK_FENCE)||e.состояние().isOf(Blocks.OAK_FENCE_GATE))lastFence=i;
+            if(e.состояние().isOf(Blocks.WHEAT))firstSeed=Math.min(firstSeed,i);
+        }
+        int rim=0;
+        for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++){
+            if(Math.abs(x)!=4&&Math.abs(z)!=4)continue;
+            var at=new BlockPos(x,0,z);
+            c.assertTrue(map.get(at).состояние().isOf(Blocks.DIRT),"missing dirt foundation");
+            c.assertTrue(map.get(at.up()).состояние().isOf(x==0&&Math.abs(z)==4?Blocks.OAK_FENCE_GATE:Blocks.OAK_FENCE),"incorrect raised fence or gate");
+            rim++;
+        }
+        c.assertTrue(rim==32&&farm.цена().get(Items.DIRT)==79,"incorrect dirt budget");
+        c.assertTrue(farm.цена().get(Items.OAK_FENCE)==30&&farm.цена().get(Items.OAK_FENCE_GATE)==2,"fence budget changed");
+        c.assertTrue(lastFence<firstSeed,"crops placed before fencing");
+        var project=new net.donila.friend.build.Проект(farm.вид(),BlockPos.ORIGIN,null,java.util.UUID.randomUUID());
+        project.selectWood(net.donila.friend.build.WoodPalette.JUNGLE);
+        var saved=project.writeNbt();
+        saved.putInt("blueprintOrder",3);saved.putInt("шаг",5);
+        var old=net.donila.friend.build.Проект.readNbt(saved);
+        c.assertTrue(old!=null&&old.шаг()==5&&old.elements().stream().anyMatch(e->e.y()==0&&e.состояние().isOf(Blocks.JUNGLE_FENCE)),"active legacy farm lost its layout");
+        c.assertTrue(net.donila.friend.build.Проект.readNbt(old.writeNbt()).шаг()==5,"legacy cursor lost on second save");
+        c.assertTrue(project.elements().stream().anyMatch(e->e.y()==1&&e.состояние().isOf(Blocks.JUNGLE_FENCE)),"new palette did not preserve raised fence");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildPhysicalFace")
     public void blueprintRequiresVisibleSupportingFaceAndExteriorScaffold(TestContext c) {
         floor(c);

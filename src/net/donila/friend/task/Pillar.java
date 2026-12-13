@@ -41,6 +41,10 @@ final class Pillar {
     private BlockPos treeProject;
     private net.donila.friend.build.Проект blueprint;
 
+    String purpose() {
+        return blueprint!=null?"временная опора стройки":treeWork?"временная опора для рубки":"защитный столб";
+    }
+
     boolean abandoned() { return abandoned; }
     void suspendTreeJump() { if(treeWork)прыгнулС=null; }
 
@@ -242,11 +246,11 @@ final class Pillar {
         for (int i = 1; i <= рост; ++i) {
             BlockPos над = ноги.up(i);
             if (мир.getBlockState(над).getCollisionShape((BlockView)мир, над).isEmpty()) continue;
-            McFriend.LOGGER.info("Боря: столб от зомби — над головой {}", мир.getBlockState(над).getBlock());
+            McFriend.LOGGER.info("Боря: " + purpose() + " — над головой {}", мир.getBlockState(над).getBlock());
             return false;
         }
         if ((blueprint!=null?scaffoldStock(who):treeWork?treeStock(who):Burrow.блоков(who)) == 0) {
-            McFriend.LOGGER.info("Боря: столб от зомби — блоки кончились на {}", this.блоки.size());
+            McFriend.LOGGER.info("Боря: " + purpose() + " — блоки кончились на {}", this.блоки.size());
             return false;
         }
         who.stop();
@@ -282,12 +286,12 @@ final class Pillar {
                 || treeWork && net.donila.friend.move.Terrain.penWorkProtected(мир,клетка)
                 || blueprint!=null&&!BlueprintWork.scaffoldCell(who,мир,blueprint,клетка)
                 || !(blueprint!=null?Burrow.поставить(who,мир,клетка,Pillar::scaffoldMaterial,who.tasks().current()):treeWork?Burrow.поставить(who,мир,клетка,Pillar::treeMaterial):Burrow.поставить(who, мир, клетка))) {
-            McFriend.LOGGER.info("Боря: столб от зомби — не поставил в {} ({})", клетка.toShortString(), мир.getBlockState(клетка).getBlock());
+            McFriend.LOGGER.info("Боря: " + purpose() + " — не поставил в {} ({})", клетка.toShortString(), мир.getBlockState(клетка).getBlock());
             return false;
         }
         recordPlaced(мир, клетка);
         if(treeWork)who.постройка().положил(мир,клетка);
-        McFriend.LOGGER.info("Боря: столб от зомби — блок {} из {} в {} ({})", new Object[]{this.блоки.size(), this.высота, клетка.toShortString(), выше ? "в прыжке" : "подставил"});
+        McFriend.LOGGER.info("Боря: " + purpose() + " — блок {} из {} в {} ({})", new Object[]{this.блоки.size(), this.высота, клетка.toShortString(), выше ? "в прыжке" : "подставил"});
         if (!выше) {
             who.refreshPositionAndAngles((double)клетка.getX() + 0.5, (double)клетка.getY() + 1.0, (double)клетка.getZ() + 0.5, who.getYaw(), who.getPitch());
         }
@@ -323,7 +327,7 @@ final class Pillar {
         BlockPos под = who.getBlockPos().down();
         int i = this.блоки.indexOf(под);
         if (i < 0) {
-            McFriend.LOGGER.info("Боря: столб от зомби — стою не на нём, {} блоков осталось", this.блоки.size());
+            McFriend.LOGGER.info("Боря: " + purpose() + " — стою не на нём, {} блоков осталось", this.блоки.size());
             return abandon(who, мир);
         }
         this.держать(who);
