@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.donila.friend.McFriend;
+import net.donila.friend.talk.Язык;
 import net.donila.friend.client.skills.Branches;
 import net.donila.friend.client.skills.FightScreen;
 import net.donila.friend.client.skills.SkillSounds;
@@ -52,7 +53,12 @@ extends Screen {
     private Branches.Ветка ветка;
     private final BranchWindowTheme theme;
     private float pageX,pageY,pageScale;
-    private boolean netherPage() { return this.ветка==Branches.БОРЯ_АД; }
+    private final BoryaWindowArt boryaArt;
+    private List<Branches.Узел> visibleNodes(){
+        if(boryaArt==null)return ветка.узлы();
+        var source=boryaArt.page()==BoryaPages.NETHER?Branches.БОРЯ_АД:Branches.БОРЯ;
+        return boryaArt.page().ids.stream().map(id->source.узлы().stream().filter(n->n.id().equals(id)).findFirst().orElseThrow()).toList();
+    }
     private static final int ВЫЕЗД = 160;
     private static final int ВОЗВРАТ = 120;
     private static final int ПОДСКАЗКА_МС = 160;
@@ -65,6 +71,7 @@ extends Screen {
         super((Text)Text.literal((String)ветка.название()));
         this.родитель = родитель;
         this.ветка = ветка;
+        this.boryaArt = "borya".equals(ветка.id())?new BoryaWindowArt():null;
         this.theme = switch (ветка.id()) {
             case "garden" -> new GardenArt();
             case "herd" -> new HusbandryWindowArt();
@@ -94,19 +101,26 @@ extends Screen {
             if (pageScale <= 0 || !theme.animation().ready(Util.getMeasuringTimeMs())) return true;
             this.под = this.найти((mouseX - pageX) / pageScale, (mouseY - pageY) / pageScale);
         }
-        if(button==0 && "borya".equals(this.ветка.id()) && pageScale>0) {
+        if(button==0&&boryaArt!=null){
+            if(pageScale<=0)return true;
             double x=(mouseX-pageX)/pageScale,y=(mouseY-pageY)/pageScale;
-            if(y>=20&&y<=35 && (netherPage()?x>=24&&x<=86:x>=284&&x<=346)) {
-                this.ветка=netherPage()?Branches.БОРЯ:Branches.БОРЯ_АД;
-                this.под=null; this.ход.clear();
-                SkillSounds.звук(SoundEvents.ITEM_BOOK_PAGE_TURN,0.5,1.0);
+            var next=BoryaPages.tab(x,y);
+            if(next!=null){
+                if(next!=boryaArt.page()){
+                    boryaArt.select(next,Util.getMeasuringTimeMs());
+                    this.под=null;this.ход.clear();
+                    SkillSounds.звук(SoundEvents.ITEM_BOOK_PAGE_TURN,0.5,1.0);
+                }
                 return true;
             }
+            if(!boryaArt.ready(Util.getMeasuringTimeMs()))return true;
+            this.под=найти(x,y);
         }
         if (button == 0 && this.под != null && this.вид(this.под) == Branches.Вид.МОЖНО && this.можно(this.под)) {
             final Branches.Узел selected = this.под;
             ClientSkillSync.purchase(this.ветка.id(), selected.id(), взято -> {
             if (взято) {
+                if(boryaArt!=null&&this.client.currentScreen==this)boryaArt.purchased(selected.id(),Util.getMeasuringTimeMs());
                 if (theme != null && this.client.currentScreen == this) {
                     theme.animation().purchased(selected.ст(), Util.getMeasuringTimeMs());
                     SkillSounds.звук(theme.purchaseSound(), 0.25, 1.25);
@@ -123,11 +137,13 @@ extends Screen {
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    private static int цх(Branches.Узел n) {
+    private int цх(Branches.Узел n) {
+        if(boryaArt!=null)return boryaArt.x(n);
         return 10 + n.ст() * 70 - 35;
     }
 
     private int цу(Branches.Узел n) {
+        if(boryaArt!=null)return boryaArt.y(n);
         return theme != null ? 108 : 72 + n.ряд() * 46;
     }
 
@@ -155,7 +171,7 @@ extends Screen {
     }
 
     private void навести(Branches.Узел над, long now) {
-        for (Branches.Узел n : this.ветка.узлы()) {
+        for (Branches.Узел n : visibleNodes()) {
             Ход х = this.ход(n);
             int цель = n == над ? 1 : 0;
             if (х.цель == цель) continue;
@@ -176,11 +192,11 @@ extends Screen {
     }
 
     private Branches.Узел найти(double x, double y) {
-        if (this.под != null && Math.hypot(x + 0.5 - (double)BranchScreen.цх(this.под), y + 0.5 - (double)this.цу(this.под)) <= 19.0) {
+        if (this.под != null && Math.hypot(x + 0.5 - (double)this.цх(this.под), y + 0.5 - (double)this.цу(this.под)) <= 19.0) {
             return this.под;
         }
-        for (Branches.Узел n : this.ветка.узлы()) {
-            if (!(Math.hypot(x + 0.5 - (double)BranchScreen.цх(n), y + 0.5 - (double)this.цу(n)) <= 16.0)) continue;
+        for (Branches.Узел n : visibleNodes()) {
+            if (!(Math.hypot(x + 0.5 - (double)this.цх(n), y + 0.5 - (double)this.цу(n)) <= 16.0)) continue;
             return n;
         }
         return null;
@@ -195,7 +211,11 @@ extends Screen {
         double p = (double)k * gs;
         float x0 = (float)(Math.floor(((double)окно.getFramebufferWidth() - 370.0 * p) / 2.0) / gs);
         float y0 = (float)(Math.floor(((double)окно.getFramebufferHeight() - 244.0 * p) / 2.0 + 3.0 * p) / gs);
-        if (theme != null) {
+        if(boryaArt!=null){
+            boryaArt.start(now);
+            float animated=k*boryaArt.windowScale(now);
+            x0+=(k-animated)*185;y0+=(k-animated)*122;k=animated;
+        }else if (theme != null) {
             theme.animation().start(now);
             float animated = k * theme.animation().windowScale(now);
             x0 += (k - animated) * 185;
@@ -203,7 +223,7 @@ extends Screen {
             k = animated;
         }
         pageX=x0; pageY=y0; pageScale=k;
-        Branches.Узел над = theme != null && !theme.animation().ready(now) ? null
+        Branches.Узел над = (boryaArt!=null&&!boryaArt.ready(now)||theme != null && !theme.animation().ready(now)) ? null
                 : this.найти(((float)mouseX - x0) / k, ((float)mouseY - y0) / k);
         if (над != this.под) {
             this.под = над;
@@ -219,20 +239,26 @@ extends Screen {
         pose.translate(x0, y0, 0.0f);
         pose.scale(k, k, 1.0f);
         RenderSystem.enableBlend();
+        if(boryaArt!=null){
+            var nodes=visibleNodes();
+            boryaArt.background(context,textRenderer,nodes,now);
+            for(var n:nodes)boryaArt.node(context,textRenderer,n,вид(n)==Branches.Вид.ЕСТЬ,можно(n),ход(n).v,now);
+            опыт(context);
+            if(под!=null)подсказка(context,под,now,((float)width-x0)/k);
+            pose.pop();
+            return;
+        }
         if (theme != null) {
             theme.background(context, this.textRenderer, this.ветка.название(), now);
-            for (Branches.Узел n : this.ветка.узлы()) {
+            for (Branches.Узел n : visibleNodes()) {
                 theme.scene(context, this.textRenderer, n.ст(), this.вид(n) == Branches.Вид.ЕСТЬ, this.можно(n), now);
             }
         } else {
             context.drawTexture(this.ветка.окно(), -2, -7, 0.0f, 0.0f, 374, 253, 374, 253);
-            if(netherPage()) netherBackground(context);
             this.шапка(context);
         }
         this.связи(context);
-        if(netherPage()) netherLocks(context);
-        if("borya".equals(this.ветка.id())) pages(context);
-        for (Branches.Узел n : this.ветка.узлы()) {
+        for (Branches.Узел n : visibleNodes()) {
             if (!themeNodeTransform(context, n, now)) continue;
             this.кружок(context, n, BranchScreen.рост(this.ход((Branches.Узел)n).v));
             if (theme != null) pose.pop();
@@ -268,54 +294,6 @@ extends Screen {
      * одинаковой во всех ветках. Закрашиваем её и пишем название ветки.
      * Ширина с запасом: «Животноводство» длиннее старой таблички.
      */
-    private void netherBackground(DrawContext g) {
-        // Match the exact five vertical strips of the original Borya frame.
-        // Reuse its first grey strip for the four unreleased tiers.
-        for(int col=1;col<5;col++) {
-            int x=10+col*70;
-            int w=col==4?71:70;
-            g.drawTexture(Branches.БОРЯ.окно(),x,49,12.0f,56.0f,w,186,374,253);
-        }
-        // Nether tier: native block texture, nearest pixel rendering, subtle dark tint.
-        Identifier rock=Identifier.ofVanilla("textures/block/netherrack.png");
-        for(int y=49;y<235;y+=16) for(int x=9;x<80;x+=16)
-            g.drawTexture(rock,x,y,0.0f,0.0f,Math.min(16,80-x),Math.min(16,235-y),16,16);
-        g.fill(9,49,80,235,0x390F0507);
-        g.fill(9,49,10,235,0x80000000);
-        for(int col=1;col<5;col++) g.fill(10+col*70,49,11+col*70,235,0x80000000);
-    }
-    private void pages(DrawContext g) {
-        int x=netherPage()?24:284;
-        g.fill(x,20,x+62,35,0xFF241A10);
-        g.drawBorder(x,20,62,15,0xFFC9A24A);
-        g.drawCenteredTextWithShadow(this.textRenderer,netherPage()?"< 2 / 2":"1 / 2 >",x+31,24,0xFFFFD966);
-    }
-    private int netherMissing(int column) {
-        int missing=0;
-        for(int row=0;row<4;row++) {
-            Branches.Узел n=this.узел(row,column);
-            if(n==null || n.вид()==Branches.Вид.ПУСТО || this.вид(n)!=Branches.Вид.ЕСТЬ) missing++;
-        }
-        return missing;
-    }
-
-    private void netherLocks(DrawContext g) {
-        // Original combat branch's 6x12 chain and vanilla 10x14 lock sprite,
-        // at the original wall coordinates. A full preceding column is required.
-        Identifier lock=Identifier.ofVanilla("container/cartography_table/locked");
-        for(int col=1;col<5;col++) {
-            int missing=netherMissing(col);
-            if(missing==0) continue;
-            int x=10+col*70;
-            for(int y=49;y<235;y+=12) {
-                int h=Math.min(12,235-y);
-                g.drawTexture(FightScreen.ЦЕПЬ,x-3,y,0.0f,0.0f,6,h,6,12);
-            }
-            g.drawGuiTexture(lock,x-10,128,20,28);
-            g.drawCenteredTextWithShadow(this.textRenderer,String.valueOf(missing),x,145,0xFFFFFF);
-        }
-    }
-
     private void шапка(DrawContext g) {
         int x1 = 137;
         int x2 = 233;
@@ -336,8 +314,8 @@ extends Screen {
                 Branches.Узел n = this.узел(r, ст);
                 if (n == null) continue;
                 if (пред != null) {
-                    int x1 = BranchScreen.цх(пред);
-                    int x2 = BranchScreen.цх(n);
+                    int x1 = this.цх(пред);
+                    int x2 = this.цх(n);
                     int y = this.цу(n);
                     boolean вкл = this.вид(пред) == Branches.Вид.ЕСТЬ && this.вид(n) == Branches.Вид.ЕСТЬ;
                     if (theme != null) theme.link(g, x1, x2, y, вкл);
@@ -352,7 +330,7 @@ extends Screen {
     }
 
     private Branches.Узел узел(int ряд, int ст) {
-        for (Branches.Узел n : this.ветка.узлы()) {
+        for (Branches.Узел n : visibleNodes()) {
             if (n.ряд() != ряд || n.ст() != ст) continue;
             return n;
         }
@@ -360,7 +338,7 @@ extends Screen {
     }
 
     private void кружок(DrawContext g, Branches.Узел n, int рост) {
-        int cx = BranchScreen.цх(n);
+        int cx = this.цх(n);
         int cy = this.цу(n);
         g.draw();
         RenderSystem.enableBlend();
@@ -374,16 +352,16 @@ extends Screen {
         if (в == Branches.Вид.ЕСТЬ) {
             g.drawGuiTexture(McFriend.id("skills/branch_gold_" + рост), cx - 24, cy - 24, 48, 48);
         }
-        g.drawGuiTexture(McFriend.id(в == Branches.Вид.ПУСТО ? (netherPage()?"skills/branch_locked_":"skills/branch_empty_") + рост : "skills/borya_3_" + рост), cx - 24, cy - 24, 48, 48);
+        g.drawGuiTexture(McFriend.id(в == Branches.Вид.ПУСТО ? "skills/branch_empty_" + рост : "skills/borya_3_" + рост), cx - 24, cy - 24, 48, 48);
     }
 
     private void значок(DrawContext g, Branches.Узел n, double f) {
         boolean веер;
         if (n.вид() == Branches.Вид.ПУСТО) {
-            g.drawText(this.textRenderer, "?", BranchScreen.цх(n) - 2, this.цу(n) - 4, 0x9A9A9A, true);
+            g.drawText(this.textRenderer, "?", this.цх(n) - 2, this.цу(n) - 4, 0x9A9A9A, true);
             return;
         }
-        float cx = (float)BranchScreen.цх(n) + n.sx();
+        float cx = (float)this.цх(n) + n.sx();
         float cy = (float)this.цу(n) + n.sy() - (float)Math.max(0.0, f);
         float к = 1.0f + 0.12f * (float)f;
         if (n.иконка() != null) {
@@ -528,7 +506,6 @@ extends Screen {
     private List<FightScreen.Строка> строки(Branches.Узел n) {
         FightScreen.Строка как;
         if (n.вид() == Branches.Вид.ПУСТО) {
-            if(netherPage()) return List.of(new FightScreen.Строка(n.имя(),0xFFFFFF),new FightScreen.Строка(n.что(),0xAAAAAA),new FightScreen.Строка(net.donila.friend.talk.Язык.т(n.ст()==1?"mcfriend.skill_text.locked_for_now":"mcfriend.skill_text.learn_all_four_skills_in_the_previous_column_first"),0xD4B47A));
             return List.of(new FightScreen.Строка(net.donila.friend.talk.Язык.т(this.ветка.ряды().get(n.ряд())) + net.donila.friend.talk.Язык.ui("mcfriend.ui.tier") + n.ст(), 0xFFFFFF), new FightScreen.Строка(net.donila.friend.talk.Язык.ui("mcfriend.ui.what_goes_here_we_ll_decide"), 0xAAAAAA));
         }
         if (this.вид(n) == Branches.Вид.ЕСТЬ) {
@@ -559,14 +536,8 @@ extends Screen {
         for (net.minecraft.text.OrderedText кусок : this.textRenderer.wrapLines(Text.literal(n.что()), 220)) {
             стр.add(new FightScreen.Строка(BranchScreen.строка(кусок), 0xAAAAAA));
         }
-        // В ветке Бори навыки идут по рядам, но сами ряды друг от друга
-        // независимы: «Защита» не требует «Инструментов». Игроки этого
-        // не понимали и думали, что всё надо качать строго по порядку.
-        if ("borya".equals(this.ветка.id()) && !netherPage()) {
-            for (net.minecraft.text.OrderedText кусок : this.textRenderer.wrapLines(Text.literal(net.donila.friend.talk.Язык.ui("mcfriend.ui.rows_are_independent_any_can_be_started_first")), 220)) {
-                стр.add(new FightScreen.Строка(BranchScreen.строка(кусок), 0x7A7A7A));
-            }
-        }
+        if(boryaArt!=null&&boryaArt.page()!=BoryaPages.TOOLS)
+            стр.add(new FightScreen.Строка(Язык.ui("mcfriend.ui.borya_page.independent"),0xA3AAA1));
         стр.add(как);
         return стр;
     }
@@ -587,7 +558,7 @@ extends Screen {
             w = Math.max(w, this.ширина(s));
         }
         int n2 = строки.size() == 1 ? 8 : строки.size() * 10;
-        int cx = BranchScreen.цх(n);
+        int cx = this.цх(n);
         int cy = this.цу(n);
         int ay = cy - 12;
         boolean вправо = (float)(cx + 12 + w + 8) <= справа;

@@ -895,5 +895,13 @@
   "mcfriend.build.wood_generic.planks": "Доски",
   "mcfriend.build.wood_generic.fence": "Забор",
   "mcfriend.build.wood_generic.gate": "Калитка",
-  "mcfriend.build.wood_generic.door": "Дверь"
+  "mcfriend.build.wood_generic.door": "Дверь",
+  "mcfriend.ui.borya_page.tools.title": "Инструменты",
+  "mcfriend.ui.borya_page.tools.hint": "Мастерская — освоение по порядку",
+  "mcfriend.ui.borya_page.home.title": "Быт",
+  "mcfriend.ui.borya_page.explore.title": "Походы",
+  "mcfriend.ui.borya_page.body.title": "Характер",
+  "mcfriend.ui.borya_page.nether.title": "Ад",
+  "mcfriend.ui.borya_page.nether.future": "Другие навыки пока недоступны",
+  "mcfriend.ui.borya_page.independent": "Независимый навык"
 }
