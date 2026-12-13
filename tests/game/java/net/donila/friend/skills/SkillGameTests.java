@@ -46,6 +46,73 @@ public final class SkillGameTests implements FabricGameTest {
         }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "debugSkillCommands")
+    public void debugBoryaResetClearsOnlySelectedBranchAndAllowsRepurchase(TestContext c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        var player=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        var other=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        try {
+            var dispatcher=c.getWorld().getServer().getCommandManager().getDispatcher();
+            var source=player.getCommandSource().withLevel(2);
+            String command="боря навыки боря сброс";
+            WorldSkills.под(player.getUuid());
+            try {
+                var p=WorldSkills.get();
+                p.прожито=18000L;
+                p.часыБыли=0L;
+                DebugSkillPoints.grant("borya",5);
+                c.assertTrue(SkillPurchaseRules.purchase("borya","и1"),"first tool not purchased");
+                c.assertTrue(SkillPurchaseRules.purchase("borya","и2"),"second tool not purchased");
+                c.assertTrue(SkillPurchaseRules.purchase("borya",BoryaSkills.NETHER_TRAVEL),"Nether not purchased");
+                DebugSkillPoints.grant("fight",3);
+                DebugSkillPoints.grant("mine",4);
+                DebugSkillPoints.grant("garden",2);
+                DebugSkillPoints.grant("build",2);
+                c.assertTrue(SkillPurchaseRules.purchase("fight","м1"),"fight purchase missing");
+                BoryaProgress.новоеОчко();
+                SkillTiers.показать("borya",2);
+            } finally { WorldSkills.назад(); }
+            WorldSkills.под(other.getUuid());
+            try {
+                DebugSkillPoints.grant("borya",2);
+                c.assertTrue(SkillPurchaseRules.purchase("borya","и1"),"other owner purchase missing");
+            } finally { WorldSkills.назад(); }
+            boolean denied=false;
+            try { dispatcher.execute(command,player.getCommandSource().withLevel(0)); }
+            catch (com.mojang.brigadier.exceptions.CommandSyntaxException expected) { denied=true; }
+            c.assertTrue(denied,"reset available without OP");
+            c.assertTrue(dispatcher.execute(command,source)==1,"Borya reset command failed");
+            WorldSkills.под(player.getUuid());
+            try {
+                var p=WorldSkills.get();
+                c.assertTrue(p.открытые.stream().noneMatch(k->k.startsWith("borya.")),"Borya skills survived reset");
+                c.assertTrue(BoryaProgress.очки()==0 && BoryaProgress.заработано()==0 && p.прожито==0L,"Borya wallet not reset");
+                c.assertTrue(p.часыБыли==c.getWorld().getTimeOfDay() && p.очкиБориВзято==0 && p.очкиБориПоказано==0 && p.ступеньБориПоказана==null,"stale progress state");
+                c.assertTrue(FightProgress.очки()==2 && OpenSkills.открыт("fight","м1") && MineProgress.очки()==4
+                        && OpenSkills.открыт("mine",MineProgress.КИРКА) && BranchPoints.очки("garden")==2
+                        && BranchPoints.очки("build")==2 && net.donila.friend.build.BuildSkills.unlocked(),"other branch changed");
+                var restored=WorldSkills.remoteView(player.getUuid(),WorldSkills.selectedSnapshot(),null);
+                c.assertTrue(restored.debugBoryaPoints==0 && restored.очкиБориВзято==0
+                        && restored.открытые.stream().noneMatch(k->k.startsWith("borya.")),"reset not in snapshot");
+            } finally { WorldSkills.назад(); }
+            c.assertTrue(dispatcher.execute(command,source)==1,"repeat reset failed");
+            c.assertTrue(dispatcher.execute("боря навыки боря очки 2",source)==1,"grant after reset failed");
+            WorldSkills.под(player.getUuid());
+            try {
+                c.assertTrue(!SkillPurchaseRules.canPurchase("borya","и2"),"tool prerequisite bypassed");
+                c.assertTrue(SkillPurchaseRules.purchase("borya","и1") && SkillPurchaseRules.purchase("borya","и2")
+                        && BoryaProgress.очки()==0,"repurchase after reset failed");
+            } finally { WorldSkills.назад(); }
+            WorldSkills.под(other.getUuid());
+            try {
+                c.assertTrue(OpenSkills.открыт("borya","и1") && BoryaProgress.очки()==1,"reset leaked to another owner");
+            } finally { WorldSkills.назад(); }
+            c.complete();
+        } finally {
+            c.getWorld().getServer().getPlayerManager().remove(other);
+            c.getWorld().getServer().getPlayerManager().remove(player);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "profiles")
     public void legacyProfileMigration(TestContext context) {
         NbtCompound old = new NbtCompound();

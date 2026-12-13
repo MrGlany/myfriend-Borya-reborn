@@ -126,6 +126,22 @@ public final class BoryaProgress {
         return BoryaProgress.доступен(id);
     }
 
+    /** Operator reset of this branch only. Restart the skill clock without
+     * touching the entity, other branches or an uninitialized profile. */
+    public static synchronized void сброс(ServerWorld мир) {
+        WorldSkills п = WorldSkills.get();
+        OpenSkills.закрытьВетку("borya");
+        if (п.прожито >= 0L) {
+            п.прожито = 0L;
+            п.часыБыли = мир.getTimeOfDay();
+        }
+        п.debugBoryaPoints = 0;
+        п.очкиБориВзято = 0;
+        п.очкиБориПоказано = 0;
+        п.ступеньБориПоказана = null;
+        п.изменено();
+    }
+
     public static synchronized int новоеОчко() {
         WorldSkills п = WorldSkills.get();
         int заработано = BoryaProgress.заработано();

@@ -9,6 +9,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import net.donila.friend.entity.BoryaEntity;
 import net.donila.friend.entity.ModEntities;
 import net.donila.friend.skills.BranchPoints;
+import net.donila.friend.skills.BoryaProgress;
 import net.donila.friend.skills.FightProgress;
 import net.donila.friend.skills.MineProgress;
 import net.donila.friend.skills.OpenSkills;
@@ -59,7 +60,10 @@ public final class SkillsCommand {
                             return сказатьШахта(c.getSource());
                         })));
                     }
-                    case "borya" -> { }
+                    case "borya" -> node.then(CommandManager.literal("сброс").executes(c -> под(c.getSource(), () -> {
+                        BoryaProgress.сброс(c.getSource().getWorld());
+                        return сказатьБоря(c.getSource());
+                    })));
                     default -> node.then(CommandManager.literal("сброс").executes(c -> под(c.getSource(), () -> {
                         OpenSkills.закрытьВетку(branch);
                         return сказатьВетку(c.getSource(),branch);
@@ -103,13 +107,16 @@ public final class SkillsCommand {
             return switch (branch) {
                 case "fight" -> сказать(откуда);
                 case "mine" -> сказатьШахта(откуда);
-                case "borya" -> {
-                    откуда.sendFeedback(() -> Text.translatable("mcfriend.command.skills.borya", Text.translatable("mcfriend.branch.name.borya"), net.donila.friend.skills.BoryaProgress.очки()),false);
-                    yield 1;
-                }
+                case "borya" -> сказатьБоря(откуда);
                 default -> сказатьВетку(откуда,branch);
             };
         });
+    }
+
+    private static int сказатьБоря(ServerCommandSource откуда) {
+        откуда.sendFeedback(() -> Text.translatable("mcfriend.command.skills.borya",
+                Text.translatable("mcfriend.branch.name.borya"), BoryaProgress.очки()), false);
+        return 1;
     }
 
     private static int сказатьВетку(ServerCommandSource откуда, String ветка) {
