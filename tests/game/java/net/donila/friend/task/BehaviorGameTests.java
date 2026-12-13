@@ -2672,7 +2672,8 @@ public final class BehaviorGameTests implements FabricGameTest {
         floor(c);
         var world=c.getWorld();
         var who=companion(c,1,1);
-        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        var messages=new java.util.ArrayList<net.minecraft.text.Text>();
+        var owner=net.donila.friend.test.ConnectedTestPlayer.createRecording(c,(message,overlay)->{if(!overlay)messages.add(message);});
         try {
             who.хозяин(owner.getUuid());
             owner.refreshPositionAndAngles(who.getX()+1,who.getY(),who.getZ(),0,0);
@@ -2685,6 +2686,8 @@ public final class BehaviorGameTests implements FabricGameTest {
             try {
                 c.assertTrue(ConstructionToolRules.missingForRaw(who,Items.OAK_LOG)==Items.WOODEN_AXE,"missing axe not detected");
                 net.donila.friend.skills.OpenSkills.открыть("borya","и1");
+                for(String id:List.of("oak_log","bricks","iron_pickaxe","chest"))
+                    net.donila.friend.skills.OpenSkills.открыть("build",id);
                 var axe=new ItemStack(Items.WOODEN_AXE);axe.setDamage(3);
                 who.bag().setStack(1,axe);
                 c.assertTrue(ConstructionToolRules.missingForRaw(who,Items.OAK_LOG)==null,"used allowed axe rejected");
@@ -2692,12 +2695,56 @@ public final class BehaviorGameTests implements FabricGameTest {
                 var needs=ConstructionRecipes.needs(who,world,Items.OAK_LOG);
                 c.assertTrue(needs.stream().anyMatch(n->n.item()==Items.WOODEN_AXE)&&needs.size()<16,"wood/axe bootstrap cycle not bounded");
             } finally { net.donila.friend.skills.WorldSkills.назад(); }
-            task.missingTool(who,world,p,Items.WOODEN_AXE,false);
-            for(int i=0;i<250&&who.стройки().первый()==p;i++){who.age++;task.missingTool(who,world,p,Items.WOODEN_AXE,false);}
+            task.begin(who);
+            c.assertFalse(task.materialReady(who,world,p,Items.OAK_PLANKS),"missing materials fabricated");
+            for(int i=0;i<250&&who.стройки().первый()==p;i++){who.age++;task.tick(who);}
+            task.end(who);
             c.assertTrue(who.стройки().первый()==null&&!p.готов(),"missing tool order did not cancel");
             c.assertTrue(who.howMany(Items.GLASS)==4,"cancel consumed supplies");
+            c.assertTrue(messages.stream().anyMatch(m->m.getContent() instanceof net.minecraft.text.TranslatableTextContent tr
+                    &&tr.getKey().equals("mcfriend.build.failure.tool")),"exact tool failure not reported to owner");
             c.complete();
         } finally {who.discard();world.getServer().getPlayerManager().remove(owner);}
+    }
+
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildRepairPriority")
+    public void localBedRepairDoesNotInterruptExplicitBuild(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var who=companion(c,1,1);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        float rain=world.getRainGradient(1);
+        net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+        try {
+            world.setRainGradient(0);
+            who.хозяин(owner.getUuid());
+            who.setOnGround(true);
+            owner.refreshPositionAndAngles(who.getX()+1,who.getY(),who.getZ(),0,0);
+            for(String id:List.of("oak_log","bricks","iron_pickaxe"))
+                net.donila.friend.skills.OpenSkills.открыть("build",id);
+            var project=new net.donila.friend.build.Проект(net.donila.friend.build.Чертёж.Вид.ДОМ,
+                    c.getAbsolutePos(new BlockPos(2,1,2)),null,owner.getUuid(),world.getRegistryKey().getValue().toString());
+            c.assertTrue(who.стройки().tryOrder(project),"fixture order");
+            who.bag().setStack(0,new ItemStack(Items.OAK_PLANKS,64));
+            who.tasks().tick(who);
+            var build=who.tasks().find(Строит.class);
+            c.assertTrue(who.tasks().current()==build,"build not scheduled: "+who.tasks().now());
+            var bed=c.getAbsolutePos(new BlockPos(3,0,3));
+            var repair=who.tasks().find(GardenRepair.class);
+            world.setBlockState(bed,Blocks.FARMLAND.getDefaultState(),18);
+            repair.beforeLanding(world,bed);
+            world.setBlockState(bed,Blocks.DIRT.getDefaultState(),18);
+            repair.afterLanding(world,bed);
+            c.assertTrue(repair.pending(world,bed),"trample fixture not remembered");
+            c.assertFalse(repair.claims(who),"ordinary garden repair preempted explicit construction");
+            c.assertTrue(repair.pending(world,bed),"deferred repair lost");
+            c.complete();
+        } finally {
+            who.tasks().прервать(who,"test finished");
+            net.donila.friend.skills.WorldSkills.назад();
+            world.setRainGradient(rain);who.discard();world.getServer().getPlayerManager().remove(owner);
+        }
     }
 
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildHoeFence")

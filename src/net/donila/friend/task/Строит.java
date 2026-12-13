@@ -426,7 +426,7 @@ public final class Строит implements Task {
             for (int i=1;i<needs.size();i++) {
                 Item ingredient=needs.get(i).item();
                 if(ConstructionToolRules.equipment(ingredient)) {
-                    equipment=ingredient;
+                    if(BuildSkills.procurement(who)||equipment==null)equipment=ingredient;
                     if(takeToolStock(who,world,ingredient))return false;
                 } else if (takeStock(who,world,ingredient,true)) return false;
                 if (ingredient==Items.RAW_IRON && (takeStock(who,world,Items.IRON_ORE,true)

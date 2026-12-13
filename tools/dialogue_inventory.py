@@ -1,10 +1,10 @@
-"""Shared explicit dialogue additions approved for repair, gardening and social reactions."""
+"""Shared explicit dialogue additions approved for repair, gardening, construction and social reactions."""
 ORIGINAL_DIALOGUE_COUNT = 968
 APPROVED_DIALOGUE_ADDITIONS = {
     f"assets/mcfriend/{directory}/{kind}.md"
     for directory in ("lines", "lines_en")
     for kind in (
-        "garden_repair_hoe", "garden_repair_seed",
+        "garden_repair_hoe", "garden_repair_seed", "build_tool_missing",
         "grove_pause", "grove_resume",
         "nether_piglin_angry", "nether_zpiglin_angry", "nether_enderman_angry",
         "nether_enter", "nether_return", "nether_portal_ready", "nether_portal_fear", "nether_lava", "nether_glowstone", "nether_quartz", "nether_gold", "nether_crimson", "nether_warped", "nether_soul_sand", "nether_basalt", "nether_blackstone", "nether_netherrack", "nether_ambient", "nether_wait", "cave_exit_think", "piglin", "piglin_brute", "zombified_piglin", "hoglin", "zoglin", "strider", "blaze", "ghast", "magma_cube", "wither_skeleton", "skeleton", "enderman", "wither",

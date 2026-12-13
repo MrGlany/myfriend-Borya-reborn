@@ -26,6 +26,8 @@ final class ConstructionToolRules {
             }
             if(stack.isIn(ItemTags.HOES))
                 return ДеревянныеВещи.годна(ДеревянныеВещи.Вещь.МОТЫГА,stack);
+            if(stack.isIn(ItemTags.AXES))
+                return ДеревянныеВещи.годна(ДеревянныеВещи.Вещь.ТОПОР,stack);
             return МешокБори.поСилам(stack);
         } finally { WorldSkills.назад(); }
     }
@@ -44,8 +46,9 @@ final class ConstructionToolRules {
         var min=new ItemStack(minimum);
         if(min.isIn(ItemTags.PICKAXES))return stack.isIn(ItemTags.PICKAXES)
                 && stack.isSuitableFor((minimum==Items.STONE_PICKAXE?net.minecraft.block.Blocks.IRON_ORE:net.minecraft.block.Blocks.STONE).getDefaultState());
-        if(min.isIn(ItemTags.AXES))return ДеревянныеВещи.годна(ДеревянныеВещи.Вещь.ТОПОР,stack);
-        if(min.isIn(ItemTags.HOES))return ДеревянныеВещи.годна(ДеревянныеВещи.Вещь.МОТЫГА,stack);
+        if(min.isIn(ItemTags.AXES))return stack.isIn(ItemTags.AXES);
+        if(min.isIn(ItemTags.HOES))return stack.isIn(ItemTags.HOES);
+        if(minimum==Items.BUCKET)return ConstructionRecipes.plain(stack,Items.BUCKET);
         return stack.isOf(minimum);
     }
     static boolean hasEquipment(BoryaEntity who,Item minimum) {
