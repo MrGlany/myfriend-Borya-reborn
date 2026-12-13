@@ -37,8 +37,10 @@ final class Pillar {
     private int неНаЗемле;
     private int descentTicks;
     private boolean abandoned;
+    private boolean treeWork;
 
     boolean abandoned() { return abandoned; }
+    void suspendTreeJump() { if(treeWork)прыгнулС=null; }
 
     private boolean abandon(BoryaEntity who, ServerWorld world) {
         abandoned = true;
@@ -97,6 +99,26 @@ final class Pillar {
         return new Pillar(низ, высота);
     }
 
+    static boolean treeMaterial(net.minecraft.item.ItemStack stack) {
+        return net.donila.friend.move.Moves.canLayWith(stack)
+                && (stack.isOf(net.minecraft.item.Items.DIRT)||stack.isOf(net.minecraft.item.Items.COBBLESTONE)
+                    ||stack.isIn(net.minecraft.registry.tag.ItemTags.LOGS));
+    }
+
+    static int treeStock(BoryaEntity who) {
+        int count=treeMaterial(who.getMainHandStack())?who.getMainHandStack().getCount():0;
+        for(int i=0;i<who.bag().size();i++)if(treeMaterial(who.bag().getStack(i)))count+=who.bag().getStack(i).getCount();
+        return count;
+    }
+
+    static Pillar forTree(BoryaEntity who,ServerWorld world,BlockPos base,int height) {
+        if(height<1||height>12||treeStock(who)<height||!who.isOnGround()
+                ||!who.getBlockPos().equals(base)||!FarmApproach.treeStanding(world,base,who.getHeight()))return null;
+        var pillar=new Pillar(base,height);
+        pillar.treeWork=true;
+        return pillar;
+    }
+
     static double ступенька(ServerWorld мир, BlockPos низ, MobEntity от) {
         int рост = Math.max(1, MathHelper.ceil((float)от.getHeight()));
         double верх = Double.NEGATIVE_INFINITY;
@@ -141,6 +163,7 @@ final class Pillar {
         if (this.прыгнулС != null) {
             return this.прыжок(who, мир, сейчас);
         }
+        if(treeWork && (!this.наСтолбе(who)||who.isTouchingWater()))return false;
         this.держать(who);
         if (сейчас < this.паузаДо || !who.isOnGround() && this.неНаЗемле++ < 20) {
             return true;
@@ -154,7 +177,7 @@ final class Pillar {
             McFriend.LOGGER.info("Боря: столб от зомби — над головой {}", мир.getBlockState(над).getBlock());
             return false;
         }
-        if (Burrow.блоков(who) == 0) {
+        if ((treeWork?treeStock(who):Burrow.блоков(who)) == 0) {
             McFriend.LOGGER.info("Боря: столб от зомби — блоки кончились на {}", this.блоки.size());
             return false;
         }
@@ -176,15 +199,20 @@ final class Pillar {
             return true;
         }
         this.прыгнулС = null;
+        // Tree work must use a real jump; do not lift the companion into a
+        // blocked cell after a failed jump.
+        if(treeWork && !выше)return false;
         // Placement itself handles replaceable blocks. Never destroy the cell first:
         // a rejected placement would otherwise still destroy its previous contents.
         if (who.getWorld() != мир || !BehaviorMining.canChange(мир, клетка)
                 || net.donila.friend.home.Placed.of(мир).есть(клетка)
-                || !Burrow.поставить(who, мир, клетка)) {
+                || treeWork && net.donila.friend.move.Terrain.penWorkProtected(мир,клетка)
+                || !(treeWork?Burrow.поставить(who,мир,клетка,Pillar::treeMaterial):Burrow.поставить(who, мир, клетка))) {
             McFriend.LOGGER.info("Боря: столб от зомби — не поставил в {} ({})", клетка.toShortString(), мир.getBlockState(клетка).getBlock());
             return false;
         }
         recordPlaced(мир, клетка);
+        if(treeWork)who.постройка().положил(мир,клетка);
         McFriend.LOGGER.info("Боря: столб от зомби — блок {} из {} в {} ({})", new Object[]{this.блоки.size(), this.высота, клетка.toShortString(), выше ? "в прыжке" : "подставил"});
         if (!выше) {
             who.refreshPositionAndAngles((double)клетка.getX() + 0.5, (double)клетка.getY() + 1.0, (double)клетка.getZ() + 0.5, who.getYaw(), who.getPitch());
@@ -235,6 +263,7 @@ final class Pillar {
         }
         if (Burrow.выкопать(who, мир, под, this)) {
             placed.forget(под);
+            if(treeWork)who.постройка().забыть(под);
             this.блоки.remove(i);
             descentTicks = 0;
         }

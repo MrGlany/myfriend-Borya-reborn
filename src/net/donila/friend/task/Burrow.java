@@ -611,19 +611,23 @@ public final class Burrow {
     }
 
     static boolean поставить(BoryaEntity who, ServerWorld мир, BlockPos где) {
+        return поставить(who,мир,где,Moves::canLayWith);
+    }
+
+    static boolean поставить(BoryaEntity who, ServerWorld мир, BlockPos где, java.util.function.Predicate<ItemStack> material) {
         Inventory object;
         ItemStack чем;
-        ItemStack itemStack = чем = Moves.canLayWith(who.getMainHandStack()) ? who.getMainHandStack() : ItemStack.EMPTY;
+        ItemStack itemStack = чем = material.test(who.getMainHandStack()) ? who.getMainHandStack() : ItemStack.EMPTY;
         if (чем.isEmpty() && (object = who.bag()) instanceof МешокБори) {
             МешокБори мешок = (МешокБори)object;
             мешок.дополнитьБлоки();
             for (int i : МешокБори.БЛОКИ) {
-                if (!чем.isEmpty() || !Moves.canLayWith(мешок.getStack(i))) continue;
+                if (!чем.isEmpty() || !material.test(мешок.getStack(i))) continue;
                 чем = мешок.getStack(i);
             }
         }
         for (int i = 0; чем.isEmpty() && i < who.bag().size(); ++i) {
-            if (!Moves.canLayWith(who.bag().getStack(i))) continue;
+            if (!material.test(who.bag().getStack(i))) continue;
             чем = who.bag().getStack(i);
         }
         if (чем.isEmpty()) {
@@ -640,6 +644,7 @@ public final class Burrow {
         Gaze.глазами(who, Vec3d.ofCenter((Vec3i)где));
         who.eyes().workAction(Vec3d.ofCenter(где), true);
         чем.decrement(1);
+        who.bag().markDirty();
         return true;
     }
 

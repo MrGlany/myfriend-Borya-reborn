@@ -30,6 +30,10 @@ final class FarmApproach {
     private Vec3d gaze;
     private final java.util.Set<BlockPos> attempted = new java.util.HashSet<>();
     private boolean impossible;
+    private BlockPos treeBase;
+    private int treeHeight;
+    private Pillar treePillar;
+    private ServerWorld pillarWorld;
 
     FarmApproach() { this(TIMEOUT); }
     FarmApproach(int timeout) { this.timeout = timeout; }
@@ -80,7 +84,38 @@ final class FarmApproach {
     /** Woodcutting has the normal player reach and may use a real raised work spot.
      * Do not choose a floating vine as a standing platform. */
     boolean readyTree(BoryaEntity who,ServerWorld world,BlockPos log) {
+        if(treeBase!=null) {
+            if(treePillar==null) {
+                if(!who.isOnGround()||!who.getBlockPos().equals(treeBase)
+                        ||Math.hypot(who.getX()-treeBase.getX()-0.5,who.getZ()-treeBase.getZ()-0.5)>0.35) {
+                    if(!route.идёт(who)&&who.age-nextPlan>=0) {
+                        attempted.add(treeBase);treeBase=null;nextPlan=who.age;
+                    }
+                    return false;
+                }
+                if(route.идёт(who))who.stop();
+                route.сброс();
+                treePillar=Pillar.forTree(who,world,treeBase,treeHeight);
+                pillarWorld=world;
+                if(treePillar==null){treeBase=null;impossible=true;return false;}
+                net.donila.friend.McFriend.LOGGER.info("Боря: стройка — поднимаюсь столбом {} блоков у {}",treeHeight,treeBase.toShortString());
+            }
+            if(!treePillar.готов()) {
+                if(!treePillar.строить(who,world)){impossible=true;treeBase=null;}
+                return false;
+            }
+            if(!who.isOnGround())return false;
+            treeBase=null;
+        }
         return ready(who,world,Vec3d.ofCenter(log),log,null,null,new Box(log).stretch(0,1,0),6,PLACE_REACH_SQ,true);
+    }
+
+    /** Finish a real temporary column before changing the harvest target. */
+    boolean finishTree(BoryaEntity who,ServerWorld world) {
+        if(treePillar==null)return true;
+        if(pillarWorld!=world){treePillar=null;pillarWorld=null;return true;}
+        if(!treePillar.разобрать(who,world))return false;
+        treePillar=null;pillarWorld=null;return true;
     }
 
     static boolean treeStanding(ServerWorld world,BlockPos feet,double height) {
@@ -89,20 +124,20 @@ final class FarmApproach {
 
     /** A bounded clear column for the existing route planner's PILLAR moves.
      * The planner/executor still owns placement, material costs and permissions. */
-    static boolean treeColumn(BoryaEntity who,ServerWorld world,BlockPos feet,BlockPos log) {
+    static BlockPos treeColumnBase(BoryaEntity who,ServerWorld world,BlockPos feet,BlockPos log) {
         if(Math.abs(feet.getX()-log.getX())>2||Math.abs(feet.getZ()-log.getZ())>2
-                ||feet.getX()==log.getX()&&feet.getZ()==log.getZ())return false;
+                ||feet.getX()==log.getX()&&feet.getZ()==log.getZ())return null;
         int depth=0;
         for(BlockPos cell=feet;depth<=12;cell=cell.down(),depth++) {
             if(!WorldAccess.available(world,cell)||!WorldAccess.available(world,cell.up())
-                    ||!WorldAccess.available(world,cell.down()))return false;
-            if(treeStanding(world,cell,who.getHeight()))return depth>0;
+                    ||!WorldAccess.available(world,cell.down()))return null;
+            if(treeStanding(world,cell,who.getHeight()))return depth>0&&Pillar.treeStock(who)>=depth?cell.toImmutable():null;
             if(!world.getBlockState(cell).isAir()||!world.getBlockState(cell.up()).isAir()
                     ||net.donila.friend.home.Placed.of(world).есть(cell)
                     ||!WorldAccess.autonomous(who,world,cell,WorldAccess.Action.PLACE)
-                    ||Terrain.penWorkProtected(world,cell))return false;
+                    ||Terrain.penWorkProtected(world,cell))return null;
         }
-        return false;
+        return null;
     }
 
     // Place through the open top of a cell, rather than looking through its side wall.
@@ -202,16 +237,25 @@ final class FarmApproach {
             }
         }
         if(best==null&&tree) {
-            // No existing perch: request a reachable work height in a clear
-            // column beside the trunk instead of a fictitious ladder floor.
+            // No existing perch: walk to the grounded base, then use the
+            // existing physical Pillar worker. Never route to empty sky.
             for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)for(int dy=-4;dy<=-1;dy++) {
                 BlockPos feet=origin.add(dx,dy,dz);
-                if(attempted.contains(feet)||!treeColumn(who,world,feet,origin))continue;
+                BlockPos base=treeColumnBase(who,world,feet,origin);
+                if(base==null||attempted.contains(base))continue;
                 Vec3d standing=standingPosition(world,feet);
                 if(avoid!=null&&who.getBoundingBox().offset(standing.x-who.getX(),standing.y-who.getY(),standing.z-who.getZ()).intersects(avoid))continue;
                 if(!treeVisible(who,world,standing.add(0,eyeHeight,0),target,allowedHit))continue;
                 double cost=who.getPos().squaredDistanceTo(standing);
-                if(cost<score){best=feet;score=cost;}
+                if(cost<score){best=base;score=cost;treeHeight=feet.getY()-base.getY();}
+            }
+            if(best!=null) {
+                treeBase=best;
+                nextPlan=who.age+40;
+                if(!who.getBlockPos().equals(best)||!who.isOnGround()
+                        ||Math.hypot(who.getX()-best.getX()-0.5,who.getZ()-best.getZ()-0.5)>0.35)
+                    route.exact(who,best,standingPosition(world,best),1.0);
+                return false;
             }
         }
         if (best == null) {
@@ -259,6 +303,8 @@ final class FarmApproach {
     }
 
     void stop(BoryaEntity who) {
+        treeBase=null;treeHeight=0;
+        if(treePillar!=null)treePillar.suspendTreeJump();
         if (route.идёт(who)) who.stop();
         route.сброс();
         Gaze.отпустить(who, gaze);

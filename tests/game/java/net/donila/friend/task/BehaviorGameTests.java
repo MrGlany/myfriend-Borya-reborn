@@ -2743,6 +2743,30 @@ public final class BehaviorGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildTreePillar")
+    public void constructionTreePillarUsesHarvestedLogsAndGroundedBase(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var who=companion(c,1,1);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        try {
+            who.хозяин(owner.getUuid());
+            BlockPos base=c.getAbsolutePos(new BlockPos(2,1,2));
+            world.setBlockState(base.down(),Blocks.DIRT.getDefaultState(),18);
+            for(int y=0;y<5;y++)world.setBlockState(base.up(y),Blocks.AIR.getDefaultState(),18);
+            who.bag().clear();
+            who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND,ItemStack.EMPTY);
+            who.bag().setStack(0,new ItemStack(Items.JUNGLE_LOG,3));
+            c.assertTrue(Pillar.treeStock(who)==3,"harvested jungle logs not usable as temporary supports");
+            c.assertTrue(base.equals(FarmApproach.treeColumnBase(who,world,base.up(2),base.east().up(6))),
+                    "raised work spot did not resolve to a real grounded base");
+            c.assertTrue(Burrow.поставить(who,world,base,Pillar::treeMaterial),"real log support placement failed");
+            c.assertTrue(world.getBlockState(base).isOf(Blocks.JUNGLE_LOG)&&Pillar.treeStock(who)==2,
+                    "support was fabricated or wrong material spent");
+        } finally {who.discard();world.getServer().getPlayerManager().remove(owner);}
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildWoodBudget")
     public void constructionWoodBudgetReservesStructuralLogsAndWholeBuild(TestContext c) {
         var wood=net.donila.friend.build.WoodPalette.SPRUCE;

@@ -323,7 +323,7 @@ public final class Строит implements Task {
         int target=budget.getOrDefault(wood.log,0);
         int shortage=Math.max(0,target-ConstructionRecipes.count(who.bag(),wood.log));
         if(shortage<woodShortage) {woodShortage=shortage;stalledTicks=0;}
-        if(shortage==0) {supply.stop(who);exhaustedStock.clear();stockItem=null;return true;}
+        if(shortage==0) {if(!supply.finishWood(who,world))return false;supply.stop(who);exhaustedStock.clear();stockItem=null;return true;}
         // Prefer useful ready-made components over converting more trees to wood.
         for(var need:budget.entrySet()) {
             if(need.getKey()==wood.log)continue;

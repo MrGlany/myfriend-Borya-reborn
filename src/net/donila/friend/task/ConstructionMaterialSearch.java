@@ -235,12 +235,17 @@ final class ConstructionMaterialSearch {
         return WorldAccess.breakExpected(who,world,pos,state,true);
     }
 
+    boolean finishWood(BoryaEntity who,ServerWorld world) {
+        return approach.finishTree(who,world);
+    }
+
     Result tick(BoryaEntity who, ServerWorld world, Проект project, Item item) {
         if(WoodPalette.forLog(item)!=null)prepareWood(who,world,project);
         return tick(who,world,project.место(),project.хозяин(),item);
     }
 
     Result tick(BoryaEntity who, ServerWorld world, BlockPos center, java.util.UUID owner, Item item) {
+        if(target==null&&!finishWood(who,world))return Result.WORKING;
         if (!BuildSkills.procurement(who) || !supported(item)
                 || ConstructionToolRules.missingForRaw(who,item)!=null
                 || !world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS)
@@ -248,6 +253,7 @@ final class ConstructionMaterialSearch {
                 || item!=Items.WATER_BUCKET && !NearbyDropPickup.fits(who.bag(),new ItemStack(item))) {
             stop(who);return Result.MISSING;
         }
+        if((target==null||material!=item)&&!finishWood(who,world))return Result.WORKING;
         if (material!=item) begin(who,center,item);
         if (item==Items.WHITE_WOOL) return wool(who,world,center);
         if (rejected.size()>=64) { stop(who);return Result.MISSING; }
