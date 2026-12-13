@@ -2738,7 +2738,7 @@ public final class BehaviorGameTests implements FabricGameTest {
 
     // The synchronous fixture does not advance item physics. Put already
     // spawned entities at the companion's feet, then use the real pickup task.
-    private static void settleConstructionDrops(BoryaEntity who,ServerWorld world) {
+    private static void settleConstructionDrops(BoryaEntity who,net.minecraft.server.world.ServerWorld world) {
         for(var e:world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,who.getBoundingBox().expand(8))){
             if(!net.donila.friend.drop.Drops.ownConstructionDrop(who,e))continue;
             e.setPosition(who.getX(),who.getY()+0.1,who.getZ());
