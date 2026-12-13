@@ -589,7 +589,12 @@ public final class Burrow {
         мир.setBlockBreakingInfo(who.getId(), где, -1);
         ХОДЫ.remove(чей);
         if(constructionDrop) {
-            if(net.donila.friend.home.Placed.of(мир).есть(где)||!HarvestTransaction.collectConstruction(who,мир,где,s,false))return false;
+            if(net.donila.friend.home.Placed.of(мир).есть(где))return false;
+            // Do not trap a companion on cobble if its pickaxe broke.
+            // Vanilla unsuitable-tool removal cannot yield the missing material.
+            if(Breaking.сДобычей(s,who.getMainHandStack())){
+                if(!HarvestTransaction.collectConstruction(who,мир,где,s,false))return false;
+            }else if(!net.donila.friend.net.WorldAccess.breakExpected(who,мир,где,s,false))return false;
         } else if (!BehaviorMining.digExpected(who, мир, где, s, true)) return false;
         return true;
     }

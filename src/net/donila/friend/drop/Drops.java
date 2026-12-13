@@ -26,6 +26,14 @@ public final class Drops {
         return miningDrop(item)||item.getCommandTags().contains(CONSTRUCTION_LOOT);
     }
 
+    /** Vanilla merges items with equal pickup recipients, but command tags
+     * are entity metadata. Keep different work sources from losing provenance. */
+    public static boolean sameWorkSource(ItemEntity a,ItemEntity b) {
+        for(String tag:List.of(MINED_ORE,MINING_FIND,CONSTRUCTION_LOOT))
+            if(a.getCommandTags().contains(tag)!=b.getCommandTags().contains(tag))return false;
+        return true;
+    }
+
     public static boolean ownConstructionDrop(Entity who,ItemEntity item) {
         return availableTo(who,item)&&who.getUuid().equals(((ItemAgeAccess)item).mcfriend$pickupRecipient())
                 &&item.getCommandTags().contains(CONSTRUCTION_LOOT);

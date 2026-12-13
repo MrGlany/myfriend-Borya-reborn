@@ -2746,6 +2746,37 @@ public final class BehaviorGameTests implements FabricGameTest {
         }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildSupportPhysicalDrop")
+    public void constructionTemporarySupportDropsBeforePickup(TestContext c) {
+        floor(c);
+        var world=c.getWorld();
+        var who=companion(c,1,1);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(c);
+        try{
+            who.хозяин(owner.getUuid());
+            var base=c.getAbsolutePos(new BlockPos(2,1,2));
+            world.setBlockState(base,Blocks.JUNGLE_LOG.getDefaultState(),18);
+            who.refreshPositionAndAngles(base.getX()+0.5,base.getY()+1,base.getZ()+0.5,0,90);
+            who.setOnGround(true);
+            who.bag().clear();
+            who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND,new ItemStack(Items.IRON_AXE));
+            Object worker=new Object();
+            for(int j=0;j<120&&!world.getBlockState(base).isAir();j++)
+                Burrow.выкопать(who,world,base,worker,true);
+            Burrow.clearDig(who,world,worker);
+            c.assertTrue(world.getBlockState(base).isAir(),"support did not break");
+            c.assertTrue(ConstructionRecipes.count(who.bag(),Items.JUNGLE_LOG)==0,"support returned directly into bag");
+            var drops=world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,who.getBoundingBox().expand(4))
+                .stream().filter(e->net.donila.friend.drop.Drops.ownConstructionDrop(who,e)).toList();
+            c.assertTrue(drops.size()==1&&drops.get(0).getStack().isOf(Items.JUNGLE_LOG),"support did not produce physical loot");
+            var unrelated=new net.minecraft.entity.ItemEntity(world,who.getX(),who.getY(),who.getZ(),new ItemStack(Items.JUNGLE_LOG));
+            unrelated.addCommandTag(net.donila.friend.drop.Drops.MINED_ORE);
+            c.assertFalse(net.donila.friend.drop.Drops.sameWorkSource(drops.get(0),unrelated),"construction could merge into mining credit");
+            drops.get(0).discard();unrelated.discard();
+        }finally{who.discard();world.getServer().getPlayerManager().remove(owner);}
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "buildVineApproach")
     public void constructionTreeApproachDoesNotTreatVinesAsSolidPlatforms(TestContext c) {
         floor(c);

@@ -15,6 +15,11 @@ import net.minecraft.entity.player.PlayerEntity;
  * Ordinary reserved returns still use the unmodified vanilla recipient check. */
 @Mixin(ItemEntity.class)
 abstract class MiningDropPlayerPickup {
+    @Inject(method = "tryMerge(Lnet/minecraft/entity/ItemEntity;)V",at=@At("HEAD"),cancellable=true)
+    private void mcfriend$keepWorkSource(ItemEntity other,CallbackInfo ci) {
+        if(!Drops.sameWorkSource((ItemEntity)(Object)this,other))ci.cancel();
+    }
+
     @Inject(method = "onPlayerCollision", at = @At("HEAD"), cancellable = true)
     private void mcfriend$preventStaleMiningPickup(PlayerEntity player, CallbackInfo ci) {
         ItemEntity item = (ItemEntity) (Object) this;

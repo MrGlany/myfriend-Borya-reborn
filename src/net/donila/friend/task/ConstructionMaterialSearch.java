@@ -39,22 +39,29 @@ final class ConstructionMaterialSearch {
     private final Set<BlockPos> startedTrees=new HashSet<>();
     private final NearbyDropPickup constructionPickup=new NearbyDropPickup(net.donila.friend.drop.Drops::ownConstructionDrop,false);
     private boolean pendingDrops;
-    private int sweepSince=-1;
+    private int sweepSince=-1,landingSince=-1;
     private ServerWorld dropWorld;
 
     /** Ground pickup owns movement only after the current strike/column is done.
      * Low logs are collected first so real materials can fund a later pillar. */
     boolean finishPendingDrops(BoryaEntity who,ServerWorld world) {
-        if(dropWorld!=world){constructionPickup.clear(who);pendingDrops=false;sweepSince=-1;dropWorld=world;}
-        if(!pendingDrops)return false;
+        if(dropWorld!=world){constructionPickup.clear(who);pendingDrops=false;sweepSince=landingSince=-1;dropWorld=world;}
         if(approach.hasTreePillar()&&target!=null)return false;
+        if(!pendingDrops&&!approach.hasTreePillar())return false;
         if(!finishWood(who,world))return true;
-        if(!who.isOnGround())return true;
+        if(!who.isOnGround()){
+            if(landingSince<0)landingSince=who.age;
+            if(who.age-landingSince<100)return true;
+            constructionPickup.suspend(who);
+            pendingDrops=false;sweepSince=landingSince=-1;
+            return false;
+        }
+        landingSince=-1;
         if(sweepSince<0){sweepSince=who.age;constructionPickup.scanNow();}
         int elapsed=who.age-sweepSince;
         if(elapsed<12)return true;
         if(elapsed<160&&(constructionPickup.tick(who,world,()->approach.stop(who))
-                ||elapsed<30))return true;
+                ||elapsed<30||constructionPickup.hasNearby(who,world)))return true;
         constructionPickup.suspend(who);
         pendingDrops=false;sweepSince=-1;
         return false;
@@ -161,7 +168,7 @@ final class ConstructionMaterialSearch {
 
     void stop(BoryaEntity who) {
         approach.stop(who);
-        constructionPickup.suspend(who);sweepSince=-1;
+        constructionPickup.suspend(who);sweepSince=landingSince=-1;
         if(material==Items.WHITE_WOOL && who.tasks().current()!=null)who.clearOffhand(who.tasks().current());
         woolPickup.suspend(who); sheep=null; sheepRejected.clear(); woolDrops.clear(); woolUntil=0;
         material=null;target=null;targetTree=null;survey=null;banks=null;rejected.clear();
