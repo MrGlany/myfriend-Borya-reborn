@@ -5,7 +5,7 @@ package net.donila.friend.client;
 
 import java.util.List;
 import net.donila.friend.entity.BoryaEntity;
-import net.donila.friend.entity.CatnipScene;
+import net.donila.friend.entity.CatnipPose;
 import net.donila.friend.entity.WalkerEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -42,9 +42,9 @@ extends PlayerEntityModel<WalkerEntity> {
         boolean показывает;
         // Анимации добавляют смещения к pivot, поэтому перед каждым кадром
         // возвращаем части к базовой позе — иначе покачивание накапливалось бы.
-        for (ModelPart часть : List.of(this.head, this.body, this.rightArm, this.leftArm, this.rightLeg, this.leftLeg)) {
-            часть.resetTransform();
-        }
+        this.head.resetTransform(); this.body.resetTransform();
+        this.rightArm.resetTransform(); this.leftArm.resetTransform();
+        this.rightLeg.resetTransform(); this.leftLeg.resetTransform();
         super.setAngles(who, шаг, размах, время, голова, наклон);
         if (who.isInPose(EntityPose.SLEEPING)) {
             for (ModelPart часть : List.of(this.rightArm, this.leftArm, this.rightLeg, this.leftLeg)) {
@@ -58,6 +58,11 @@ extends PlayerEntityModel<WalkerEntity> {
             this.leftPants.copyTransform(this.leftLeg);
             return;
         }
+        if (who instanceof BoryaEntity cat && cat.catnipSceneTick()>0) {
+            applyCatnip(cat.catnipVisualTime(this.доляКадра));
+            copyLayers();
+            return;
+        }
         boolean bl = показывает = who instanceof BoryaEntity && (боря = (BoryaEntity)who).показывает();
         if (показывает || who.getOffHandStack().isIn(ItemTags.FLOWERS) || who.getOffHandStack().isIn(ItemTags.FISHES) || who.getOffHandStack().isIn(ItemTags.SWORDS) || who.getOffHandStack().isIn(ItemTags.AXES)) {
             this.leftArm.pitch = -0.8f;
@@ -67,9 +72,10 @@ extends PlayerEntityModel<WalkerEntity> {
         }
         // Анимации из Blockbench/Bedrock: idle, walk, attack, mine.
         BoryaAnim.применить(this, who, время, this.доляКадра, шаг, размах);
-        if (who instanceof BoryaEntity cat && cat.catnipSceneTick()>0) {
-            applyCatnip(cat.catnipSceneTick()+this.доляКадра);
-        }
+        copyLayers();
+    }
+
+    private void copyLayers() {
         // Рукава и штанины — отдельные части, повторяют трансформ конечностей.
         this.rightSleeve.copyTransform(this.rightArm);
         this.leftSleeve.copyTransform(this.leftArm);
@@ -84,39 +90,37 @@ extends PlayerEntityModel<WalkerEntity> {
         return from+(to-from)*weight;
     }
 
-    /** Local keyframes: sitting, sniffing the leaf, nibbling, delighted sway, standing. */
+    /** Sit around a grounded hip, keeping shoulders and head attached to the torso. */
     void applyCatnip(float t) {
-        float sit=CatnipScene.seated(t), sniff=CatnipScene.sniff(t);
-        float chew=CatnipScene.chew(t), joy=CatnipScene.delight(t);
-        float nibble=(float)Math.sin((t-58)*0.85f)*chew;
-        float breathe=(float)Math.sin(t*0.17f)*0.025f;
-        float sway=(float)Math.sin((t-94)*0.27f)*joy;
-        float lift=CatnipScene.ease(20,36,t)*(1-CatnipScene.ease(91,100,t));
-        // Vanilla model ground is Y=24; seated hip is Y=22, leg thickness 4.
-        float sink=10.0f*sit;
-        this.body.pivotY+=sink;
-        this.head.pivotY+=sink;
-        this.rightArm.pivotY+=sink;
-        this.leftArm.pivotY+=sink;
-        this.rightLeg.pivotY+=sink;
-        this.leftLeg.pivotY+=sink;
-        this.body.pitch=mix(this.body.pitch,0.10f+0.12f*sniff+breathe, sit);
-        this.body.roll=mix(this.body.roll,0.07f*sway,sit);
-        this.head.pitch=mix(this.head.pitch,0.11f+0.28f*sniff+0.13f*chew+0.07f*nibble-0.18f*joy,sit);
-        this.head.yaw=mix(this.head.yaw,0.15f*sniff+0.14f*sway,sit);
-        this.head.roll=mix(this.head.roll,0.08f*sniff+0.13f*sway,sit);
-        this.rightArm.pitch=mix(this.rightArm.pitch,-0.24f-0.2f*sniff+0.06f*sway,sit);
-        this.rightArm.yaw=mix(this.rightArm.yaw,-0.12f,sit);
-        this.rightArm.roll=mix(this.rightArm.roll,0.13f,sit);
-        this.leftArm.pitch=mix(this.leftArm.pitch,-0.40f-1.63f*lift+0.12f*nibble,sit);
-        this.leftArm.yaw=mix(this.leftArm.yaw,0.05f+0.41f*lift,sit);
-        this.leftArm.roll=mix(this.leftArm.roll,-0.10f+0.24f*lift,sit);
-        this.rightLeg.pitch=mix(this.rightLeg.pitch,-1.52f,sit);
-        this.leftLeg.pitch=mix(this.leftLeg.pitch,-1.52f,sit);
-        this.rightLeg.yaw=mix(this.rightLeg.yaw,0.18f,sit);
-        this.leftLeg.yaw=mix(this.leftLeg.yaw,-0.18f,sit);
-        this.rightLeg.roll=mix(this.rightLeg.roll,0.06f,sit);
-        this.leftLeg.roll=mix(this.leftLeg.roll,-0.06f,sit);
+        float sit=CatnipPose.sit(t);
+        float leg=CatnipPose.leg(t);
+        float hipY=12+CatnipPose.hipDrop(leg);
+        float hipZ=0.85f*sit;
+        float torso=CatnipPose.bodyPitch(t);
+        float c=(float)Math.cos(torso), n=(float)Math.sin(torso);
+        float shoulderY=hipY-12*c, shoulderZ=hipZ-12*n;
+        // Exact base pivots: no accumulated offsets or mixing a second walk/idle clip.
+        this.body.pivotY=shoulderY;
+        this.body.pivotZ=shoulderZ;
+        this.body.pitch=torso; this.body.yaw=0; this.body.roll=0;
+        this.head.pivotY=shoulderY; this.head.pivotZ=shoulderZ;
+        this.head.pitch=mix(this.head.pitch,CatnipPose.headPitch(t),sit);
+        this.head.yaw=mix(this.head.yaw,CatnipPose.headYaw(t),sit);
+        this.head.roll=CatnipPose.headRoll(t)*sit;
+        this.rightArm.pivotY=this.leftArm.pivotY=shoulderY+2.5f*c;
+        this.rightArm.pivotZ=this.leftArm.pivotZ=shoulderZ+2.5f*n;
+        this.rightArm.pitch=mix(this.rightArm.pitch,CatnipPose.rightPitch(t),sit);
+        this.rightArm.yaw=mix(this.rightArm.yaw,-0.13f,sit);
+        this.rightArm.roll=mix(this.rightArm.roll,CatnipPose.rightRoll(t),sit);
+        this.leftArm.pitch=mix(this.leftArm.pitch,CatnipPose.leftPitch(t),sit);
+        this.leftArm.yaw=mix(this.leftArm.yaw,CatnipPose.leftYaw(t),sit);
+        this.leftArm.roll=mix(this.leftArm.roll,CatnipPose.leftRoll(t),sit);
+        this.rightLeg.pivotY=this.leftLeg.pivotY=hipY;
+        this.rightLeg.pivotZ=this.leftLeg.pivotZ=hipZ;
+        this.rightLeg.pitch=this.leftLeg.pitch=leg;
+        this.rightLeg.yaw=-0.14f*sit;
+        this.leftLeg.yaw=0.19f*sit;
+        this.rightLeg.roll=0;
+        this.leftLeg.roll=0;
     }
 }
-

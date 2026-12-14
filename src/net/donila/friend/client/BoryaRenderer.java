@@ -33,6 +33,8 @@ extends WalkerRenderer {
 
     public BoryaRenderer(EntityRendererFactory.Context context) {
         super(context, SKIN, new BoryaModel(context.getPart(EntityModelLayers.PLAYER_SLIM)));
+        this.features.removeIf(feature -> feature.getClass()==net.minecraft.client.render.entity.feature.HeldItemFeatureRenderer.class);
+        this.addFeature(new BoryaHeldItems(this,context.getHeldItemRenderer()));
         this.addFeature(new FaceLayer<>(this));
         this.addFeature(new ArmorFeatureRenderer<>(this, new BipedEntityModel<>(context.getPart(EntityModelLayers.PLAYER_SLIM_INNER_ARMOR)), new BipedEntityModel<>(context.getPart(EntityModelLayers.PLAYER_SLIM_OUTER_ARMOR)), context.getModelManager()));
     }

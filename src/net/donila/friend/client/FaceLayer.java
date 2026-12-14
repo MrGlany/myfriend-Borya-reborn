@@ -91,7 +91,7 @@ extends FeatureRenderer<T, M> {
         int light = 0xF000F0;
         float blink = глаза.blinkAmount();
         if (who instanceof BoryaEntity cat && cat.catnipSceneTick()>0)
-            blink=Math.max(blink,net.donila.friend.entity.CatnipScene.eyelids(cat.catnipSceneTick()+partialTick));
+            blink=Math.max(blink,net.donila.friend.entity.CatnipScene.eyelids(cat.catnipVisualTime(partialTick)));
         VertexConsumer buffer = buffers.getBuffer(RenderLayer.getEntityCutoutNoCull((Identifier)EYES));
         pose.push();
         ((BipedEntityModel)this.getContextModel()).head.rotate(pose);

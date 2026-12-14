@@ -656,16 +656,22 @@ Speaks {
     public ReunionMemory reunion() { return reunion; }
     public boolean reunionApproaching() { return reunion.phase()==1; }
     public boolean reunionSitting() { return catnipSceneTick()>0; }
-    public int catnipSceneTick() { return dataTracker.get(CATNIP_SCENE); }
+    private int catnipServerTick;
+    private final CatnipScene.VisualClock catnipVisualClock=new CatnipScene.VisualClock();
+    public int catnipSceneTick() { return getWorld().isClient ? dataTracker.get(CATNIP_SCENE) : catnipServerTick; }
+    public float catnipVisualTime(float partial) { return catnipVisualClock.sample(catnipSceneTick(),partial); }
     private Task catnipSceneOwner;
     public void catnipScene(Task owner, int tick) {
         if (getWorld().isClient || owner==null || tick<1 || tick>CatnipScene.DURATION) return;
+        boolean first=catnipSceneOwner!=owner || catnipServerTick==0 || tick<catnipServerTick;
         catnipSceneOwner=owner;
-        dataTracker.set(CATNIP_SCENE,tick);
+        catnipServerTick=tick;
+        if (first || tick%4==0 || CatnipScene.bite(tick)) dataTracker.set(CATNIP_SCENE,tick);
     }
     public void clearCatnipScene(Task owner) {
         if (getWorld().isClient || catnipSceneOwner!=owner) return;
         catnipSceneOwner=null;
+        catnipServerTick=0;
         dataTracker.set(CATNIP_SCENE,0);
         clearOffhand(owner);
     }
@@ -964,6 +970,7 @@ Speaks {
         if (this.isRemoved() || this.неВСвоёмМире()) return;
         super.tick();
         if (this.isRemoved()) return;
+        if (this.getWorld().isClient) catnipVisualClock.advance(catnipSceneTick());
         if (!this.getWorld().isClient) {
             reunion.tick(this);
             if (this.isRemoved()) return;
