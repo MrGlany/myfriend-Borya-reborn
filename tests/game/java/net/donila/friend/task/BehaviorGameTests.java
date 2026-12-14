@@ -5384,4 +5384,42 @@ public final class BehaviorGameTests implements FabricGameTest {
         });
     }
 
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditMissingCompanionRecovery")
+    public void missingCompanionEggRecoveryRequiresConsentAndKeepsOtherOwner(TestContext context){
+        floor(context);
+        var world=context.getWorld();
+        var owner=net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var other=net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var lost=companion(context,2,2);
+        var live=companion(context,3,3);
+        lost.хозяин(owner.getUuid());live.хозяин(other.getUuid());
+        context.assertTrue(world.spawnEntity(lost)&&world.spawnEntity(live),"fixture spawn failed");
+        var old=lost.getUuid();
+        context.assertTrue(net.donila.friend.entity.Появление.missingForEgg(owner)==null,"live companion replaceable");
+        lost.remove(net.minecraft.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        // Model the stale owner/location records left after the entity NBT was removed.
+        context.runAtTick(20,()->{
+            BoryaEntity replacement=null;
+            try{
+                context.assertTrue(world.getEntity(old)==null,"fixture still live");
+                context.assertTrue(old.equals(net.donila.friend.entity.Появление.missingForEgg(owner)),"read entity chunk not recognized as missing");
+                owner.setSneaking(false);
+                context.assertTrue(net.donila.friend.entity.Появление.recoverWithEgg(owner)==null,"replacement without consent");
+                owner.setSneaking(true);
+                context.assertTrue(net.donila.friend.entity.Появление.missingForEgg(other)==null,"other owner replaceable");
+                replacement=net.donila.friend.entity.Появление.recoverWithEgg(owner);
+                context.assertTrue(replacement!=null && owner.getUuid().equals(replacement.хозяин()),"replacement failed");
+                context.assertTrue(net.donila.friend.entity.Появление.recoveryStatus(world.getServer(),old).isEmpty(),"old record survived");
+                context.assertTrue(net.donila.friend.entity.Появление.ужеЕсть(owner)&&net.donila.friend.entity.Появление.recoverWithEgg(owner)==null,"duplicate allowed");
+                context.assertTrue(live.isAlive()&&other.getUuid().equals(live.хозяин()),"other owner affected");
+                context.complete();
+            }finally{
+                if(replacement!=null)replacement.discard();
+                live.discard();
+                world.getServer().getPlayerManager().remove(other);
+                world.getServer().getPlayerManager().remove(owner);
+            }
+        });
+    }
 }

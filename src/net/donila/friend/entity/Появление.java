@@ -281,6 +281,46 @@ extends PersistentState {
         return Появление.найтиПоХозяину(сервер, игрок.getUuid()) != null;
     }
 
+    /** Does not alter state. Only the owner of the recorded UUID may request
+     * replacement, and an ambiguous alias or a live owned entity blocks it. */
+    public static UUID missingForEgg(ServerPlayerEntity player) {
+        var server=player.getServer();
+        if(server==null || !player.isAlive() || player.isSpectator()
+                || !ДругойМир.верхний(player.getServerWorld())
+                || Уход.ушёл(player.getServerWorld(),player.getUuid()))return null;
+        var data=память(server);
+        String owner=player.getUuid().toString(),saved=data.владельцы.get(owner);
+        if(saved==null || найтиПоХозяину(server,player.getUuid())!=null)return null;
+        if(data.владельцы.entrySet().stream().anyMatch(e->saved.equals(e.getValue())&&!owner.equals(e.getKey())))return null;
+        UUID id=UUID.fromString(saved);
+        return OwnLoading.verifiedMissing(server,id)?id:null;
+    }
+
+    public static boolean unresolvedForEgg(ServerPlayerEntity player) {
+        var server=player.getServer();
+        if(server==null)return false;
+        String saved=память(server).владельцы.get(player.getUuid().toString());
+        return saved!=null && найти(server,saved)==null && найтиПоХозяину(server,player.getUuid())==null;
+    }
+
+    /** Explicit sneak-use only. Do not lose the old association if the new
+     * entity cannot be spawned. The old entity's inventory cannot be recreated. */
+    public static BoryaEntity recoverWithEgg(ServerPlayerEntity player) {
+        if(!player.isSneaking())return null;
+        UUID old=missingForEgg(player);
+        if(old==null)return null;
+        var server=player.getServer();
+        BoryaEntity replacement=spawnNew(player);
+        if(replacement==null)return null;
+        if(!OwnLoading.clearVerifiedMissing(server,old)){
+            replacement.discard();
+            return null;
+        }
+        закрепить(replacement,player);
+        McFriend.LOGGER.warn("Owner {} confirmed replacement of missing Borya {} -> {}",player.getUuid(),old,replacement.getUuid());
+        return replacement;
+    }
+
     private static void вошёл(ServerPlayerEntity игрок, MinecraftServer сервер) {
         ЗАГРУЖЕНЫ.remove(игрок.getUuid());
         if (System.getProperty("fabric-api.gametest") != null || игрок.isSpectator()) {
@@ -486,6 +526,11 @@ extends PersistentState {
             McFriend.LOGGER.info("Боря: ушёл из этого мира навсегда — не появляюсь");
             return null;
         }
+        return spawnNew(игрок);
+    }
+
+    private static BoryaEntity spawnNew(ServerPlayerEntity игрок) {
+        ServerWorld мир=игрок.getServerWorld();
         BoryaEntity боря = (BoryaEntity)ModEntities.BORYA.create((World)мир);
         if (боря == null) {
             return null;

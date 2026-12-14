@@ -126,4 +126,33 @@ public final class HomeScanGameTests implements FabricGameTest {
                 && HomeGuess.мин(zone.z())==center.getZ()-4 && HomeGuess.макс(zone.z())==center.getZ()+5,"column hull changed");
         context.complete();
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditHomeMove")
+    public void newRespawnBedWinsAfterTwoAssessments(TestContext context){
+        var world=context.getWorld();
+        var at=context.getAbsolutePos(new BlockPos(2,1,2));
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var who=net.donila.friend.entity.ModEntities.BORYA.create(world);
+        try{
+            who.хозяин(owner.getUuid());
+            owner.refreshPositionAndAngles(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+            world.setBlockState(at,Blocks.RED_BED.getDefaultState(),net.minecraft.block.Block.FORCE_STATE);
+            owner.setSpawnPoint(world.getRegistryKey(),at,0,false,false);
+            var memory=who.дом();
+            double x=at.getX(),z=at.getZ();
+            var old=new HomeMemory.Дом(x-80,z,at.getY(),at.getY()+3,new float[0],new float[0],
+                    HomeGuess.Ступень.ПОЧТИ_ДОМ,.98,true,0,owner.getUuid());
+            memory.поставить(old);
+            var zone=new Zones.Зона(new double[]{x-2,x+2,x+2,x-2},new double[]{z-2,z-2,z+2,z+2},at.getY(),at.getY()+3,16);
+            var assessment=new HomeGuess.Оценка(zone,new HomeGuess.Признаки(HomeGuess.Улика.НОЧУЕТ.бит(),new float[0],16,0,0,0),.7);
+            memory.applyAssessment(who,owner,java.util.List.of(assessment));
+            context.assertTrue(memory.дом()==old,"single scan moved home");
+            memory.applyAssessment(who,owner,java.util.List.of(assessment));
+            context.assertTrue(Math.abs(memory.дом().x()-x)<3,"new bed did not win");
+            context.complete();
+        }finally{
+            who.discard();
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
 }

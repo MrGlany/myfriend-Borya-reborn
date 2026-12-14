@@ -42,6 +42,8 @@ public final class OwnLoading extends PersistentState {
     // Only current-session timeouts qualify for manual recovery. Never infer absence
     // of an entity merely from a loaded terrain chunk.
     private final Set<UUID> timedOut = new HashSet<>();
+    // Positive entity-storage read, not a terrain-chunk or elapsed-time test.
+    private final Map<UUID,Long> verifiedAbsent = new HashMap<>();
     private record Wake(ChunkPos pos, int radius, int deadline) {}
 
     public static OwnLoading of(ServerWorld level) {
@@ -68,6 +70,7 @@ public final class OwnLoading extends PersistentState {
                 for (UUID id : new ArrayList<>(data.waking.keySet())) data.finishWake(world, id);
                 data.waiting.clear();
                 data.timedOut.clear();
+                data.verifiedAbsent.clear();
             }
         });
     }
@@ -96,6 +99,15 @@ public final class OwnLoading extends PersistentState {
         for (var entry : new ArrayList<>(data.waking.entrySet())) {
             UUID id = entry.getKey();
             Wake wake = entry.getValue();
+            var manager = entityManager(world);
+            if (manager.isLoaded(wake.pos.toLong()) && !manager.has(id)
+                    && java.util.Objects.equals(data.где.get(id), wake.pos.toLong())) {
+                // All entity records in this exact chunk have been read. Keep
+                // the saved location until an owner explicitly confirms replacement.
+                data.verifiedAbsent.put(id, wake.pos.toLong());
+                data.finishWake(world,id);
+                continue;
+            }
             if (now - wake.deadline < 0) continue;
             data.finishWake(world, id);
             data.timedOut.add(id);
@@ -113,12 +125,47 @@ public final class OwnLoading extends PersistentState {
             Long pos = data.где.get(id);
             if (pos == null) continue;
             recorded = true;
+            if (java.util.Objects.equals(data.verifiedAbsent.get(id),pos)) continue;
             if (world.getEntity(id) == null && !data.waking.containsKey(id)
                     && data.waiting.putIfAbsent(id, pos) == null) {
                 data.timedOut.remove(id);
             }
         }
         return recorded;
+    }
+
+    private static net.minecraft.server.world.ServerEntityManager<Entity> entityManager(ServerWorld world) {
+        return ((net.donila.friend.mixin.ServerEntityManagerAccess)world).mcfriend$entityManager();
+    }
+
+    /** At least one saved location, all recorded locations positively read,
+     * and no UUID present even in non-tracked entity sections of any dimension.
+     * This is not a scan of all region files: replacement requires explicit consent. */
+    static boolean verifiedMissing(MinecraftServer server,UUID id) {
+        boolean recorded=false;
+        for(ServerWorld world:server.getWorlds()){
+            var manager=entityManager(world);
+            if(manager.has(id)||world.getEntity(id)!=null)return false;
+            OwnLoading data=of(world);
+            Long pos=data.где.get(id);
+            if(pos==null)continue;
+            recorded=true;
+            if(!java.util.Objects.equals(data.verifiedAbsent.get(id),pos)&&!manager.isLoaded(pos))return false;
+        }
+        return recorded;
+    }
+
+    static boolean clearVerifiedMissing(MinecraftServer server,UUID id){
+        if(!verifiedMissing(server,id))return false;
+        for(ServerWorld world:server.getWorlds()){
+            OwnLoading data=of(world);
+            data.finishWake(world,id);
+            data.timedOut.remove(id);
+            data.verifiedAbsent.remove(id);
+            data.clearCorridor(world,id);
+            if(data.где.remove(id)!=null)data.markDirty();
+        }
+        return true;
     }
 
     /** Read-only diagnostics; deliberately does not load or generate a chunk. */
@@ -132,6 +179,7 @@ public final class OwnLoading extends PersistentState {
             String state = entity != null ? "loaded"
                     : data.waking.containsKey(id) ? "waking"
                     : data.waiting.containsKey(id) ? "queued"
+                    : data.verifiedAbsent.containsKey(id) ? "recorded entity chunk read; replacement requires confirmation"
                     : data.timedOut.contains(id) ? "timed out (not proof of absence)" : "recorded";
             result.add(world.getRegistryKey().getValue() + ": " + state
                     + (saved == null ? "" : ", chunk " + new ChunkPos(saved)));
@@ -147,7 +195,7 @@ public final class OwnLoading extends PersistentState {
         for (ServerWorld world : server.getWorlds()) {
             OwnLoading data = of(world);
             if (world.getEntity(id) != null || data.waiting.containsKey(id) || data.waking.containsKey(id)
-                    || data.где.containsKey(id) && !data.timedOut.contains(id)) return false;
+                    || data.где.containsKey(id) && !data.timedOut.contains(id) && !data.verifiedAbsent.containsKey(id)) return false;
         }
         return true;
     }
@@ -158,6 +206,7 @@ public final class OwnLoading extends PersistentState {
         for (ServerWorld world : server.getWorlds()) {
             OwnLoading data = of(world);
             data.timedOut.remove(id);
+            data.verifiedAbsent.remove(id);
             data.clearCorridor(world, id);
             if (data.где.remove(id) != null) {
                 data.markDirty();
@@ -190,6 +239,7 @@ public final class OwnLoading extends PersistentState {
         }
         data.finishWake(world, id);
         data.timedOut.remove(id);
+        data.verifiedAbsent.remove(id);
         if (running == world.getServer()) data.updateCorridor(world, borya, here, radius);
     }
 
@@ -245,6 +295,7 @@ public final class OwnLoading extends PersistentState {
         data.clearCorridor(world, id);
         data.finishWake(world, id);
         data.timedOut.remove(id);
+        data.verifiedAbsent.remove(id);
         if (borya.билетГде != null) {
             world.getChunkManager().removeTicket(БИЛЕТ, borya.билетГде, borya.билетРадиус, id);
             borya.билетГде = null;

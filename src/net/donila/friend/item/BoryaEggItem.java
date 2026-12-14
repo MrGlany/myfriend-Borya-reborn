@@ -31,19 +31,26 @@ public final class BoryaEggItem extends Item {
         }
         ServerPlayerEntity игрок = (ServerPlayerEntity)user;
 
-        // Повторное использование яйца не создаёт второго Борю. Проверяем все
-        // измерения и сохранение мира: Боря мог остаться в верхнем мире, пока
-        // игрок в аду или Крае, и его чанк может быть не загружен.
-        if (Появление.ужеЕсть(игрок)) {
-            игрок.sendMessage((Text)Text.literal(net.donila.friend.talk.Язык.т("Боря уже с тобой.")), false);
-            return TypedActionResult.fail(egg);
+        BoryaEntity боря;
+        if (Появление.missingForEgg(игрок)!=null) {
+            if(!игрок.isSneaking()){
+                игрок.sendMessage(Text.translatable("mcfriend.ui.egg_recover_confirm"),false);
+                return TypedActionResult.fail(egg);
+            }
+            боря=Появление.recoverWithEgg(игрок);
+            if(боря==null)return TypedActionResult.fail(egg);
+        } else {
+            // A live or not-yet-read companion is never replaced by an egg.
+            if (Появление.ужеЕсть(игрок)) {
+                if(Появление.unresolvedForEgg(игрок))
+                    игрок.sendMessage(Text.translatable("mcfriend.ui.egg_recover_pending"),false);
+                else игрок.sendMessage((Text)Text.literal(net.donila.friend.talk.Язык.т("Боря уже с тобой.")),false);
+                return TypedActionResult.fail(egg);
+            }
+            боря=Появление.появиться(игрок);
+            if(боря==null)return TypedActionResult.fail(egg);
+            Появление.закрепить(боря,игрок);
         }
-
-        BoryaEntity боря = Появление.появиться(игрок);
-        if (боря == null) {
-            return TypedActionResult.fail(egg);
-        }
-        Появление.закрепить(боря, игрок);
         боря.поздороваться(true);
         egg.decrement(1);
         world.playSound(null, user.getX(), user.getY(), user.getZ(),

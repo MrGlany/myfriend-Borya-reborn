@@ -153,7 +153,7 @@ public final class HomeMemory {
         applyAssessment(who, игрок, HomeGuess.оценить(мир, игрок.getBlockPos(), РАДИУС, игрок));
     }
 
-    private void applyAssessment(BoryaEntity who, ServerPlayerEntity игрок, List<HomeGuess.Оценка> рядом) {
+    void applyAssessment(BoryaEntity who, ServerPlayerEntity игрок, List<HomeGuess.Оценка> рядом) {
         long сейчас = игрок.getServerWorld().getTime();
         this.последние = рядом;
         this.игрок = игрок;
@@ -179,6 +179,27 @@ public final class HomeMemory {
     private Дом предложить(ServerPlayerEntity игрок, List<HomeGuess.Оценка> рядом, long сейчас) {
         HomeGuess.Оценка лучший;
         BlockPos кровать;
+        // A real respawn bed in a different plausible house, with the owner
+        // physically there, outweighs the old house's accumulated score.
+        // applyAssessment still requires two consecutive matching assessments.
+        if(this.дом!=null && игрок.getSpawnPointDimension().equals(игрок.getServerWorld().getRegistryKey())){
+            BlockPos bed=игрок.getSpawnPointPosition();
+            ServerWorld world=игрок.getServerWorld();
+            if(bed!=null && world.isChunkLoaded(bed.getX()>>4,bed.getZ()>>4)
+                    && world.getBlockState(bed).getBlock() instanceof net.minecraft.block.BedBlock){
+                for(HomeGuess.Оценка candidate:рядом){
+                    var zone=candidate.зона();
+                    if(candidate.есть(HomeGuess.Улика.НОЧУЕТ)
+                            && candidate.ступень().ordinal()>=HomeGuess.Ступень.ПОЧТИ_ДОМ.ordinal()
+                            && !this.тот(this.дом,candidate)
+                            && bed.getY()>=zone.низ()-1 && bed.getY()<=zone.верх()
+                            && HomeGuess.рядом(zone,bed.getX()+.5,bed.getZ()+.5,1)
+                            && игрок.getY()>=zone.низ()-1 && игрок.getY()<=zone.верх()
+                            && HomeGuess.рядом(zone,игрок.getX(),игрок.getZ(),2))
+                        return this.какДом(candidate,игрок,сейчас);
+                }
+            }
+        }
         if (this.дом != null && this.ночей >= 2 && this.неБыл(игрок, сейчас)) {
             HomeGuess.Оценка новый = рядом.isEmpty() ? null : рядом.get(0);
             if (новый != null && новый.ступень().ordinal() >= HomeGuess.Ступень.ПОЧТИ_ДОМ.ordinal() && !this.тот(this.дом, новый)) {

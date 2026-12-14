@@ -187,6 +187,8 @@
   "mcfriend.command.build.trade": "Trading yard",
   "mcfriend.command.build.nothing": "nothing",
   "mcfriend.ui.egg_returned": "Borya: the egg is back with you — you can call me.",
+  "mcfriend.ui.egg_recover_confirm": "Borya's saved entity chunk was checked, but he is missing. Sneak and use the egg to create a new Borya. His old items and entity memories cannot be restored.",
+  "mcfriend.ui.egg_recover_pending": "Borya is recorded in the save but not loaded. Checking his last location. Try the egg again after loading. If the location is unknown, ask an administrator to check recovery.",
   "mcfriend.ui.egg_invite": "Borya: when you decide to call me — use Borya's egg.",
   "mcfriend.ui.owner_name": "Borya · %1$s",
   "mcfriend.ui.only_unlocked_skills_are_shown_show_skills": "Only unlocked skills are shown (/show_skills)",

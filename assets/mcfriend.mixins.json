@@ -23,6 +23,7 @@
 		"ItemAgeAccess",
 		"MiningDropPlayerPickup",
 		"ServerLevelToWindow",
+        "ServerEntityManagerAccess",
         "ChestWindowLid",
 		"SpawnNearBorya",
 		"DespawnNearBorya"
