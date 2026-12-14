@@ -352,7 +352,7 @@ extends PersistentState {
             this.открытые = this.открытые.stream().filter(id -> !id.equals("build.oak_log")).toList();
         this.очкиСада = Math.max(0, тег.getInt("очкиСада"));
         this.очкиСтада = Math.max(0, тег.getInt("очкиСтада"));
-        this.gardenActionRemainder = Math.max(0, Math.min(1, тег.getInt("gardenActionRemainder")));
+        this.gardenActionRemainder = Math.max(0, Math.min(BranchPoints.GARDEN_ACTIONS_PER_POINT - 1, тег.getInt("gardenActionRemainder")));
         this.herdActionRemainder = Math.max(0, Math.min(1, тег.getInt("herdActionRemainder")));
         this.очкиДружбы = Math.max(0, тег.getInt("очкиДружбы"));
     }

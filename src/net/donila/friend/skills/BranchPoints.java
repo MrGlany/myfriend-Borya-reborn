@@ -26,6 +26,7 @@ import net.minecraft.world.World;
 public final class BranchPoints {
     private static final Map<BoryaEntity, Map<String, Long>> ОПОВЕЩЕНО = new java.util.WeakHashMap<>();
     private static final long ОПОВЕЩАТЬ_НЕ_ЧАЩЕ = 1200L;
+    static final int GARDEN_ACTIONS_PER_POINT = 5;
 
     private BranchPoints() {
     }
@@ -136,7 +137,7 @@ public final class BranchPoints {
         }
     }
 
-    /** Two successful actions earn one point, including across task sessions or saves. */
+    /** Five successful garden actions or two herd actions earn one point, across sessions and saves. */
     public static void completedFarmAction(BoryaEntity who, String branch) {
         if (who == null || !who.isAlive() || !(who.getWorld() instanceof ServerWorld)) return;
         WorldSkills.под(who.хозяин());
@@ -146,8 +147,9 @@ public final class BranchPoints {
             synchronized (profile) {
                 switch (branch) {
                     case "garden" -> {
-                        award = profile.gardenActionRemainder == 1;
-                        profile.gardenActionRemainder = award ? 0 : 1;
+                        int progress = profile.gardenActionRemainder + 1;
+                        award = progress >= GARDEN_ACTIONS_PER_POINT;
+                        profile.gardenActionRemainder = award ? 0 : progress;
                     }
                     case "herd" -> {
                         award = profile.herdActionRemainder == 1;

@@ -214,12 +214,31 @@ public final class SkillGameTests implements FabricGameTest {
             context.assertTrue(reload.herdActionRemainder==1 && reload.gardenActionRemainder==1, "partial progress lost on save");
             who.хозяин(other);
             BranchPoints.completedFarmAction(who,"herd");
-            context.assertTrue(BranchPoints.очки("herd")==0, "other owner leaked progress");
+            BranchPoints.completedFarmAction(who,"garden");
+            WorldSkills.под(other);
+            try {
+                context.assertTrue(BranchPoints.очки("herd")==0 && BranchPoints.очки("garden")==0, "other owner leaked progress");
+                context.assertTrue(WorldSkills.get().gardenActionRemainder==1, "other garden remainder");
+            } finally { WorldSkills.назад(); }
             who.хозяин(owner);
             BranchPoints.completedFarmAction(who,"herd");
+            context.assertTrue(BranchPoints.очки("herd")==1, "herd must still award every two actions");
+            for (int i=2;i<=4;i++) {
+                BranchPoints.completedFarmAction(who,"garden");
+                context.assertTrue(BranchPoints.очки("garden")==0 && WorldSkills.get().gardenActionRemainder==i, "garden award too early");
+            }
+            NbtCompound partial = WorldSkills.get().writeNbt(new NbtCompound(), context.getWorld().getRegistryManager());
+            var restored = WorldSkills.load(partial, context.getWorld().getRegistryManager());
+            context.assertTrue(restored.gardenActionRemainder==4, "four-action remainder lost on save");
             BranchPoints.completedFarmAction(who,"garden");
-            context.assertTrue(BranchPoints.очки("herd")==1 && BranchPoints.очки("garden")==1, "second action not awarded");
+            context.assertTrue(BranchPoints.очки("garden")==1, "fifth action not awarded");
             context.assertTrue(WorldSkills.get().herdActionRemainder==0 && WorldSkills.get().gardenActionRemainder==0, "remainder not reset");
+            for (int i=0;i<10;i++) BranchPoints.completedFarmAction(who,"garden");
+            context.assertTrue(BranchPoints.очки("garden")==3, "ten additional actions must award two points");
+            BranchPoints.заработать("garden",400);
+            context.assertTrue(BranchPoints.очки("garden")==403, "direct point grants must remain unchanged");
+            partial.putInt("gardenActionRemainder",Integer.MAX_VALUE);
+            context.assertTrue(WorldSkills.load(partial,context.getWorld().getRegistryManager()).gardenActionRemainder==4, "invalid saved garden remainder");
             saved.putInt("ступеньСада",Integer.MAX_VALUE);
             saved.putInt("ступеньСтада",-1);
             reload = WorldSkills.load(saved, context.getWorld().getRegistryManager());
