@@ -504,8 +504,15 @@ extends PathAwareEntity {
                 && world.isChunkLoaded(destination.getX() >> 4, destination.getZ() >> 4);
     }
 
+    protected final boolean recentlyFailedRoute(BlockPos destination) {
+        return failedRouteWorld == getWorld() && failedRouteFrom != null && failedRouteGoal != null
+                && getWorld().getTime() >= failedRouteAt && getWorld().getTime()-failedRouteAt < 100
+                && failedRouteFrom.getSquaredDistance(getBlockPos()) <= 4
+                && failedRouteGoal.equals(destination);
+    }
+
     public boolean sendTo(BlockPos destination, PlayerEntity owner) {
-        if (!validDestination(destination)) return false;
+        if (!validDestination(destination) || owner == null && recentlyFailedRoute(destination)) return false;
         destination = destination.toImmutable();
         if (!this.getWorld().isClient && !this.точно) {
             destination = Terrain.footing((BlockView)this.getWorld(), destination, this.body().height());
@@ -514,10 +521,6 @@ extends PathAwareEntity {
             destination = this.cooler(destination);
         }
         if (!validDestination(destination)) return false;
-        if (owner == null && failedRouteWorld == getWorld() && failedRouteFrom != null && failedRouteGoal != null
-                && getWorld().getTime() >= failedRouteAt && getWorld().getTime()-failedRouteAt < 100
-                && failedRouteFrom.getSquaredDistance(getBlockPos()) <= 4
-                && failedRouteGoal.getSquaredDistance(destination) <= 4) return false;
         retrySearchAt = -1;
         invalidateSurfaceSearch();
         this.resumeGoal = null;
@@ -1730,7 +1733,7 @@ extends PathAwareEntity {
     private void rememberFailedRoute() {
         if (this.goal == null || this.orderedBy != null || this.fleeing || this.выбирается()) return;
         failedRouteFrom = getBlockPos().toImmutable();
-        failedRouteGoal = this.goal.toImmutable();
+        failedRouteGoal = (this.заказЦель != null ? this.заказЦель : this.goal).toImmutable();
         failedRouteWorld = getWorld();
         failedRouteAt = getWorld().getTime();
     }

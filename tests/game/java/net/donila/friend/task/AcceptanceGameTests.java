@@ -1405,12 +1405,44 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { if(loot.isAlive())loot.discard();who.discard();removePlayer(c,stranger);removePlayer(c,player); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "largeCraterMerge")
+    public void adjacentBlastsMergeWithoutInventingCells(TestContext c) {
+        var p=base(c);
+        var first=List.of(new CraterSite.Cell(p,true),new CraterSite.Cell(p.down(),false));
+        var second=List.of(new CraterSite.Cell(p.down(),true),new CraterSite.Cell(p.east(),true));
+        var merged=CraterSite.mergeBlastCells(p,first,second);
+        c.assertTrue(merged.size()==3,"merged footprint must contain exactly the union");
+        c.assertTrue(merged.stream().anyMatch(cell->cell.pos().equals(p.down())&&!cell.surface()),"old deepest cell must remain below surface");
+        c.assertTrue(CraterSite.mergeBlastCells(p,first,List.of(new CraterSite.Cell(p.east(8),true))).isEmpty(),"unrelated blast merged");
+        c.assertTrue(CraterSite.mergeBlastCells(p,first,List.of(new CraterSite.Cell(p.east(),true),new CraterSite.Cell(p.east(13),true))).isEmpty(),"out-of-bounds footprint merged");
+        c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "largeManualPit")
+    public void surveyLargeBoundedPit(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(10);
+        floor(c,pos,-5,5,-5,5);
+        var who=companion(c,pos.north(5));
+        try {
+            for(int x=-5;x<=5;x++) for(int z=-5;z<=5;z++) for(int y=-5;y<=-1;y++)
+                world.setBlockState(pos.add(x,y,z),(Math.abs(x)==5||Math.abs(z)==5||y==-5?Blocks.STONE:Blocks.AIR).getDefaultState(),18);
+            var cells=PitSurvey.plan(who,world,pos.down(5));
+            c.assertTrue(cells.size()==324,"expected 324 bounded cells, got "+cells.size());
+            c.assertTrue(cells.stream().filter(CraterSite.Cell::surface).count()==81,"surface count");
+            c.complete();
+        } finally { who.discard(); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "craterMaterial")
     public void craterMaterialBudgetAndRaisedBankProtection(TestContext c) {
         c.assertTrue(CraterRepair.fillMaterial(true,3,1,1,2)==Items.DIRT,"surface not reserved for dirt");
         c.assertTrue(CraterRepair.fillMaterial(false,3,1,1,2)==Items.COBBLESTONE,"depth did not use stone");
         c.assertTrue(CraterRepair.fillMaterial(false,3,1,3,0)==Items.DIRT,"all-dirt option rejected");
         c.assertTrue(CraterRepair.fillMaterial(false,3,1,1,0)==null,"reserved surface dirt consumed below ground");
+        c.assertTrue(CraterRepair.batchMaterial(false,1,0)==Items.DIRT,"partial dirt batch rejected");
+        c.assertTrue(CraterRepair.batchMaterial(false,1,1)==Items.COBBLESTONE,"stone must be preferred at depth");
+        c.assertTrue(CraterRepair.batchMaterial(true,0,10)==null,"stone used at the surface");
         var pos = base(c).up(10);
         var world = c.getWorld();
         var who = companion(c,pos);

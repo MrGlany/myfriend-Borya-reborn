@@ -24,8 +24,8 @@ import net.minecraft.world.Heightmap;
 
 /** Exact pre-blast terrain footprint, not an estimate of a crater from nearby air. */
 public final class CraterSite {
-    static final int LIMIT = 256;
-    static final int RADIUS = 10;
+    static final int LIMIT = 512;
+    static final int RADIUS = 12;
     static final int NOTICE_RADIUS = 25;
     private static final int CANOPY_SCAN = 32;
     record Cell(BlockPos pos, boolean surface, BlockState original) {
@@ -56,6 +56,30 @@ public final class CraterSite {
         this.cells = cells.stream().sorted(Comparator.comparingInt((Cell c) -> c.pos().getY())
                 .thenComparingLong(c -> c.pos().asLong())).toList();
         this.seen = seen;
+    }
+
+    /** Join only adjacent, exact blast footprints before the owner is asked. */
+    static List<Cell> mergeBlastCells(BlockPos center, List<Cell> first, List<Cell> second) {
+        if (first.isEmpty() || second.isEmpty()) return List.of();
+        Map<BlockPos, Cell> cells = new LinkedHashMap<>();
+        for (Cell c : first) {
+            if (c.structure()) return List.of();
+            cells.put(c.pos(), c);
+        }
+        boolean adjacent = second.stream().anyMatch(c -> cells.containsKey(c.pos())
+                || java.util.Arrays.stream(net.minecraft.util.math.Direction.values())
+                .anyMatch(d -> cells.containsKey(c.pos().offset(d))));
+        if (!adjacent) return List.of();
+        for (Cell c : second) {
+            if (c.structure() || c.pos().getSquaredDistance(center)>RADIUS*RADIUS) return List.of();
+            cells.merge(c.pos(),c,(a,b)->new Cell(a.pos(),a.surface()||b.surface()));
+            if (cells.size()>LIMIT) return List.of();
+        }
+        Map<Long,Integer> tops=new HashMap<>();
+        for (Cell c:cells.values()) if(c.surface())
+            tops.merge(BlockPos.asLong(c.pos().getX(),0,c.pos().getZ()),c.pos().getY(),Math::max);
+        return cells.values().stream().map(c->new Cell(c.pos(),c.surface()
+                && c.pos().getY()==tops.get(BlockPos.asLong(c.pos().getX(),0,c.pos().getZ())))).toList();
     }
 
     static boolean terrain(BlockState s) {
@@ -133,7 +157,7 @@ public final class CraterSite {
         candidates.sort(Comparator.comparing((BoryaEntity b) -> inspectionTarget(b, world, lost) == null)
                 .thenComparingDouble(b -> b.squaredDistanceTo(center)));
         for (BoryaEntity who : candidates) {
-            if (who.tasks().find(CraterRepair.class).remember(who, world, before.center(), lost)) {
+            if (who.tasks().find(CraterRepair.class).rememberBlast(who, world, before.center(), lost)) {
                 net.donila.friend.McFriend.LOGGER.info("Боря: запомнил воронку от крипера {}, {} клеток",before.center(),lost.size());
                 break;
             }

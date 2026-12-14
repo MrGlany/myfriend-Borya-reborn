@@ -56,7 +56,7 @@ implements Task {
         who.вплавь(true);
         who.строить(true);
         this.trip = who.WalkTo(куда) ? who.trip() : -1;
-        McFriend.LOGGER.info("Боря: иду домой пешком — {}, {} бл", куда.toShortString(), String.format(Locale.ROOT, "%.0f", Math.sqrt(куда.getSquaredDistance((Position)who.getPos()))));
+        if (this.trip != -1) McFriend.LOGGER.info("Боря: иду домой пешком — {}, {} бл", куда.toShortString(), String.format(Locale.ROOT, "%.0f", Math.sqrt(куда.getSquaredDistance((Position)who.getPos()))));
     }
 
     @Override

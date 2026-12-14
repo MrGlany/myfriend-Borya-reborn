@@ -84,6 +84,16 @@ public final class CraterRepair implements Task {
         return true;
     }
 
+    boolean rememberBlast(BoryaEntity who, ServerWorld world, BlockPos center, List<CraterSite.Cell> cells) {
+        if (remember(who,world,center,cells)) return true;
+        if (site==null || !site.matches(who,world) || site.offered || site.accepted
+                || site.manual || site.homeRepair || site.placed!=0) return false;
+        var merged=CraterSite.mergeBlastCells(site.center,site.cells,cells);
+        if(merged.isEmpty()) return false;
+        site=new CraterSite(site.id,site.owner,site.dimension,site.center,merged,world.getTime());
+        return true;
+    }
+
     boolean rememberHome(BoryaEntity who,ServerWorld world,BlockPos center,List<CraterSite.Cell> cells) {
         if(!BuildSkills.unlocked(who) || !remember(who,world,center,cells)) return false;
         site.homeRepair=true;
@@ -554,7 +564,7 @@ public final class CraterRepair implements Task {
         Needs n = needs();
         if (n.blocked) { pause(); return; }
         if (n.total == 0) { terrainDone(who); return; }
-        if (!hasFillBatch(who, n)) { transition(who, Phase.SUPPLY); return; }
+        if (!hasFillBatch(who, n)) { checkedHome=false; triedChests.clear(); transition(who, Phase.SUPPLY); return; }
         List<ItemEntity> remainingDrops=groundDrops();
         if (!remainingDrops.isEmpty() && workWorld.getTime()>=deferredDropsUntil) {
             transition(who,Phase.COLLECT); return;
@@ -563,11 +573,11 @@ public final class CraterRepair implements Task {
             // Complete support from the bottom in each column, rather than blocking
             // the entire repair on one unreachable cell at the global lowest Y.
             var pending=site.cells.stream().filter(c -> !c.structure() && workWorld.getBlockState(c.pos()).isAir())
-                    .map(CraterSite.Cell::pos).collect(java.util.stream.Collectors.toSet());
-            BlockPos next = pending.stream().filter(pos -> !failedCells.contains(pos)
-                            && !pending.contains(pos.down()) && !dropColumn(pos,remainingDrops)
-                            && batchMaterial(site.cells.stream().anyMatch(c -> c.pos().equals(pos) && c.surface()),
-                                    who.howMany(Items.DIRT), who.howMany(Items.COBBLESTONE)) != null)
+                    .collect(java.util.stream.Collectors.toMap(CraterSite.Cell::pos,c->c));
+            int dirt=who.howMany(Items.DIRT), stone=who.howMany(Items.COBBLESTONE);
+            BlockPos next = pending.keySet().stream().filter(pos -> !failedCells.contains(pos)
+                            && !pending.containsKey(pos.down()) && !dropColumn(pos,remainingDrops)
+                            && batchMaterial(pending.get(pos).surface(),dirt,stone) != null)
                     .min(java.util.Comparator.comparingInt(BlockPos::getY)
                             .thenComparing(pos -> !FarmApproach.reachablePlacement(who,workWorld,pos))
                             .thenComparingDouble(pos -> who.squaredDistanceTo(Vec3d.ofCenter(pos))))

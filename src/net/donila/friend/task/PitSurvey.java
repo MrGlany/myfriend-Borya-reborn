@@ -15,7 +15,7 @@ import net.minecraft.world.Heightmap;
 
 /** Flood the actual bounded cavity below each candidate rim, including air under beds/floors. */
 final class PitSurvey {
-    private static final int RADIUS=6, DEPTH=6;
+    private static final int RADIUS=9, DEPTH=8;
     private PitSurvey() {}
 
     static List<CraterSite.Cell> plan(BoryaEntity who,ServerWorld world,BlockPos seed) {

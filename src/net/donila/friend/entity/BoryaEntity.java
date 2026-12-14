@@ -3101,6 +3101,7 @@ Speaks {
                 && (this.ищетДорогу() || this.planStep() < this.plan().size())) {
             return true;
         }
+        if (owner == null && recentlyFailedRoute(destination)) return false;
         if (owner != null && this.погиб) {
             return false;
         }
@@ -3114,6 +3115,8 @@ Speaks {
         this.pocketCells = Set.of();
         this.заказЦель = destination.toImmutable();
         routeOwnership.accept(requester,owner!=null,exactNavigationRequest());
+        this.круговБезТолку=0;
+        this.кругБлижеТик=Long.MIN_VALUE;
         this.digging = false;
         this.подСебя = false;
         this.подЗемлёйКопает = false;
