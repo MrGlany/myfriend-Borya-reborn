@@ -29,6 +29,21 @@ public final class ЧастицыОкну {
         }
     }
 
+    /** Entity status is sent only to tracking clients, unlike a world particle.
+     * The preview may show an animal whose real entity was never spawned for its viewer. */
+    public static void сердечки(ServerWorld мир, net.minecraft.entity.Entity animal) {
+        double x = animal.getX(), y = animal.getBodyY(0.7), z = animal.getZ();
+        var tracking = net.fabricmc.fabric.api.networking.v1.PlayerLookup.tracking(animal);
+        for (ServerPlayerEntity игрок : мир.getPlayers()) {
+            if (!смотрит(игрок, мир, x, y, z, 0.0)) continue;
+            // Do not rely on an entity-status packet for a preview-only entity;
+            // an extra small burst also survives the real camera's particle culling.
+            int count = tracking.contains(игрок) && игрок.squaredDistanceTo(x,y,z) <= ИГРА_ЧАСТИЦЫ*ИГРА_ЧАСТИЦЫ ? 3 : 7;
+            игрок.networkHandler.sendPacket(new ParticleS2CPacket(net.minecraft.particle.ParticleTypes.HEART,
+                    true, x, y, z, 0.35f, 0.25f, 0.35f, 0.02f, count));
+        }
+    }
+
     public static void событие(ServerWorld мир, int вид, BlockPos где, int данные) {
         for (ServerPlayerEntity игрок : мир.getPlayers()) {
             if (!ЧастицыОкну.смотрит(игрок, мир, (double)где.getX() + 0.5, (double)где.getY() + 0.5, (double)где.getZ() + 0.5, 64.0)) continue;

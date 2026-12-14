@@ -2929,7 +2929,10 @@ Speaks {
             });
         }
         behaviorTicks.run(Stage.WATER, () -> this.вода.tick(this));
-        if (!netherExpedition()) behaviorTicks.run(Stage.RAIN_TALK, () -> this.оДожде.tick(this));
+        if (!netherExpedition()) {
+            behaviorTicks.run(Stage.REPAIR_WEATHER, () -> this.tasks.find(net.donila.friend.task.CraterRepair.class).observeRain(this));
+            behaviorTicks.run(Stage.RAIN_TALK, () -> this.оДожде.tick(this));
+        }
         behaviorTicks.run(Stage.TIRED_TALK, () -> this.обУсталости.tick(this));
         if (Panel.running() && ++this.sinceShown >= 5) {
             this.sinceShown = 0;
@@ -3533,16 +3536,14 @@ Speaks {
         if (this.обычныйПусто() || this.давноНеБлиже()) {
             return false;
         }
-        if (this.обычныйИсчерпан()) {
-            this.круговБезТолку = this.ближеТик() == this.кругБлижеТик ? this.круговБезТолку + 1 : 1;
-            this.кругБлижеТик = this.ближеТик();
-            if (this.круговБезТолку >= 2) {
-                this.круговБезТолку = 0;
-                McFriend.LOGGER.info("Боря: поиск обшарил всё, дороги нет и с копанием, второй круг подряд — сдаюсь сразу");
-                return false;
-            }
-        } else {
+        // A clipped search is not progress either. Previously only exhausted searches
+        // counted, so budget-limited normal/digging passes could cycle indefinitely.
+        this.круговБезТолку = this.ближеТик() == this.кругБлижеТик ? this.круговБезТолку + 1 : 1;
+        this.кругБлижеТик = this.ближеТик();
+        if (this.круговБезТолку >= 2) {
             this.круговБезТолку = 0;
+            McFriend.LOGGER.info("Боря: второй круг поиска без приближения — прерываю повтор");
+            return false;
         }
         McFriend.LOGGER.info("Боря: последняя попытка пути до цели не дала — снова обычный поиск");
         return true;

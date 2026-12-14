@@ -1398,6 +1398,23 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditWorkshopVisibility")
+    public void workshopCannotCraftThroughWall(TestContext context) {
+        floor(context);
+        BoryaEntity who = companion(context, 1, 1);
+        var world = context.getWorld();
+        BlockPos at = context.getAbsolutePos(new BlockPos(3, 1, 1));
+        world.setBlockState(at, Blocks.CRAFTING_TABLE.getDefaultState());
+        context.assertTrue(Мастерская.доступен(who, world, at), "open table not reachable");
+        world.setBlockState(at.west(), Blocks.STONE.getDefaultState());
+        world.setBlockState(at.west().up(), Blocks.STONE.getDefaultState());
+        context.assertFalse(Мастерская.доступен(who, world, at), "wall did not block crafting");
+        world.setBlockState(at.west(), Blocks.AIR.getDefaultState());
+        world.setBlockState(at.west().up(), Blocks.AIR.getDefaultState());
+        context.assertTrue(Мастерская.доступен(who, world, at), "table not reachable after removing wall");
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditGrove")
     public void grovePlantingRequiresMaterialAndValidSoil(TestContext context) {
         BoryaEntity who = companion(context, 1, 1);

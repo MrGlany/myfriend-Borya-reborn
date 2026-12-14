@@ -53,6 +53,7 @@ public final class CraterRepair implements Task {
     private long nextMissingRemark;
     private long deferredDropsUntil;
     private boolean finished, checkedHome;
+    private UUID rainRemarkSite;
     private final Set<Item> exhaustedMaterials = new HashSet<>();
 
     @Override public String name() { return "восстанавливает ландшафт"; }
@@ -238,6 +239,19 @@ public final class CraterRepair implements Task {
         return player != null && authorized(who, player) ? player : null;
     }
 
+    /** Weather observation is separate from task selection: a wet repair must not claim movement. */
+    public void observeRain(BoryaEntity who) {
+        if (!(who.getWorld() instanceof ServerWorld world) || site == null || !site.accepted
+                || !site.matches(who, world) || !Weather.rainInArea(who)) {
+            rainRemarkSite = null;
+            return;
+        }
+        if (site.id.equals(rainRemarkSite) || who.isSleeping() || who.вОбмороке()
+                || who.ordered() || who.fleeing() || who.выбирается() || who.bubble().говорит()
+                || who.плохоОтносится() || owner(who, world) == null) return;
+        if (Remark.сказать(who, McFriend.id("pit_rain_wait"), null)) rainRemarkSite = site.id;
+    }
+
     @Override public boolean claims(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld world) || !valid(who, world)
                 || who.isSleeping() || who.вОбмороке() || who.ordered() || who.плохоОтносится() || Weather.rainInArea(who)
@@ -415,12 +429,31 @@ public final class CraterRepair implements Task {
         return dirt > tops ? Items.DIRT : null;
     }
 
+    // Large repairs can be completed in repeated batches instead of requiring
+    // enough inventory space for the whole cavity at once.
+    static Item batchMaterial(boolean surface, int dirt, int stone) {
+        return surface ? (dirt > 0 ? Items.DIRT : null)
+                : stone > 0 ? Items.COBBLESTONE : dirt > 0 ? Items.DIRT : null;
+    }
+
+    private boolean hasFillBatch(BoryaEntity who, Needs n) {
+        int dirt = who.howMany(Items.DIRT), stone = who.howMany(Items.COBBLESTONE);
+        return dirt > 0 || stone > 0 && n.total > n.surface;
+    }
+
+    private void fillOrMissing(BoryaEntity who, Needs n) {
+        if (hasFillBatch(who, n)) transition(who, Phase.FILL);
+        else missing(who);
+    }
+
     private void supply(BoryaEntity who) {
         Needs n = needs();
         if (n.blocked) { pause(); return; }
         if (n.total == 0) { terrainDone(who); return; }
         int dirt = who.howMany(Items.DIRT), stone = who.howMany(Items.COBBLESTONE);
-        if (enough(n.total, n.surface, dirt, stone)) { transition(who, Phase.FILL); return; }
+        if (enough(n.total, n.surface, dirt, stone) || (long)dirt + stone >= 32 && hasFillBatch(who, n)) {
+            transition(who, Phase.FILL); return;
+        }
         if (!checkedHome) for (BlockPos pos : ChestKnowledge.candidates(who,workWorld,ДеревянныеВещи.сундукиДома(who, workWorld),
                 s -> s.isOf(Items.DIRT) || dirt >= n.surface && s.isOf(Items.COBBLESTONE))) {
             if (triedChests.size() >= 8 || triedChests.contains(pos)) continue;
@@ -430,10 +463,10 @@ public final class CraterRepair implements Task {
             return;
         }
         checkedHome = true;
-        if (!BuildSkills.repairProcurement(who, site.manual)) { missing(who); return; }
+        if (!BuildSkills.repairProcurement(who, site.manual)) { fillOrMissing(who, n); return; }
         Item next = dirt < n.surface ? Items.DIRT
                 : who.естьКирка() && !exhaustedMaterials.contains(Items.COBBLESTONE) ? Items.COBBLESTONE : Items.DIRT;
-        if (exhaustedMaterials.contains(next)) { missing(who); return; }
+        if (exhaustedMaterials.contains(next)) { fillOrMissing(who, n); return; }
         if (search == null || material != next || search.done()) {
             material = next;
             search = new CraterMaterialSearch(site.center, material);
@@ -471,7 +504,7 @@ public final class CraterRepair implements Task {
         if (enough(n.total,n.surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE))) {
             transition(who,Phase.COLLECT); return;
         }
-        if (!NearbyDropPickup.fits(who.bag(), new ItemStack(material))) { missing(who); return; }
+        if (!NearbyDropPickup.fits(who.bag(), new ItemStack(material))) { fillOrMissing(who, n); return; }
         BlockPos candidate = search.step(who, workWorld, failedSources);
         if (candidate != null) {
             setTarget(who, candidate);
@@ -521,6 +554,7 @@ public final class CraterRepair implements Task {
         Needs n = needs();
         if (n.blocked) { pause(); return; }
         if (n.total == 0) { terrainDone(who); return; }
+        if (!hasFillBatch(who, n)) { transition(who, Phase.SUPPLY); return; }
         List<ItemEntity> remainingDrops=groundDrops();
         if (!remainingDrops.isEmpty() && workWorld.getTime()>=deferredDropsUntil) {
             transition(who,Phase.COLLECT); return;
@@ -531,7 +565,9 @@ public final class CraterRepair implements Task {
             var pending=site.cells.stream().filter(c -> !c.structure() && workWorld.getBlockState(c.pos()).isAir())
                     .map(CraterSite.Cell::pos).collect(java.util.stream.Collectors.toSet());
             BlockPos next = pending.stream().filter(pos -> !failedCells.contains(pos)
-                            && !pending.contains(pos.down()) && !dropColumn(pos,remainingDrops))
+                            && !pending.contains(pos.down()) && !dropColumn(pos,remainingDrops)
+                            && batchMaterial(site.cells.stream().anyMatch(c -> c.pos().equals(pos) && c.surface()),
+                                    who.howMany(Items.DIRT), who.howMany(Items.COBBLESTONE)) != null)
                     .min(java.util.Comparator.comparingInt(BlockPos::getY)
                             .thenComparing(pos -> !FarmApproach.reachablePlacement(who,workWorld,pos))
                             .thenComparingDouble(pos -> who.squaredDistanceTo(Vec3d.ofCenter(pos))))
@@ -547,6 +583,7 @@ public final class CraterRepair implements Task {
         if (occupied(target,false)) { failedCells.add(target); setTarget(who,null); return; }
         boolean surface = site.cells.stream().anyMatch(c -> c.pos().equals(target) && c.surface());
         Item item = fillMaterial(surface,n.total,n.surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE));
+        if (item == null) item = batchMaterial(surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE));
         if (item == null) { transition(who,Phase.SUPPLY); return; }
         if (!place(who,workWorld,target,item)) { failedCells.add(target); setTarget(who,null); return; }
         site.placed++;
@@ -717,5 +754,6 @@ public final class CraterRepair implements Task {
     public void load(NbtCompound nbt) {
         site = CraterSite.read(nbt.getCompound("CraterRepairV1"));
         nextTry = 0;
+        rainRemarkSite = null;
     }
 }

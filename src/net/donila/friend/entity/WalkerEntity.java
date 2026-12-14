@@ -127,6 +127,9 @@ extends PathAwareEntity {
     private static final int MAX_FRUITLESS = 3;
     private static final int MAX_FRUITLESS_AIMED = 12;
     private BlockPos goal;
+    private BlockPos failedRouteFrom, failedRouteGoal;
+    private World failedRouteWorld;
+    private long failedRouteAt;
     private final WalkerSurfaceRequest<Thinker> surfaceRequest = new WalkerSurfaceRequest<>(Thinker::drop);
     private int surfaceRemarkAt;
 
@@ -511,6 +514,10 @@ extends PathAwareEntity {
             destination = this.cooler(destination);
         }
         if (!validDestination(destination)) return false;
+        if (owner == null && failedRouteWorld == getWorld() && failedRouteFrom != null && failedRouteGoal != null
+                && getWorld().getTime() >= failedRouteAt && getWorld().getTime()-failedRouteAt < 100
+                && failedRouteFrom.getSquaredDistance(getBlockPos()) <= 4
+                && failedRouteGoal.getSquaredDistance(destination) <= 4) return false;
         retrySearchAt = -1;
         invalidateSurfaceSearch();
         this.resumeGoal = null;
@@ -1659,6 +1666,7 @@ extends PathAwareEntity {
             McFriend.LOGGER.info(this.ярлык() + "Ходок: продолжения нет, стою");
             this.tell("Отсюда туда дороги нет");
             this.дорогиНет(this.goal);
+            this.rememberFailedRoute();
             this.stop();
             return;
         }
@@ -1719,6 +1727,14 @@ extends PathAwareEntity {
         return с.toString();
     }
 
+    private void rememberFailedRoute() {
+        if (this.goal == null || this.orderedBy != null || this.fleeing || this.выбирается()) return;
+        failedRouteFrom = getBlockPos().toImmutable();
+        failedRouteGoal = this.goal.toImmutable();
+        failedRouteWorld = getWorld();
+        failedRouteAt = getWorld().getTime();
+    }
+
     private void carryOn(String why) {
         int patience;
         this.счёт.пересчётов.merge(why, 1, Integer::sum);
@@ -1746,6 +1762,8 @@ extends PathAwareEntity {
                 return;
             }
             McFriend.LOGGER.info(this.ярлык() + "Ходок: ближе {} блоков не подобраться, стою", String.format("%.0f", now));
+            this.дорогиНет(this.goal);
+            this.rememberFailedRoute();
             this.stop();
             return;
         }

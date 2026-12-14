@@ -25,8 +25,7 @@ public abstract class ServerLevelToWindow {
     @Inject(method="sendEntityStatus", at=@At("HEAD"))
     private void mcfriend$animalHearts(net.minecraft.entity.Entity entity, byte status, CallbackInfo ci) {
         if (status != 18 || !(entity instanceof net.minecraft.entity.passive.AnimalEntity)) return;
-        ЧастицыОкну.частицы((ServerWorld)(Object)this, net.minecraft.particle.ParticleTypes.HEART,
-                entity.getX(), entity.getBodyY(0.7), entity.getZ(), 7, 0.4, 0.3, 0.4, 0.02);
+        ЧастицыОкну.сердечки((ServerWorld)(Object)this, entity);
     }
 
     @Inject(method={"syncWorldEvent"}, at={@At(value="HEAD")})

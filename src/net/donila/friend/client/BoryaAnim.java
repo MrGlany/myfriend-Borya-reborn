@@ -67,6 +67,15 @@ final class BoryaAnim {
         if (КЛИПЫ.isEmpty()) {
             return;
         }
+        // Плавание: клип «swim» в файле анимаций был, но его никто не
+        // запрашивал — Боря плыл стоя, с обычными руками и ногами.
+        if (кто.isInSwimmingPose() || кто.isSwimming()) {
+            Клип плавание = КЛИПЫ.get("swim");
+            if (плавание != null) {
+                BoryaAnim.наложить(модель, плавание, (возраст + доля) / 20.0f, 1.0f, true);
+                return;
+            }
+        }
         ItemStack рука = кто.getMainHandStack();
         String особый = null;
         float прогресс = 0.0f;
@@ -85,15 +94,6 @@ final class BoryaAnim {
                 BoryaAnim.наложить(модель, клип, прогресс * клип.длина(), 1.0f, true);
             }
             return;
-        }
-        // Плавание: клип «swim» в файле анимаций был, но его никто не
-        // запрашивал — Боря плыл стоя, с обычными руками и ногами.
-        if (кто.isInSwimmingPose() || кто.isSwimming() || кто.isTouchingWater() && !кто.isOnGround()) {
-            Клип плавание = КЛИПЫ.get("swim");
-            if (плавание != null) {
-                BoryaAnim.наложить(модель, плавание, (возраст + доля) / 20.0f, 1.0f, true);
-                return;
-            }
         }
         float весХодьбы = Math.min(1.0f, размах * 2.2f);
         if (весХодьбы > 0.02f) {

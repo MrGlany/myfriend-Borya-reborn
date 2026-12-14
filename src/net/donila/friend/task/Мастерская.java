@@ -48,11 +48,8 @@ final class Мастерская {
     private int стуков;
     private Task presenter;
     private ItemStack сделанная = ItemStack.EMPTY;
-    private int trip = -1;
-    private BlockPos послан;
-    private long идтиНеРаньше;
+    private final FarmApproach approach = new FarmApproach(ДОЙТИ);
     private long дойтиДо = -1L;
-    private int неВышло;
     String почему = "";
     private Object фраза;
     private int фразуЖдёт;
@@ -93,24 +90,25 @@ final class Мастерская {
             return false;
         }
         Vec3d центр = Vec3d.ofCenter(this.верстак);
-        if (this.шаг != Шаг.ИДТИ && who.getPos().squaredDistanceTo(центр) > 16.0) {
-            return this.неВышло(who, "слишком далеко от верстака");
+        // Revalidate physical access before every swing and before consuming ingredients.
+        if ((this.шаг == Шаг.ПОВЕРНУТЬСЯ || this.шаг == Шаг.СТУЧАТЬ) && !доступен(who, мир, this.верстак)) {
+            this.шаг = Шаг.ИДТИ;
+            this.дойтиДо = -1L;
+            this.тиков = 0;
+            this.стуков = 0;
         }
         switch (this.шаг.ordinal()) {
             case 0: {
                 if (this.дойтиДо < 0L) {
-                    this.дойтиДо = мир.getTime() + 1200L;
+                    this.дойтиДо = мир.getTime() + ДОЙТИ;
+                    this.approach.begin(who);
                 }
-                if (this.подойти(who, мир)) {
-                    if (this.trip >= 0 && who.trip() == this.trip) {
-                        who.stop();
-                    }
-                    this.trip = -1;
+                if (this.approach.ready(who, мир, центр, this.верстак, null, null)) {
                     this.шаг = Шаг.ПОВЕРНУТЬСЯ;
                     this.тиков = 0;
                     break;
                 }
-                if (this.неВышло < 3 && мир.getTime() <= this.дойтиДо) break;
+                if (!this.approach.expired(who) && мир.getTime() <= this.дойтиДо) break;
                 return this.неВышло(who, "не дошёл до верстака");
             }
             case 1: {
@@ -208,6 +206,7 @@ final class Мастерская {
     private boolean неВышло(BoryaEntity who, String почему) {
         this.почему = почему;
         this.шаг = Шаг.НЕ_ВЫШЛО;
+        this.approach.stop(who);
         this.фразуПрочь(who);
         this.убратьПоказ(who);
         this.отпуститьВзгляд(who);
@@ -262,32 +261,11 @@ final class Мастерская {
         this.фразуПрочь(who);
         this.убратьПоказ(who);
         this.отпуститьВзгляд(who);
-        if (this.trip >= 0 && who.trip() == this.trip) {
-            who.stop();
-        }
-        this.trip = -1;
+        this.approach.stop(who);
     }
 
-    private boolean подойти(BoryaEntity who, ServerWorld мир) {
-        boolean идёт;
-        double dz;
-        double dx = who.getX() - ((double)this.верстак.getX() + 0.5);
-        if (Math.hypot(dx, dz = who.getZ() - ((double)this.верстак.getZ() + 0.5)) <= 2.0 && Math.abs(who.getY() - (double)this.верстак.getY()) < 2.5) {
-            return true;
-        }
-        long сейчас = мир.getTime();
-        boolean bl = идёт = this.trip >= 0 && who.trip() == this.trip;
-        if (!идёт && сейчас >= this.идтиНеРаньше) {
-            BlockPos куда = ДеревянныеВещи.гдеВстать(мир, who, this.верстак);
-            if (куда != null && who.WalkTo(куда)) {
-                this.trip = who.trip();
-                this.послан = куда;
-            } else {
-                ++this.неВышло;
-            }
-            this.идтиНеРаньше = сейчас + 20L;
-        }
-        return false;
+    static boolean доступен(BoryaEntity who, ServerWorld world, BlockPos table) {
+        return FarmApproach.reachable(who, world, Vec3d.ofCenter(table), table);
     }
 
     static enum Шаг {
