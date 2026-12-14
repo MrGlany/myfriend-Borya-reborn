@@ -105,7 +105,7 @@ jobs:
 
   # One explicitly authorized regular release. Ordinary builds remain read-only.
   publish-v1-5-19:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'MrGlany/myfriend-Borya-reborn' && github.event.head_commit.message == 'Release v1.5.19'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'MrGlany/myfriend-Borya-reborn' && github.event.head_commit.message == 'Release v1.5.19: validate current project version'
     needs: fabric
     runs-on: ubuntu-latest
     timeout-minutes: 10

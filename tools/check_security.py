@@ -96,6 +96,12 @@ if descriptor.is_file():
         errors.append(f"Invalid okno_mir descriptor: {failure}")
 
 if "--jar" in sys.argv:
+    # Validate against the same single numeric project version used by remapJar.
+    versions = re.findall(r"(?m)^\s*version\s*=\s*['\"](\d+\.\d+\.\d+)['\"]\s*$",
+                          (root / "build.gradle").read_text(encoding="utf-8"))
+    if len(versions) != 1:
+        sys.exit("Cannot identify a unique numeric release version in build.gradle")
+    expected_version = versions[0]
     jars = [p for p in (root / "build/libs").glob("*.jar")
             if not p.name.endswith("-sources.jar")]
     if not jars:
@@ -119,7 +125,7 @@ if "--jar" in sys.argv:
                     errors.append(f"{jar.name}: shader bytes changed: {entry}")
             print(f"{jar.name}: checked {len(expected_assets)} source asset paths and client shader bytes")
             metadata = json.loads(archive.read("fabric.mod.json"))
-            if metadata.get("id") != "mcfriend" or metadata.get("version") != "1.5.18":
+            if metadata.get("id") != "mcfriend" or metadata.get("version") != expected_version:
                 errors.append(f"{jar.name}: wrong mod id or release candidate version")
             if metadata.get("depends", {}).get("minecraft") != "1.21.1":
                 errors.append(f"{jar.name}: wrong Minecraft target")
