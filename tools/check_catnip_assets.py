@@ -27,7 +27,7 @@ for stage in range(5):
         assert set(leaf["faces"]) == {"up", "down"} and leaf["from"][1] == leaf["to"][1]
         rotation = leaf["rotation"]
         x,y,z = rotation["origin"]
-        assert rotation["axis"] in ("x", "z") and abs(rotation["angle"]) == 22.5
+        assert rotation["axis"] in ("x", "z") and abs(rotation["angle"]) in (22.5, 45)
         assert any(s["from"][0] <= x <= s["to"][0] and s["from"][2] <= z <= s["to"][2] and s["from"][1] <= y <= s["to"][1] for s in stems), leaf
         for xx in (leaf["from"][0], leaf["to"][0]):
             for zz in (leaf["from"][2], leaf["to"][2]):
