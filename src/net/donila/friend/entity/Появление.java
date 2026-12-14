@@ -55,6 +55,8 @@ extends PersistentState {
     // Постоянный учёт: игрок -> UUID его Бори. Не зависит от загрузки чанков.
     private final Map<String, String> владельцы = new HashMap<String, String>();
     private final Map<String, Long> ждалБорю = new HashMap<String, Long>();
+    private record RecoveryPrompt(UUID companion,long expires){}
+    private final Map<UUID,RecoveryPrompt> recoveryPrompts=new HashMap<>();
     private static final Set<UUID> ЗАГРУЖЕНЫ;
 
     public static boolean первыеДни(World мир) {
@@ -120,6 +122,7 @@ extends PersistentState {
         });
         ServerPlayConnectionEvents.DISCONNECT.register((связь, сервер) -> {
             ЗАГРУЖЕНЫ.remove(связь.getPlayer().getUuid());
+            память(сервер).recoveryPrompts.remove(связь.getPlayer().getUuid());
             Появление.обновитьИмена(сервер);
         });
         // Яйцо — обычный предмет и при смерти выпадает. Если игрок умер до
@@ -303,10 +306,41 @@ extends PersistentState {
         return saved!=null && найти(server,saved)==null && найтиПоХозяину(server,player.getUuid())==null;
     }
 
+    /** Issue a short-lived, UUID-bound confirmation after displaying the warning.
+     * Even a first click while already sneaking cannot silently replace a companion. */
+    public static boolean promptEggRecovery(ServerPlayerEntity player) {
+        UUID id=missingForEgg(player);
+        if(id==null)return false;
+        var server=player.getServer();
+        память(server).recoveryPrompts.put(player.getUuid(),new RecoveryPrompt(id,server.getOverworld().getTime()+1200));
+        return true;
+    }
+
+    public static boolean canConfirmEggRecovery(ServerPlayerEntity player) {
+        UUID id=missingForEgg(player);
+        if(id==null || !player.isSneaking())return false;
+        var server=player.getServer();
+        var prompt=память(server).recoveryPrompts.get(player.getUuid());
+        return prompt!=null && id.equals(prompt.companion()) && server.getOverworld().getTime()<=prompt.expires();
+    }
+
+    /** Give back a usable egg when a verified orphan is found in survival. */
+    static void offerRecoveryEgg(MinecraftServer server,UUID companion){
+        var data=память(server);
+        for(var entry:data.владельцы.entrySet()){
+            if(!companion.toString().equals(entry.getValue()))continue;
+            var player=server.getPlayerManager().getPlayer(UUID.fromString(entry.getKey()));
+            if(player==null || !companion.equals(missingForEgg(player)))continue;
+            ItemStack egg=new ItemStack(net.donila.friend.item.ModItems.BORYA_EGG);
+            if(!player.getInventory().contains(egg) && player.getInventory().insertStack(egg))
+                player.sendMessage(net.minecraft.text.Text.translatable("mcfriend.ui.egg_recover_confirm"),false);
+        }
+    }
+
     /** Explicit sneak-use only. Do not lose the old association if the new
      * entity cannot be spawned. The old entity's inventory cannot be recreated. */
     public static BoryaEntity recoverWithEgg(ServerPlayerEntity player) {
-        if(!player.isSneaking())return null;
+        if(!canConfirmEggRecovery(player))return null;
         UUID old=missingForEgg(player);
         if(old==null)return null;
         var server=player.getServer();
@@ -316,6 +350,7 @@ extends PersistentState {
             replacement.discard();
             return null;
         }
+        память(server).recoveryPrompts.remove(player.getUuid());
         закрепить(replacement,player);
         McFriend.LOGGER.warn("Owner {} confirmed replacement of missing Borya {} -> {}",player.getUuid(),old,replacement.getUuid());
         return replacement;
@@ -338,6 +373,8 @@ extends PersistentState {
         // У игрока уже есть Боря — даже если его чанк сейчас не загружен.
         // Раньше проверка смотрела только загруженные сущности и спавнила второго.
         if (известный != null) {
+            UUID missing=missingForEgg(игрок);
+            if(missing!=null){offerRecoveryEgg(сервер,missing);return;}
             BoryaEntity боря = Появление.найти(сервер, известный);
             if (боря != null && (игрок.getUuid().equals(боря.хозяин())
                     || боря.хозяин() == null && !память.reservedForOther(игрок.getUuid(), боря))) {

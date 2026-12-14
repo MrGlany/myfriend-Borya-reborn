@@ -33,7 +33,8 @@ public final class BoryaEggItem extends Item {
 
         BoryaEntity боря;
         if (Появление.missingForEgg(игрок)!=null) {
-            if(!игрок.isSneaking()){
+            if(!Появление.canConfirmEggRecovery(игрок)){
+                Появление.promptEggRecovery(игрок);
                 игрок.sendMessage(Text.translatable("mcfriend.ui.egg_recover_confirm"),false);
                 return TypedActionResult.fail(egg);
             }

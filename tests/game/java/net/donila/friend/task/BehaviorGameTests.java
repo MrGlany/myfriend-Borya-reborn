@@ -5407,6 +5407,8 @@ public final class BehaviorGameTests implements FabricGameTest {
                 owner.setSneaking(false);
                 context.assertTrue(net.donila.friend.entity.Появление.recoverWithEgg(owner)==null,"replacement without consent");
                 owner.setSneaking(true);
+                context.assertTrue(net.donila.friend.entity.Появление.recoverWithEgg(owner)==null,"first sneak click replaced without warning");
+                context.assertTrue(net.donila.friend.entity.Появление.promptEggRecovery(owner),"could not issue recovery warning");
                 context.assertTrue(net.donila.friend.entity.Появление.missingForEgg(other)==null,"other owner replaceable");
                 replacement=net.donila.friend.entity.Появление.recoverWithEgg(owner);
                 context.assertTrue(replacement!=null && owner.getUuid().equals(replacement.хозяин()),"replacement failed");

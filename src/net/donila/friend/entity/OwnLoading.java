@@ -106,6 +106,7 @@ public final class OwnLoading extends PersistentState {
                 // the saved location until an owner explicitly confirms replacement.
                 data.verifiedAbsent.put(id, wake.pos.toLong());
                 data.finishWake(world,id);
+                Появление.offerRecoveryEgg(running,id);
                 continue;
             }
             if (now - wake.deadline < 0) continue;
@@ -194,7 +195,7 @@ public final class OwnLoading extends PersistentState {
     static boolean mayForgetMissing(MinecraftServer server, UUID id) {
         for (ServerWorld world : server.getWorlds()) {
             OwnLoading data = of(world);
-            if (world.getEntity(id) != null || data.waiting.containsKey(id) || data.waking.containsKey(id)
+            if (entityManager(world).has(id) || world.getEntity(id) != null || data.waiting.containsKey(id) || data.waking.containsKey(id)
                     || data.где.containsKey(id) && !data.timedOut.contains(id) && !data.verifiedAbsent.containsKey(id)) return false;
         }
         return true;
