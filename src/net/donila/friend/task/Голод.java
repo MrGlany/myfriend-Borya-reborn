@@ -149,6 +149,20 @@ public final class Голод {
             }
             groups.computeIfAbsent(подобрал.от().getUuid(), ignored -> new ArrayList<>()).add(подобрал);
         }
+        // An unsolicited owner gift of catnip is a treat, even when Borya is full.
+        // Use the existing single pending snack slot; never consume a whole thrown stack.
+        if (this.кусочекДали == null && !who.reunionApproaching() && !who.reunionSitting()) {
+            var ownerGifts = groups.get(who.хозяин());
+            if (ownerGifts != null) {
+                var mint = ownerGifts.stream().filter(p -> p.что().isOf(net.donila.friend.item.ModItems.CATNIP))
+                        .findFirst().orElse(null);
+                if (mint != null) {
+                    this.кусочекОт = null;
+                    this.кусочекДали = mint;
+                    return;
+                }
+            }
+        }
         if (groups.isEmpty() || this.ждётОт != null
                 || who.tasks().current() instanceof Поесть food && food.просит()) return;
         if (this.кусочекОт != null && (who.хозяин() == null || who.хозяин().equals(this.кусочекОт))) {

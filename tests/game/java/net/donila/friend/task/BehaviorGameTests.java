@@ -1832,6 +1832,21 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "catnipFood")
+    public void catnipHasDifferentPlayerAndCompanionNutrition(TestContext context) {
+        var mint = new ItemStack(net.donila.friend.item.ModItems.CATNIP, 2);
+        var food = mint.get(net.minecraft.component.DataComponentTypes.FOOD);
+        context.assertTrue(food != null && food.nutrition() == 1 && food.canAlwaysEat(), "player must receive half a hunger icon");
+        context.assertTrue(food.effects().stream().anyMatch(e -> e.effect().getEffectType().equals(net.minecraft.entity.effect.StatusEffects.NAUSEA) && e.probability() == 1.0f), "player nausea missing");
+        context.assertTrue(Поесть.можноСамому(mint) && !Поесть.можноДать(mint), "catnip is a companion treat, not a player food delivery");
+        var bag = new net.minecraft.inventory.SimpleInventory(1);
+        bag.setStack(0, mint);
+        context.assertTrue(net.donila.friend.food.Food.restores(mint) == 3.0, "companion nutrition must be three points");
+        context.assertTrue(net.donila.friend.food.Food.eat(bag, mint.copy()) == 0.0, "detached treat must not restore food");
+        context.assertTrue(net.donila.friend.food.Food.eat(bag, bag.getStack(0)) == 3.0 && bag.getStack(0).getCount() == 1, "one actual leaf consumed");
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditSnackWindow")
     public void snackRequestRejectsOlderAndExpiredGifts(TestContext context) {
         context.assertFalse(Голод.snackMatches(100, 99, 110), "older gift answered new request");

@@ -924,5 +924,9 @@
   "itemGroup.mcfriend.debug": "Боря — Отладка",
   "itemGroup.mcfriend.gameplay": "Боря — Предметы",
   "mcfriend.walled.left_witness": "Боря ушёл. Возможно, со временем он захочет вернуться.",
-  "mcfriend.ui.borya_stored_with_player": "Боря сейчас переносится игроком. Поставь его на землю, чтобы снова взаимодействовать с ним."
+  "mcfriend.ui.borya_stored_with_player": "Боря сейчас переносится игроком. Поставь его на землю, чтобы снова взаимодействовать с ним.",
+  "mcfriend.catnip.enjoy.0": "Ёма, как же хорошо!",
+  "mcfriend.catnip.enjoy.1": "М-м-м, обожаю эту мяту!",
+  "mcfriend.catnip.enjoy.2": "Ух, аж усы щекочет!",
+  "mcfriend.catnip.enjoy.3": "Вот это вкуснятина!"
 }

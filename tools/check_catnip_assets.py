@@ -18,9 +18,12 @@ for stage in range(5):
     leaves = [e for e in model["elements"] if "rotation" in e]
     stems = [e for e in model["elements"] if "rotation" not in e]
     assert stems and leaves
+    # Farmland collision surface is one model unit below the crop block.
+    assert all(s["from"][1] == -1 for s in stems), (stage, "floating stem")
     for element in model["elements"]:
         lo, hi = element["from"], element["to"]
-        assert all(0 <= l <= h <= 16 for l,h in zip(lo,hi)), element
+        assert all((-1 if axis == 1 and "rotation" not in element else 0) <= l <= h <= 16
+                   for axis,(l,h) in enumerate(zip(lo,hi))), element
         for face in element["faces"].values():
             assert face["texture"][1:] in model["textures"]
     for leaf in leaves:

@@ -20,7 +20,10 @@ public final class Food {
 
     public static double restores(ItemStack stack) {
         FoodComponent food = (FoodComponent)stack.get(DataComponentTypes.FOOD);
-        return food == null ? 0.0 : (double)food.nutrition() / 2.0;
+        if (food == null) return 0.0;
+        // Borya uses a ten-point satiety meter; the player's vanilla nutrition remains 1.
+        if (stack.isOf(net.donila.friend.item.ModItems.CATNIP)) return 3.0;
+        return (double)food.nutrition() / 2.0;
     }
 
     public static ItemStack best(Inventory bag, double room) {

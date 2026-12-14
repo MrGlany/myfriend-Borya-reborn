@@ -690,13 +690,32 @@ Speaks {
     void reunionClearAnger() {
         if (grievances.angryAt(CompanionGrievances.Cause.REUNION,getWorld().getTime())) grievances.until(-1);
     }
-    void reunionSay(String key) {
+    void reunionSay(String key) { localizedShortLine(key, 6, true); }
+
+    /** A pleasant treat, not the player's nausea effect. Called after actual consumption. */
+    public void catnipEnjoyed() {
+        if (!(getWorld() instanceof ServerWorld world)) return;
+        var energy = meters().get("энергия");
+        if (energy != null) energy.add(1.0);
+        world.spawnParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY()+1.0, getZ(), 8, 0.35, 0.45, 0.35, 0.02);
+        if (!злится()) {
+            String key = switch (getRandom().nextInt(4)) {
+                case 0 -> "mcfriend.catnip.enjoy.0";
+                case 1 -> "mcfriend.catnip.enjoy.1";
+                case 2 -> "mcfriend.catnip.enjoy.2";
+                default -> "mcfriend.catnip.enjoy.3";
+            };
+            localizedShortLine(key, 9, false);
+        }
+    }
+
+    private void localizedShortLine(String key, int face, boolean interrupt) {
         String ru=net.donila.friend.talk.Язык.uiRussian(key);
         String en;
         try (var language=net.donila.friend.talk.Язык.scope("en_us")) { en=net.donila.friend.talk.Язык.ui(key); }
         String text="en_us".equals(dialogueLanguage())?en:ru;
-        bubble.замолчать();
-        bubble.сказать(new Lines.Фраза(List.of(new Lines.Кусок(text,6,"спокойно",0,false,ru,en)),6,"спокойно"),this.ворчание);
+        if (interrupt) bubble.замолчать();
+        bubble.сказать(new Lines.Фраза(List.of(new Lines.Кусок(text,face,"спокойно",0,false,ru,en)),face,"спокойно"),this.ворчание);
     }
 
     public float обида() { return relationships.resentment(); }

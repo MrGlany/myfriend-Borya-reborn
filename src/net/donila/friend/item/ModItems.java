@@ -71,7 +71,9 @@ public class ModItems {
 
     public static final net.minecraft.block.Block CATNIP_BUSH = Registry.register(Registries.BLOCK,McFriend.id("catnip_bush"),
             new CatnipBush(net.minecraft.block.AbstractBlock.Settings.copy(net.minecraft.block.Blocks.WHEAT)));
-    public static final Item CATNIP = Registry.register(Registries.ITEM,McFriend.id("catnip"),new Item(new Item.Settings()));
+    public static final Item CATNIP = Registry.register(Registries.ITEM,McFriend.id("catnip"),new Item(new Item.Settings().food(new net.minecraft.component.type.FoodComponent.Builder()
+            .nutrition(1).saturationModifier(0.1f).alwaysEdible()
+            .statusEffect(new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.NAUSEA, 200), 1.0f).build())));
     public static final Item CATNIP_SEEDS = Registry.register(Registries.ITEM,McFriend.id("catnip_seeds"),
             new net.minecraft.item.AliasedBlockItem(CATNIP_BUSH,new Item.Settings()));
 

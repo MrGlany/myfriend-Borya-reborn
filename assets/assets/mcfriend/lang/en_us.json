@@ -924,5 +924,9 @@
   "itemGroup.mcfriend.debug": "Borya — Debug",
   "itemGroup.mcfriend.gameplay": "Borya — Items",
   "mcfriend.walled.left_witness": "Borya has left. Perhaps in time he'll want to come back.",
-  "mcfriend.ui.borya_stored_with_player": "Borya is being carried by a player. Put him down to interact with him again."
+  "mcfriend.ui.borya_stored_with_player": "Borya is being carried by a player. Put him down to interact with him again.",
+  "mcfriend.catnip.enjoy.0": "Whoa, that feels good!",
+  "mcfriend.catnip.enjoy.1": "Mmm, I love this catnip!",
+  "mcfriend.catnip.enjoy.2": "Whoa, my whiskers are tingling!",
+  "mcfriend.catnip.enjoy.3": "Now that's a tasty treat!"
 }

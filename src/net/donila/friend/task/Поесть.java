@@ -263,6 +263,11 @@ implements Task {
                 || Поесть.сытость(who) < 4.0 && !Поесть.выбрать(who, Поесть.сытость(who)).isEmpty());
     }
 
+    private boolean catnipSnack(BoryaEntity who) {
+        var snack = who.голод().кусочекДали();
+        return snack != null && snack.что().isOf(net.donila.friend.item.ModItems.CATNIP);
+    }
+
     @Override public int rank(BoryaEntity who) {
         return homeMeal(who) || who.вПутиДомой() && who.tasks().current()==this
                 && this.шаг==Шаг.ЕСТ && !this.кончил ? 25 : rank();
@@ -312,7 +317,8 @@ implements Task {
         // «Ходи за мной» важнее будничной охоты: раньше голод ранга 11
         // перебивал Follow ранга 10, и Боря убегал есть вопреки команде.
         // Голодный до 2 квадратиков всё равно идёт есть.
-        if (who.switched("ходить за мной") && сыт >= 2.0) {
+        if (who.switched("ходить за мной") && сыт >= 2.0
+                && !(catnipSnack(who) && Threat.validCompanionRecipient(who, who.голод().кусочекДали().от(), 8.0))) {
             return false;
         }
         // /строй важнее будничного перекуса: при сытости 3 и выше Боря не
@@ -599,7 +605,8 @@ implements Task {
     public boolean done(BoryaEntity who) {
         return this.кончил
             || who.ordered()
-            || who.switched("ходить за мной") && Поесть.сытость(who) >= 2.0;
+            || who.switched("ходить за мной") && Поесть.сытость(who) >= 2.0
+                && !(this.шаг == Шаг.ЕСТ && this.еда.isOf(net.donila.friend.item.ModItems.CATNIP));
     }
 
     @Override
@@ -827,7 +834,7 @@ implements Task {
      * и рыбу Боря сперва жарит в печке (задача «Готовит»).
      */
     static boolean можноДать(ItemStack s) {
-        return s.contains(DataComponentTypes.FOOD) && !Поесть.сырое(s)
+        return s.contains(DataComponentTypes.FOOD) && !s.isOf(net.donila.friend.item.ModItems.CATNIP) && !Поесть.сырое(s)
             && !s.isOf(Items.GOLDEN_APPLE) && !s.isOf(Items.ENCHANTED_GOLDEN_APPLE);
     }
 
@@ -859,7 +866,7 @@ implements Task {
     }
 
     public static boolean можноСамому(ItemStack s) {
-        return Food.edible(s) && !Поесть.плохая(s) && !Поесть.особая(s);
+        return Food.edible(s) && (s.isOf(net.donila.friend.item.ModItems.CATNIP) || !Поесть.плохая(s) && !Поесть.особая(s));
     }
 
     static boolean можноИзРук(ItemStack s) {
@@ -953,6 +960,7 @@ implements Task {
             who.clearActiveItem();
         }
         String имя = this.еда.getName().getString();
+        boolean mint = this.еда.isOf(net.donila.friend.item.ModItems.CATNIP);
         double даёт = Food.eat(who.bag(), this.еда);
         if (даёт <= 0) {
             this.благодарить = false;
@@ -969,6 +977,12 @@ implements Task {
         who.getWorld().playSound(null, who.getX(), who.getY(), who.getZ(), SoundEvents.ENTITY_PLAYER_BURP, SoundCategory.NEUTRAL, 0.4f, 1.0f);
         McFriend.LOGGER.info("Боря: съел {} — сытости прибыло {}, теперь {}", new Object[]{имя, String.format(Locale.ROOT, "%.1f", даёт), String.format(Locale.ROOT, "%.1f", Поесть.сытость(who))});
         this.снять(who);
+        if (mint) {
+            who.catnipEnjoyed();
+            this.благодарить = false;
+            this.кончил = true;
+            return;
+        }
         this.поел(who);
     }
 
