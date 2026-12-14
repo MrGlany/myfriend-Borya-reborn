@@ -20,6 +20,8 @@ final class BoryaRelationships {
         return Float.isFinite(amount) ? Math.min(10.0f, value + Math.max(0.0f, amount)) : value;
     }
 
+    void reunionStart() { resentment=5.0f; respect=4.0f; trust=2.0f; }
+    void forgive(float amount) { if (Float.isFinite(amount) && amount>0) { resentment=Math.max(0,resentment-amount); trust=increase(trust,amount*0.6f); } }
     void offend(float amount) { resentment = increase(resentment, amount); }
     void respect(float amount) { respect = increase(respect, amount); }
     void trust(float amount) { trust = increase(trust, amount); }

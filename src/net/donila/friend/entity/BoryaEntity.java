@@ -203,6 +203,7 @@ Speaks {
     private int осматриваетсяДо;
     private static final TrackedData<Float> HUNT = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<ItemStack> SHOWN_OFFHAND = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.ITEM_STACK);
+    private static final TrackedData<Boolean> REUNION_SITTING = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
     private final Bubble bubble = new Bubble((MobEntity)this, SAYS);
     private final Said said = new Said();
     private final Met met = new Met();
@@ -460,6 +461,7 @@ Speaks {
     private final CompanionRequests requests = new CompanionRequests();
     // Взаимоотношения с игроком (0..10 каждое).
     private final BoryaRelationships relationships = new BoryaRelationships();
+    private final ReunionMemory reunion = new ReunionMemory();
     // Временная просьба обыскать данж рядом с игроком.
     // В мультиплеере у каждого игрока свой Боря.
     private UUID хозяин;
@@ -651,6 +653,51 @@ Speaks {
     public boolean лутатьДанж() { return requests.looting(age); }
     public void закончитьЛутать() { requests.clearLoot(); }
 
+    public ReunionMemory reunion() { return reunion; }
+    public boolean reunionApproaching() { return reunion.phase()==1; }
+    public boolean reunionSitting() { return this.dataTracker.get(REUNION_SITTING); }
+    public void reunionSitting(boolean sit) { if (!getWorld().isClient) dataTracker.set(REUNION_SITTING,sit); }
+    public void beginReunion(UUID bait) { reunion.begin(bait); }
+    public NbtCompound reunionSnapshot() {
+        NbtCompound nbt=new NbtCompound();
+        progress.write(nbt);
+        this.дом.save(nbt);
+        this.кровать.save(nbt);
+        var home=this.дом.дом();
+        if (home!=null) {
+            nbt.putDouble("ReturnHomeX",home.x());
+            nbt.putDouble("ReturnHomeZ",home.z());
+        }
+        return nbt;
+    }
+    public void restoreReunionSnapshot(NbtCompound nbt) {
+        progress.read(nbt);
+        this.дом.load(nbt);
+        this.кровать.load(nbt);
+        WorldSkills.под(this.хозяин);
+        try { this.применитьНавыки(); } finally { WorldSkills.назад(); }
+        this.setHealth(this.getMaxHealth());
+        relationships.reunionStart();
+        this.flip("ходить за мной",false);
+    }
+    void reunionAnger() {
+        long now=getWorld().getTime();
+        if (!grievances.angry(now) || grievances.angryAt(CompanionGrievances.Cause.REUNION,now))
+            grievances.anger(CompanionGrievances.Cause.REUNION,now+200);
+    }
+    void reunionForgive(float amount) { relationships.forgive(amount); }
+    void reunionClearAnger() {
+        if (grievances.angryAt(CompanionGrievances.Cause.REUNION,getWorld().getTime())) grievances.until(-1);
+    }
+    void reunionSay(String key) {
+        String ru=net.donila.friend.talk.Язык.uiRussian(key);
+        String en;
+        try (var language=net.donila.friend.talk.Язык.scope("en_us")) { en=net.donila.friend.talk.Язык.ui(key); }
+        String text="en_us".equals(dialogueLanguage())?en:ru;
+        bubble.замолчать();
+        bubble.сказать(new Lines.Фраза(List.of(new Lines.Кусок(text,6,"спокойно",0,false,ru,en)),6,"спокойно"),this.ворчание);
+    }
+
     public float обида() { return relationships.resentment(); }
     public float уважение() { return relationships.respect(); }
     public float доверие() { return relationships.trust(); }
@@ -828,6 +875,7 @@ Speaks {
         builder.add(HUNT, Float.valueOf(0.0f));
         builder.add(LOOKS, false);
         builder.add(TIGHT, false);
+        builder.add(REUNION_SITTING, false);
     }
 
     @Override
@@ -883,6 +931,8 @@ Speaks {
         super.tick();
         if (this.isRemoved()) return;
         if (!this.getWorld().isClient) {
+            reunion.tick(this);
+            if (this.isRemoved()) return;
             sneakGreeting.tick(this);
             this.скукаТик();
             this.прогрессТик();
@@ -2398,7 +2448,7 @@ Speaks {
         if (this.isInPose(EntityPose.SLEEPING)) {
             return;
         }
-        if (!pickups.due()) return;
+        if (reunionApproaching() || !pickups.due()) return;
         double reach = Settings.get().pickupReach();
         Box коробка = this.getBoundingBox().expand(reach, 0.5, reach);
         Predicate<ItemEntity> берёт = Drops.ОТЛЕЖАВШЕЕСЯ.and(лежит -> Drops.availableTo(this, лежит)).and(лежит -> this.проситДело((ItemEntity)лежит) || Drops.ownMiningDrop(this, лежит) && this.canSee(лежит) || Drops.notFrom((Entity)this).test((ItemEntity)лежит) && (BoryaEntity.брошеноТобой(лежит) && !this.цветокМусор((ItemEntity)лежит) && !this.броски.ждётСуда((ItemEntity)лежит) && !ПодЗемлёй.лишнийКамень(this, лежит) || this.хочетПоднять((ItemEntity)лежит)));
@@ -2412,6 +2462,7 @@ Speaks {
         long когда = this.getWorld().getTime();
         if (taken.ownOre()) this.кирка().добыл(taken.what().getItem(), taken.what().getCount());
         this.noteGift(taken.what(), taken.from());
+        reunion.gift(this, taken);
         pickups.record(taken, когда);
         this.цветы.подобрал(this, taken);
         this.подЗемлёй.подобрал(this, taken);
@@ -3181,7 +3232,7 @@ Speaks {
         if (pocketEscape == 2) {
             return body.digging(Moves.Digging.NO).laying(body.laying().repairExit(pocketCells)).afraidOfWater();
         }
-        if (ordinaryHomeApproach()) {
+        if (this.tasks.current() instanceof net.donila.friend.task.ReunionTask || ordinaryHomeApproach()) {
             return surfaceTravelBody(body);
         }
         if (this.подСебя) {
@@ -3264,7 +3315,7 @@ Speaks {
             if (home != null && cell.getY() >= home.низ()-3
                     && Math.hypot(cell.getX()+0.5-home.x(),cell.getZ()+0.5-home.z()) < 12.0) return false;
         }
-        if (!surfaceNavigationActive() && pocketEscape == 0 && craterExitCells.isEmpty() && ordinaryHomeApproach()) return false;
+        if (!surfaceNavigationActive() && pocketEscape == 0 && craterExitCells.isEmpty() && (ordinaryHomeApproach() || tasks.current() instanceof net.donila.friend.task.ReunionTask)) return false;
         return pocketEscape == 0 || pocketEscape == 1 && pocketCells.contains(cell)
                 && state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES);
     }
@@ -3290,7 +3341,7 @@ Speaks {
     @Override
     protected boolean routeMayPlace(BlockPos cell) {
         if (surfaceNavigationActive() || pocketEscape != 0 || !craterExitCells.isEmpty()) return true;
-        return !ordinaryHomeApproach();
+        return !ordinaryHomeApproach() && !(tasks.current() instanceof net.donila.friend.task.ReunionTask);
     }
 
     @Override
@@ -3634,6 +3685,7 @@ Speaks {
         int previousHealthLevel = progress.healthLevel();
         progress.read(nbt);
         relationships.read(nbt);
+        reunion.read(nbt);
         this.хозяин = nbt.containsUuid("Хозяин") ? nbt.getUuid("Хозяин") : null;
         this.ownerLanguage = this.хозяин == null ? "ru_ru" : net.donila.friend.talk.Язык.normalize(nbt.getString("OwnerLanguage"));
         foodRequest.clearIfForeign(this.хозяин);
@@ -3740,6 +3792,7 @@ Speaks {
         attention.write(nbt, age);
         progress.write(nbt);
         relationships.write(nbt);
+        reunion.write(nbt);
         if (this.хозяин != null) {
             nbt.putUuid("Хозяин", this.хозяин);
         }

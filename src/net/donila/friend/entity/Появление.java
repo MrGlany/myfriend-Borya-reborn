@@ -556,6 +556,40 @@ extends PersistentState {
         }
     }
 
+    /** Return is restricted to the departed owner's profile; live and ambiguous records block it. */
+    public static boolean canReunite(ServerPlayerEntity owner, BoryaEntity allowed) {
+        if (!Уход.eligible(owner)) return false;
+        MinecraftServer server=owner.getServer();
+        String saved=память(server).владельцы.get(owner.getUuid().toString());
+        if (saved!=null) {
+            UUID id;
+            try { id=UUID.fromString(saved); } catch (IllegalArgumentException ex) { return false; }
+            if ((allowed==null || !id.equals(allowed.getUuid())) && !Уход.departedId(server,id)) return false;
+            if (память(server).владельцы.entrySet().stream().anyMatch(e ->
+                    saved.equals(e.getValue()) && !owner.getUuid().toString().equals(e.getKey()))) return false;
+        }
+        for (ServerWorld world:server.getWorlds())
+            for (BoryaEntity entity:world.getEntitiesByType(ModEntities.BORYA,b ->
+                    b.isAlive() && !b.isRemoved() && owner.getUuid().equals(b.хозяин())))
+                if (entity!=allowed) return false;
+        return true;
+    }
+
+    public static BoryaEntity spawnReturning(ServerPlayerEntity owner, BlockPos pos, UUID bait, NbtCompound profile) {
+        if (!canReunite(owner,null)) return null;
+        ServerWorld world=owner.getServerWorld();
+        BoryaEntity who=ModEntities.BORYA.create(world);
+        if (who==null) return null;
+        Vec3d at=Vec3d.ofBottomCenter(pos);
+        who.refreshPositionAndAngles(at.x,at.y,at.z,0,0);
+        if (!world.isSpaceEmpty(who)) return null;
+        who.initialize(world,world.getLocalDifficulty(pos),SpawnReason.COMMAND,null);
+        who.хозяин(owner.getUuid());
+        who.restoreReunionSnapshot(profile);
+        who.beginReunion(bait);
+        return world.spawnEntity(who) ? who : null;
+    }
+
     public static BoryaEntity появиться(ServerPlayerEntity игрок) {
         ServerWorld мир = игрок.getServerWorld();
         if (!ДругойМир.верхний(мир) || игрок.isSpectator() || !игрок.isAlive() || ужеЕсть(игрок)) return null;

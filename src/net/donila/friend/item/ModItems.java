@@ -69,8 +69,19 @@ public class ModItems {
     public static final Item RECORDER = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("recorder"), (new Recorder(new Item.Settings().maxCount(1))));
     public static final Item BORYA_EGG = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("borya_egg"), (new BoryaEggItem(new Item.Settings().maxCount(1))));
 
+    public static final net.minecraft.block.Block CATNIP_BUSH = Registry.register(Registries.BLOCK,McFriend.id("catnip_bush"),
+            new CatnipBush(net.minecraft.block.AbstractBlock.Settings.copy(net.minecraft.block.Blocks.WHEAT)));
+    public static final Item CATNIP = Registry.register(Registries.ITEM,McFriend.id("catnip"),new Item(new Item.Settings()));
+    public static final Item CATNIP_SEEDS = Registry.register(Registries.ITEM,McFriend.id("catnip_seeds"),
+            new net.minecraft.item.AliasedBlockItem(CATNIP_BUSH,new Item.Settings()));
+
     public static void register() {
         ToolSessions.register();
+        CatnipBush.registerLoot();
+        ItemGroupEvents.modifyEntriesEvent(net.minecraft.item.ItemGroups.NATURAL).register(entries -> {
+            entries.add(CATNIP);
+            entries.add(CATNIP_SEEDS);
+        });
         ItemGroupEvents.modifyEntriesEvent(TOOLS).register(entries -> {
             entries.add((ItemConvertible)WAND);
             entries.add((ItemConvertible)MARKER);

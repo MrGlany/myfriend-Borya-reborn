@@ -133,6 +133,11 @@ public final class Wheel {
     public static List<WheelShow.Ответ> ответы(ServerPlayerEntity игрок, BoryaEntity боря, BlockPos кровать, BlockPos цель) {
         String пойти;
         ArrayList<WheelShow.Ответ> ответы = new ArrayList<WheelShow.Ответ>();
+        if (боря.reunion().restricted()) {
+            if (боря.reunion().canApologize(боря,игрок))
+                ответы.add(new WheelShow.Ответ("reunion_apologize","mcfriend.reunion.apologize",true,""));
+            return ответы;
+        }
         String ждёшь = Wheel.ждёшь(боря);
         boolean вАду = боря.netherExpedition();
         boolean вДанже = !вАду && (net.donila.friend.diary.Where.вШахте(игрок.getServerWorld(), игрок.getBlockPos())
@@ -588,6 +593,7 @@ public final class Wheel {
         var repair = боря.tasks().find(net.donila.friend.task.CraterRepair.class);
         if (ЗАСЫПЬ_ЯМУ.equals(ответ.id())) return repair.request(боря,игрок,цель);
         if (ответ.id().startsWith("crater_")) return repair.answer(боря, игрок, ответ.id());
+        if ("reunion_apologize".equals(ответ.id())) return боря.reunion().apologize(боря,игрок);
         switch (ответ.id()) {
             case GROVE_PAUSE: {
                 if (!net.donila.friend.task.Роща.plantingActive(боря)) return false;

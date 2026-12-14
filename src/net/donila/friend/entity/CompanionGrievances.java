@@ -6,7 +6,7 @@ import net.minecraft.nbt.NbtCompound;
 
 /** Transient anger causes and persistent sulking target; legacy NBT keys unchanged. */
 final class CompanionGrievances {
-    enum Cause { WALL, MINING, WATER, FURNACE }
+    enum Cause { WALL, MINING, WATER, FURNACE, REUNION }
     private static final long MAX_RESTORE_TICKS = 1200L;
     private long angryUntil = -1L, sulkUntil = -1L;
     private final long[] causes = new long[Cause.values().length];

@@ -13,7 +13,7 @@ public final class TaskRegistry {
 
     public static List<Task> all() {
         ArrayList<Task> tasks = new ArrayList<Task>(List.of(
-                new Fallen(), new Faint(), new Тушится(), new Fight(), new Foe(), new Замурован(),
+                new Fallen(), new Faint(), new Тушится(), new Fight(), new Foe(), new Замурован(), new ReunionTask(),
                 new Разгрузиться(), new ДомойПешком(), new УчитсяКопать(), new ГрустьОКирке(),
                 new НоваяКирка(), new РудуТебе(), new ПослеСна(), new Уступает(), new Цветок(),
                 new ПоказываетРуду(), new ПодбираетРуду(), new Добывает(), new Прислушивается(),
