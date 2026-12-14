@@ -203,7 +203,7 @@ Speaks {
     private int осматриваетсяДо;
     private static final TrackedData<Float> HUNT = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.FLOAT);
     private static final TrackedData<ItemStack> SHOWN_OFFHAND = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.ITEM_STACK);
-    private static final TrackedData<Boolean> REUNION_SITTING = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.BOOLEAN);
+    private static final TrackedData<Integer> CATNIP_SCENE = DataTracker.registerData(BoryaEntity.class, TrackedDataHandlerRegistry.INTEGER);
     private final Bubble bubble = new Bubble((MobEntity)this, SAYS);
     private final Said said = new Said();
     private final Met met = new Met();
@@ -655,8 +655,20 @@ Speaks {
 
     public ReunionMemory reunion() { return reunion; }
     public boolean reunionApproaching() { return reunion.phase()==1; }
-    public boolean reunionSitting() { return this.dataTracker.get(REUNION_SITTING); }
-    public void reunionSitting(boolean sit) { if (!getWorld().isClient) dataTracker.set(REUNION_SITTING,sit); }
+    public boolean reunionSitting() { return catnipSceneTick()>0; }
+    public int catnipSceneTick() { return dataTracker.get(CATNIP_SCENE); }
+    private Task catnipSceneOwner;
+    public void catnipScene(Task owner, int tick) {
+        if (getWorld().isClient || owner==null || tick<1 || tick>CatnipScene.DURATION) return;
+        catnipSceneOwner=owner;
+        dataTracker.set(CATNIP_SCENE,tick);
+    }
+    public void clearCatnipScene(Task owner) {
+        if (getWorld().isClient || catnipSceneOwner!=owner) return;
+        catnipSceneOwner=null;
+        dataTracker.set(CATNIP_SCENE,0);
+        clearOffhand(owner);
+    }
     public void beginReunion(UUID bait) { reunion.begin(bait,this.хозяин); }
     public NbtCompound reunionSnapshot() {
         NbtCompound nbt=new NbtCompound();
@@ -715,7 +727,9 @@ Speaks {
         try (var language=net.donila.friend.talk.Язык.scope("en_us")) { en=net.donila.friend.talk.Язык.ui(key); }
         String text="en_us".equals(dialogueLanguage())?en:ru;
         if (interrupt) bubble.замолчать();
-        bubble.сказать(new Lines.Фраза(List.of(new Lines.Кусок(text,face,"спокойно",0,false,ru,en)),face,"спокойно"),this.ворчание);
+        var phrase=new Lines.Фраза(List.of(new Lines.Кусок(text,face,"спокойно",0,false,ru,en)),face,"спокойно");
+        if (interrupt) bubble.сказать(phrase,this.ворчание);
+        else bubble.сказатьСЛицом(phrase,this.ворчание);
     }
 
     public float обида() { return relationships.resentment(); }
@@ -895,7 +909,7 @@ Speaks {
         builder.add(HUNT, Float.valueOf(0.0f));
         builder.add(LOOKS, false);
         builder.add(TIGHT, false);
-        builder.add(REUNION_SITTING, false);
+        builder.add(CATNIP_SCENE, 0);
     }
 
     @Override

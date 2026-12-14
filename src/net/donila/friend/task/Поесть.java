@@ -192,6 +192,7 @@ implements Task {
     private boolean вРуке;
     private int пауза;
     private int ждал;
+    private int catnipTick;
     private int жевал;
     private int жевать;
     private boolean кБрошеннойШёл;
@@ -606,7 +607,7 @@ implements Task {
         return this.кончил
             || who.ordered()
             || who.switched("ходить за мной") && Поесть.сытость(who) >= 2.0
-                && !(this.шаг == Шаг.ЕСТ && this.еда.isOf(net.donila.friend.item.ModItems.CATNIP));
+                && !(this.шаг == Шаг.ЕСТ && (this.catnipTick>0 || this.еда.isOf(net.donila.friend.item.ModItems.CATNIP)));
     }
 
     @Override
@@ -918,6 +919,12 @@ implements Task {
             who.stop();
             this.trip = -1;
         }
+        if (что.isOf(net.donila.friend.item.ModItems.CATNIP)) {
+            this.catnipTick=1;
+            who.catnipScene(this,catnipTick);
+            who.showOffhand(this,что.copyWithCount(1));
+            return;
+        }
         ItemStack itemStack = неВлезло = (держал = who.getMainHandStack()).isEmpty() ? ItemStack.EMPTY : who.stow(держал);
         if (неВлезло.isEmpty()) {
             this.костюм = что.copyWithCount(1);
@@ -934,6 +941,7 @@ implements Task {
     }
 
     private void есть(BoryaEntity who) {
+        if (this.catnipTick>0) { eatCatnip(who); return; }
         if (this.еда.isEmpty()) {
             this.благодарить = false;
             this.снять(who);
@@ -960,7 +968,6 @@ implements Task {
             who.clearActiveItem();
         }
         String имя = this.еда.getName().getString();
-        boolean mint = this.еда.isOf(net.donila.friend.item.ModItems.CATNIP);
         double даёт = Food.eat(who.bag(), this.еда);
         if (даёт <= 0) {
             this.благодарить = false;
@@ -977,13 +984,41 @@ implements Task {
         who.getWorld().playSound(null, who.getX(), who.getY(), who.getZ(), SoundEvents.ENTITY_PLAYER_BURP, SoundCategory.NEUTRAL, 0.4f, 1.0f);
         McFriend.LOGGER.info("Боря: съел {} — сытости прибыло {}, теперь {}", new Object[]{имя, String.format(Locale.ROOT, "%.1f", даёт), String.format(Locale.ROOT, "%.1f", Поесть.сытость(who))});
         this.снять(who);
-        if (mint) {
-            who.catnipEnjoyed();
-            this.благодарить = false;
-            this.кончил = true;
+        this.поел(who);
+    }
+
+    private void eatCatnip(BoryaEntity who) {
+        int tick=this.catnipTick;
+        if (who.isSleeping() || who.вОбмороке() || who.погиб() || who.isTouchingWater()
+                || who.isOnFire() || who.fleeing()) {
+            this.снять(who);
+            this.кончил=true;
             return;
         }
-        this.поел(who);
+        who.catnipScene(this,tick);
+        if (net.donila.friend.entity.CatnipScene.chewing(tick) && tick%9==0)
+            who.getWorld().playSound(null,who.getX(),who.getY(),who.getZ(),
+                    SoundEvents.ENTITY_GENERIC_EAT,SoundCategory.NEUTRAL,0.6f,1.1f);
+        if (net.donila.friend.entity.CatnipScene.bite(tick)) {
+            double nutrition=Food.eat(who.bag(),this.еда);
+            who.clearOffhand(this);
+            this.еда=ItemStack.EMPTY;
+            if (nutrition<=0) {
+                this.снять(who);
+                this.кончил=true;
+                return;
+            }
+            Meter satiety=who.meters().get("сытость");
+            if (satiety!=null) satiety.add(nutrition);
+            who.отметитьЕду();
+            who.усталость().поел(who);
+            who.catnipEnjoyed();
+        }
+        if (tick>=net.donila.friend.entity.CatnipScene.DURATION) {
+            this.благодарить=false;
+            this.снять(who);
+            this.кончил=true;
+        } else this.catnipTick++;
     }
 
     private void поел(BoryaEntity who) {
@@ -1011,6 +1046,10 @@ implements Task {
     }
 
     private void снять(BoryaEntity who) {
+        if (this.catnipTick>0) {
+            this.catnipTick=0;
+            who.clearCatnipScene(this);
+        }
         this.еда = ItemStack.EMPTY;
         if (!this.вРуке) {
             return;

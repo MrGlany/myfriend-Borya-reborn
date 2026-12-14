@@ -18,7 +18,8 @@ public final class ReunionMemory {
     public UUID bait() { return bait; }
     public boolean restricted() { return phase!=0; }
     void begin(UUID item, UUID owner) { phase=1; remaining=1800; bait=item; boundOwner=owner; noticed=false; apologyQueued=false; giftCooldown=0; }
-    public void reached() { if (phase==1) { phase=2; remaining=140; bait=null; } }
+    public void reached() { if (phase==1) { phase=2; remaining=CatnipScene.DURATION; bait=null; } }
+    public int sceneTick() { return phase==2 ? CatnipScene.DURATION-remaining+1 : 0; }
     public void chew() { if (phase==2 && --remaining<=0) { phase=apologyQueued?4:3; remaining=apologyQueued?6000:0; } }
     private static ServerPlayerEntity owner(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld world) || who.хозяин()==null) return null;
@@ -80,7 +81,7 @@ public final class ReunionMemory {
     }
     void read(NbtCompound nbt) {
         phase=Math.max(0,Math.min(4,nbt.getInt("ReunionPhaseV1")));
-        int max=phase==1?1800:phase==2?140:phase==4?6000:0;
+        int max=phase==1?1800:phase==2?CatnipScene.DURATION:phase==4?6000:0;
         remaining=Math.max(phase==1||phase==2||phase==4?1:0,Math.min(max,nbt.getInt("ReunionRemainingV1")));
         bait=nbt.containsUuid("ReunionBaitV1")?nbt.getUuid("ReunionBaitV1"):null;
         if (phase==1 && bait==null) remaining=1;

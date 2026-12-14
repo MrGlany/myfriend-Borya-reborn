@@ -1832,6 +1832,36 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "catnipScene")
+    public void catnipSceneConsumesOnlyAtBiteAndCleansUp(TestContext context) {
+        floor(context);
+        var who=companion(context,1,1);
+        var task=new Поесть();
+        var mint=net.donila.friend.item.ModItems.CATNIP;
+        var duration=net.donila.friend.entity.CatnipScene.DURATION;
+        var bite=net.donila.friend.entity.CatnipScene.BITE;
+        try {
+            who.meters().set("сытость",2);
+            who.bag().setStack(0,new ItemStack(mint,2));
+            task.begin(who);
+            context.assertTrue(who.catnipSceneTick()==1 && who.shownOffhand().isOf(mint),"scene and leaf not shown");
+            for (int i=1;i<bite;i++) task.tick(who);
+            context.assertTrue(who.bag().getStack(0).getCount()==2,"leaf consumed before bite");
+            task.end(who);
+            context.assertTrue(who.catnipSceneTick()==0 && who.shownOffhand().isEmpty() && who.bag().getStack(0).getCount()==2,"cancel lost leaf or pose");
+            task.begin(who);
+            for (int i=1;i<=bite;i++) task.tick(who);
+            context.assertTrue(who.bag().getStack(0).getCount()==1 && who.shownOffhand().isEmpty(),"bite did not consume exactly one");
+            context.assertTrue(who.meters().value("сытость")==5.0,"wrong nutrition at bite");
+            for (int i=bite+1;i<=duration;i++) task.tick(who);
+            context.assertTrue(task.done(who) && who.catnipSceneTick()==0 && who.bag().getStack(0).getCount()==1,"scene did not end cleanly");
+            task.end(who);
+            context.assertTrue(net.donila.friend.entity.CatnipScene.seated(1)==0 && net.donila.friend.entity.CatnipScene.seated(duration)==0
+                    && net.donila.friend.entity.CatnipScene.seated(40)==1,"sit transition endpoints");
+            context.complete();
+        } finally { who.discard(); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "catnipFood")
     public void catnipHasDifferentPlayerAndCompanionNutrition(TestContext context) {
         var mint = new ItemStack(net.donila.friend.item.ModItems.CATNIP, 2);

@@ -1,6 +1,7 @@
 package net.donila.friend.task;
 
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.entity.CatnipScene;
 import net.donila.friend.item.ModItems;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.item.ItemStack;
@@ -26,9 +27,18 @@ public final class ReunionTask implements Task {
         if (who.reunion().phase()==2) {
             if (trip>=0 && who.trip()==trip) who.stop();
             trip=-1;
-            who.reunionSitting(true);
-            who.showOffhand(this,new ItemStack(ModItems.CATNIP));
-            if (who.age%12==0) world.playSound(null,who.getX(),who.getY(),who.getZ(),SoundEvents.ENTITY_GENERIC_EAT,net.minecraft.sound.SoundCategory.NEUTRAL,0.6f,1.1f);
+            int tick=who.reunion().sceneTick();
+            who.catnipScene(this,tick);
+            if (CatnipScene.showsLeaf(tick)) {
+                if (who.shownOffhand().isEmpty()) who.showOffhand(this,new ItemStack(ModItems.CATNIP));
+            } else who.clearOffhand(this);
+            if (CatnipScene.chewing(tick) && tick%9==0)
+                world.playSound(null,who.getX(),who.getY(),who.getZ(),SoundEvents.ENTITY_GENERIC_EAT,net.minecraft.sound.SoundCategory.NEUTRAL,0.6f,1.1f);
+            if (CatnipScene.bite(tick)) {
+                var satiety=who.meters().get("сытость");
+                if (satiety!=null) satiety.add(3.0);
+                who.catnipEnjoyed();
+            }
             who.reunion().chew();
             return;
         }
@@ -68,7 +78,7 @@ public final class ReunionTask implements Task {
     @Override public void end(BoryaEntity who) {
         if (trip>=0 && who.trip()==trip) who.stop();
         trip=-1;
-        who.reunionSitting(false);
+        who.clearCatnipScene(this);
         who.clearOffhand(this);
     }
 }

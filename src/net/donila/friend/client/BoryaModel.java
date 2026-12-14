@@ -5,6 +5,7 @@ package net.donila.friend.client;
 
 import java.util.List;
 import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.entity.CatnipScene;
 import net.donila.friend.entity.WalkerEntity;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -64,23 +65,8 @@ extends PlayerEntityModel<WalkerEntity> {
         }
         // Анимации из Blockbench/Bedrock: idle, walk, attack, mine.
         BoryaAnim.применить(this, who, время, this.доляКадра, шаг, размах);
-        if (who instanceof BoryaEntity cat && cat.reunionSitting()) {
-            float chew=(float)Math.sin(время*0.7f)*0.12f;
-            this.body.pivotY+=6.0f;
-            this.head.pivotY+=6.0f;
-            this.head.pitch+=0.12f+chew;
-            this.rightArm.pivotY+=6.0f;
-            this.leftArm.pivotY+=6.0f;
-            this.rightArm.pitch=-1.05f+chew;
-            this.leftArm.pitch=-1.38f-chew;
-            this.rightArm.yaw=-0.25f;
-            this.leftArm.yaw=0.25f;
-            this.rightLeg.pivotY+=6.0f;
-            this.leftLeg.pivotY+=6.0f;
-            this.rightLeg.pitch=-1.52f;
-            this.leftLeg.pitch=-1.52f;
-            this.rightLeg.yaw=0.18f;
-            this.leftLeg.yaw=-0.18f;
+        if (who instanceof BoryaEntity cat && cat.catnipSceneTick()>0) {
+            applyCatnip(cat.catnipSceneTick()+this.доляКадра);
         }
         // Рукава и штанины — отдельные части, повторяют трансформ конечностей.
         this.rightSleeve.copyTransform(this.rightArm);
@@ -90,6 +76,44 @@ extends PlayerEntityModel<WalkerEntity> {
         // Слой одежды и шляпа тоже должны повторять анимированные тело и голову.
         this.jacket.copyTransform(this.body);
         this.hat.copyTransform(this.head);
+    }
+
+    private static float mix(float from,float to,float weight) {
+        return from+(to-from)*weight;
+    }
+
+    /** Local keyframes: sitting, sniffing the leaf, nibbling, delighted sway, standing. */
+    private void applyCatnip(float t) {
+        float sit=CatnipScene.seated(t), sniff=CatnipScene.sniff(t);
+        float chew=CatnipScene.chew(t), joy=CatnipScene.delight(t);
+        float nibble=(float)Math.sin((t-58)*0.85f)*chew;
+        float breathe=(float)Math.sin(t*0.17f)*0.025f;
+        float sway=(float)Math.sin((t-94)*0.27f)*joy;
+        float lift=CatnipScene.ease(20,36,t)*(1-CatnipScene.ease(91,100,t));
+        float sink=11.2f*sit;
+        this.body.pivotY+=sink;
+        this.head.pivotY+=sink;
+        this.rightArm.pivotY+=sink;
+        this.leftArm.pivotY+=sink;
+        this.rightLeg.pivotY+=sink;
+        this.leftLeg.pivotY+=sink;
+        this.body.pitch=mix(this.body.pitch,0.10f+0.12f*sniff+breathe, sit);
+        this.body.roll=mix(this.body.roll,0.07f*sway,sit);
+        this.head.pitch=mix(this.head.pitch,0.11f+0.28f*sniff+0.13f*chew+0.07f*nibble-0.18f*joy,sit);
+        this.head.yaw=mix(this.head.yaw,0.15f*sniff+0.14f*sway,sit);
+        this.head.roll=mix(this.head.roll,0.08f*sniff+0.13f*sway,sit);
+        this.rightArm.pitch=mix(this.rightArm.pitch,-0.24f-0.2f*sniff+0.06f*sway,sit);
+        this.rightArm.yaw=mix(this.rightArm.yaw,-0.12f,sit);
+        this.rightArm.roll=mix(this.rightArm.roll,0.13f,sit);
+        this.leftArm.pitch=mix(this.leftArm.pitch,-0.48f-1.10f*lift+0.09f*nibble,sit);
+        this.leftArm.yaw=mix(this.leftArm.yaw,0.05f+0.36f*lift,sit);
+        this.leftArm.roll=mix(this.leftArm.roll,-0.10f-0.20f*lift,sit);
+        this.rightLeg.pitch=mix(this.rightLeg.pitch,-1.52f,sit);
+        this.leftLeg.pitch=mix(this.leftLeg.pitch,-1.52f,sit);
+        this.rightLeg.yaw=mix(this.rightLeg.yaw,0.18f,sit);
+        this.leftLeg.yaw=mix(this.leftLeg.yaw,-0.18f,sit);
+        this.rightLeg.roll=mix(this.rightLeg.roll,0.06f,sit);
+        this.leftLeg.roll=mix(this.leftLeg.roll,-0.06f,sit);
     }
 }
 
