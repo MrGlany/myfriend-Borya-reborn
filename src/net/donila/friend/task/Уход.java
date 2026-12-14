@@ -300,9 +300,10 @@ extends PersistentState {
             мир.spawnEntity(молния);
         }
         for (ServerPlayerEntity игрок : мир.getServer().getPlayerManager().getPlayerList()) {
-            if (игрок.getUuid().equals(who.хозяин()) || игрок.getWorld() == мир
-                    && игрок.squaredDistanceTo(who) <= 64 * 64) {
+            if (игрок.getUuid().equals(who.хозяин())) {
                 игрок.sendMessage(Text.translatable("mcfriend.walled.left").formatted(Formatting.RED));
+            } else if (игрок.getWorld() == мир && игрок.squaredDistanceTo(who) <= 64 * 64) {
+                игрок.sendMessage(Text.translatable("mcfriend.walled.left_witness").formatted(Formatting.RED));
             }
         }
         Уход у = Уход.of(мир.getServer());

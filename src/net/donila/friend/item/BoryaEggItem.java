@@ -31,6 +31,11 @@ public final class BoryaEggItem extends Item {
         }
         ServerPlayerEntity игрок = (ServerPlayerEntity)user;
 
+        if (Появление.storedWithPlayer(игрок)) {
+            игрок.sendMessage(Text.translatable("mcfriend.ui.borya_stored_with_player"),true);
+            return TypedActionResult.fail(egg);
+        }
+
         BoryaEntity боря;
         if (Появление.missingForEgg(игрок)!=null) {
             if(!Появление.canConfirmEggRecovery(игрок)){

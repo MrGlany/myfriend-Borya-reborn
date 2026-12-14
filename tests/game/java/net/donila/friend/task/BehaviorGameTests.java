@@ -5511,6 +5511,50 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "playerStoredCompanion")
+    public void playerStoredCompanionCannotBeReplacedAndRestoresSameUuid(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var owner=net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var old=companion(context,2,2);
+        old.хозяин(owner.getUuid());
+        context.assertTrue(world.spawnEntity(old),"fixture spawn failed");
+        net.donila.friend.entity.Появление.закрепить(old,owner);
+        old.bag().setStack(0,new ItemStack(Items.DIAMOND,3));
+        UUID id=old.getUuid();
+        NbtCompound saved=old.writeNbt(new NbtCompound());
+        // Carry On 1.21.1 serializes an entity, then removes with this reason.
+        old.remove(net.minecraft.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER);
+        context.runAtTick(20,()->{
+            BoryaEntity restored=null;
+            try {
+                context.assertTrue(world.getEntity(id)==null,"stored entity still loaded");
+                context.assertTrue(net.donila.friend.entity.Появление.storedWithPlayer(owner),"player storage reservation lost");
+                context.assertTrue(net.donila.friend.entity.Появление.ужеЕсть(owner),"association lost");
+                context.assertTrue(net.donila.friend.entity.Появление.missingForEgg(owner)==null,"carried companion incorrectly replaceable");
+                context.assertFalse(net.donila.friend.entity.Появление.promptEggRecovery(owner),"recovery prompt for carried companion");
+                context.assertFalse(net.donila.friend.entity.Появление.forgetMissing(world.getServer(),id),"carried UUID could be unlinked");
+                var memory=net.donila.friend.entity.OwnLoading.of(world).writeNbt(new NbtCompound(),world.getRegistryManager());
+                context.assertTrue(memory.getCompound("StoredWithPlayerV1").getBoolean(id.toString()),"carry reservation not persisted");
+                var reloaded=net.donila.friend.entity.OwnLoading.load(memory,world.getRegistryManager()).writeNbt(new NbtCompound(),world.getRegistryManager());
+                context.assertTrue(reloaded.getCompound("StoredWithPlayerV1").getBoolean(id.toString()),"carry reservation lost on NBT reload");
+                restored=ModEntities.BORYA.create(world);
+                context.assertTrue(restored!=null,"could not recreate stored entity");
+                restored.readNbt(saved);
+                context.assertTrue(id.equals(restored.getUuid()) && owner.getUuid().equals(restored.хозяин()),"stored identity changed");
+                context.assertTrue(world.spawnEntity(restored),"putting down companion failed");
+                context.assertTrue(restored.bag().getStack(0).isOf(Items.DIAMOND) && restored.bag().getStack(0).getCount()==3,"carried inventory lost");
+                context.assertFalse(net.donila.friend.entity.Появление.storedWithPlayer(owner),"carry reservation survived placement");
+                context.assertTrue(net.donila.friend.okno.ОкноБориСервер.чей(owner)==restored,"owner window did not reacquire restored companion");
+                context.assertTrue(net.donila.friend.entity.Появление.missingForEgg(owner)==null,"placed companion replaceable");
+                context.complete();
+            } finally {
+                if(restored!=null)restored.discard();
+                world.getServer().getPlayerManager().remove(owner);
+            }
+        });
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditMissingCompanionRecovery")
     public void missingCompanionEggRecoveryRequiresConsentAndKeepsOtherOwner(TestContext context){
         floor(context);

@@ -44,6 +44,9 @@ public final class OwnLoading extends PersistentState {
     private final Set<UUID> timedOut = new HashSet<>();
     // Positive entity-storage read, not a terrain-chunk or elapsed-time test.
     private final Map<UUID,Long> verifiedAbsent = new HashMap<>();
+    // An entity unloaded into a player's save (e.g. Carry On) is not in the
+    // chunk's entity storage. Keep this reservation across disconnect/restart.
+    private final Set<UUID> storedWithPlayer = new HashSet<>();
     private record Wake(ChunkPos pos, int radius, int deadline) {}
 
     public static OwnLoading of(ServerWorld level) {
@@ -56,6 +59,7 @@ public final class OwnLoading extends PersistentState {
             for (ServerWorld world : server.getWorlds()) {
                 OwnLoading data = of(world);
                 data.waiting.putAll(data.где);
+                data.waiting.keySet().removeAll(data.storedWithPlayer);
             }
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
@@ -88,6 +92,7 @@ public final class OwnLoading extends PersistentState {
             ChunkPos pos = new ChunkPos(entry.getValue());
             it.remove();
             count++;
+            if (data.storedWithPlayer.contains(id)) continue;
             if (world.getEntity(id) instanceof BoryaEntity borya && borya.isAlive()) {
                 // Already loaded; the normal entity tick owns its ticket.
                 continue;
@@ -99,6 +104,10 @@ public final class OwnLoading extends PersistentState {
         for (var entry : new ArrayList<>(data.waking.entrySet())) {
             UUID id = entry.getKey();
             Wake wake = entry.getValue();
+            if (storedWithPlayer(world.getServer(),id)) {
+                data.finishWake(world,id);
+                continue;
+            }
             var manager = entityManager(world);
             if (manager.isLoaded(wake.pos.toLong()) && !manager.has(id)
                     && java.util.Objects.equals(data.где.get(id), wake.pos.toLong())) {
@@ -120,6 +129,7 @@ public final class OwnLoading extends PersistentState {
 
     /** A recorded companion may still be waiting for entity storage, even if terrain is loaded. */
     public static boolean requestWake(MinecraftServer server, UUID id) {
+        if (storedWithPlayer(server,id)) return true;
         boolean recorded = false;
         for (ServerWorld world : server.getWorlds()) {
             OwnLoading data = of(world);
@@ -135,6 +145,25 @@ public final class OwnLoading extends PersistentState {
         return recorded;
     }
 
+    /** Exact UUID reservation; a loaded entity clears it in держать.
+     * Also recognize an online Carry On payload written before this version.
+     */
+    static boolean storedWithPlayer(MinecraftServer server, UUID id) {
+        for (ServerWorld world : server.getWorlds())
+            if (of(world).storedWithPlayer.contains(id)) return true;
+        if (!CarryOnPresence.contains(server,id)) return false;
+        // Preserve the verified carry reservation even if the carrier logs out.
+        for (ServerWorld world : server.getWorlds()) {
+            OwnLoading data=of(world);
+            if (!data.где.containsKey(id)) continue;
+            if (data.storedWithPlayer.add(id)) data.markDirty();
+            data.finishWake(world,id);
+            data.verifiedAbsent.remove(id);
+            data.timedOut.remove(id);
+        }
+        return true;
+    }
+
     private static net.minecraft.server.world.ServerEntityManager<Entity> entityManager(ServerWorld world) {
         return ((net.donila.friend.mixin.ServerEntityManagerAccess)world).mcfriend$entityManager();
     }
@@ -143,6 +172,7 @@ public final class OwnLoading extends PersistentState {
      * and no UUID present even in non-tracked entity sections of any dimension.
      * This is not a scan of all region files: replacement requires explicit consent. */
     static boolean verifiedMissing(MinecraftServer server,UUID id) {
+        if (storedWithPlayer(server,id)) return false;
         boolean recorded=false;
         for(ServerWorld world:server.getWorlds()){
             var manager=entityManager(world);
@@ -178,6 +208,7 @@ public final class OwnLoading extends PersistentState {
             Entity entity = world.getEntity(id);
             if (saved == null && entity == null) continue;
             String state = entity != null ? "loaded"
+                    : data.storedWithPlayer.contains(id) ? "stored with player; not missing"
                     : data.waking.containsKey(id) ? "waking"
                     : data.waiting.containsKey(id) ? "queued"
                     : data.verifiedAbsent.containsKey(id) ? "recorded entity chunk read; replacement requires confirmation"
@@ -193,6 +224,7 @@ public final class OwnLoading extends PersistentState {
      * A timeout alone cannot prove that the entity is absent from region storage.
      */
     static boolean mayForgetMissing(MinecraftServer server, UUID id) {
+        if (storedWithPlayer(server,id)) return false;
         for (ServerWorld world : server.getWorlds()) {
             OwnLoading data = of(world);
             if (entityManager(world).has(id) || world.getEntity(id) != null || data.waiting.containsKey(id) || data.waking.containsKey(id)
@@ -229,6 +261,20 @@ public final class OwnLoading extends PersistentState {
         int radius = Settings.get().ownLoading();
         UUID id = borya.getUuid();
         OwnLoading data = of(world);
+        if (borya.билетГде == null) {
+            // Carry On restores the same UUID, possibly in another dimension.
+            // Retire only old player-storage reservations, never an unrelated
+            // unloaded companion's records.
+            for (ServerWorld previous : world.getServer().getWorlds()) {
+                OwnLoading old=of(previous);
+                if (!old.storedWithPlayer.remove(id)) continue;
+                old.finishWake(previous,id);
+                old.verifiedAbsent.remove(id);
+                old.timedOut.remove(id);
+                if (previous!=world) old.где.remove(id);
+                old.markDirty();
+            }
+        }
         if (!here.equals(borya.билетГде) || radius != borya.билетРадиус) {
             world.getChunkManager().addTicket(БИЛЕТ, here, radius, id);
             if (borya.билетГде != null)
@@ -301,7 +347,15 @@ public final class OwnLoading extends PersistentState {
             world.getChunkManager().removeTicket(БИЛЕТ, borya.билетГде, borya.билетРадиус, id);
             borya.билетГде = null;
         }
-        if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
+        if (reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
+            // The UUID is serialized in the carrier's player data, not a
+            // normal chunk unload. No wake ticket or recovery egg is warranted.
+            data.где.put(id,borya.getChunkPos().toLong());
+            data.storedWithPlayer.add(id);
+            data.markDirty();
+            return;
+        }
+        if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK) {
             if (running == world.getServer() && data.где.containsKey(id)) data.waiting.put(id, data.где.get(id));
             return;
         }
@@ -312,6 +366,9 @@ public final class OwnLoading extends PersistentState {
         NbtCompound all = new NbtCompound();
         где.forEach((id, pos) -> all.putLong(id.toString(), pos));
         nbt.put("borya", all);
+        NbtCompound carried = new NbtCompound();
+        storedWithPlayer.forEach(id -> carried.putBoolean(id.toString(),true));
+        nbt.put("StoredWithPlayerV1",carried);
         return nbt;
     }
 
@@ -326,6 +383,9 @@ public final class OwnLoading extends PersistentState {
             }
             catch (IllegalArgumentException ignored) {}
         }
+        NbtCompound carried=tag.getCompound("StoredWithPlayerV1");
+        for (UUID id:data.где.keySet())
+            if (carried.getBoolean(id.toString())) data.storedWithPlayer.add(id);
         return data;
     }
 }

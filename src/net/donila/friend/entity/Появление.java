@@ -299,6 +299,15 @@ extends PersistentState {
         return OwnLoading.verifiedMissing(server,id)?id:null;
     }
 
+    /** Only the indexed owner receives the temporary carried status. */
+    public static boolean storedWithPlayer(ServerPlayerEntity player) {
+        var server=player.getServer();
+        if (server==null) return false;
+        String saved=память(server).владельцы.get(player.getUuid().toString());
+        if (saved==null || найтиПоХозяину(server,player.getUuid())!=null) return false;
+        return OwnLoading.storedWithPlayer(server,UUID.fromString(saved));
+    }
+
     public static boolean unresolvedForEgg(ServerPlayerEntity player) {
         var server=player.getServer();
         if(server==null)return false;

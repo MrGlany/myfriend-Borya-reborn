@@ -62,7 +62,8 @@ public final class ОкноБориСервер {
         if (!net.donila.friend.net.RequestGuard.allow(игрок, net.donila.friend.net.RequestGuard.Action.REMOTE_WINDOW)) return;
         BoryaEntity боря = ОкноБориСервер.чей(игрок);
         if (!net.donila.friend.net.BoryaAccess.owns(игрок, боря)) {
-            игрок.sendMessage((Text)Text.literal((String)"Бори в этом мире нет"), true);
+            игрок.sendMessage(Text.translatable(net.donila.friend.entity.Появление.storedWithPlayer(игрок)
+                    ? "mcfriend.ui.borya_stored_with_player" : "mcfriend.ui.borya_isn_t_nearby"), true);
             return;
         }
         игрок.openHandledScreen((NamedScreenHandlerFactory)new SimpleNamedScreenHandlerFactory((id, твой, кто) -> new ОкноБори(id, твой, боря), (Text)Text.literal((String)"Боря")));

@@ -50,7 +50,7 @@
   "mcfriend.follow.released": "Borya went about his business: you stopped. If you go far, he'll catch up on his own.",
   "mcfriend.fight.points": "Borya has unspent skill points",
   "mcfriend.walled.warn": "Warning: wall Borya in again and he will leave. Getting him back won't be easy.",
-  "mcfriend.walled.left": "You crossed the line. Borya left. Try luring him back with ten catnip leaves near home.",
+  "mcfriend.walled.left": "You crossed the line. Borya has left. If you've thought about your mistakes and want him back, try leaving ten catnip leaves near home. He might decide to come back.",
   "mcfriend.branch.point": "Borya: new point in the «%s» branch",
   "mcfriend.branch.point_chat": "Borya: new point in the «%1$s» branch. Open the skills window (%2$s).",
   "mcfriend.branch.points_chat": "Borya: new points in the «%1$s» branch (%3$s). Open the skills window (%2$s).",
@@ -922,5 +922,7 @@
   "mcfriend.status.reunion_approaching": "Following the scent of catnip",
   "mcfriend.status.reunion_eating": "Eating catnip",
   "itemGroup.mcfriend.debug": "Borya — Debug",
-  "itemGroup.mcfriend.gameplay": "Borya — Items"
+  "itemGroup.mcfriend.gameplay": "Borya — Items",
+  "mcfriend.walled.left_witness": "Borya has left. Perhaps in time he'll want to come back.",
+  "mcfriend.ui.borya_stored_with_player": "Borya is being carried by a player. Put him down to interact with him again."
 }
