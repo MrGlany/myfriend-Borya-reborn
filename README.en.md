@@ -13,7 +13,7 @@ Borya is more than a pet. He learns from you, makes a home, gathers resources, b
 [![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-598B4C?style=for-the-badge)](https://www.minecraft.net/)
 [![Fabric](https://img.shields.io/badge/Loader-Fabric-B49B68?style=for-the-badge)](https://fabricmc.net/)
 ![Java 21](https://img.shields.io/badge/Java-21-D7A94D?style=for-the-badge)
-[![Public Beta](https://img.shields.io/badge/1.5.18-Public%20Beta%201-725A9C?style=for-the-badge)](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.18-beta.1)
+[![Release 1.5.19](https://img.shields.io/badge/1.5.19-Release-598B4C?style=for-the-badge)](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.19)
 [![License](https://img.shields.io/badge/License-Non--commercial-444444?style=for-the-badge)](docs/AUTHOR_PERMISSION.md)
 
 <br>
@@ -22,7 +22,7 @@ Borya is more than a pet. He learns from you, makes a home, gathers resources, b
 [![Builds](https://img.shields.io/badge/GitHub-Actions-52555E?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/actions)
 [![Community chat](https://img.shields.io/badge/Telegram-Community%20chat-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+L-PEC9wceIY1MGIy)
 
-[**Download Public Beta 1 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.18-beta.1/myfriend-Borya-reborn-1.5.18-fabric-1.21.1.jar) · [**What's new**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.18-beta.1)
+[**Download 1.5.19 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.19/myfriend-Borya-reborn-1.5.19-fabric-1.21.1.jar) · [**What's new**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.19)
 
 **[What's new](#whats-new)** · **[Features](#features)** · **[Installation](#install)** · **[Controls](#controls)** · **[Development](#development)** · **[Русский](README.md)**
 
@@ -40,23 +40,23 @@ Borya is more than a pet. He learns from you, makes a home, gathers resources, b
 
 <a id="whats-new"></a>
 
-## ✨ What's new in 1.5.18 — Public Beta 1
+## ✨ What's new in 1.5.19
 
-The first public pre-release is available! Borya is more natural, independent and reliable while keeping DoNila's original companion concept.
+First regular release after Public Beta 1: expeditions, construction, reunion and expressive animation.
 
 | Highlight | What's new |
 |:--|:--|
-| 🏗️ Construction | Learn by repairing creeper craters, request pit filling via R, repair known simple home damage, unlock building and material gathering in stages. |
-| 👋 Sneak greeting | Look at Borya and crouch/stand three times quickly; when safe and able to see you, he responds with three crouches and a greeting. |
-| 🌱 Farming and grove | More complete harvests, trampled farmland repair, a 6m 30s rest between completed garden sessions, temporary planting pause via R for 24,000 ticks. |
-| 🐾 Everyday life | Work-focused gaze, occasional crouching, physical chest/furnace interactions, remembered supplies and more everyday reactions. |
-| ⛏️ Mining and survival | Real item drops, enchanted-book rewards, improved cave exits, hunger and home navigation. |
-| 👁️ Observation window | Free H camera orbit, improved visibility, equipment and environmental synchronization, skill notifications and RU/EN localisation. |
+| 🏗️ Construction | J menu, three blueprints, world preview, independent supplies, real materials and temporary scaffolding. |
+| 🔥 Nether | Nether travel skill, real portals, environmental and mob reactions. |
+| 🌿 Catnip | Renewable crop, treats, cinematic eating and reconciliation with a departed Borya. |
+| 🎨 Skills | Four main-tree pages and redesigned animated branch screens. |
+| 🧭 Navigation | Natural cave exits, surface return, river crossing and emergency marker. |
+| 🐾 AI and balance | Improved work, farmland repair, supplies, sleep, saves and RU/EN interface. Gardening point gain is 2.5× slower. |
 
-[**Read the full changelog and known limitations**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.18-beta.1) · [**Download JAR**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.18-beta.1/myfriend-Borya-reborn-1.5.18-fabric-1.21.1.jar)
+[**Full changelog and limitations**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.19) · [**Download JAR**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.19/myfriend-Borya-reborn-1.5.19-fabric-1.21.1.jar)
 
 > [!NOTE]
-> Public beta, not a stable release. CI #261 passed 233 Fabric GameTests and 45 JUnit tests; manual acceptance and modpack compatibility testing continue.
+> Regular GitHub release; back up your world. Manual acceptance and modpack compatibility testing continue.
 
 ---
 
@@ -140,10 +140,10 @@ Each owner has their own Borya and skill profile. The `ownerOnly` setting restri
 [Releases](https://github.com/MrGlany/myfriend-Borya-reborn/releases) · [GitHub Actions](https://github.com/MrGlany/myfriend-Borya-reborn/actions) · [Fabric API](https://modrinth.com/mod/fabric-api)
 
 > [!IMPORTANT]
-> The current public build is [1.5.18 Public Beta 1](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.18-beta.1). It is a pre-release; back up your world before installation. Development artifacts may contain experimental changes.
+> The current public build is [1.5.19](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.19). Back up your world before installation. Development artifacts may contain experimental changes.
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) and Fabric API for Minecraft 1.21.1.
-2. [Download the beta JAR](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.18-beta.1/myfriend-Borya-reborn-1.5.18-fabric-1.21.1.jar) from the release Assets.
+2. [Download the release JAR](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.19/myfriend-Borya-reborn-1.5.19-fabric-1.21.1.jar) from the release Assets.
 3. Close Minecraft, remove any previous McFriend JAR and place the replacement in `mods/`.
 4. Back up existing worlds before updating.
 
@@ -151,7 +151,7 @@ Each owner has their own Borya and skill profile. The `ownerOnly` setting restri
 |:--|:--|
 | Fabric 1.21.1 | Only supported platform |
 
-Starting with 1.5.18, update both client and server: the interaction wheel and mining-order wire formats changed.
+When updating to 1.5.19, update both client and server: network data and interfaces have changed.
 
 The internal mod ID remains `mcfriend`. Do not install the fork alongside the original.
 
@@ -178,7 +178,7 @@ The internal mod ID remains `mcfriend`. Do not install the fork alongside the or
 
 Controls are configurable. Some commands require operator privileges. Construction unlocks progressively: pit filling at tier 1, blueprint buildings at tier 3, independent material gathering at tier 4. Look at the top of the ground and open J to select an exact building center; the first layer is above that block. Borya uses his bag, then home chests, then available gathering and crafting with tier 4; he asks for anything he cannot obtain. The former mining-order screen is temporarily unavailable; its return is planned separately.
 
-Borya works offline: the external language-model integration has been removed. Built-in dialogue and original behavior remain; obsolete dialogue settings are removed on configuration load. The only optional internet check looks up the fork's public GitHub release on world entry. If a newer stable Fabric 1.21.1 build is published, a chat message links to the release. Beta and other pre-release tags are ignored. Gameplay does not depend on GitHub. Disable with `checkForUpdates: false` in `config/mcfriend.json`. No game data is sent and no files are installed.
+Borya works offline: the external language-model integration has been removed. Built-in dialogue and original behavior remain; obsolete dialogue settings are removed on configuration load. The only optional internet check looks up the fork's public GitHub release on world entry. If a newer compatible Fabric 1.21.1 release or public pre-release is published, a chat message links to it; pre-releases are labeled separately. Gameplay does not depend on GitHub. Disable with `checkForUpdates: false` in `config/mcfriend.json`. No game data is sent and no files are installed.
 
 ---
 
@@ -209,7 +209,7 @@ cd myfriend-Borya-reborn
 bash gradlew build
 ```
 
-Install `build/libs/myfriend-Borya-reborn-1.5.18-fabric-1.21.1.jar`, not the source-only JAR.
+Install `build/libs/myfriend-Borya-reborn-1.5.19-fabric-1.21.1.jar`, not the source-only JAR.
 
 ```bash
 python3 tools/check_code.py
