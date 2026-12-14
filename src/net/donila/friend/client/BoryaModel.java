@@ -118,8 +118,8 @@ extends PlayerEntityModel<WalkerEntity> {
         this.rightLeg.pivotY=this.leftLeg.pivotY=hipY;
         this.rightLeg.pivotZ=this.leftLeg.pivotZ=hipZ;
         this.rightLeg.pitch=this.leftLeg.pitch=leg;
-        this.rightLeg.yaw=-0.14f*sit;
-        this.leftLeg.yaw=0.19f*sit;
+        this.rightLeg.yaw=CatnipPose.rightLegYaw(t);
+        this.leftLeg.yaw=CatnipPose.leftLegYaw(t);
         this.rightLeg.roll=0;
         this.leftLeg.roll=0;
     }

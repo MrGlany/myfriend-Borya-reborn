@@ -15,6 +15,25 @@ final class CatnipPoseTest {
         assertEquals(0,CatnipPose.sit(1));
         assertEquals(0,CatnipPose.sit(140));
     }
+    @Test void seatedFeetSpreadOutwardInsteadOfCrossing() {
+        // ModelPart applies Ry * Rx when roll is zero.
+        // Vanilla leg pivots: right X=-1.9, left X=+1.9; leg length=12.
+        for (float t=1;t<=140;t+=0.1f) {
+            double forward=12*Math.sin(CatnipPose.leg(t));
+            double rightYaw=CatnipPose.rightLegYaw(t), leftYaw=CatnipPose.leftLegYaw(t);
+            double rightX=-1.9+forward*Math.sin(rightYaw);
+            double leftX=1.9+forward*Math.sin(leftYaw);
+            assertTrue(rightX<=-1.9+1e-6 && leftX>=1.9-1e-6,"feet turn inward at "+t);
+            if (CatnipPose.sit(t)>=0.99f) {
+                // Include the inflated trousers (4.5 pixels wide and deep).
+                double rightHalf=2.25*(Math.abs(Math.cos(rightYaw))+Math.abs(Math.cos(CatnipPose.leg(t))*Math.sin(rightYaw)));
+                double leftHalf=2.25*(Math.abs(Math.cos(leftYaw))+Math.abs(Math.cos(CatnipPose.leg(t))*Math.sin(leftYaw)));
+                assertTrue(leftX-leftHalf>rightX+rightHalf+1.0,"seated feet overlap");
+            }
+        }
+        assertEquals(0f,CatnipPose.rightLegYaw(1),1e-6f);
+        assertEquals(0f,CatnipPose.leftLegYaw(140),1e-6f);
+    }
     @Test void leafCenterStaysBelowEyeLineDuringChewing() {
         // Rotation order of ModelPart: Rz * Ry * Rx. Compare to the head's
         // lower/front eye boundary in the same model coordinates.

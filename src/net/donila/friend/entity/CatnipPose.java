@@ -20,6 +20,10 @@ public final class CatnipPose {
     public static float lift(float t) { return envelope(t,19,33,90,102); }
     public static float nibble(float t) { return chew(t)*wave(t-58,0.65f); }
     public static float leg(float t) { return -1.60f*sit(t); }
+    // Model space: right leg is at negative X, left at positive X.
+    // A forward-pitched leg extends toward -Z, so +yaw spreads the right foot outward.
+    public static float rightLegYaw(float t) { return 0.14f*sit(t); }
+    public static float leftLegYaw(float t) { return -0.19f*sit(t); }
     // The lower edge of a 12x4 leg stays on the floor throughout the transition.
     public static float hipDrop(float angle) {
         return Math.max(0,12-12*(float)Math.cos(angle)-2*Math.abs((float)Math.sin(angle)));
