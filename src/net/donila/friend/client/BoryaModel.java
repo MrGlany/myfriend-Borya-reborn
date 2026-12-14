@@ -28,14 +28,16 @@ extends PlayerEntityModel<WalkerEntity> {
         super(корень, true);
     }
 
-    public void prepareMobModel(WalkerEntity who, float шаг, float размах, float доля) {
+    @Override
+    public void animateModel(WalkerEntity who, float шаг, float размах, float доля) {
         this.rightArmPose = who.isUsingItem() && who.getActiveItem().isOf(Items.BOW) ? BipedEntityModel.ArmPose.BOW_AND_ARROW : BipedEntityModel.ArmPose.EMPTY;
         this.leftArmPose = who.isUsingItem() && who.getActiveHand() == Hand.OFF_HAND && who.getActiveItem().isOf(Items.SHIELD) ? BipedEntityModel.ArmPose.BLOCK : BipedEntityModel.ArmPose.EMPTY;
         this.доляКадра = доля;
         super.animateModel(who, шаг, размах, доля);
     }
 
-    public void setupAnim(WalkerEntity who, float шаг, float размах, float время, float голова, float наклон) {
+    @Override
+    public void setAngles(WalkerEntity who, float шаг, float размах, float время, float голова, float наклон) {
         BoryaEntity боря;
         boolean показывает;
         // Анимации добавляют смещения к pivot, поэтому перед каждым кадром
@@ -83,14 +85,15 @@ extends PlayerEntityModel<WalkerEntity> {
     }
 
     /** Local keyframes: sitting, sniffing the leaf, nibbling, delighted sway, standing. */
-    private void applyCatnip(float t) {
+    void applyCatnip(float t) {
         float sit=CatnipScene.seated(t), sniff=CatnipScene.sniff(t);
         float chew=CatnipScene.chew(t), joy=CatnipScene.delight(t);
         float nibble=(float)Math.sin((t-58)*0.85f)*chew;
         float breathe=(float)Math.sin(t*0.17f)*0.025f;
         float sway=(float)Math.sin((t-94)*0.27f)*joy;
         float lift=CatnipScene.ease(20,36,t)*(1-CatnipScene.ease(91,100,t));
-        float sink=11.2f*sit;
+        // Vanilla model ground is Y=24; seated hip is Y=22, leg thickness 4.
+        float sink=10.0f*sit;
         this.body.pivotY+=sink;
         this.head.pivotY+=sink;
         this.rightArm.pivotY+=sink;
@@ -105,9 +108,9 @@ extends PlayerEntityModel<WalkerEntity> {
         this.rightArm.pitch=mix(this.rightArm.pitch,-0.24f-0.2f*sniff+0.06f*sway,sit);
         this.rightArm.yaw=mix(this.rightArm.yaw,-0.12f,sit);
         this.rightArm.roll=mix(this.rightArm.roll,0.13f,sit);
-        this.leftArm.pitch=mix(this.leftArm.pitch,-0.48f-1.10f*lift+0.09f*nibble,sit);
-        this.leftArm.yaw=mix(this.leftArm.yaw,0.05f+0.36f*lift,sit);
-        this.leftArm.roll=mix(this.leftArm.roll,-0.10f-0.20f*lift,sit);
+        this.leftArm.pitch=mix(this.leftArm.pitch,-0.40f-1.63f*lift+0.12f*nibble,sit);
+        this.leftArm.yaw=mix(this.leftArm.yaw,0.05f+0.41f*lift,sit);
+        this.leftArm.roll=mix(this.leftArm.roll,-0.10f+0.24f*lift,sit);
         this.rightLeg.pitch=mix(this.rightLeg.pitch,-1.52f,sit);
         this.leftLeg.pitch=mix(this.leftLeg.pitch,-1.52f,sit);
         this.rightLeg.yaw=mix(this.rightLeg.yaw,0.18f,sit);

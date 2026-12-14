@@ -56,7 +56,7 @@ final class BoryaAnim {
     }
 
     /**
-     * Вызывается из BoryaModel#setupAnim после ванильных поз.
+     * Вызывается из BoryaModel#setAngles после ванильных поз.
      * walk/attack/mine заменяют повороты костей, idle добавляется сверху.
      */
     static void применить(PlayerEntityModel<?> модель, WalkerEntity кто, float возраст, float доля, float шаг, float размах) {
