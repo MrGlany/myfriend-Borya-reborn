@@ -266,3 +266,6 @@
 
 
 **CI №294 SUCCESS** (`800733c`, [run](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48830443432)): 245/245 Fabric GameTest, 45/45 JUnit, 0 failure/error/skip; 59/59 авторских задач; проверка связного выхода и ограничений поиска прошла. [Тестовый JAR в ZIP](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/48830443432/artifacts/16547298721), SHA256 архива и извлечённого JAR проверены. 🟧 Ручная приёмка длинного маршрута из пещеры владельца остаётся открытой; лог содержит паузы одиночного мира. Версия 1.5.18, без релиза.
+
+
+**CI №378** (`0968d7a`, [run](https://github.com/MrGlany/myfriend-Borya-reborn/actions/runs/49250932046)): Fabric compile и сравнение оригинального архива прошли; 278/279 GameTest, оба новых теста catnipReunion и catnipCompletion прошли. Единственный отказ — точный перечень TaskRegistry в originalTasksRegisteredIndependentlyForEveryCompanion всё ещё ожидал 74 задачи. Добавлен ReunionTask в ожидаемый перечень (75 задач, все 59 авторских остаются обязательными, независимые экземпляры и отсутствие дублей по-прежнему проверяются). Повторная CI ожидается. Версия 1.5.18, без релиза.
