@@ -1,28 +1,148 @@
 {
   "variants": {
-    "age=0": {
-      "model": "mcfriend:block/catnip_0"
-    },
-    "age=1": {
-      "model": "mcfriend:block/catnip_0"
-    },
-    "age=2": {
-      "model": "mcfriend:block/catnip_1"
-    },
-    "age=3": {
-      "model": "mcfriend:block/catnip_1"
-    },
-    "age=4": {
-      "model": "mcfriend:block/catnip_2"
-    },
-    "age=5": {
-      "model": "mcfriend:block/catnip_2"
-    },
-    "age=6": {
-      "model": "mcfriend:block/catnip_3"
-    },
-    "age=7": {
-      "model": "mcfriend:block/catnip_3"
-    }
+    "age=0": [
+      {
+        "model": "mcfriend:block/catnip_0",
+        "y": 0
+      },
+      {
+        "model": "mcfriend:block/catnip_0",
+        "y": 90
+      },
+      {
+        "model": "mcfriend:block/catnip_0",
+        "y": 180
+      },
+      {
+        "model": "mcfriend:block/catnip_0",
+        "y": 270
+      }
+    ],
+    "age=1": [
+      {
+        "model": "mcfriend:block/catnip_0",
+        "y": 0
+      },
+      {
+        "model": "mcfriend:block/catnip_0",
+        "y": 90
+      },
+      {
+        "model": "mcfriend:block/catnip_0",
+        "y": 180
+      },
+      {
+        "model": "mcfriend:block/catnip_0",
+        "y": 270
+      }
+    ],
+    "age=2": [
+      {
+        "model": "mcfriend:block/catnip_1",
+        "y": 0
+      },
+      {
+        "model": "mcfriend:block/catnip_1",
+        "y": 90
+      },
+      {
+        "model": "mcfriend:block/catnip_1",
+        "y": 180
+      },
+      {
+        "model": "mcfriend:block/catnip_1",
+        "y": 270
+      }
+    ],
+    "age=3": [
+      {
+        "model": "mcfriend:block/catnip_1",
+        "y": 0
+      },
+      {
+        "model": "mcfriend:block/catnip_1",
+        "y": 90
+      },
+      {
+        "model": "mcfriend:block/catnip_1",
+        "y": 180
+      },
+      {
+        "model": "mcfriend:block/catnip_1",
+        "y": 270
+      }
+    ],
+    "age=4": [
+      {
+        "model": "mcfriend:block/catnip_2",
+        "y": 0
+      },
+      {
+        "model": "mcfriend:block/catnip_2",
+        "y": 90
+      },
+      {
+        "model": "mcfriend:block/catnip_2",
+        "y": 180
+      },
+      {
+        "model": "mcfriend:block/catnip_2",
+        "y": 270
+      }
+    ],
+    "age=5": [
+      {
+        "model": "mcfriend:block/catnip_2",
+        "y": 0
+      },
+      {
+        "model": "mcfriend:block/catnip_2",
+        "y": 90
+      },
+      {
+        "model": "mcfriend:block/catnip_2",
+        "y": 180
+      },
+      {
+        "model": "mcfriend:block/catnip_2",
+        "y": 270
+      }
+    ],
+    "age=6": [
+      {
+        "model": "mcfriend:block/catnip_3",
+        "y": 0
+      },
+      {
+        "model": "mcfriend:block/catnip_3",
+        "y": 90
+      },
+      {
+        "model": "mcfriend:block/catnip_3",
+        "y": 180
+      },
+      {
+        "model": "mcfriend:block/catnip_3",
+        "y": 270
+      }
+    ],
+    "age=7": [
+      {
+        "model": "mcfriend:block/catnip_4",
+        "y": 0
+      },
+      {
+        "model": "mcfriend:block/catnip_4",
+        "y": 90
+      },
+      {
+        "model": "mcfriend:block/catnip_4",
+        "y": 180
+      },
+      {
+        "model": "mcfriend:block/catnip_4",
+        "y": 270
+      }
+    ]
   }
 }

@@ -1,6 +1,10 @@
 {
-  "parent": "minecraft:block/cross",
-  "textures": {
-    "cross": "mcfriend:block/catnip_0"
-  }
+  "ambientocclusion": false,
+  "textures": {"particle":"mcfriend:block/catnip_leaf","leaf":"mcfriend:block/catnip_leaf","young":"mcfriend:block/catnip_leaf_young","stem":"mcfriend:block/catnip_stem"},
+  "elements": [
+    {"from":[7.675,0,7.675],"to":[8.325,3.8,8.325],"faces":{"north":{"uv":[2,0,5,16],"texture":"#stem"},"south":{"uv":[2,0,5,16],"texture":"#stem"},"west":{"uv":[2,0,5,16],"texture":"#stem"},"east":{"uv":[2,0,5,16],"texture":"#stem"},"up":{"uv":[2,2,5,5],"texture":"#stem"},"down":{"uv":[2,2,5,5],"texture":"#stem"}}},
+    {"from":[6.55,1.5,4.6],"to":[9.45,1.5,8],"rotation":{"origin":[8,1.5,8],"axis":"x","angle":22.5,"rescale":false},"shade":true,"faces":{"up":{"uv":[0,0,16,16],"rotation":0,"texture":"#young"},"down":{"uv":[0,16,16,0],"rotation":0,"texture":"#young"}}},
+    {"from":[6.55,2,8],"to":[9.45,2,11.2],"rotation":{"origin":[8,2,8],"axis":"x","angle":-22.5,"rescale":false},"shade":true,"faces":{"up":{"uv":[0,0,16,16],"rotation":180,"texture":"#young"},"down":{"uv":[0,16,16,0],"rotation":180,"texture":"#young"}}},
+    {"from":[8,3.1,6.75],"to":[10.7,3.1,9.25],"rotation":{"origin":[8,3.1,8],"axis":"z","angle":22.5,"rescale":false},"shade":true,"faces":{"up":{"uv":[0,0,16,16],"rotation":90,"texture":"#young"},"down":{"uv":[0,16,16,0],"rotation":270,"texture":"#young"}}}
+  ]
 }

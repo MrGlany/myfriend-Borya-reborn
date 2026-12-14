@@ -28,6 +28,8 @@ jobs:
         run: python3 tools/check_security.py
       - name: Check RU and EN localization
         run: python3 tools/check_localization.py
+      - name: Verify catnip growth model assets
+        run: python3 tools/check_catnip_assets.py
       - name: Navigation regression tests
         run: bash tools/test_route_progress.sh
       - name: Behavior registry inventory
