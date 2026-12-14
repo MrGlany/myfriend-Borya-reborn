@@ -1201,6 +1201,53 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "catnipReunion")
+    public void catnipReunionPreservesExperienceAndRejectsOtherOwner(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var guest=net.donila.friend.test.ConnectedTestPlayer.create(context);
+        BoryaEntity old=companion(context,1,1);
+        BoryaEntity restored=companion(context,2,2);
+        net.minecraft.entity.ItemEntity bait=null;
+        try {
+            old.хозяин(owner.getUuid());
+            var tag=new NbtCompound();
+            old.writeCustomDataToNbt(tag);
+            tag.putInt("УровеньХп",3);
+            tag.putFloat("БойОпыт",123.0f);
+            old.readCustomDataFromNbt(tag);
+            var profile=old.reunionSnapshot();
+            restored.хозяин(owner.getUuid());
+            restored.restoreReunionSnapshot(profile);
+            var snapshot=restored.reunionSnapshot();
+            context.assertTrue(snapshot.getInt("УровеньХп")==3 && snapshot.getFloat("БойОпыт")==123.0f,"companion experience lost");
+            bait=new net.minecraft.entity.ItemEntity(world,restored.getX(),restored.getY(),restored.getZ(),
+                    new ItemStack(net.donila.friend.item.ModItems.CATNIP,10));
+            bait.setThrower(owner);
+            bait.setVelocity(0,0,0);
+            context.assertTrue(world.spawnEntity(bait),"bait fixture");
+            context.assertTrue(Уход.validBait(bait,owner.getUuid()) && !Уход.validBait(bait,guest.getUuid()),"bait ownership");
+            bait.getStack().decrement(1);
+            context.assertFalse(Уход.validBait(bait,owner.getUuid()),"accepted nine leaves");
+            bait.getStack().increment(1);
+            restored.beginReunion(bait.getUuid());
+            context.assertFalse(Уход.acceptBait(restored,guest,bait),"stranger accepted bait");
+            context.assertFalse(Уход.acceptBait(restored,owner,bait),"non-departed owner accepted bait");
+            var state=new NbtCompound();
+            restored.writeCustomDataToNbt(state);
+            context.assertTrue(state.getInt("ReunionPhaseV1")==1 && state.getUuid("ReunionOwnerV1").equals(owner.getUuid())
+                    && state.getUuid("ReunionBaitV1").equals(bait.getUuid()),"reunion state not persistent");
+            context.assertTrue(bait.getStack().getCount()==10,"refusal consumed bait");
+            context.complete();
+        } finally {
+            if (bait!=null) bait.discard();
+            old.discard(); restored.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditDeparture")
     public void permanentDepartureIsIsolatedAndSaved(TestContext context) {
         UUID firstOwner = UUID.randomUUID(), secondOwner = UUID.randomUUID();

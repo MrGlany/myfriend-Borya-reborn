@@ -12,32 +12,39 @@ import net.minecraft.text.Text;
 /** Persistent, owner-bound reunion stages. The approach is provisional until the bait is reached. */
 public final class ReunionMemory {
     private int phase, remaining, giftCooldown;
-    private UUID bait;
-    private boolean noticed;
+    private UUID bait, boundOwner;
+    private boolean noticed, apologyQueued;
     public int phase() { return phase; }
     public UUID bait() { return bait; }
     public boolean restricted() { return phase!=0; }
-    void begin(UUID item) { phase=1; remaining=1800; bait=item; noticed=false; giftCooldown=0; }
+    void begin(UUID item, UUID owner) { phase=1; remaining=1800; bait=item; boundOwner=owner; noticed=false; apologyQueued=false; giftCooldown=0; }
     public void reached() { if (phase==1) { phase=2; remaining=140; bait=null; } }
-    public void chew() { if (phase==2 && --remaining<=0) { phase=3; remaining=0; } }
+    public void chew() { if (phase==2 && --remaining<=0) { phase=apologyQueued?4:3; remaining=apologyQueued?6000:0; } }
     private static ServerPlayerEntity owner(BoryaEntity who) {
         if (!(who.getWorld() instanceof ServerWorld world) || who.хозяин()==null) return null;
         var p=world.getServer().getPlayerManager().getPlayer(who.хозяин());
         return p!=null && p.isAlive() && !p.isSpectator() && p.getWorld()==world ? p:null;
     }
     public boolean canApologize(BoryaEntity who, ServerPlayerEntity player) {
-        return phase==3 && noticed && player==owner(who) && who.isAlive()
+        return (phase==3 || phase==2 && !apologyQueued) && noticed && player==owner(who) && who.isAlive()
                 && !who.вОбмороке() && !who.isSleeping() && who.squaredDistanceTo(player)<=36;
     }
     public boolean apologize(BoryaEntity who, ServerPlayerEntity player) {
         if (!canApologize(who,player)) return false;
-        phase=4; remaining=6000; giftCooldown=0;
+        if (phase==2) apologyQueued=true;
+        else { phase=4; remaining=6000; }
+        giftCooldown=0;
         who.reunionForgive(1.0f);
         who.reunionSay("mcfriend.reunion.apology_line");
         return true;
     }
     void tick(BoryaEntity who) {
         if (phase==0) return;
+        if (boundOwner==null || !boundOwner.equals(who.хозяин())) {
+            if (phase==1) net.donila.friend.task.Уход.cancelReturn(who);
+            else { phase=0; who.reunionClearAnger(); }
+            return;
+        }
         if (phase==1) {
             if (--remaining<=0) net.donila.friend.task.Уход.cancelReturn(who);
             return;
@@ -78,6 +85,8 @@ public final class ReunionMemory {
         bait=nbt.containsUuid("ReunionBaitV1")?nbt.getUuid("ReunionBaitV1"):null;
         if (phase==1 && bait==null) remaining=1;
         noticed=nbt.getBoolean("ReunionNoticedV1");
+        apologyQueued=nbt.getBoolean("ReunionApologyV1");
+        boundOwner=nbt.containsUuid("ReunionOwnerV1")?nbt.getUuid("ReunionOwnerV1"):null;
         giftCooldown=Math.max(0,Math.min(600,nbt.getInt("ReunionGiftCooldownV1")));
     }
     void write(NbtCompound nbt) {
@@ -85,6 +94,8 @@ public final class ReunionMemory {
         nbt.putInt("ReunionPhaseV1",phase);
         nbt.putInt("ReunionRemainingV1",remaining);
         nbt.putBoolean("ReunionNoticedV1",noticed);
+        nbt.putBoolean("ReunionApologyV1",apologyQueued);
+        if (boundOwner!=null) nbt.putUuid("ReunionOwnerV1",boundOwner);
         nbt.putInt("ReunionGiftCooldownV1",giftCooldown);
         if (bait!=null) nbt.putUuid("ReunionBaitV1",bait);
     }

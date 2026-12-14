@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "age=0": {
+      "model": "mcfriend:block/catnip_0"
+    },
+    "age=1": {
+      "model": "mcfriend:block/catnip_0"
+    },
+    "age=2": {
+      "model": "mcfriend:block/catnip_1"
+    },
+    "age=3": {
+      "model": "mcfriend:block/catnip_1"
+    },
+    "age=4": {
+      "model": "mcfriend:block/catnip_2"
+    },
+    "age=5": {
+      "model": "mcfriend:block/catnip_2"
+    },
+    "age=6": {
+      "model": "mcfriend:block/catnip_3"
+    },
+    "age=7": {
+      "model": "mcfriend:block/catnip_3"
+    }
+  }
+}

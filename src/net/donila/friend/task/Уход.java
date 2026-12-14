@@ -240,7 +240,8 @@ extends PersistentState {
                 || who.getWorld()!=owner.getWorld() || item.getWorld()!=who.getWorld()
                 || !item.getUuid().equals(who.reunion().bait()) || !validBait(item,owner.getUuid())
                 || !net.donila.friend.drop.Drops.availableTo(who,item)
-                || who.squaredDistanceTo(item)>4 || !net.donila.friend.entity.Появление.canReunite(owner,who)) return false;
+                || who.squaredDistanceTo(item)>4 || owner.squaredDistanceTo(item)<9 || !who.canSee(item)
+                || !net.donila.friend.entity.Появление.canReunite(owner,who)) return false;
         Уход data=of(owner.getServer());
         net.donila.friend.entity.Появление.закрепить(who,owner);
         data.departedOwners.remove(owner.getUuid());

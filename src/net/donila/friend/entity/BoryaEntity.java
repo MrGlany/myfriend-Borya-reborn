@@ -657,7 +657,7 @@ Speaks {
     public boolean reunionApproaching() { return reunion.phase()==1; }
     public boolean reunionSitting() { return this.dataTracker.get(REUNION_SITTING); }
     public void reunionSitting(boolean sit) { if (!getWorld().isClient) dataTracker.set(REUNION_SITTING,sit); }
-    public void beginReunion(UUID bait) { reunion.begin(bait); }
+    public void beginReunion(UUID bait) { reunion.begin(bait,this.хозяин); }
     public NbtCompound reunionSnapshot() {
         NbtCompound nbt=new NbtCompound();
         progress.write(nbt);
@@ -679,6 +679,7 @@ Speaks {
         this.setHealth(this.getMaxHealth());
         relationships.reunionStart();
         this.flip("ходить за мной",false);
+        this.поздороваться(false);
     }
     void reunionAnger() {
         long now=getWorld().getTime();
@@ -2839,7 +2840,7 @@ Speaks {
         boolean тихо = this.молчитБезТебя();
         this.met.молчит(тихо);
         this.said.молчит(тихо);
-        if (this.поздороваться && this.age % 5 == 0) {
+        if (!reunion.restricted() && this.поздороваться && this.age % 5 == 0) {
             Появление.поздороваться(this);
         }
         this.дроваОтказПроверить();
@@ -2865,7 +2866,7 @@ Speaks {
         // Departure can discard this entity from inside the active task.
         if (this.isRemoved()) return;
         behaviorTicks.run(Stage.FOOD_REACTIONS, () -> this.tasks.observeNeeds(this));
-        if (!netherExpedition()) behaviorTicks.run(Stage.TELEPORT, () -> Teleport.tick(this));
+        if (!netherExpedition() && !reunion.restricted()) behaviorTicks.run(Stage.TELEPORT, () -> Teleport.tick(this));
         behaviorTicks.run(Stage.LONG_RUN, () -> this.долгийБег.tick(this));
         behaviorTicks.run(Stage.EQUIPMENT, () -> this.снаряжение.тик(this));
         if (!netherExpedition()) behaviorTicks.run(Stage.BLOCKS, () -> this.запасБлоков.тик(this));

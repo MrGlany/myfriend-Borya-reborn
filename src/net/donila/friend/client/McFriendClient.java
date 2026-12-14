@@ -113,6 +113,7 @@ implements ClientModInitializer {
     }
 
     public void onInitializeClient() {
+        net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(net.donila.friend.item.ModItems.CATNIP_BUSH,net.minecraft.client.render.RenderLayer.getCutout());
         // Нельзя читать MinecraftClient.getInstance().options прямо здесь:
         // клиентский entrypoint вызывается из конструктора MinecraftClient,
         // когда поле options ещё null (краш 1.5.8). Ставим язык на первом тике.

@@ -587,7 +587,12 @@ extends PersistentState {
         who.хозяин(owner.getUuid());
         who.restoreReunionSnapshot(profile);
         who.beginReunion(bait);
-        return world.spawnEntity(who) ? who : null;
+        if (!world.spawnEntity(who)) return null;
+        // Reserve the provisional UUID before allowing another scent search, including after reload.
+        var data=память(owner.getServer());
+        data.владельцы.put(owner.getUuid().toString(),who.getUuid().toString());
+        data.markDirty();
+        return who;
     }
 
     public static BoryaEntity появиться(ServerPlayerEntity игрок) {

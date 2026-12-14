@@ -12,7 +12,7 @@ import net.minecraft.util.math.BlockPos;
 public final class ReunionTask implements Task {
     private int trip=-1;
     private long retryAt;
-    @Override public String name() { return "mcfriend.reunion.task"; }
+    @Override public String name() { return "возвращение бори"; }
     @Override public String doing() { return ""; }
     @Override public int rank() { return 35; }
     @Override public boolean claims(BoryaEntity who) {

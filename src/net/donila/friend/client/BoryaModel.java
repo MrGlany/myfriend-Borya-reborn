@@ -64,6 +64,24 @@ extends PlayerEntityModel<WalkerEntity> {
         }
         // Анимации из Blockbench/Bedrock: idle, walk, attack, mine.
         BoryaAnim.применить(this, who, время, this.доляКадра, шаг, размах);
+        if (who instanceof BoryaEntity cat && cat.reunionSitting()) {
+            float chew=(float)Math.sin(время*0.7f)*0.12f;
+            this.body.pivotY+=6.0f;
+            this.head.pivotY+=6.0f;
+            this.head.pitch+=0.12f+chew;
+            this.rightArm.pivotY+=6.0f;
+            this.leftArm.pivotY+=6.0f;
+            this.rightArm.pitch=-1.05f+chew;
+            this.leftArm.pitch=-1.38f-chew;
+            this.rightArm.yaw=-0.25f;
+            this.leftArm.yaw=0.25f;
+            this.rightLeg.pivotY+=6.0f;
+            this.leftLeg.pivotY+=6.0f;
+            this.rightLeg.pitch=-1.52f;
+            this.leftLeg.pitch=-1.52f;
+            this.rightLeg.yaw=0.18f;
+            this.leftLeg.yaw=-0.18f;
+        }
         // Рукава и штанины — отдельные части, повторяют трансформ конечностей.
         this.rightSleeve.copyTransform(this.rightArm);
         this.leftSleeve.copyTransform(this.leftArm);
