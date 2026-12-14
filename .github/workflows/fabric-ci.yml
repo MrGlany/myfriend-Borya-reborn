@@ -15,7 +15,6 @@ concurrency:
 
 jobs:
   fabric:
-    if: ${{ !(github.event_name == 'push' && github.event.head_commit.message == '[dev-ci] Add Fabric API link to v1.5.19 release') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -107,7 +106,7 @@ jobs:
   cleanup-dev-runs:
     # Only explicitly marked temporary development runs may prune history.
     # Manual workflows and ordinary push runs must never be deleted by this job.
-    if: always() && !(github.event_name == 'push' && github.event.head_commit.message == '[dev-ci] Add Fabric API link to v1.5.19 release') && github.event_name == 'push' && startsWith(github.event.head_commit.message || '', '[dev-ci]')
+    if: always() && github.event_name == 'push' && startsWith(github.event.head_commit.message || '', '[dev-ci]')
     needs: fabric
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -142,33 +141,3 @@ jobs:
             gh api --method DELETE "repos/$GH_REPO/actions/runs/$run_id"
             echo "Deleted completed development run $run_id."
           done <<< "$runs"
-
-  edit-v1519-release-notes:
-    if: github.event_name == 'push' && github.event.head_commit.message == '[dev-ci] Add Fabric API link to v1.5.19 release'
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      contents: write
-    steps:
-      - name: Edit only the existing v1.5.19 release description
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          OLD_RU: "1. Установи Minecraft **1.21.1**, Fabric Loader, Fabric API и Java 21."
-          NEW_RU: "1. Установи Minecraft **1.21.1**, Fabric Loader, Java 21 и [Fabric API 0.116.15+1.21.1 — скачать JAR](https://github.com/MrGlany/myfriend-Borya-reborn/raw/refs/tags/v1.5.19/fabric-api-0.116.15%2B1.21.1.jar). Это версия из репозитория, использовавшаяся оригинальным модом; помести JAR Fabric API в папку `mods`."
-          OLD_EN: "Back up your world. Use Minecraft 1.21.1, Fabric Loader, Fabric API and Java 21. Replace the old JAR in `mods`; update both client and server."
-          NEW_EN: "Back up your world. Use Minecraft 1.21.1, Fabric Loader, Java 21 and [Fabric API 0.116.15+1.21.1 — download JAR](https://github.com/MrGlany/myfriend-Borya-reborn/raw/refs/tags/v1.5.19/fabric-api-0.116.15%2B1.21.1.jar). This is the version included in the repository and used by the original mod; put the Fabric API JAR in `mods`. Replace the old mod JAR; update both client and server."
-        run: |
-          set -euo pipefail
-          endpoint="repos/$GH_REPO/releases/482142744"
-          gh api "$endpoint" > before.json
-          jq -e '.tag_name == "v1.5.19" and .draft == false and .prerelease == false' before.json >/dev/null
-          jq --arg a "$OLD_RU" --arg b "$NEW_RU" --arg c "$OLD_EN" --arg d "$NEW_EN" '
-            .body as $s | if (($s | split($a) | length) == 2 and ($s | split($c) | length) == 2)
-            then {body: ($s | split($a) | join($b) | split($c) | join($d))}
-            else error("Unexpected release description; refusing to overwrite") end' before.json > patch.json
-          gh api --method PATCH "$endpoint" --input patch.json > after.json
-          jq -e --slurpfile p patch.json '.body == $p[0].body and .tag_name == "v1.5.19" and .draft == false and .prerelease == false' after.json >/dev/null
-          jq -S '[.assets[] | {id,name,size}]' before.json > assets-before.json
-          jq -S '[.assets[] | {id,name,size}]' after.json > assets-after.json
-          cmp assets-before.json assets-after.json
