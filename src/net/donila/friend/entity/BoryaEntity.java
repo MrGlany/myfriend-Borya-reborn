@@ -3181,6 +3181,9 @@ Speaks {
         if (pocketEscape == 2) {
             return body.digging(Moves.Digging.NO).laying(body.laying().repairExit(pocketCells)).afraidOfWater();
         }
+        if (ordinaryHomeApproach()) {
+            return surfaceTravelBody(body);
+        }
         if (this.подСебя) {
             Moves.Digging копать2;
             Moves.Digging digging = копать2 = routeOwnership.ordered() ? body.digging() : body.digging().only(Moves.Only.NATURE).own(this.постройка.блоки());
@@ -3263,6 +3266,30 @@ Speaks {
         }
         return pocketEscape == 0 || pocketEscape == 1 && pocketCells.contains(cell)
                 && state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES);
+    }
+
+    /** A normal visit to a house/bed is not a request to modify the terrain.
+     * Cave escape and bounded pocket/crater recovery retain their own policies.
+     */
+    private boolean ordinaryHomeApproach() {
+        var task = tasks.current();
+        if (task instanceof Sleep || task instanceof HomeIdle idle && idle.returningHome()) return true;
+        if (!(task instanceof net.donila.friend.task.Follow)) return false;
+        var home = this.дом.дом();
+        if (home == null) return false;
+        BlockPos target = this.цельХода();
+        return nearHome(getBlockPos(), home) || target != null && nearHome(target, home);
+    }
+
+    private static boolean nearHome(BlockPos cell, HomeMemory.Дом home) {
+        return cell.getY() >= home.низ()-3 && cell.getY() <= home.верх()+4
+                && Math.hypot(cell.getX()+0.5-home.x(), cell.getZ()+0.5-home.z()) < 12.0;
+    }
+
+    @Override
+    protected boolean routeMayPlace(BlockPos cell) {
+        if (surfaceNavigationActive() || pocketEscape != 0 || !craterExitCells.isEmpty()) return true;
+        return !ordinaryHomeApproach();
     }
 
     @Override

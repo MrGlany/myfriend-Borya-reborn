@@ -981,6 +981,8 @@ extends PathAwareEntity {
 
     protected boolean tinyRoutePocket() { return this.route.tinyPocket(); }
 
+    protected boolean routeMayPlace(BlockPos cell) { return true; }
+
     protected boolean routeMayBreak(BlockPos cell, BlockState state) {
         return !surfaceNavigationActive() || surfaceExcavating() && Terrain.natural(state) && cell.getY()>getBlockY();
     }
@@ -2507,6 +2509,10 @@ extends PathAwareEntity {
         }
         if (!this.navigationWorkAllowed()) {
             this.rejectedWork(move, "изменение мира запрещено — ищу проход без стройки", false);
+            return true;
+        }
+        if (!this.routeMayPlace(cell)) {
+            this.rejectedWork(move, "обычный подход к дому — ищу проход без стройки", true);
             return true;
         }
         // Check before centering/jumping so a denied placement never triggers a jump loop.

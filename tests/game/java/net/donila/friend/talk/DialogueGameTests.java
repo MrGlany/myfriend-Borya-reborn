@@ -65,6 +65,26 @@ public final class DialogueGameTests implements FabricGameTest {
         c.complete();
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "viewerLocale")
+    public void sameBubbleUsesViewerLanguage(TestContext c) {
+        var who = net.donila.friend.entity.ModEntities.BORYA.create(c.getWorld());
+        try (var scope = Язык.scope("ru_ru")) {
+            var phrase = Lines.все(net.donila.friend.McFriend.id("idle_thought")).get(3);
+            who.bubble().сказать(phrase, null);
+            c.assertTrue(who.bubble().текстДля("ru_ru").equals("Вот бы сейчас рыбку."), "Russian viewer got wrong line");
+            c.assertTrue(who.bubble().текстДля("en_us").equals("Could really go for a fish right now."), "English viewer got wrong line");
+            who.bubble().замолчать();
+            c.assertTrue(who.bubble().текстДля("ru_ru").isEmpty() && who.bubble().текстДля("en_us").isEmpty(), "stale localized subtitles");
+            try (var english = Язык.scope("en_us")) {
+                var other = Lines.все(net.donila.friend.McFriend.id("idle_thought")).get(3);
+                who.bubble().сказать(other, null);
+                c.assertTrue(who.bubble().текстДля("ru_ru").equals("Вот бы сейчас рыбку."), "English owner leaked locale");
+                c.assertTrue(who.bubble().текстДля("en_us").equals("Could really go for a fish right now."), "English owner line changed");
+            }
+            c.complete();
+        } finally { who.discard(); }
+    }
+
     private static void locale(net.minecraft.server.network.ServerPlayerEntity player, String language) {
         var old = player.getClientOptions();
         player.setClientOptions(new net.minecraft.network.packet.c2s.common.SyncedClientOptions(

@@ -54,6 +54,8 @@ public final class Bubble {
     private final ArrayDeque<Прозвучала> прозвучали = new ArrayDeque<>();
     static final int МУРЧАТЬ = 70;
     private String текст = "";
+    private String russian;
+    private String english;
     private String какСейчас = "спокойно";
     private int номерСейчас;
 
@@ -441,7 +443,7 @@ public final class Bubble {
         if (часть != null && часть.пауза() > 0) {
             // Pure pause chunks must not emit a blank subtitle or another meow.
             if (!часть.текст().isEmpty() || часть.мурчит()) {
-                this.очередь.addFirst(new Lines.Кусок(часть.текст(), часть.взгляд(), часть.голос(), 0, часть.моргнуть()));
+                this.очередь.addFirst(new Lines.Кусок(часть.текст(), часть.взгляд(), часть.голос(), 0, часть.моргнуть(), часть.russian(), часть.english()));
             }
             this.осталось = часть.пауза();
             return;
@@ -462,7 +464,7 @@ public final class Bubble {
         this.осталось = Bubble.висеть(часть);
         ++this.номер;
         ++this.кусок;
-        this.положить(кусок);
+        this.положить(кусок, часть);
         if (this.лицоВедёт) {
             this.лицоКуска(часть);
         }
@@ -517,7 +519,16 @@ public final class Bubble {
 
     // Preserve authored capitalization, including emphasis, names and continuations.
     private void положить(String текст) {
-        this.who.getDataTracker().set(this.КЛЮЧ, Bubble.сложить(текст, this.настроение, this.номер));
+        положить(текст, null);
+    }
+
+    private void положить(String текст, Lines.Кусок part) {
+        NbtCompound data = Bubble.сложить(текст, this.настроение, this.номер);
+        if (part != null) {
+            if (part.russian() != null) data.putString("ru", part.russian());
+            if (part.english() != null) data.putString("en", part.english());
+        }
+        this.who.getDataTracker().set(this.КЛЮЧ, data);
     }
 
     static int висеть(String кусок) {
@@ -585,12 +596,19 @@ public final class Bubble {
     private void разобрать() {
         NbtCompound свёрток = (NbtCompound)this.who.getDataTracker().get(this.КЛЮЧ);
         this.текст = свёрток.getString("т");
+        this.russian = свёрток.contains("ru", 8) ? свёрток.getString("ru") : null;
+        this.english = свёрток.contains("en", 8) ? свёрток.getString("en") : null;
         this.какСейчас = свёрток.getString("как");
         this.номерСейчас = свёрток.getInt("н");
     }
 
     public String текст() {
-        return this.текст;
+        return this.who.getWorld().isClient ? текстДля(Язык.код()) : this.текст;
+    }
+
+    public String текстДля(String locale) {
+        String localized = "en_us".equals(Язык.normalize(locale)) ? english : russian;
+        return localized == null ? this.текст : localized;
     }
 
     public String настроение() {

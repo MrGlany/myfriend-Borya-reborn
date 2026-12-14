@@ -512,6 +512,7 @@ public final class Lines {
     // Each catalog is populated privately, then published as one immutable-by-ownership pair.
     private static final class Catalog {
         final Map<Identifier, List<Реплика>> ПРО = new LinkedHashMap<>();
+        final Map<Реплика, String> variantNumbers = new java.util.IdentityHashMap<>();
         final Map<Identifier, String> ЗОВУТ = new LinkedHashMap<>();
         final Map<Identifier, Integer> ПРИОРИТЕТ = new LinkedHashMap<>();
         final Map<Identifier, Integer> ВЗГЛЯД = new LinkedHashMap<>();
@@ -790,6 +791,7 @@ public final class Lines {
             }
             if (реплика.текст().isEmpty()) continue;
             c.ПРО.computeIfAbsent(вид, любой -> new ArrayList<>()).add(реплика);
+            c.variantNumbers.put(реплика, строка.substring(0, строка.indexOf('.')));
         }
     }
 
@@ -1040,9 +1042,35 @@ public final class Lines {
         String голосЗверя = Lines.голос(вид);
         String голосСначала = catalog().ГОЛОС_СНАЧАЛА.get(вид);
         ArrayList<Кусок> куски = new ArrayList<Кусок>();
+        // Resolve the very same authored variant, not a second random dialogue.
+        Catalogs snapshot = catalogs;
+        Catalog source = catalog();
+        boolean english = source == snapshot.english();
+        Catalog other = english ? snapshot.russian() : snapshot.english();
+        String number = source.variantNumbers.get(выбрана);
+        List<Часть> translated = List.of();
+        if (number != null) {
+            var matches = other.ПРО.getOrDefault(вид, List.of()).stream()
+                    .filter(r -> number.equals(other.variantNumbers.get(r))
+                            && new HashSet<>(r.условия()).equals(new HashSet<>(выбрана.условия())))
+                    .toList();
+            if (matches.size() == 1) translated = matches.getFirst().части();
+        }
+        List<String> translatedText = translated.stream().map(Часть::текст).filter(t -> !t.isEmpty()).toList();
+        int spoken = (int)выбрана.части().stream().filter(p -> !p.текст().isEmpty()).count();
+        int spokenIndex = 0;
         for (Часть ч : выбрана.части()) {
+            String alternative = null;
+            if (!ч.текст().isEmpty() && !translatedText.isEmpty()) {
+                // Preserve the server's timing and sound; translations may split sentences differently.
+                int start = spokenIndex * translatedText.size() / spoken;
+                int end = Math.max(start + 1, (spokenIndex + 1) * translatedText.size() / spoken);
+                alternative = String.join(" ", translatedText.subList(start, end));
+            }
+            if (!ч.текст().isEmpty()) spokenIndex++;
             String голосКуска = ч.голос() != null ? ч.голос() : (куски.isEmpty() && голосСначала != null ? голосСначала : голосЗверя);
-            куски.add(new Кусок(ч.текст(), ч.взгляд() != null ? ч.взгляд() : взглядЗверя, голосКуска, ч.пауза(), ч.моргнуть()));
+            куски.add(new Кусок(ч.текст(), ч.взгляд() != null ? ч.взгляд() : взглядЗверя, голосКуска, ч.пауза(), ч.моргнуть(),
+                    english ? alternative : ч.текст(), english ? ч.текст() : alternative));
         }
         HashSet<String> повадки = new HashSet<String>(выбрана.условия());
         повадки.retainAll(ПОВАДКИ);
@@ -1330,7 +1358,7 @@ public final class Lines {
             Integer лицо = взгляд == null ? null : Lines.взгляд(взгляд);
             ArrayList<Кусок> вышло = new ArrayList<Кусок>();
             for (Кусок к : this.куски) {
-                вышло.add(new Кусок(к.текст(), лицо != null ? лицо.intValue() : к.взгляд(), голос != null ? голос : к.голос(), к.пауза(), к.моргнуть()));
+                вышло.add(new Кусок(к.текст(), лицо != null ? лицо.intValue() : к.взгляд(), голос != null ? голос : к.голос(), к.пауза(), к.моргнуть(), к.russian(), к.english()));
             }
             return new Фраза(List.copyOf(вышло), лицо != null ? лицо : this.взгляд, голос != null ? голос : this.голос, this.повадки);
         }
@@ -1338,7 +1366,7 @@ public final class Lines {
         public Фраза безИспуга() {
             ArrayList<Кусок> тише = new ArrayList<Кусок>();
             for (Кусок к : this.куски) {
-                тише.add(new Кусок(к.текст(), к.взгляд() == 5 ? 15 : к.взгляд(), "урон".equals(к.голос()) ? "ворчит" : к.голос(), к.пауза(), к.моргнуть()));
+                тише.add(new Кусок(к.текст(), к.взгляд() == 5 ? 15 : к.взгляд(), "урон".equals(к.голос()) ? "ворчит" : к.голос(), к.пауза(), к.моргнуть(), к.russian(), к.english()));
             }
             return new Фраза(List.copyOf(тише), this.взгляд == 5 ? 15 : this.взгляд, "урон".equals(this.голос) ? "ворчит" : this.голос, this.повадки);
         }
@@ -1349,31 +1377,37 @@ public final class Lines {
             }
             ArrayList<Кусок> вышло = new ArrayList<Кусок>();
             for (Кусок к : this.куски) {
-                String original = к.текст();
-                Matcher match = PLACEHOLDER.matcher(original);
-                StringBuilder out = new StringBuilder(original.length());
-                int last = 0;
-                while (match.find()) {
-                    out.append(original, last, match.start());
-                    String value = слова.get(match.group(1));
-                    if (value == null) {
-                        out.append(match.group());
-                    } else {
-                        // Only placeholders in the original phrase are interpreted.
-                        // A player/item name may itself contain braces; never expand it again.
-                        String before = out.toString().stripTrailing();
-                        boolean capital = before.isEmpty() || before.endsWith(".") || before.endsWith("!") || before.endsWith("?");
-                        if (capital && !value.isEmpty()) {
-                            value = Character.toUpperCase(value.charAt(0)) + value.substring(1);
-                        }
-                        out.append(value);
-                    }
-                    last = match.end();
-                }
-                out.append(original, last, original.length());
-                вышло.add(new Кусок(out.toString(), к.взгляд(), к.голос(), к.пауза(), к.моргнуть()));
+                вышло.add(new Кусок(substitute(к.текст(), слова), к.взгляд(), к.голос(), к.пауза(), к.моргнуть(),
+                        substitute(к.russian(), слова), substitute(к.english(), слова)));
             }
             return new Фраза(List.copyOf(вышло), this.взгляд, this.голос, this.повадки);
+        }
+
+        private static String substitute(String original, Map<String, String> слова) {
+            if (original == null) return null;
+        Matcher match = PLACEHOLDER.matcher(original);
+        StringBuilder out = new StringBuilder(original.length());
+        int last = 0;
+        while (match.find()) {
+            out.append(original, last, match.start());
+            String value = слова.get(match.group(1));
+            if (value == null) {
+                out.append(match.group());
+            } else {
+                // Only placeholders in the original phrase are interpreted.
+                // A player/item name may itself contain braces; never expand it again.
+                String before = out.toString().stripTrailing();
+                boolean capital = before.isEmpty() || before.endsWith(".") || before.endsWith("!") || before.endsWith("?");
+                if (capital && !value.isEmpty()) {
+                    value = Character.toUpperCase(value.charAt(0)) + value.substring(1);
+                }
+                out.append(value);
+            }
+            last = match.end();
+        }
+        out.append(original, last, original.length());
+
+            return out.toString();
         }
 
         public String текст() {
@@ -1425,7 +1459,15 @@ public final class Lines {
         }
     }
 
-    public record Кусок(String текст, int взгляд, String голос, int пауза, boolean моргнуть) {
+    public record Кусок(String текст, int взгляд, String голос, int пауза, boolean моргнуть, String russian, String english) {
+        public Кусок(String текст, int взгляд, String голос, int пауза, boolean моргнуть) {
+            this(текст, взгляд, голос, пауза, моргнуть, null, null);
+        }
+
+        public String subtitle(String locale) {
+            String localized = "en_us".equals(Язык.normalize(locale)) ? english : russian;
+            return localized == null ? текст : localized;
+        }
         public Кусок(String текст, int взгляд, String голос) {
             this(текст, взгляд, голос, 0, false);
         }
