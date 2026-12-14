@@ -27,13 +27,12 @@ import net.donila.friend.move.Moves;
 import net.donila.friend.move.Route;
 import net.donila.friend.move.Router;
 import net.donila.friend.move.Terrain;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.attribute.EntityAttributes;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemGroup;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ItemUsageContext;
@@ -58,7 +57,8 @@ import net.minecraft.world.World;
 
 public class ModItems {
     public static final Item WAND = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("wand"), (new Wand(new Item.Settings().maxCount(1))));
-    private static final RegistryKey<ItemGroup> TOOLS = RegistryKey.of(RegistryKeys.ITEM_GROUP, (Identifier)Identifier.ofVanilla((String)"tools_and_utilities"));
+    public static final RegistryKey<ItemGroup> DEBUG_GROUP = RegistryKey.of(RegistryKeys.ITEM_GROUP, McFriend.id("debug"));
+    public static final RegistryKey<ItemGroup> GAMEPLAY_GROUP = RegistryKey.of(RegistryKeys.ITEM_GROUP, McFriend.id("gameplay"));
     public static final Item MARKER = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("marker"), (new Marker(new Item.Settings().maxCount(1))));
     public static final Item GAUGE = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("gauge"), (new Gauge(new Item.Settings().maxCount(1))));
     public static final Item CHISEL = (Item)Registry.register(Registries.ITEM, (Identifier)McFriend.id("chisel"), (new Chisel(new Item.Settings().maxCount(1))));
@@ -78,22 +78,28 @@ public class ModItems {
     public static void register() {
         ToolSessions.register();
         CatnipBush.registerLoot();
-        ItemGroupEvents.modifyEntriesEvent(net.minecraft.item.ItemGroups.NATURAL).register(entries -> {
-            entries.add(CATNIP);
-            entries.add(CATNIP_SEEDS);
-        });
-        ItemGroupEvents.modifyEntriesEvent(TOOLS).register(entries -> {
-            entries.add((ItemConvertible)WAND);
-            entries.add((ItemConvertible)MARKER);
-            entries.add((ItemConvertible)GAUGE);
-            entries.add((ItemConvertible)CHISEL);
-            entries.add((ItemConvertible)CALL);
-            entries.add((ItemConvertible)EXIT);
-            entries.add((ItemConvertible)RECORDER);
-            entries.add((ItemConvertible)STAMP);
-            entries.add((ItemConvertible)FRAME);
-            entries.add((ItemConvertible)BORYA_EGG);
-        });
+        Registry.register(Registries.ITEM_GROUP, DEBUG_GROUP, FabricItemGroup.builder()
+                .displayName(Text.translatable("itemGroup.mcfriend.debug"))
+                .icon(() -> new ItemStack(WAND))
+                .entries((context, entries) -> {
+                    entries.add(WAND);
+                    entries.add(MARKER);
+                    entries.add(GAUGE);
+                    entries.add(CHISEL);
+                    entries.add(CALL);
+                    entries.add(EXIT);
+                    entries.add(RECORDER);
+                    entries.add(STAMP);
+                    entries.add(FRAME);
+                }).build());
+        Registry.register(Registries.ITEM_GROUP, GAMEPLAY_GROUP, FabricItemGroup.builder()
+                .displayName(Text.translatable("itemGroup.mcfriend.gameplay"))
+                .icon(() -> new ItemStack(BORYA_EGG))
+                .entries((context, entries) -> {
+                    entries.add(BORYA_EGG);
+                    entries.add(CATNIP_SEEDS);
+                    entries.add(CATNIP);
+                }).build());
     }
 
     public static class Wand

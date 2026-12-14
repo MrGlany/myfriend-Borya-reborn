@@ -920,5 +920,7 @@
   "mcfriend.reunion.gift": "Borya is slowly warming up to you.",
   "mcfriend.status.reunion": "Borya's return",
   "mcfriend.status.reunion_approaching": "Following the scent of catnip",
-  "mcfriend.status.reunion_eating": "Eating catnip"
+  "mcfriend.status.reunion_eating": "Eating catnip",
+  "itemGroup.mcfriend.debug": "Borya — Debug",
+  "itemGroup.mcfriend.gameplay": "Borya — Items"
 }

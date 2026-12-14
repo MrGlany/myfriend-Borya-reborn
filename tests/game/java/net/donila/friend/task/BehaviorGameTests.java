@@ -33,6 +33,36 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "creativeGroups")
+    public void boryaCreativeGroupsContainOnlyTheirOwnItems(TestContext context) {
+        var registry=net.minecraft.registry.Registries.ITEM_GROUP;
+        var debug=registry.get(net.donila.friend.item.ModItems.DEBUG_GROUP);
+        var gameplay=registry.get(net.donila.friend.item.ModItems.GAMEPLAY_GROUP);
+        context.assertTrue(debug!=null && gameplay!=null && debug!=gameplay,"Borya creative tabs missing");
+        var display=new net.minecraft.item.ItemGroup.DisplayContext(context.getWorld().getEnabledFeatures(),true,context.getWorld().getRegistryManager());
+        debug.updateEntries(display);
+        gameplay.updateEntries(display);
+        var debugItems=debug.getDisplayStacks().stream().map(ItemStack::getItem).toList();
+        var gameplayItems=gameplay.getDisplayStacks().stream().map(ItemStack::getItem).toList();
+        var expectedDebug=List.of(net.donila.friend.item.ModItems.WAND,net.donila.friend.item.ModItems.MARKER,
+                net.donila.friend.item.ModItems.GAUGE,net.donila.friend.item.ModItems.CHISEL,
+                net.donila.friend.item.ModItems.CALL,net.donila.friend.item.ModItems.EXIT,
+                net.donila.friend.item.ModItems.RECORDER,net.donila.friend.item.ModItems.STAMP,
+                net.donila.friend.item.ModItems.FRAME);
+        var expectedGameplay=List.of(net.donila.friend.item.ModItems.BORYA_EGG,
+                net.donila.friend.item.ModItems.CATNIP_SEEDS,net.donila.friend.item.ModItems.CATNIP);
+        context.assertTrue(debugItems.equals(expectedDebug),"debug tab contents or order changed");
+        context.assertTrue(gameplayItems.equals(expectedGameplay),"gameplay tab contents or order changed");
+        for (var key:List.of(net.minecraft.item.ItemGroups.NATURAL,net.minecraft.item.ItemGroups.TOOLS)) {
+            var vanilla=registry.get(key);
+            vanilla.updateEntries(display);
+            context.assertFalse(vanilla.getDisplayStacks().stream().anyMatch(stack ->
+                    expectedDebug.contains(stack.getItem()) || expectedGameplay.contains(stack.getItem())),
+                    "Borya items leaked into vanilla creative tab");
+        }
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "windowStatusTranslation")
     public void windowStatusTranslationsCoverRegisteredTasksAndDynamicProgress(TestContext context) {
         try (var language = net.donila.friend.talk.Язык.scope("en_us")) {

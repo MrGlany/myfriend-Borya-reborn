@@ -920,5 +920,7 @@
   "mcfriend.reunion.gift": "Боря понемногу оттаивает.",
   "mcfriend.status.reunion": "Возвращение Бори",
   "mcfriend.status.reunion_approaching": "Идёт на запах мяты",
-  "mcfriend.status.reunion_eating": "Ест кошачью мяту"
+  "mcfriend.status.reunion_eating": "Ест кошачью мяту",
+  "itemGroup.mcfriend.debug": "Боря — Отладка",
+  "itemGroup.mcfriend.gameplay": "Боря — Предметы"
 }
