@@ -1248,6 +1248,55 @@ public final class BehaviorGameTests implements FabricGameTest {
         }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "catnipCompletion")
+    public void actualDepartureCanReturnExactlyOnceWithCatnip(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var guest=net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var old=companion(context,1,1);
+        BoryaEntity returned=null;
+        net.minecraft.entity.ItemEntity bait=null;
+        try {
+            var spot=context.getAbsolutePos(new BlockPos(2,1,2));
+            owner.refreshPositionAndAngles(spot.getX()+6.5,spot.getY(),spot.getZ()+0.5,0,0);
+            guest.refreshPositionAndAngles(spot.getX()+8.5,spot.getY(),spot.getZ()+0.5,0,0);
+            old.хозяин(owner.getUuid());
+            var tag=new NbtCompound();
+            old.writeCustomDataToNbt(tag);
+            tag.putInt("УровеньХп",2);
+            old.readCustomDataFromNbt(tag);
+            context.assertTrue(world.spawnEntity(old),"departing companion fixture");
+            net.donila.friend.entity.Появление.закрепить(old,owner);
+            var profile=old.reunionSnapshot();
+            Уход.уйти(old,world);
+            context.assertTrue(old.isRemoved() && Уход.eligible(owner) && !Уход.eligible(guest),"departure owner was not isolated");
+            bait=new net.minecraft.entity.ItemEntity(world,spot.getX()+0.5,spot.getY()+0.1,spot.getZ()+0.5,
+                    new ItemStack(net.donila.friend.item.ModItems.CATNIP,12));
+            bait.setThrower(owner);
+            bait.setVelocity(0,0,0);
+            context.assertTrue(world.spawnEntity(bait),"reunion bait fixture");
+            var returningSpot=spot.west();
+            returned=net.donila.friend.entity.Появление.spawnReturning(owner,returningSpot,bait.getUuid(),profile);
+            context.assertTrue(returned!=null && returned.reunionApproaching(),"valid departure could not return");
+            context.assertTrue(!net.donila.friend.entity.Появление.canReunite(owner,null),"provisional companion was not reserved");
+            context.assertTrue(Уход.acceptBait(returned,owner,bait),"return could not take the valid nearby bait");
+            context.assertTrue(returned.reunion().phase()==2 && bait.getStack().getCount()==2,"bait consumed incorrectly");
+            context.assertTrue(!Уход.eligible(owner) && Уход.departedId(world.getServer(),old.getUuid()),"departure history cleared incorrectly");
+            context.assertFalse(Уход.acceptBait(returned,owner,bait),"second bait use accepted");
+            context.assertTrue(returned.reunionSnapshot().getInt("УровеньХп")==2,"returned entity lost experience");
+            for (int i=0;i<140;i++) returned.reunion().chew();
+            context.assertTrue(returned.reunion().phase()==3,"eating did not end in apology stage");
+            context.complete();
+        } finally {
+            if (bait!=null) bait.discard();
+            if (returned!=null) returned.discard();
+            old.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditDeparture")
     public void permanentDepartureIsIsolatedAndSaved(TestContext context) {
         UUID firstOwner = UUID.randomUUID(), secondOwner = UUID.randomUUID();

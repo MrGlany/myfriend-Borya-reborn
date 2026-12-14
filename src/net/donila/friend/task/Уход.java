@@ -171,8 +171,9 @@ extends PersistentState {
             }
             ServerWorld world = player.getServerWorld();
             var items = world.getNonSpectatingEntities(net.minecraft.entity.ItemEntity.class,
-                    player.getBoundingBox().expand(20), item -> validBait(item, owner));
-            var bait = items.stream().min(java.util.Comparator.comparingDouble(player::squaredDistanceTo)).orElse(null);
+                    player.getBoundingBox().expand(20));
+            var bait = items.stream().filter(item -> validBait(item,owner))
+                    .min(java.util.Comparator.comparingDouble(item -> player.squaredDistanceTo(item))).orElse(null);
             if (bait == null || bait.getItemAge() > 5600) {
                 scents.remove(owner);
                 continue;
