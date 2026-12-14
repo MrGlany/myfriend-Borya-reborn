@@ -3264,6 +3264,7 @@ Speaks {
             if (home != null && cell.getY() >= home.низ()-3
                     && Math.hypot(cell.getX()+0.5-home.x(),cell.getZ()+0.5-home.z()) < 12.0) return false;
         }
+        if (!surfaceNavigationActive() && pocketEscape == 0 && craterExitCells.isEmpty() && ordinaryHomeApproach()) return false;
         return pocketEscape == 0 || pocketEscape == 1 && pocketCells.contains(cell)
                 && state.isIn(net.minecraft.registry.tag.BlockTags.LEAVES);
     }
@@ -3274,7 +3275,7 @@ Speaks {
     private boolean ordinaryHomeApproach() {
         var task = tasks.current();
         if (task instanceof Sleep || task instanceof HomeIdle idle && idle.returningHome()) return true;
-        if (!(task instanceof net.donila.friend.task.Follow)) return false;
+        if (!tasks.заТобой()) return false;
         var home = this.дом.дом();
         if (home == null) return false;
         BlockPos target = this.цельХода();

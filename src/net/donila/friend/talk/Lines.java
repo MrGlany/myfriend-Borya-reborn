@@ -1044,8 +1044,8 @@ public final class Lines {
         ArrayList<Кусок> куски = new ArrayList<Кусок>();
         // Resolve the very same authored variant, not a second random dialogue.
         Catalogs snapshot = catalogs;
-        Catalog source = catalog();
-        boolean english = source == snapshot.english();
+        boolean english = Язык.английский();
+        Catalog source = english ? snapshot.english() : snapshot.russian();
         Catalog other = english ? snapshot.russian() : snapshot.english();
         String number = source.variantNumbers.get(выбрана);
         List<Часть> translated = List.of();
@@ -1385,27 +1385,27 @@ public final class Lines {
 
         private static String substitute(String original, Map<String, String> слова) {
             if (original == null) return null;
-        Matcher match = PLACEHOLDER.matcher(original);
-        StringBuilder out = new StringBuilder(original.length());
-        int last = 0;
-        while (match.find()) {
-            out.append(original, last, match.start());
-            String value = слова.get(match.group(1));
-            if (value == null) {
-                out.append(match.group());
-            } else {
-                // Only placeholders in the original phrase are interpreted.
-                // A player/item name may itself contain braces; never expand it again.
-                String before = out.toString().stripTrailing();
-                boolean capital = before.isEmpty() || before.endsWith(".") || before.endsWith("!") || before.endsWith("?");
-                if (capital && !value.isEmpty()) {
-                    value = Character.toUpperCase(value.charAt(0)) + value.substring(1);
+            Matcher match = PLACEHOLDER.matcher(original);
+            StringBuilder out = new StringBuilder(original.length());
+            int last = 0;
+            while (match.find()) {
+                out.append(original, last, match.start());
+                String value = слова.get(match.group(1));
+                if (value == null) {
+                    out.append(match.group());
+                } else {
+                    // Only placeholders in the original phrase are interpreted.
+                    // A player/item name may itself contain braces; never expand it again.
+                    String before = out.toString().stripTrailing();
+                    boolean capital = before.isEmpty() || before.endsWith(".") || before.endsWith("!") || before.endsWith("?");
+                    if (capital && !value.isEmpty()) {
+                        value = Character.toUpperCase(value.charAt(0)) + value.substring(1);
+                    }
+                    out.append(value);
                 }
-                out.append(value);
+                last = match.end();
             }
-            last = match.end();
-        }
-        out.append(original, last, original.length());
+            out.append(original, last, original.length());
 
             return out.toString();
         }

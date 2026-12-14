@@ -801,6 +801,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.assertFalse(who.кровать().доступна(head,world),"missing bed retry cooldown");
         who.кровать().назначить(who,head);
         c.assertTrue(who.кровать().доступна(head,world),"reassigned bed retained stale failure");
+        who.bag().setStack(0,new net.minecraft.item.ItemStack(net.minecraft.item.Items.COBBLESTONE,32));
+        who.строить(true);
         who.meters().set(Meters.ЭНЕРГИЯ,0.8);
         who.age=19;
         c.assertTrue(world.spawnEntity(who),"sleep companion spawn");
@@ -808,6 +810,8 @@ public final class AcceptanceGameTests implements FabricGameTest {
         double[] travelled={0};
         for(int i=1;i<=360;i++) c.runAtTick(i,()->{
             selected[0]|=who.tasks().current() instanceof Sleep;
+            if (who.tasks().current() instanceof Sleep && !who.isSleeping())
+                c.assertFalse(who.body().laying().allowed(),"ordinary bed approach may build blocks");
             travelled[0]=Math.max(travelled[0],who.getX()-(pos.getX()-0.5));
             if(!slept[0] && who.isSleeping()){
                 c.assertTrue(who.getSleepingPosition().orElseThrow().equals(head),"sleep entered wrong bed");
@@ -819,6 +823,7 @@ public final class AcceptanceGameTests implements FabricGameTest {
             try {
                 c.assertTrue(selected[0] && slept[0] && travelled[0]>=2,"sleep task did not physically approach and enter bed: selected="+selected[0]+", slept="+slept[0]+", movement="+travelled[0]+", task="+who.tasks().now());
                 c.assertFalse(who.isSleeping(),"rested companion remained asleep");
+                c.assertTrue(who.howMany(net.minecraft.item.Items.COBBLESTONE)==32,"ordinary bed approach consumed construction blocks");
                 c.assertTrue(Sleep.свободна(world,head),"bed still occupied");
                 c.complete();
             } finally { if(who.isSleeping())who.wakeUp();who.discard();world.setTimeOfDay(oldTime); }
