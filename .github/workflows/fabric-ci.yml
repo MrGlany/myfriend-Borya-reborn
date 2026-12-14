@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   fabric:
-    if: ${{ !(github.event_name == 'push' && github.event.head_commit.message == '[dev-ci] docs: add Fabric API download to v1.5.19 release') }}
+    if: ${{ !(github.event_name == 'push' && github.event.head_commit.message == '[dev-ci] Add Fabric API link to v1.5.19 release') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -107,7 +107,7 @@ jobs:
   cleanup-dev-runs:
     # Only explicitly marked temporary development runs may prune history.
     # Manual workflows and ordinary push runs must never be deleted by this job.
-    if: always() && !(github.event_name == 'push' && github.event.head_commit.message == '[dev-ci] docs: add Fabric API download to v1.5.19 release') && github.event_name == 'push' && startsWith(github.event.head_commit.message || '', '[dev-ci]')
+    if: always() && !(github.event_name == 'push' && github.event.head_commit.message == '[dev-ci] Add Fabric API link to v1.5.19 release') && github.event_name == 'push' && startsWith(github.event.head_commit.message || '', '[dev-ci]')
     needs: fabric
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -144,7 +144,7 @@ jobs:
           done <<< "$runs"
 
   edit-v1519-release-notes:
-    if: github.event_name == 'push' && github.event.head_commit.message == '[dev-ci] docs: add Fabric API download to v1.5.19 release'
+    if: github.event_name == 'push' && github.event.head_commit.message == '[dev-ci] Add Fabric API link to v1.5.19 release'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
