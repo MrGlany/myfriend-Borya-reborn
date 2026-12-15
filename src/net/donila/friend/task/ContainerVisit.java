@@ -23,6 +23,7 @@ final class ContainerVisit {
     private final BlockEntity otherEntity;
     private boolean opened;
     private SophisticatedStock mod;
+    private boolean transferAttempted, transferred;
     private BoryaEntity visitor;
     private long revision;
     private java.util.function.Supplier<Inventory> authorized;
@@ -44,7 +45,9 @@ final class ContainerVisit {
     }
 
     static ContainerVisit captureHome(ServerWorld world,BlockPos pos,BoryaEntity who) {
-        if(!SophisticatedStock.candidate(who,world,pos))return capture(world,pos,who);
+        if(!net.donila.friend.net.WorldAccess.available(world,pos))return null;
+        if(!SophisticatedStock.nativeBlock(world.getBlockState(pos)))return capture(world,pos,who);
+        if(!SophisticatedStock.candidate(who,world,pos))return null;
         var stock=new SophisticatedStock();
         if(!stock.capture(who,world,pos))return null;
         var visit=new ContainerVisit(world,pos,world.getBlockState(pos),world.getBlockEntity(pos),null,null,null);
@@ -60,11 +63,13 @@ final class ContainerVisit {
     boolean modded(){return mod!=null;}
 
     long take(BoryaEntity who,java.util.function.Predicate<net.minecraft.item.ItemStack> wanted,int limit) {
-        return opened && mod!=null && who==visitor?mod.take(who,world,wanted,limit):0;
+        if(!opened||mod==null||who!=visitor||limit<=0)return 0;
+        transferAttempted=true;long moved=mod.take(who,world,wanted,limit);transferred|=moved>0;return moved;
     }
 
     long deposit(BoryaEntity who,int slot,int limit) {
-        return opened && mod!=null && who==visitor?mod.deposit(who,world,slot,limit):0;
+        if(!opened||mod==null||who!=visitor||limit<=0)return 0;
+        transferAttempted=true;long moved=mod.deposit(who,world,slot,limit);transferred|=moved>0;return moved;
     }
 
     int moveFromBag(BoryaEntity who,java.util.function.Predicate<net.minecraft.item.ItemStack> wanted,int limit) {
@@ -153,7 +158,13 @@ final class ContainerVisit {
     }
 
     void close() {
-        if(mod!=null){if(opened)observation(visitor);opened=false;return;}
+        if(mod!=null){
+            if(opened){
+                if(observation(visitor)!=null && transferAttempted&&!transferred)
+                    visitor.tasks().chestKnowledge().refused(visitor,world,pos);
+            }
+            opened=false;return;
+        }
         if (opened && intact()) {
             Inventory inv=resolve(visitor);
             if(inv!=null) visitor.tasks().chestKnowledge().remember(visitor,world,pos,inv);

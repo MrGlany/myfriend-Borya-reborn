@@ -48,8 +48,13 @@ final class SophisticatedStock {
     private BlockEntity partnerEntity;
     private BlockState partnerState;
 
+    static boolean nativeBlock(BlockState state) {
+        String namespace=Registries.BLOCK.getId(state.getBlock()).getNamespace();
+        return namespace.equals("sophisticatedstorage")||namespace.equals("sophisticatedbackpacks");
+    }
+
     static boolean supported(BlockEntity be, BlockState state) {
-        if (be == null || be.isRemoved()) return false;
+        if (be == null || be.isRemoved() || !nativeBlock(state)) return false;
         String id = Registries.BLOCK_ENTITY_TYPE.getId(be.getType()).toString();
         return switch (id) {
             case "sophisticatedstorage:chest" -> state.contains(Properties.CHEST_TYPE)
@@ -70,6 +75,14 @@ final class SophisticatedStock {
     }
 
     private static boolean standalone(BlockEntity be) { return Boolean.TRUE.equals(mainChest(be)); }
+
+    /** Verify the actual mod link without asking it to resolve an arbitrary unloaded position. */
+    private static boolean linked(BlockEntity secondary,BlockEntity main) {
+        try {
+            var field=secondary.getClass().getDeclaredField("doubleMainPos");
+            return field.trySetAccessible() && main.getPos().equals(field.get(secondary));
+        } catch(ReflectiveOperationException | RuntimeException | LinkageError failure){return false;}
+    }
 
     private static boolean allowed(BoryaEntity who, ServerWorld world, BlockPos pos) {
         return who.хозяин() != null
@@ -101,6 +114,7 @@ final class SophisticatedStock {
         Boolean main=mainChest(world.getBlockEntity(pos)), otherMain=mainChest(be);
         return main!=null && otherMain!=null && !main.equals(otherMain)
                 && pair.getBlock()==state.getBlock() && supported(be,pair)
+                && (main?linked(be,world.getBlockEntity(pos)):linked(world.getBlockEntity(pos),be))
                 && pair.contains(Properties.CHEST_TYPE) && pair.get(Properties.CHEST_TYPE)!=ChestType.SINGLE
                 && pair.get(Properties.CHEST_TYPE)!=state.get(Properties.CHEST_TYPE)
                 && pair.get(Properties.HORIZONTAL_FACING)==state.get(Properties.HORIZONTAL_FACING)
@@ -124,7 +138,7 @@ final class SophisticatedStock {
                     if (Math.abs(p.getX()-cx)>24 || Math.abs(p.getZ()-cz)>24
                             || p.getY()<home.низ()-1 || p.getY()>home.верх()+1
                             || !BoryaBed.вДоме(home,p) || !supported(be,world.getBlockState(p))
-                            || !candidate(who,world,p)) continue;
+                            || !candidate(who,world,p) || !who.tasks().chestKnowledge().mayRetry(who,world,p)) continue;
                     if (other(world.getBlockState(p),p)!=null && !standalone(be)) continue;
                     result.add(p.toImmutable());
                 }

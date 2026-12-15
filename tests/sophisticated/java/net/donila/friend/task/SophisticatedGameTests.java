@@ -106,6 +106,96 @@ public final class SophisticatedGameTests implements FabricGameTest {
         }
     }
 
+    private static void invoke(Object target,String method,Class<?> parameter,Object argument){
+        try {
+            if(parameter==null)target.getClass().getMethod(method).invoke(target);
+            else target.getClass().getMethod(method,parameter).invoke(target,argument);
+        } catch(ReflectiveOperationException failure){throw new AssertionError(method,failure);}
+    }
+
+    private static void seed(TestContext c,Storage<ItemVariant> store,ItemVariant variant,int amount){
+        c.assertTrue(store!=null,"native storage missing");
+        try(Transaction tx=Transaction.openOuter()){
+            c.assertTrue(store.insert(variant,amount,tx)==amount,"native seed rejected");
+            tx.commit();
+        }
+    }
+
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="realSophisticatedLocked")
+    public void fullBagAndLockedChest(TestContext c) {
+        var at=base(c);var world=c.getWorld();var pos=at.east();var owner=ConnectedTestPlayer.create(c);
+        var who=companion(c,owner,at);
+        try{
+            place(c,owner,pos,"sophisticatedstorage:chest");
+            var nativeStore=ItemStorage.SIDED.find(world,pos,Direction.WEST);
+            var diamond=ItemVariant.of(Items.DIAMOND);
+            seed(c,nativeStore,diamond,20);
+            who.bag().setStack(0,new ItemStack(Items.DIAMOND,60));
+            for(int i=1;i<27;i++)who.bag().setStack(i,new ItemStack(Items.BREAD,64));
+            var visit=ContainerVisit.openHome(world,pos,who);
+            c.assertTrue(visit!=null,"native visit missing");
+            c.assertTrue(visit.moveToBag(who,st->st.isOf(Items.DIAMOND),20)==4,
+                    "partial bag capacity not respected");
+            c.assertTrue(visit.moveToBag(who,st->st.isOf(Items.DIAMOND),20)==0
+                    && count(nativeStore,diamond)==16 && who.bag().getStack(0).getCount()==64,
+                    "full bag lost or duplicated native items");
+            invoke(world.getBlockEntity(pos),"toggleLock",null,null);
+            c.assertTrue(visit.deposit(who,1,16)==0 && who.bag().getStack(1).getCount()==64,
+                    "locked native storage accepted a new item type or lost it");
+            c.assertTrue(visit.deposit(who,0,3)==3 && who.bag().getStack(0).getCount()==61,
+                    "locked native storage rejected existing item type");
+            visit.close();
+            var fresh=ItemStorage.SIDED.find(world,pos,Direction.WEST);
+            c.assertTrue(count(fresh,diamond)==19 && count(fresh,ItemVariant.of(Items.BREAD))==0,
+                    "native lock/quantity mismatch");
+            c.complete();
+        }finally{who.discard();world.getServer().getPlayerManager().remove(owner);}
+    }
+
+    private static void pair(TestContext c,ServerPlayerEntity owner,ServerPlayerEntity secondOwner,BlockPos main,BlockPos second) {
+        var world=c.getWorld();
+        place(c,owner,main,"sophisticatedstorage:chest");
+        place(c,secondOwner,second,"sophisticatedstorage:chest");
+        var type=net.minecraft.state.property.Properties.CHEST_TYPE;
+        var facing=net.minecraft.state.property.Properties.HORIZONTAL_FACING;
+        var right=net.minecraft.block.enums.ChestType.RIGHT;
+        var left=net.minecraft.block.enums.ChestType.LEFT;
+        // NORTH + LEFT connects east; explicitly use native join to initialize its shared wrapper.
+        world.setBlockState(main,world.getBlockState(main).with(facing,Direction.NORTH).with(type,left),18);
+        world.setBlockState(second,world.getBlockState(second).with(facing,Direction.NORTH).with(type,right),18);
+        var m=world.getBlockEntity(main);var child=world.getBlockEntity(second);
+        invoke(child,"joinWithChest",m.getClass(),m);
+    }
+
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="realSophisticatedDouble")
+    public void doubleChestChecksBothOwnersAndLink(TestContext c){
+        var at=base(c);var world=c.getWorld();var main=at.east();var other=main.east();
+        var owner=ConnectedTestPlayer.create(c);var stranger=ConnectedTestPlayer.create(c);
+        var who=companion(c,owner,at);var second=companion(c,stranger,at);
+        try{
+            pair(c,owner,stranger,main,other);
+            c.assertTrue(!SophisticatedStock.candidate(who,world,main)&&!SophisticatedStock.candidate(second,world,other),
+                    "mixed ownership double chest was accessible");
+            // Remove both and create a fresh, entirely owner-attributed double.
+            world.setBlockState(other,Blocks.AIR.getDefaultState(),18);
+            world.setBlockState(main,Blocks.AIR.getDefaultState(),18);
+            pair(c,owner,owner,main,other);
+            var nativeStore=ItemStorage.SIDED.find(world,main,Direction.WEST);
+            var diamond=ItemVariant.of(Items.DIAMOND);
+            seed(c,nativeStore,diamond,12);
+            var visit=ContainerVisit.openHome(world,main,who);
+            c.assertTrue(visit!=null && visit.modded(),"owned double chest refused");
+            c.assertTrue(visit.moveToBag(who,st->st.isOf(Items.DIAMOND),5)==5
+                    && count(nativeStore,diamond)==7,"double chest exact transfer failed");
+            invoke(world.getBlockEntity(other),"setMainPos",BlockPos.class,at.west());
+            c.assertTrue(visit.moveToBag(who,st->true,1)==0 && count(nativeStore,diamond)==7,
+                    "invalid native link did not invalidate visit");
+            visit.close();c.complete();
+        }finally{
+            who.discard();second.discard();world.getServer().getPlayerManager().remove(owner);world.getServer().getPlayerManager().remove(stranger);
+        }
+    }
+
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="realSophisticatedChest")
     public void chest(TestContext c){roundTrip(c,"sophisticatedstorage:chest");}
 

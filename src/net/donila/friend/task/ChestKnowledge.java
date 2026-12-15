@@ -19,6 +19,7 @@ final class ChestKnowledge {
     private static final int LIMIT = 64;
     private record Seen(long at, BlockEntity entity, BlockPos other, BlockEntity otherEntity, List<ItemStack> slots) {}
     private final LinkedHashMap<BlockPos,Seen> seen = new LinkedHashMap<>();
+    private final LinkedHashMap<BlockPos,Long> refused=new LinkedHashMap<>();
     private record Busy(long until, BlockEntity entity) {}
     private final LinkedHashMap<BlockPos,Busy> busyFurnaces = new LinkedHashMap<>();
     private ServerWorld world;
@@ -26,8 +27,22 @@ final class ChestKnowledge {
 
     private void scope(BoryaEntity who, ServerWorld current) {
         if (world != current || revision != who.interactionRevision()) {
-            seen.clear(); busyFurnaces.clear(); world=current; revision=who.interactionRevision();
+            seen.clear(); refused.clear(); busyFurnaces.clear(); world=current; revision=who.interactionRevision();
         }
+    }
+
+    boolean mayRetry(BoryaEntity who,ServerWorld current,BlockPos pos){
+        scope(who,current);
+        Long until=refused.get(pos);
+        if(until==null)return true;
+        if(current.getTime()>=until){refused.remove(pos);return true;}
+        return false;
+    }
+
+    void refused(BoryaEntity who,ServerWorld current,BlockPos pos){
+        scope(who,current);
+        refused.put(pos.toImmutable(),current.getTime()+200);
+        while(refused.size()>LIMIT)refused.remove(refused.keySet().iterator().next());
     }
 
     void furnaceBusy(BoryaEntity who, ServerWorld current, BlockPos pos) {

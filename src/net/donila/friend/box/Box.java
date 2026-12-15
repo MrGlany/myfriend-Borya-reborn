@@ -34,6 +34,8 @@ public final class Box {
         BlockState state = level.getBlockState(where);
         // Personal loot must never fall back to a block entity's shared/reference inventory.
         if (state.getBlock() instanceof TrappedChestBlock || LootrCompatibility.personal(state)) return null;
+        String namespace=net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getNamespace();
+        if(namespace.equals("sophisticatedstorage")||namespace.equals("sophisticatedbackpacks"))return null;
         BlockEntity entity = level.getBlockEntity(where);
         if (!(entity instanceof Inventory inventory) || entity.isRemoved()) return null;
         if (state.getBlock() instanceof ChestBlock chest) {

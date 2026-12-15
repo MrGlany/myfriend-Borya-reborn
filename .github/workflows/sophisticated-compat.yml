@@ -35,7 +35,7 @@ jobs:
           printf 'eula=true\n' > build/sophisticated-gametest/eula.txt
           bash gradlew runSophisticatedtest -PsophisticatedIntegration --no-daemon --console=plain --stacktrace
       - name: Verify integration report
-        run: python3 -c "from pathlib import Path; from tools.check_test_reports import verify; verify([Path('build/sophisticated-gametest.xml')], 3, 'Real Sophisticated GameTest')"
+        run: python3 -c "from pathlib import Path; from tools.check_test_reports import verify; verify([Path('build/sophisticated-gametest.xml')], 5, 'Real Sophisticated GameTest')"
       - name: Upload integration report
         if: always()
         uses: actions/upload-artifact@v6
