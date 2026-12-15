@@ -11,6 +11,7 @@ on:
       - 'src/net/donila/friend/wheel/Wheel.java'
       - 'tests/lootr/**'
       - 'build.gradle'
+      - 'settings.gradle'
       - '.github/workflows/lootr-compat.yml'
 
 permissions:
@@ -31,8 +32,10 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '9.2.1'
       - name: Run real Lootr 1.21.1 server integration
-        run: bash gradlew runLootrtest -PlootrIntegration -PloaderVersion=0.17.0 --no-daemon --console=plain --stacktrace
+        run: gradle runLootrtest -PlootrIntegration -PloaderVersion=0.17.0 --no-daemon --console=plain --stacktrace
       - name: Verify integration report
         run: python3 -c "from pathlib import Path; from tools.check_test_reports import verify; verify([Path('build/lootr-gametest.xml')], 2, 'Real Lootr GameTest')"
       - name: Upload integration report
