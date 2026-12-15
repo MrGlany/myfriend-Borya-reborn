@@ -20,6 +20,14 @@ final class VisibilityFlood {
         queue = new int[volume];
     }
 
+    /** Discard a completed or interrupted traversal without allocating another queue.
+     * Queue entries beyond written are never read, so clearing the array is unnecessary. */
+    void reset() {
+        checked.clear();
+        visible.clear();
+        read = written = 0;
+    }
+
     private int index(int x, int y, int z) {
         return x < 0 || y < 0 || z < 0 || x >= width || y >= height || z >= width
                 ? -1 : x * plane + y * width + z;
@@ -59,5 +67,11 @@ final class VisibilityFlood {
     }
 
     boolean done() { return read == written; }
-    BitSet visible() { return (BitSet) visible.clone(); }
+    boolean sameVisible(BitSet other) { return visible.equals(other); }
+
+    /** Publish into a separately owned mask; a later reset cannot change it. */
+    void copyVisibleTo(BitSet destination) {
+        destination.clear();
+        destination.or(visible);
+    }
 }

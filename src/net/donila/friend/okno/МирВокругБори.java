@@ -22,7 +22,6 @@ import net.minecraft.world.LightType;
 import net.minecraft.world.World;
 import net.minecraft.world.chunk.ChunkNibbleArray;
 import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.PalettedContainer;
 import net.minecraft.world.chunk.WorldChunk;
 import net.minecraft.world.chunk.light.ChunkLightingView;
 
@@ -79,9 +78,13 @@ public final class МирВокругБори {
         final int sx, sy, sz;
         final long origin;
         final Видно mask;
-        final VisibilityFlood flood = new VisibilityFlood(80, 48);
+        final VisibilityFlood flood;
+        private final ChunkSection[] sections = new ChunkSection[75];
+        private final BlockPos.Mutable pos = new BlockPos.Mutable();
 
-        Scan(BoryaEntity who, int sx, int sy, int sz) {
+        Scan(BoryaEntity who, int sx, int sy, int sz, VisibilityFlood flood) {
+            this.flood = flood;
+            flood.reset();
             this.sx = sx; this.sy = sy; this.sz = sz;
             origin = who.getBlockPos().asLong();
             mask = new Видно((sx - ВОКРУГ) << 4, (sy - ВВЕРХ_ВНИЗ) << 4, (sz - ВОКРУГ) << 4, 80, 48);
@@ -99,59 +102,71 @@ public final class МирВокругБори {
         }
 
         int advance(ServerWorld world) {
-            ChunkSection[] sections = new ChunkSection[75];
-            for (int dx = 0; dx < 5; dx++) for (int dz = 0; dz < 5; dz++) {
-                WorldChunk chunk = world.getChunkManager().getWorldChunk(sx - ВОКРУГ + dx, sz - ВОКРУГ + dz);
-                if (chunk == null) continue;
-                for (int dy = 0; dy < 3; dy++) {
-                    int y = sy - ВВЕРХ_ВНИЗ + dy;
-                    if (y >= world.getBottomSectionCoord() && y < world.getTopSectionCoord())
-                        sections[(dx * 3 + dy) * 5 + dz] = chunk.getSection(chunk.sectionCoordToIndex(y));
+            // References must never survive a slice: chunks can unload or change.
+            try {
+                for (int dx = 0; dx < 5; dx++) for (int dz = 0; dz < 5; dz++) {
+                    WorldChunk chunk = world.getChunkManager().getWorldChunk(sx - ВОКРУГ + dx, sz - ВОКРУГ + dz);
+                    if (chunk == null) continue;
+                    for (int dy = 0; dy < 3; dy++) {
+                        int y = sy - ВВЕРХ_ВНИЗ + dy;
+                        if (y >= world.getBottomSectionCoord() && y < world.getTopSectionCoord())
+                            sections[(dx * 3 + dy) * 5 + dz] = chunk.getSection(chunk.sectionCoordToIndex(y));
+                    }
                 }
+                return flood.advance(FLOOD_BUDGET, (x, y, z) -> {
+                    ChunkSection section = sections[((x >> 4) * 3 + (y >> 4)) * 5 + (z >> 4)];
+                    if (section == null) return false;
+                    BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
+                    return открыт(world, state, pos.set(mask.x0 + x, mask.y0 + y, mask.z0 + z));
+                });
+            } finally {
+                Arrays.fill(sections, null);
             }
-            BlockPos.Mutable pos = new BlockPos.Mutable();
-            return flood.advance(FLOOD_BUDGET, (x, y, z) -> {
-                ChunkSection section = sections[((x >> 4) * 3 + (y >> 4)) * 5 + (z >> 4)];
-                if (section == null) return false;
-                BlockState state = section.getBlockState(x & 15, y & 15, z & 15);
-                return открыт(world, state, pos.set(mask.x0 + x, mask.y0 + y, mask.z0 + z));
-            });
         }
 
         Видно finish() {
-            mask.залито.or(flood.visible());
+            flood.copyVisibleTo(mask.залито);
             return mask;
         }
     }
 
     // A small live flood covers normal interaction range, independent of the slower
     // world-sized scan. Never seed remote cavities or extend through closed blocks.
-    private static Видно localVisibility(ServerWorld world, BoryaEntity who) {
+    private static Видно localVisibility(Послано sent, ServerWorld world, BoryaEntity who) {
         BlockPos at = who.getBlockPos();
-        Видно mask = new Видно(at.getX() - LOCAL_RADIUS, at.getY() - LOCAL_RADIUS,
-                at.getZ() - LOCAL_RADIUS, LOCAL_WIDTH, LOCAL_WIDTH);
-        VisibilityFlood flood = new VisibilityFlood(LOCAL_WIDTH, LOCAL_WIDTH);
-        BlockPos.Mutable pos = new BlockPos.Mutable();
+        int x0 = at.getX() - LOCAL_RADIUS, y0 = at.getY() - LOCAL_RADIUS, z0 = at.getZ() - LOCAL_RADIUS;
+        VisibilityFlood flood = sent.localFlood();
+        flood.reset();
+        sent.localScans++;
+        BlockPos.Mutable pos = sent.localPos;
         VisibilityFlood.OpenCell open = (x, y, z) -> {
-            pos.set(mask.x0 + x, mask.y0 + y, mask.z0 + z);
+            pos.set(x0 + x, y0 + y, z0 + z);
             return !world.isOutOfHeightLimit(pos) && world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
                     && открыт(world, world.getBlockState(pos), pos);
         };
-        BlockPos eye = BlockPos.ofFloored(who.getEyePos());
-        for (BlockPos seed : new BlockPos[]{at, eye}) {
-            int x = seed.getX() - mask.x0, y = seed.getY() - mask.y0, z = seed.getZ() - mask.z0;
-            if (mask.где(seed.getX(), seed.getY(), seed.getZ()) >= 0 && open.test(x, y, z)) flood.seed(x, y, z);
-        }
+        seedLocal(flood, open, at, x0, y0, z0);
+        seedLocal(flood, open, BlockPos.ofFloored(who.getEyePos()), x0, y0, z0);
         flood.advance(LOCAL_WIDTH * LOCAL_WIDTH * LOCAL_WIDTH, open);
-        mask.залито.or(flood.visible());
+        Видно previous = sent.local;
+        if (previous != null && previous.x0 == x0 && previous.y0 == y0 && previous.z0 == z0
+                && flood.sameVisible(previous.залито)) return previous;
+        Видно mask = new Видно(x0, y0, z0, LOCAL_WIDTH, LOCAL_WIDTH);
+        flood.copyVisibleTo(mask.залито);
         return mask;
     }
 
+    private static void seedLocal(VisibilityFlood flood, VisibilityFlood.OpenCell open, BlockPos seed,
+                                  int x0, int y0, int z0) {
+        int x = seed.getX() - x0, y = seed.getY() - y0, z = seed.getZ() - z0;
+        if (x >= 0 && y >= 0 && z >= 0 && x < LOCAL_WIDTH && y < LOCAL_WIDTH && z < LOCAL_WIDTH
+                && open.test(x, y, z)) flood.seed(x, y, z);
+    }
+
     private static void refreshLocalVisibility(Послано sent, ServerWorld world, BoryaEntity who) {
-        Видно next = localVisibility(world, who);
         Видно previous = sent.local;
+        Видно next = localVisibility(sent, world, who);
         LOCAL_VISIBLE.put(who, next);
-        if (previous != null && previous.sameMask(next)) return;
+        if (previous == next) return;
         // Only invalidate snapshots whose block visibility could depend on the local mask.
         sent.снимки.keySet().removeIf(key -> next.touchesSection(key)
                 || previous != null && previous.touchesSection(key));
@@ -183,7 +198,7 @@ public final class МирВокругБори {
                     if (в.виден(bx, by, bz, open && !что.isAir())
                             || local != null && local.виден(bx, by, bz, open)) continue;
                     if (стало == null) {
-                        стало = new ChunkSection(МирВокругБори.своя((PalettedContainer<BlockState>)было.getBlockStateContainer()), было.getBiomeContainer());
+                        стало = new ChunkSection(было.getBlockStateContainer().copy(), было.getBiomeContainer());
                     }
                     стало.setBlockState(x, y, z, вместо, false);
                 }
@@ -196,29 +211,13 @@ public final class МирВокругБори {
         return стало;
     }
 
-    private static PalettedContainer<BlockState> своя(PalettedContainer<BlockState> было) {
-        PacketByteBuf buf = new PacketByteBuf(Unpooled.buffer((int)было.getPacketSize()));
-        try {
-            было.writePacket(buf);
-            PalettedContainer<BlockState> стало = было.slice();
-            стало.readPacket(buf);
-            return стало;
-        } finally {
-            buf.release();
-        }
-    }
-
     public static ОкноБориМир что(Послано было, BoryaEntity боря) {
         if (!(боря.getWorld() instanceof ServerWorld мир)) return null;
         long started = System.nanoTime();
         HashSet<Long> reset = new HashSet<>();
         if (было.боря != боря.getId() || !java.util.Objects.equals(было.мир, мир.getRegistryKey())) {
             reset.addAll(было.куски.keySet());
-            было.куски.clear();
-            было.снимки.clear();
-            было.видно = null;
-            было.local = null;
-            было.pending = null;
+            было.clear();
             forget(боря);
             было.cursor = 0;
             было.боря = боря.getId();
@@ -232,7 +231,8 @@ public final class МирВокругБори {
         if (было.pending != null && !было.pending.contains(боря)) было.pending = null;
         if (было.pending == null && (было.видно == null || было.видноГде != стоит
                 || сейчас - было.видноВ >= ЗАЛИВАТЬ_РАЗ_В || сейчас < было.видноВ)) {
-            было.pending = new Scan(боря, sx, sy, sz);
+            было.pending = new Scan(боря, sx, sy, sz, было.wideFlood());
+            было.wideScans++;
         }
         if (было.pending != null) {
             int visited = было.pending.advance(мир);
@@ -460,11 +460,42 @@ public final class МирВокругБори {
         int cursor;
         long scanned, sent, bytes, maxScanNanos, floodVisited, maxFloodSlice;
         private Scan pending;
+        // Scratch belongs to this window only, allocated lazily on the server.
+        // Never share an in-progress flood between viewers.
+        private VisibilityFlood wideScratch, localScratch;
+        private final BlockPos.Mutable localPos = new BlockPos.Mutable();
+        private long wideScans, localScans, floodBufferAllocations;
+
+        private VisibilityFlood wideFlood() {
+            if (wideScratch == null) {
+                wideScratch = new VisibilityFlood(80, 48);
+                floodBufferAllocations++;
+            }
+            return wideScratch;
+        }
+
+        private VisibilityFlood localFlood() {
+            if (localScratch == null) {
+                localScratch = new VisibilityFlood(LOCAL_WIDTH, LOCAL_WIDTH);
+                floodBufferAllocations++;
+            }
+            return localScratch;
+        }
+
         boolean needsVisibility() { return видно == null || pending != null; }
         boolean visibilityReady() { return видно != null; }
-        void clear() { куски.clear(); снимки.clear(); видно = null; local = null; pending = null; }
+        void clear() {
+            куски.clear();
+            снимки.clear();
+            видно = null;
+            local = null;
+            pending = null;
+            wideScratch = null;
+            localScratch = null;
+        }
 
-        public Stats stats() { return new Stats(scanned, sent, bytes, maxScanNanos, floodVisited, maxFloodSlice); }
+        public Stats stats() { return new Stats(scanned, sent, bytes, maxScanNanos, floodVisited, maxFloodSlice,
+                wideScans, localScans, floodBufferAllocations); }
         Видно видно;
         Видно local;
         long видноГде = Long.MIN_VALUE;
@@ -473,7 +504,9 @@ public final class МирВокругБори {
         final Map<Long, Снимок> снимки = new HashMap<Long, Снимок>();
     }
 
-    public record Stats(long sectionsScanned, long sectionsSent, long payloadBytes, long maxScanNanos, long floodVisited, long maxFloodSlice) {}
+    public record Stats(long sectionsScanned, long sectionsSent, long payloadBytes, long maxScanNanos,
+                        long floodVisited, long maxFloodSlice, long wideScans, long localScans,
+                        long floodBufferAllocations) {}
 
     record Снимок(ОкноБориМир.Кусок сырой, int заливка, ОкноБориМир.Кусок кусок) {
     }

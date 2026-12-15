@@ -4166,6 +4166,14 @@ public final class BehaviorGameTests implements FabricGameTest {
             context.assertTrue(update == null, "unchanged section was sent again");
         }
         context.assertTrue(window.stats().sectionsSent() == before.sectionsSent(), "dedup failed");
+        var initial = window.stats();
+        context.assertTrue(initial.floodBufferAllocations() == 2 && initial.localScans() > 1,
+                "visibility scratch allocated repeatedly or not initialized");
+        who.refreshPositionAndAngles(who.getX()+1, who.getY(), who.getZ(), 0, 0);
+        for (int i = 0; i < 24; i++) net.donila.friend.okno.МирВокругБори.что(window, who);
+        var moved = window.stats();
+        context.assertTrue(moved.wideScans() > initial.wideScans(), "moving did not restart visibility");
+        context.assertTrue(moved.floodBufferAllocations() == 2, "moving reallocated flood scratch");
         net.donila.friend.okno.МирВокругБори.forget(who);
         context.complete();
     }
@@ -4234,6 +4242,8 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.assertTrue(windowState(snapshots, first).isOf(Blocks.OAK_LOG), "visible log was masked");
         context.assertTrue(windowState(snapshots, hidden).isOf(cover),
                 "sealed air mask at Y=" + hidden.getY() + ": expected " + cover + ", got " + windowState(snapshots, hidden));
+        context.assertTrue(world.getBlockState(hidden).isAir() && world.getBlockState(first).isOf(Blocks.OAK_LOG),
+                "masked section copy mutated live world");
         // Both changes occur at the same world tick, before the next large visibility scan.
         world.setBlockState(first, Blocks.AIR.getDefaultState());
         world.setBlockState(second, Blocks.AIR.getDefaultState());
