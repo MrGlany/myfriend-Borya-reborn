@@ -27,13 +27,13 @@ final class StockSurvey implements Task {
         if(world!=w || revision!=who.interactionRevision()){retry.clear();world=w;revision=who.interactionRevision();}
         next=who.age+40;
         retry.entrySet().removeIf(e->who.age-e.getValue()>=0);
-        target=ДеревянныеВещи.сундукиДома(who,w).stream()
+        target=java.util.stream.Stream.concat(ДеревянныеВещи.сундукиДома(who,w).stream(),SophisticatedStock.nearHome(who,w).stream())
                 .filter(p->who.squaredDistanceTo(Vec3d.ofCenter(p))<=1024 && !retry.containsKey(p)
-                        && Box.autonomousAt(who,w,p)!=null && ChestKnowledge.remembered(who,w,p)==null)
+                        && (Box.autonomousAt(who,w,p)!=null || SophisticatedStock.candidate(who,w,p)) && ChestKnowledge.remembered(who,w,p)==null)
                 .findFirst().orElse(null);
         return target!=null;
     }
-    @Override public void begin(BoryaEntity who){finished=target==null;if(!finished)visit.начать(who,target);}
+    @Override public void begin(BoryaEntity who){finished=target==null;if(!finished)visit.survey(who,target);}
     @Override public void tick(BoryaEntity who){
         if(done(who))return;
         var result=visit.тик(world,who,inv->{});

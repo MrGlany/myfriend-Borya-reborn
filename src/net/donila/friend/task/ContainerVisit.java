@@ -22,6 +22,7 @@ final class ContainerVisit {
     private final BlockState otherState;
     private final BlockEntity otherEntity;
     private boolean opened;
+    private SophisticatedStock mod;
     private BoryaEntity visitor;
     private long revision;
     private java.util.function.Supplier<Inventory> authorized;
@@ -40,6 +41,38 @@ final class ContainerVisit {
     static ContainerVisit open(ServerWorld world, BlockPos pos, BoryaEntity who) {
         ContainerVisit visit = capture(world, pos, who);
         return visit != null && visit.open(who) ? visit : null;
+    }
+
+    static ContainerVisit captureHome(ServerWorld world,BlockPos pos,BoryaEntity who) {
+        if(!SophisticatedStock.candidate(who,world,pos))return capture(world,pos,who);
+        var stock=new SophisticatedStock();
+        if(!stock.capture(who,world,pos))return null;
+        var visit=new ContainerVisit(world,pos,world.getBlockState(pos),world.getBlockEntity(pos),null,null,null);
+        visit.visitor=who;visit.revision=who.interactionRevision();visit.mod=stock;
+        return visit;
+    }
+
+    static ContainerVisit openHome(ServerWorld world,BlockPos pos,BoryaEntity who) {
+        var visit=captureHome(world,pos,who);
+        return visit!=null && visit.open(who)?visit:null;
+    }
+
+    boolean modded(){return mod!=null;}
+
+    long take(BoryaEntity who,java.util.function.Predicate<net.minecraft.item.ItemStack> wanted,int limit) {
+        return opened && mod!=null && who==visitor?mod.take(who,world,wanted,limit):0;
+    }
+
+    long deposit(BoryaEntity who,int slot,int limit) {
+        return opened && mod!=null && who==visitor?mod.deposit(who,world,slot,limit):0;
+    }
+
+    Inventory observation(BoryaEntity who) {
+        if(mod==null)return inventory(who);
+        if(!opened||who!=visitor)return null;
+        Inventory snapshot=mod.snapshot(who,world);
+        if(snapshot!=null)who.tasks().chestKnowledge().remember(who,world,pos,snapshot);
+        return snapshot;
     }
 
     static ContainerVisit capture(ServerWorld world, BlockPos pos, BoryaEntity who) {
@@ -79,6 +112,10 @@ final class ContainerVisit {
     }
 
     boolean open(BoryaEntity who) {
+        if (mod!=null) {
+            if(who!=visitor || mod.snapshot(who,world)==null)return false;
+            who.eyes().workAction(Vec3d.ofCenter(pos),false);opened=true;return true;
+        }
         if (resolve(who) == null) return false;
         who.eyes().workAction(Vec3d.ofCenter(pos), false);
         Box.open(world, pos);
@@ -93,12 +130,13 @@ final class ContainerVisit {
     }
 
     Inventory inventory(BoryaEntity who) {
-        Inventory inv = opened ? resolve(who) : null;
+        Inventory inv = opened && mod==null ? resolve(who) : null;
         if(inv!=null) { who.eyes().workAction(Vec3d.ofCenter(pos), false); who.tasks().chestKnowledge().remember(who,world,pos,inv); }
         return inv;
     }
 
     void close() {
+        if(mod!=null){if(opened)observation(visitor);opened=false;return;}
         if (opened && intact()) {
             Inventory inv=resolve(visitor);
             if(inv!=null) visitor.tasks().chestKnowledge().remember(visitor,world,pos,inv);

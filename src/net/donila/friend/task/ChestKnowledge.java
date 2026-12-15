@@ -78,7 +78,7 @@ final class ChestKnowledge {
                 || note.other!=null && (!BehaviorMining.canChange(current,note.other)
                         || note.otherEntity==null || note.otherEntity.isRemoved()
                         || current.getBlockEntity(note.other)!=note.otherEntity)
-                || Box.autonomousAt(who,current,pos)==null) {
+                || (Box.autonomousAt(who,current,pos)==null && !SophisticatedStock.candidate(who,current,pos))) {
             seen.remove(pos); return null;
         }
         var copy=new SimpleInventory(note.slots.size());
@@ -91,7 +91,7 @@ final class ChestKnowledge {
     }
 
     static boolean possible(BoryaEntity who, ServerWorld world, BlockPos pos, Predicate<ItemStack> need) {
-        if(Box.autonomousAt(who,world,pos)==null) return false; // permissions and identity only
+        if((Box.autonomousAt(who,world,pos)==null && !SophisticatedStock.candidate(who,world,pos))) return false; // permissions and identity only
         Inventory known=remembered(who,world,pos);
         return known==null || Box.has(known,need);
     }

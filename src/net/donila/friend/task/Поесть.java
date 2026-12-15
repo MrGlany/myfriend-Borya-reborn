@@ -1094,6 +1094,11 @@ implements Task {
             лучший = p.toImmutable();
             ближе = d;
         }
+        if(лучший==null)for(BlockPos p:SophisticatedStock.nearHome(who,мир)) {
+            if(who.squaredDistanceTo(Vec3d.ofCenter(p))>(double)даль*даль)continue;
+            Inventory known=ChestKnowledge.remembered(who,мир,p);
+            if(known!=null && net.donila.friend.box.Box.has(known,Поесть::можноСамому))return p;
+        }
         return лучший;
     }
 
@@ -1120,7 +1125,7 @@ implements Task {
             }
             who.stop();
             this.trip = -1;
-            this.открыт = ContainerVisit.open(мир, this.сундук, who);
+            this.открыт = this.чужой==null?ContainerVisit.openHome(мир,this.сундук,who):ContainerVisit.open(мир,this.сундук,who);
             if (this.открыт == null) { this.кончил = true; return; }
             this.смотреть(who, Vec3d.ofCenter((Vec3i)this.сундук));
             this.шаг = Шаг.СУНДУК;
@@ -1132,9 +1137,15 @@ implements Task {
             return;
         }
         if (!this.взял) {
-            Inventory ящик = this.открыт == null ? null : this.открыт.inventory(who);
-            if (ящик == null) { this.кончил = true; return; }
-            this.взятьЕду(who, ящик);
+            if(this.открыт==null){this.кончил=true;return;}
+            if(this.открыт.modded()) {
+                for(int i=0;i<64 && Поесть.запас(who)<10.0;i++)
+                    if(this.открыт.take(who,Поесть::можноСамому,1)==0)break;
+            } else {
+                Inventory ящик=this.открыт.inventory(who);
+                if(ящик==null){this.кончил=true;return;}
+                this.взятьЕду(who,ящик);
+            }
             who.swingHand(Hand.MAIN_HAND);
             this.взял = true;
             this.паузаДо = сейчас + 10L;

@@ -44,13 +44,16 @@ final class SophisticatedStock {
     private UUID owner;
     private long revision;
     private ServerWorld dimension;
+    private BlockPos partner;
+    private BlockEntity partnerEntity;
+    private BlockState partnerState;
 
-    private static boolean supported(BlockEntity be, BlockState state) {
+    static boolean supported(BlockEntity be, BlockState state) {
         if (be == null || be.isRemoved()) return false;
         String id = Registries.BLOCK_ENTITY_TYPE.getId(be.getType()).toString();
         return switch (id) {
             case "sophisticatedstorage:chest" -> state.contains(Properties.CHEST_TYPE)
-                    && state.get(Properties.CHEST_TYPE) == ChestType.SINGLE && standalone(be);
+                    && (state.get(Properties.CHEST_TYPE) != ChestType.SINGLE || standalone(be));
             case "sophisticatedstorage:barrel", "sophisticatedbackpacks:backpack" -> true;
             default -> false;
         };
@@ -71,6 +74,34 @@ final class SophisticatedStock {
                 && who.хозяин().equals(Placed.of(world).containerOwner(pos));
     }
 
+    static boolean candidate(BoryaEntity who, ServerWorld world, BlockPos pos) {
+        return allowed(who,world,pos) && supported(world.getBlockEntity(pos),world.getBlockState(pos))
+                && validPair(who,world,pos);
+    }
+
+    private static BlockPos other(BlockState state,BlockPos pos) {
+        if (!state.contains(Properties.CHEST_TYPE) || state.get(Properties.CHEST_TYPE)==ChestType.SINGLE) return null;
+        return pos.offset(net.minecraft.block.ChestBlock.getFacing(state));
+    }
+
+    private static boolean validPair(BoryaEntity who,ServerWorld world,BlockPos pos) {
+        var state=world.getBlockState(pos);
+        if (!state.contains(Properties.CHEST_TYPE)) return true;
+        if (net.minecraft.block.ChestBlock.isChestBlocked(world,pos)) return false;
+        BlockPos second=other(state,pos);
+        if(second==null)return standalone(world.getBlockEntity(pos));
+        if(!allowed(who,world,second))return false;
+        var pair=world.getBlockState(second);
+        var be=world.getBlockEntity(second);
+        return pair.getBlock()==state.getBlock() && supported(be,pair)
+                && pair.contains(Properties.CHEST_TYPE) && pair.get(Properties.CHEST_TYPE)!=ChestType.SINGLE
+                && pair.get(Properties.CHEST_TYPE)!=state.get(Properties.CHEST_TYPE)
+                && pair.get(Properties.HORIZONTAL_FACING)==state.get(Properties.HORIZONTAL_FACING)
+                && pos.equals(other(pair,second))
+                && standalone(world.getBlockEntity(pos))!=standalone(be)
+                && !net.minecraft.block.ChestBlock.isChestBlocked(world,second);
+    }
+
     static List<BlockPos> nearHome(BoryaEntity who, ServerWorld world) {
         var loader = FabricLoader.getInstance();
         var home = who.дом().дом();
@@ -87,7 +118,8 @@ final class SophisticatedStock {
                     if (Math.abs(p.getX()-cx)>24 || Math.abs(p.getZ()-cz)>24
                             || p.getY()<home.низ()-1 || p.getY()>home.верх()+1
                             || !BoryaBed.вДоме(home,p) || !supported(be,world.getBlockState(p))
-                            || !allowed(who,world,p)) continue;
+                            || !candidate(who,world,p)) continue;
+                    if (other(world.getBlockState(p),p)!=null && !standalone(be)) continue;
                     result.add(p.toImmutable());
                 }
             }
@@ -97,7 +129,13 @@ final class SophisticatedStock {
     }
 
     boolean begin(BoryaEntity who, ServerWorld world, BlockPos target) {
-        if (!allowed(who,world,target)) return false;
+        if (!capture(who,world,target)) return false;
+        approach.begin(who);
+        return true;
+    }
+
+    boolean capture(BoryaEntity who,ServerWorld world,BlockPos target) {
+        if (!candidate(who,world,target)) return false;
         BlockState candidate = world.getBlockState(target);
         BlockEntity be = world.getBlockEntity(target);
         if (!supported(be,candidate)) return false;
@@ -107,7 +145,9 @@ final class SophisticatedStock {
         owner = who.хозяин();
         revision = who.interactionRevision();
         dimension = world;
-        approach.begin(who);
+        partner=other(state,pos);
+        partnerEntity=partner==null?null:world.getBlockEntity(partner);
+        partnerState=partner==null?null:world.getBlockState(partner);
         return true;
     }
 
@@ -115,7 +155,61 @@ final class SophisticatedStock {
         return pos != null && dimension == world && who.getWorld() == world
                 && who.interactionRevision() == revision && owner.equals(who.хозяин())
                 && allowed(who,world,pos) && world.getBlockState(pos).equals(state)
-                && world.getBlockEntity(pos) == expected && supported(expected,state);
+                && world.getBlockEntity(pos) == expected && supported(expected,state) && validPair(who,world,pos)
+                && (partner==null || world.getBlockEntity(partner)==partnerEntity && !partnerEntity.isRemoved()
+                    && world.getBlockState(partner).equals(partnerState));
+    }
+
+    boolean reachable(BoryaEntity who,ServerWorld world) {
+        return valid(who,world) && FarmApproach.reachable(who,world,Vec3d.ofCenter(pos),pos);
+    }
+
+    private Storage<ItemVariant> storage(BoryaEntity who,ServerWorld world) {
+        if (!reachable(who,world)) return null;
+        var hit=world.raycast(new RaycastContext(who.getEyePos(),Vec3d.ofCenter(pos),
+                RaycastContext.ShapeType.OUTLINE,RaycastContext.FluidHandling.NONE,who));
+        if(hit.getType()!=HitResult.Type.BLOCK || !hit.getBlockPos().equals(pos))return null;
+        return ItemStorage.SIDED.find(world,pos,hit.getSide());
+    }
+
+    private static void warn(Throwable failure) {
+        if (!loggedFailure) { loggedFailure=true; McFriend.LOGGER.warn("Sophisticated stock transfer refused",failure); }
+    }
+
+    /** Advisory snapshot only. Never hand a mutable mod inventory to legacy callers. */
+    net.minecraft.inventory.Inventory snapshot(BoryaEntity who,ServerWorld world) {
+        try {
+            var storage=storage(who,world);
+            if(storage==null)return null;
+            var stacks=new ArrayList<ItemStack>();
+            for(var view:storage) {
+                if(stacks.size()>=512)break;
+                if(view.isResourceBlank() || view.getAmount()<=0)stacks.add(ItemStack.EMPTY);
+                else {
+                    ItemStack stack=view.getResource().toStack();
+                    stacks.add(stack.copyWithCount((int)Math.min(stack.getMaxCount(),view.getAmount())));
+                }
+            }
+            var result=new net.minecraft.inventory.SimpleInventory(stacks.size());
+            for(int i=0;i<stacks.size();i++)result.setStack(i,stacks.get(i));
+            return result;
+        } catch(RuntimeException | LinkageError failure){warn(failure);return null;}
+    }
+
+    long take(BoryaEntity who,ServerWorld world,Predicate<ItemStack> wanted,int limit) {
+        try {
+            return transfer(storage(who,world),InventoryStorage.of(who.bag(),null),wanted,limit,()->reachable(who,world));
+        } catch(RuntimeException | LinkageError failure){warn(failure);return 0;}
+    }
+
+    /** One exact bag slot; never take reserved gear/food from another matching slot. */
+    long deposit(BoryaEntity who,ServerWorld world,int slot,int limit) {
+        if(slot<0||slot>=who.bag().size()||limit<=0)return 0;
+        try {
+            var dest=storage(who,world);
+            var from=InventoryStorage.of(who.bag(),null).getSlot(slot);
+            return transfer(from,dest,st->true,limit,()->reachable(who,world));
+        } catch(RuntimeException | LinkageError failure){warn(failure);return 0;}
     }
 
     /** True means the visit has finished, including safe refusal. */
@@ -169,5 +263,6 @@ final class SophisticatedStock {
     void stop(BoryaEntity who) {
         if (pos != null) approach.stop(who);
         pos = null; expected = null; state = null; owner = null; dimension = null;
+        partner=null;partnerEntity=null;partnerState=null;
     }
 }

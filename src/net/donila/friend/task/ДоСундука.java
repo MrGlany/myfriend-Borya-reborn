@@ -24,6 +24,7 @@ final class ДоСундука {
     private World chestWorld;
     private ContainerVisit visit;
     private int шаг;
+    private boolean survey;
     private int пауза;
     private int начал;
     private final FarmApproach approach = new FarmApproach(1200);
@@ -34,6 +35,7 @@ final class ДоСундука {
     void начать(BoryaEntity who, BlockPos сундук) { начать(who,сундук,null); }
 
     void начать(BoryaEntity who, BlockPos сундук, java.util.function.Supplier<Inventory> authorized) {
+        this.survey=false;
         this.сундук = сундук;
         if (visit != null) visit.close();
         this.chestWorld = who.getWorld();
@@ -42,6 +44,12 @@ final class ДоСундука {
         this.пауза = 0;
         this.начал = who.age;
         approach.begin(who);
+    }
+
+    void survey(BoryaEntity who,BlockPos pos) {
+        начать(who,pos);
+        if(chestWorld instanceof ServerWorld world)visit=ContainerVisit.captureHome(world,pos,who);
+        survey=true;
     }
 
     BlockPos сундук() {
@@ -68,14 +76,16 @@ final class ДоСундука {
             return Итог.ИДЁТ;
         }
         if (this.шаг == 1) {
-            Inventory ящик = visit.inventory(who);
+            Inventory ящик = survey ? visit.observation(who) : visit.inventory(who);
             if (ящик == null) {
                 закрыть(мир);
                 return Итог.НЕ_ДОШЁЛ;
             }
-            дело.accept(ящик);
-            ящик.markDirty();
-            who.bag().markDirty();
+            if(!survey) {
+                дело.accept(ящик);
+                ящик.markDirty();
+                who.bag().markDirty();
+            }
             who.swingHand(Hand.MAIN_HAND);
             this.шаг = 2;
             this.пауза = 7+who.getRandom().nextInt(6);

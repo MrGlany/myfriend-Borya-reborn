@@ -150,6 +150,11 @@ implements Task {
             лучшийРод = род;
             ближе = d;
         }
+        if(лучший==null)for(BlockPos p:SophisticatedStock.nearHome(who,мир)) {
+            if(who.squaredDistanceTo(Vec3d.ofCenter(p))>4096.0)continue;
+            Inventory known=ChestKnowledge.remembered(who,мир,p);
+            if(known!=null && местоЕсть(known,руда))return p;
+        }
         return лучший;
     }
 
@@ -201,7 +206,7 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         long сейчас = мир.getTime();
-        if (!BehaviorMining.canChange(мир, this.сундук) || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock)) {
+        if (!BehaviorMining.canChange(мир, this.сундук) || !Лишнее.цел(мир,this.сундук)) {
             this.дальше(who, мир);
             return;
         }
@@ -210,7 +215,7 @@ implements Task {
             double dx = who.getX() - ((double)this.сундук.getX() + 0.5);
             if (Math.hypot(dx, dz = who.getZ() - ((double)this.сундук.getZ() + 0.5)) <= 1.8 && Math.abs(who.getY() - (double)this.сундук.getY()) < 2.5) {
                 this.стоп(who);
-                this.открыт = ContainerVisit.open(мир, this.сундук, who);
+                this.открыт = ContainerVisit.openHome(мир, this.сундук, who);
                 if (this.открыт == null) { this.дальше(who, мир); return; }
                 Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
                 this.шаг = 1;
@@ -235,8 +240,22 @@ implements Task {
             return;
         }
         if (this.шаг == 1) {
-            Inventory ящик = this.открыт == null ? null : this.открыт.inventory(who);
-            int n = ящик == null ? 0 : РудаВСундук.положить(who, ящик);
+            int n=0;
+            if(this.открыт!=null) {
+                if(this.открыт.modded()) {
+                    Map<Item,Integer> counts=нести(who);
+                    for(int i=0;i<who.bag().size();i++) {
+                        ItemStack stack=who.bag().getStack(i);
+                        if(stack.isEmpty())continue;
+                        Item item=stack.getItem();int count=Math.min(stack.getCount(),counts.getOrDefault(item,0));
+                        if(count<=0)continue;
+                        int moved=(int)this.открыт.deposit(who,i,count);
+                        if(moved>0){counts.put(item,counts.get(item)-moved);who.кирка().отдал(item,moved);n+=moved;}
+                    }
+                } else {
+                    Inventory ящик=this.открыт.inventory(who);if(ящик!=null)n=положить(who,ящик);
+                }
+            }
             this.положено += n;
             McFriend.LOGGER.info("Боря: дома — положил руду в сундук {}: {} шт.", this.сундук.toShortString(), n);
             who.swingHand(Hand.MAIN_HAND);

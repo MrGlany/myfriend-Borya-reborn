@@ -183,6 +183,11 @@ public final class Лишнее {
             ближе = d;
             лучшийСчёт = счёт;
         }
+        if(лучший==null) for(BlockPos p:SophisticatedStock.nearHome(who,мир)) {
+            if(who.squaredDistanceTo(Vec3d.ofCenter(p))>даль*даль)continue;
+            Inventory known=ChestKnowledge.remembered(who,мир,p);
+            if(known!=null && местоЕсть(known,лишнее))return p;
+        }
         return лучший;
     }
 
@@ -229,12 +234,25 @@ public final class Лишнее {
         return положил;
     }
 
+    static int положить(BoryaEntity who,ContainerVisit visit) {
+        if(!visit.modded()) {
+            var inv=visit.inventory(who);return inv==null?0:положить(who,inv);
+        }
+        int[] reserve=своё(who);int moved=0;
+        for(int i=0;i<27;i++) {
+            int amount=who.bag().getStack(i).getCount()-reserve[i];
+            if(amount>0)moved+=(int)visit.deposit(who,i,amount);
+        }
+        return moved;
+    }
+
     static ItemStack вЯщик(Inventory ящик, ItemStack s) {
         return Box.insert(ящик, s);
     }
 
     static boolean цел(ServerWorld мир, BlockPos p) {
-        return BehaviorMining.canChange(мир, p) && мир.getBlockState(p).getBlock() instanceof ChestBlock;
+        return BehaviorMining.canChange(мир, p) && (мир.getBlockState(p).getBlock() instanceof ChestBlock
+                || SophisticatedStock.supported(мир.getBlockEntity(p),мир.getBlockState(p)));
     }
 
     static boolean нужнаДелу(BoryaEntity who, ItemEntity e) {

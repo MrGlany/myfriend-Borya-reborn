@@ -45,7 +45,7 @@ final class КСундуку {
         this.сундук = сундук;
         if (visit != null) visit.close();
         this.chestWorld = who.getWorld();
-        this.visit = chestWorld instanceof ServerWorld world ? ContainerVisit.capture(world, сундук, who) : null;
+        this.visit = chestWorld instanceof ServerWorld world ? ContainerVisit.captureHome(world, сундук, who) : null;
         this.шагС = сейчас;
         this.уСундука = false;
         this.переложил = false;
@@ -94,8 +94,7 @@ final class КСундуку {
             return Итог.ИДЁТ;
         }
         if (!this.переложил) {
-            Inventory ящик = visit.inventory(who);
-            int n = ящик == null ? 0 : Лишнее.положить(who, ящик);
+            int n = Лишнее.положить(who,visit);
             this.положено += n;
             McFriend.LOGGER.info("Боря: инвентарь — положил лишнее в сундук {}: {} шт., лишнего осталось мест {}", new Object[]{this.сундук.toShortString(), n, Лишнее.мест(who)});
             who.swingHand(Hand.MAIN_HAND);
