@@ -204,8 +204,8 @@ if (project.hasProperty('lootrIntegration')) {
     tasks.register('runLootrtest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
         dependsOn tasks.named('remapJar'), remappedTests
         mods.setFrom(tasks.named('remapJar'), remappedTests, configurations.lootrProductionMods)
-        loaderVersion.set('0.17.0')
-        minecraftVersion.set(mcVersion)
+        getLoaderVersion().set('0.17.0')
+        getMinecraftVersion().set(mcVersion)
         runDir.set(layout.buildDirectory.dir('lootr-gametest'))
         jvmArgs.addAll("-Dfabric-api.gametest",
                 "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('lootr-gametest.xml').get().asFile}",
