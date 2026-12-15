@@ -157,7 +157,8 @@ tasks.named('runGametest') {
 }
 
 
-// Opt-in integration profile only; Lootr and Cloth Config are never bundled in the normal JAR.
+// Optional production integration tests: use upstream release jars unchanged.
+// Do not remap third-party mods into Yarn (Lootr contains conflicting bridge methods).
 if (project.hasProperty('lootrIntegration')) {
     repositories {
         exclusiveContent {
@@ -169,9 +170,17 @@ if (project.hasProperty('lootrIntegration')) {
             filter { includeGroup('me.shedaniel.cloth') }
         }
     }
+    configurations {
+        lootrProductionMods {
+            canBeConsumed = false
+            canBeResolved = true
+            transitive = false
+        }
+    }
     dependencies {
-        modRuntimeOnly('maven.modrinth:lootr:nar56EsW') { transitive = false }
-        modRuntimeOnly('me.shedaniel.cloth:cloth-config-fabric:15.0.127') { transitive = false }
+        lootrProductionMods "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+        lootrProductionMods 'maven.modrinth:lootr:nar56EsW'
+        lootrProductionMods 'me.shedaniel.cloth:cloth-config-fabric:15.0.127'
     }
     sourceSets {
         lootrtest {
@@ -179,26 +188,28 @@ if (project.hasProperty('lootrIntegration')) {
             java.include 'net/donila/friend/task/LootrGameTests.java', 'net/donila/friend/test/ConnectedTestPlayer.java'
             resources.srcDirs = ['tests/lootr/resources']
             compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
-            runtimeClasspath += files(tasks.named('jar')) + (sourceSets.main.runtimeClasspath - sourceSets.main.output)
         }
     }
-    loom {
-        mods {
-            mcfriend_lootrtest {
-                sourceSet sourceSets.lootrtest
-            }
-        }
-        runs {
-            lootrtest {
-                server()
-                name "Lootr integration GameTest"
-                source sourceSets.lootrtest
-                runDir "build/lootr-gametest"
-                vmArg "-Dfabric-api.gametest"
-                vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('lootr-gametest.xml').get().asFile}"
-                vmArgs("-Xmx2g", "-Xshare:off", "-XX:TieredStopAtLevel=1")
-            }
-        }
+    def testJar = tasks.register('lootrTestJar', Jar) {
+        from sourceSets.lootrtest.output
+        archiveClassifier.set('lootr-test-dev')
     }
-    tasks.named('runLootrtest') { dependsOn tasks.named('jar') }
+    def remappedTests = tasks.register('remapLootrTestJar', net.fabricmc.loom.task.RemapJarTask) {
+        dependsOn testJar
+        inputFile.set(testJar.flatMap { it.archiveFile })
+        archiveClassifier.set('lootr-test')
+        classpath.from(sourceSets.lootrtest.compileClasspath)
+        addNestedDependencies.set(false)
+    }
+    tasks.register('runLootrtest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+        dependsOn tasks.named('remapJar'), remappedTests
+        mods.setFrom(tasks.named('remapJar'), remappedTests, configurations.lootrProductionMods)
+        loaderVersion.set('0.17.0')
+        minecraftVersion.set(mcVersion)
+        runDir.set(layout.buildDirectory.dir('lootr-gametest'))
+        jvmArgs.addAll("-Dfabric-api.gametest",
+                "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('lootr-gametest.xml').get().asFile}",
+                "-Xmx2g", "-Xshare:off", "-XX:TieredStopAtLevel=1")
+    }
+    tasks.matching { it.name == 'checkstyleLootrtest' }.configureEach { enabled = false }
 }

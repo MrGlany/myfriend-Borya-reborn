@@ -1,11 +1,4 @@
 pluginManagement {
-    resolutionStrategy {
-        eachPlugin {
-            if (requested.id.id == 'fabric-loom' && gradle.startParameter.projectProperties.containsKey('lootrIntegration')) {
-                useVersion('1.14.7')
-            }
-        }
-    }
     repositories {
         maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
         mavenCentral()
