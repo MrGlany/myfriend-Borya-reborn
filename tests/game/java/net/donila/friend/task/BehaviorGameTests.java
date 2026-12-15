@@ -26,6 +26,29 @@ public final class BehaviorGameTests implements FabricGameTest {
         return who;
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "stockTransfer")
+    public void stockTransferPartialAndRollback(TestContext context) {
+        var source = new net.minecraft.inventory.SimpleInventory(2);
+        var target = new net.minecraft.inventory.SimpleInventory(1);
+        source.setStack(0,new ItemStack(Items.DIAMOND,20));
+        source.setStack(1,new ItemStack(Items.BREAD,3));
+        target.setStack(0,new ItemStack(Items.DIAMOND,60));
+        var from = net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage.of(source,null);
+        var to = net.fabricmc.fabric.api.transfer.v1.item.InventoryStorage.of(target,null);
+        long moved = SophisticatedStock.transfer(from,to,st -> st.isOf(Items.DIAMOND),20,() -> true);
+        context.assertTrue(moved==4 && source.getStack(0).getCount()==16
+                && target.getStack(0).getCount()==64 && source.getStack(1).getCount()==3,
+                "partial transfer changed wrong item or count");
+        context.assertTrue(SophisticatedStock.transfer(from,to,st -> true,20,() -> true)==0,
+                "full destination accepted items");
+        target.clear();
+        var checks = new java.util.concurrent.atomic.AtomicInteger();
+        context.assertTrue(SophisticatedStock.transfer(from,to,st -> st.isOf(Items.DIAMOND),5,
+                () -> checks.getAndIncrement()==0)==0 && target.isEmpty()
+                && source.getStack(0).getCount()==16,"permission veto failed to roll back");
+        context.complete();
+    }
+
     private static void floor(TestContext context) {
         for (int x = 0; x < 5; x++) for (int z = 0; z < 5; z++) {
             context.setBlockState(x, 0, z, Blocks.STONE);

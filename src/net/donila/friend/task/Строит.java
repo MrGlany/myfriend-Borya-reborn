@@ -38,7 +38,9 @@ public final class Строит implements Task {
     private final FarmApproach workAim = new FarmApproach(600);
     private BlockPos workCell;
     private final ДоСундука stockVisit = new ДоСундука();
+    private final SophisticatedStock modStock = new SophisticatedStock();
     private boolean visitingStock;
+    private boolean visitingModStock;
     private Item stockItem;
     private boolean stockPlain, stockTool;
     private int stockLimit=16;
@@ -47,6 +49,7 @@ public final class Строит implements Task {
     private final java.util.Set<BlockPos> triedStock = new java.util.HashSet<>();
     private final java.util.Set<Item> exhaustedStock = new java.util.HashSet<>();
     private List<BlockPos> homeStores = List.of();
+    private List<BlockPos> modHomeStores = List.of();
     private long refreshHomeAt = -1L;
     private long nextCraftAt;
     private int trip = -1;
@@ -111,9 +114,10 @@ public final class Строит implements Task {
         if(reportOrder!=null)reportAim.begin(who);
         phase("building",Items.OAK_PLANKS);
         woodPrepared=false;woodShortage=Integer.MAX_VALUE;
-        workCell=null; workAim.begin(who); visitingStock=false; stockItem=null; triedStock.clear(); exhaustedStock.clear();
+        workCell=null; workAim.begin(who); visitingStock=false; visitingModStock=false; stockItem=null; triedStock.clear(); exhaustedStock.clear();
         this.refreshHomeAt = -1L;
         this.homeStores = List.of();
+        this.modHomeStores = List.of();
         this.следующая = -1L;
         who.пешком(false);who.строить(true);
         // Пока строим — не прокапываем поставленные блоки. Иначе Боря
@@ -131,9 +135,10 @@ public final class Строит implements Task {
         reportAim.stop(who);
         if(reportOrder!=who.стройки().первый()) { reportOrder=null;reportTool=null; }
         workAim.stop(who); workCell=null; who.clearOffhand(this);
-        if(visitingStock) { stockVisit.стоп(who); if(who.getWorld() instanceof ServerWorld w) stockVisit.закрыть(w); visitingStock=false; }
+        if(visitingStock) stopStock(who);
         supply.stop(who); smelting.suspend(who);
         this.homeStores = List.of();
+        this.modHomeStores = List.of();
         who.пешком(false);who.строить(false);
         who.копатьЗаБлоками(false);
         stopOwned(who);
@@ -379,7 +384,7 @@ public final class Строит implements Task {
     void missingTool(BoryaEntity who,ServerWorld world,Проект project,Item tool,boolean locked) {
         if(who.стройки().первый()!=project)return;
         if(reportOrder!=project) {
-            if(visitingStock) {stockVisit.стоп(who);stockVisit.закрыть(world);visitingStock=false;}
+            if(visitingStock) stopStock(who);
             supply.stop(who);smelting.suspend(who);workAim.stop(who);workCell=null;
             releaseRoute(who);who.clearOffhand(this);
             reportOrder=project;reportTool=tool;reportLocked=locked;
@@ -614,6 +619,7 @@ public final class Строит implements Task {
                 :plain?ConstructionRecipes.plain(stack,item):stack.isOf(item);
         if (world.getTime()>=refreshHomeAt) {
             homeStores=ДеревянныеВещи.сундукиДома(who,world);
+            modHomeStores=SophisticatedStock.nearHome(who,world);
             refreshHomeAt=world.getTime()+40;
         }
         // Prefer remembered supplies, then physically revisit previously empty
@@ -625,11 +631,25 @@ public final class Строит implements Task {
             triedStock.add(home); workAim.stop(who); supply.stop(who); smelting.suspend(who); releaseRoute(who);
             stockVisit.начать(who,home); visitingStock=true;phase("build_stock",Items.CHEST);return true;
         }
+        for (BlockPos home:modHomeStores) {
+            if (triedStock.contains(home)) continue;
+            triedStock.add(home);
+            workAim.stop(who); supply.stop(who); smelting.suspend(who); releaseRoute(who);
+            if (!modStock.begin(who,world,home)) continue;
+            visitingModStock=true; visitingStock=true; phase("build_stock",Items.CHEST); return true;
+        }
         exhaustedStock.add(item);
         return false;
     }
 
     private void continueStock(BoryaEntity who,ServerWorld world) {
+        if (visitingModStock) {
+            if (modStock.tick(who,world,stack -> stockItem==Items.AIR?WoodPalette.material(stack)
+                    :stockTool?ConstructionToolRules.satisfies(who,stack,stockItem)
+                    :stockPlain?ConstructionRecipes.plain(stack,stockItem):stack.isOf(stockItem),
+                    stockLimit,stockItem==Items.AIR)) stopStock(who);
+            return;
+        }
         var result=stockVisit.тик(world,who,inv->{
             if(stockItem==Items.AIR) {
                 var wood=WoodPalette.best(inv);
@@ -642,7 +662,16 @@ public final class Строит implements Task {
                     :stockPlain?ConstructionRecipes.plain(stack,stockItem):stack.isOf(stockItem),stockLimit);
         });
         if(result==ДоСундука.Итог.ИДЁТ) return;
-        stockVisit.стоп(who);stockVisit.закрыть(world);visitingStock=false;
+        stopStock(who);
+    }
+
+    private void stopStock(BoryaEntity who) {
+        if (visitingModStock) modStock.stop(who);
+        else {
+            stockVisit.стоп(who);
+            if (who.getWorld() instanceof ServerWorld world) stockVisit.закрыть(world);
+        }
+        visitingModStock=false; visitingStock=false;
     }
 
     private static int materialSlot(Inventory source, Item item) {
