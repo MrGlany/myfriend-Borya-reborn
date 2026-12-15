@@ -3,6 +3,9 @@ package net.donila.friend.box;
 import java.lang.reflect.Method;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.donila.friend.McFriend;
+import net.donila.friend.entity.BoryaEntity;
+import net.donila.friend.net.WorldAccess;
+import net.minecraft.util.math.Vec3d;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
@@ -31,13 +34,18 @@ public final class LootrCompatibility {
                 || state.getBlock() instanceof net.minecraft.block.BarrelBlock);
     }
 
-    public static Inventory openForOwner(ServerWorld world, BlockPos pos, BlockEntity expected,
+    public static Inventory openForOwner(BoryaEntity who, ServerWorld world, BlockPos pos, BlockEntity expected,
                                          ServerPlayerEntity owner) {
-        if (!INSTALLED || owner == null || owner.getWorld() != world || !owner.isAlive()
+        if (!INSTALLED || who == null || expected == null || owner == null || !owner.getUuid().equals(who.хозяин())
+                || who.getWorld()!=world || !who.isAlive() || owner.getWorld() != world || !owner.isAlive()
                 || owner.isSpectator() || world.getServer().getPlayerManager().getPlayer(owner.getUuid()) != owner
                 || !net.donila.friend.net.WorldAccess.available(world,pos)
                 || world.getBlockEntity(pos) != expected || expected.isRemoved()
-                || !supported(world.getBlockState(pos))) return null;
+                || !supported(world.getBlockState(pos))
+                || !WorldAccess.explicit(world,owner.getUuid(),pos,WorldAccess.Action.CONTAINER)
+                || !WorldAccess.autonomous(who,world,pos,WorldAccess.Action.CONTAINER)
+                || who.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos))>9
+                || !Box.visible(world,who.getEyePos(),pos)) return null;
         try {
             return Api.INSTANCE.open(world,pos,expected,owner);
         } catch (ReflectiveOperationException | LinkageError | RuntimeException error) {

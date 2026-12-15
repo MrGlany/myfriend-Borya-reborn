@@ -16,7 +16,6 @@ import net.donila.friend.net.WorldAccess;
 import net.donila.friend.place.Book;
 import net.donila.friend.talk.Lines;
 import net.donila.friend.talk.Remark;
-import net.minecraft.block.BarrelBlock;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.block.ChestBlock;
@@ -35,7 +34,7 @@ import net.minecraft.util.math.Vec3d;
 /** Explicit bounded sweep of nearby dungeon containers, for the bound player's real loot. */
 public final class ЛутаетДанж implements Task {
     static final int RANK = 13;
-    private static final int RADIUS=24, HEIGHT=12, MAX_TARGETS=64, TIMEOUT=2400;
+    private static final int RADIUS=24, HEIGHT=12, MAX_TARGETS=64, TIMEOUT=6000;
     private final List<PendingReturns.Entry> loot = new ArrayList<>();
     private final List<BlockPos> targets = new ArrayList<>();
     private final Set<BlockPos> visited = new HashSet<>();
@@ -49,7 +48,8 @@ public final class ЛутаетДанж implements Task {
     private BlockPos other;
     private BlockState state, otherState;
     private int deadline, scanX, scanZ, scanMaxX, scanMaxZ, found, skipped, items;
-    private boolean said, scanning, returning, finished;
+    private boolean said, scanning, returning, finished, lidOpen;
+    private int lidUntil;
 
     @Override public String name() { return "обыскивает данж"; }
     @Override public int rank() { return RANK; }
@@ -61,7 +61,8 @@ public final class ЛутаетДанж implements Task {
     }
 
     @Override public boolean claims(BoryaEntity who) {
-        if (!who.лутатьДанж() || who.isSleeping() || who.вОбмороке() || who.злится()) return false;
+        if (!who.лутатьДанж() || who.isSleeping() || who.вОбмороке() || who.злится()
+                || who.плохоОтносится() || Поесть.сытость(who)<2.0) return false;
         ServerPlayerEntity target=player(who);
         // Modded dungeon metadata is not necessarily a vanilla StructureStart.
         return target!=null && who.squaredDistanceTo(target)<=24*24;
@@ -70,7 +71,7 @@ public final class ЛутаетДанж implements Task {
     @Override public void begin(BoryaEntity who) {
         loot.clear(); targets.clear(); visited.clear(); route.сброс();
         world=(ServerWorld)who.getWorld(); recipient=player(who); revision=who.interactionRevision();
-        deadline=who.age+TIMEOUT; said=false; returning=false; finished=recipient==null;
+        deadline=who.age+TIMEOUT; said=false; returning=false; lidOpen=false; finished=recipient==null;
         found=skipped=items=0; chest=null; expected=null; other=null; otherExpected=null;
         if(finished) return;
         center=recipient.getBlockPos().toImmutable();
@@ -105,6 +106,23 @@ public final class ЛутаетДанж implements Task {
         // A genuine unopened vanilla loot table is sufficient. Already opened
         // ordinary chests are considered only in the existing dungeon context.
         return inv.getLootTable()!=null || Where.вШахте(world,pos) || Structures.какая(world,pos)!=null;
+    }
+
+    /** Menu fallback for modded ruins and surface loot containers without vanilla dungeon metadata. */
+    public static boolean nearbyLoot(ServerWorld world, BlockPos center) {
+        for(int x=(center.getX()-RADIUS)>>4;x<=(center.getX()+RADIUS)>>4;x++)
+            for(int z=(center.getZ()-RADIUS)>>4;z<=(center.getZ()+RADIUS)>>4;z++) {
+                var chunk=world.getChunkManager().getWorldChunk(x,z);
+                if(chunk==null) continue;
+                for(BlockPos pos:chunk.getBlockEntityPositions()) {
+                    if(!within(center,pos) || !WorldAccess.available(world,pos)) continue;
+                    var state=world.getBlockState(pos);
+                    if(LootrCompatibility.supported(state) && unowned(world,pos)) return true;
+                    if((state.isOf(Blocks.CHEST)||state.isOf(Blocks.BARREL)) && unowned(world,pos)
+                            && world.getBlockEntity(pos) instanceof LootableInventory inv && inv.getLootTable()!=null) return true;
+                }
+            }
+        return false;
     }
 
     private void scanOneChunk() {
@@ -165,7 +183,7 @@ public final class ЛутаетДанж implements Task {
                 || other!=null && ChestBlock.isChestBlocked(world,other))) return null;
         if(LootrCompatibility.personal(state)) {
             // Owner-scoped API only, and never cache it as an ordinary stock inventory.
-            return LootrCompatibility.openForOwner(world,chest,expected,recipient);
+            return LootrCompatibility.openForOwner(who,world,chest,expected,recipient);
         }
         if(!WorldAccess.containerAllowed(world,chest,recipient.getUuid())
                 || other!=null && !WorldAccess.containerAllowed(world,other,recipient.getUuid())) return null;
@@ -195,10 +213,19 @@ public final class ЛутаетДанж implements Task {
         source.markDirty();return count;
     }
 
+    private void closeLid() {
+        if(lidOpen && chest!=null && world!=null && same(chest,expected,state)) Box.close(world,chest);
+        lidOpen=false;
+    }
+
     @Override public void tick(BoryaEntity who) {
         if(finished || !validRecipient(who)) {finished=true;return;}
         if(!said) said=Remark.сказать(who,Lines.ДАНЖ_ЛУТ,this);
         if(scanning) {scanOneChunk();return;}
+        if(lidOpen) {
+            if(who.age-lidUntil<0 && same(chest,expected,state)) return;
+            closeLid();approach.stop(who);chest=null;return;
+        }
         PendingReturns queue=who.снаряжение().returns();
         if(returning) {
             if(who.squaredDistanceTo(recipient)>16) {
@@ -223,7 +250,7 @@ public final class ЛутаетДанж implements Task {
         Inventory source=open(who);
         if(source==null) {skipped++;approach.stop(who);chest=null;return;}
         who.eyes().workAction(Vec3d.ofCenter(chest),false);
-        Box.open(world,chest);
+        Box.open(world,chest);lidOpen=true;lidUntil=who.age+10;
         try {
             int before=items;
             items+=take(source,queue,recipient.getUuid(),deadline,loot);
@@ -233,17 +260,17 @@ public final class ЛутаетДанж implements Task {
                 visited.remove(chest);if(other!=null)visited.remove(other);
                 targets.add(chest);
             }
-        } finally { Box.close(world,chest); }
-        approach.stop(who);chest=null;
+        } catch(RuntimeException failure) {closeLid();throw failure;}
+        // Leave the physical lid visible briefly rather than opening/closing in one tick.
     }
 
     @Override public boolean done(BoryaEntity who) {
         return finished || !who.лутатьДанж() || who.age-deadline>=0 || who.isSleeping()
-                || who.вОбмороке() || !validRecipient(who);
+                || who.вОбмороке() || Поесть.сытость(who)<2.0 || !validRecipient(who);
     }
 
     @Override public void end(BoryaEntity who) {
-        approach.stop(who);if(route.идёт(who))who.stop();route.сброс();
+        closeLid();approach.stop(who);if(route.идёт(who))who.stop();route.сброс();
         PendingReturns queue=who.снаряжение().returns();
         for(var entry:loot)queue.release(who,entry);
         if(validRecipient(who)) {

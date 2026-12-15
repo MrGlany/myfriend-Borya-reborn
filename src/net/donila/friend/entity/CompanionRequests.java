@@ -4,7 +4,7 @@ import net.minecraft.util.math.BlockPos;
 
 /** Short-lived requests; not persisted and never shared by companions. */
 final class CompanionRequests {
-    private static final long WALK_TICKS = 1200L, LOOT_TICKS = 2400L;
+    private static final long WALK_TICKS = 1200L, LOOT_TICKS = 6000L;
     private BlockPos destination;
     private long walkUntil, lootUntil;
     private long oreUntil = -1L, recallUntil = -1L;
@@ -13,7 +13,7 @@ final class CompanionRequests {
     }
     BlockPos destination(int age) { return age < walkUntil ? destination : null; }
     void clearWalk() { destination = null; walkUntil = -1L; }
-    void loot(int age) { clearWalk(); clearOre(); recallUntil = -1L; lootUntil = age + LOOT_TICKS; }
+    void loot(int age) { lootUntil = age + LOOT_TICKS; }
     boolean looting(int age) { return age < lootUntil; }
     void clearLoot() { lootUntil = -1L; }
     void ore(int age) { clearWalk(); recallUntil = -1L; oreUntil = age + 1200L; }

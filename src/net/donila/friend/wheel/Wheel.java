@@ -142,8 +142,13 @@ public final class Wheel {
         boolean вАду = боря.netherExpedition();
         boolean вДанже = !вАду && (net.donila.friend.diary.Where.вШахте(игрок.getServerWorld(), игрок.getBlockPos())
             || net.donila.friend.home.Structures.какая(игрок.getServerWorld(), игрок.getBlockPos()) != null);
-        if (вДанже && !боря.плохоОтносится()) {
-            ответы.add(new WheelShow.Ответ(ЛУТАЙ_ДАНЖ, "mcfriend.wheel_text.loot_the_dungeon_and_bring_the_loot", true, ""));
+        boolean рядомЛут = !вАду && боря.getWorld()==игрок.getWorld() && боря.squaredDistanceTo(игрок)<=24*24
+                && (вДанже || net.donila.friend.task.ЛутаетДанж.nearbyLoot(игрок.getServerWorld(),игрок.getBlockPos()));
+        if (рядомЛут && !боря.плохоОтносится() && net.donila.friend.net.BoryaAccess.owns(игрок,боря)) {
+            String reason = боря.лутатьДанж() ? В_ШАХТУ_УЖЕ : боря.isSleeping() ? "mcfriend.text.borya_is_sleeping"
+                    : боря.вОбмороке() ? "mcfriend.text.borya_has_fainted" : боря.злится() ? "mcfriend.text.borya_is_angry"
+                    : боря.замуровал()!=null ? "mcfriend.text.borya_is_walled_in" : ждёшь;
+            ответы.add(new WheelShow.Ответ(ЛУТАЙ_ДАНЖ, "mcfriend.wheel_text.loot_the_dungeon_and_bring_the_loot", reason.isEmpty(), reason));
         }
         if (вДанже && !боря.плохоОтносится()) {
             String reason = боря.isSleeping() ? "mcfriend.text.borya_is_sleeping" : боря.вОбмороке() ? "mcfriend.text.borya_has_fainted" :
@@ -615,6 +620,8 @@ public final class Wheel {
                     боря.ответить(Lines.ОТНОШЕНИЯ_ПЛОХО, (PlayerEntity)игрок);
                     return true;
                 }
+                боря.закончитьИдти();
+                боря.закончитьРуду();
                 боря.попроситьЛутать();
                 боря.ответить(Lines.ДАНЖ_ЛУТ, (PlayerEntity)игрок);
                 McFriend.LOGGER.info("Боря: колесо — «Лутай данж»");

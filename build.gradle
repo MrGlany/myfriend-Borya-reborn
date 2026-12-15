@@ -155,3 +155,50 @@ tasks.named('runGametest') {
     dependsOn tasks.named('jar')
 
 }
+
+
+// Opt-in integration profile only; Lootr and Cloth Config are never bundled in the normal JAR.
+if (project.hasProperty('lootrIntegration')) {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+            filter { includeGroup('maven.modrinth') }
+        }
+        exclusiveContent {
+            forRepository { maven { url = 'https://maven.shedaniel.me/' } }
+            filter { includeGroup('me.shedaniel.cloth') }
+        }
+    }
+    dependencies {
+        modRuntimeOnly('maven.modrinth:lootr:nar56EsW') { transitive = false }
+        modRuntimeOnly('me.shedaniel.cloth:cloth-config-fabric:15.0.127') { transitive = false }
+    }
+    sourceSets {
+        lootrtest {
+            java.srcDirs = ['tests/lootr/java', 'tests/game/java']
+            java.include 'net/donila/friend/task/LootrGameTests.java', 'net/donila/friend/test/ConnectedTestPlayer.java'
+            resources.srcDirs = ['tests/lootr/resources']
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+            runtimeClasspath += files(tasks.named('jar')) + (sourceSets.main.runtimeClasspath - sourceSets.main.output)
+        }
+    }
+    loom {
+        mods {
+            mcfriend_lootrtest {
+                sourceSet sourceSets.lootrtest
+            }
+        }
+        runs {
+            lootrtest {
+                server()
+                name "Lootr integration GameTest"
+                source sourceSets.lootrtest
+                runDir "build/lootr-gametest"
+                vmArg "-Dfabric-api.gametest"
+                vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('lootr-gametest.xml').get().asFile}"
+                vmArgs("-Xmx2g", "-Xshare:off", "-XX:TieredStopAtLevel=1")
+            }
+        }
+    }
+    tasks.named('runLootrtest') { dependsOn tasks.named('jar') }
+}

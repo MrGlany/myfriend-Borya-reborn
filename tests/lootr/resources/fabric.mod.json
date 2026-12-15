@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "mcfriend_lootrtest",
+  "version": "1.0.0",
+  "name": "McFriend Lootr integration GameTest",
+  "environment": "server",
+  "entrypoints": {
+    "fabric-gametest": [
+      "net.donila.friend.task.LootrGameTests"
+    ]
+  },
+  "depends": {
+    "mcfriend": "*",
+    "fabric-gametest-api-v1": "*",
+    "lootr": "*"
+  }
+}
