@@ -13,6 +13,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.Blocks;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
@@ -178,6 +179,11 @@ public final class МирВокругБори {
     }
 
     static ChunkSection скрыть(ServerWorld мир, ChunkSection было, ChunkSectionPos sp, Видно в, Видно local) {
+        return скрыть(мир, было, sp, в, local, null);
+    }
+
+    private static ChunkSection скрыть(ServerWorld мир, ChunkSection было, ChunkSectionPos sp, Видно в,
+                                      Видно local, byte[] rawSection) {
         ChunkSection стало = null;
         BlockPos.Mutable p = new BlockPos.Mutable();
         BlockState камень = Blocks.STONE.getDefaultState();
@@ -198,7 +204,7 @@ public final class МирВокругБори {
                     if (в.виден(bx, by, bz, open && !что.isAir())
                             || local != null && local.виден(bx, by, bz, open)) continue;
                     if (стало == null) {
-                        стало = new ChunkSection(было.getBlockStateContainer().copy(), было.getBiomeContainer());
+                        стало = copyForMask(мир, было, вместо, rawSection);
                     }
                     стало.setBlockState(x, y, z, вместо, false);
                 }
@@ -209,6 +215,31 @@ public final class МирВокругБори {
         }
         стало.calculateCounts();
         return стало;
+    }
+
+    /**
+     * In Minecraft 1.21.1 PalettedContainer.copy() is a read-oriented copy:
+     * resizing its palette can call the original container's listener (MC-251664).
+     * A section is aligned to 16 blocks, so every replacement uses the same
+     * cover state. Only use copy() if that state already has a palette entry.
+     * Otherwise decode the raw snapshot we already serialized for deduplication
+     * into a fresh section with its own resize listener. Do not modify the source.
+     */
+    private static ChunkSection copyForMask(ServerWorld world, ChunkSection source,
+                                            BlockState cover, byte[] rawSection) {
+        if (source.getBlockStateContainer().hasAny(state -> state == cover)) {
+            return new ChunkSection(source.getBlockStateContainer().copy(), source.getBiomeContainer());
+        }
+        ChunkSection result = new ChunkSection(world.getRegistryManager().get(RegistryKeys.BIOME));
+        PacketByteBuf buffer = new PacketByteBuf(rawSection == null
+                ? Unpooled.buffer(source.getPacketSize()) : Unpooled.wrappedBuffer(rawSection));
+        try {
+            if (rawSection == null) source.toPacket(buffer);
+            result.readDataPacket(buffer);
+            return result;
+        } finally {
+            buffer.release();
+        }
     }
 
     public static ОкноБориМир что(Послано было, BoryaEntity боря) {
@@ -333,7 +364,7 @@ public final class МирВокругБори {
         if (прежний != null && same(прежний.сырой(), как) && прежний.заливка() == было.видноНомер) {
             return прежний.кусок();
         }
-        ChunkSection скрытый = было.видно == null ? секция : МирВокругБори.скрыть(мир, секция, ChunkSectionPos.from((long)где), было.видно, было.local);
+        ChunkSection скрытый = было.видно == null ? секция : МирВокругБори.скрыть(мир, секция, ChunkSectionPos.from((long)где), было.видно, было.local, как.блоки());
         ОкноБориМир.Кусок вОкно = скрытый == секция ? как : МирВокругБори.снять(мир, где, скрытый);
         было.снимки.put(где, new Снимок(как, было.видноНомер, вОкно));
         return вОкно;

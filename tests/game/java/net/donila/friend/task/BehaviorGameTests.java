@@ -4244,6 +4244,14 @@ public final class BehaviorGameTests implements FabricGameTest {
                 "sealed air mask at Y=" + hidden.getY() + ": expected " + cover + ", got " + windowState(snapshots, hidden));
         context.assertTrue(world.getBlockState(hidden).isAir() && world.getBlockState(first).isOf(Blocks.OAK_LOG),
                 "masked section copy mutated live world");
+        // Exercise the palette-present fast path in the same section as the hidden cell.
+        // The first pass above also covers the fresh-palette fallback where applicable.
+        BlockPos sameSection = hidden.getY() % 16 == 15 ? hidden.down() : hidden.up();
+        world.setBlockState(sameSection, cover.getDefaultState());
+        for (int i = 0; i < 4; i++) readWindowSections(world, snapshots,
+                net.donila.friend.okno.МирВокругБори.что(window, who));
+        context.assertTrue(windowState(snapshots, hidden).isOf(cover) && world.getBlockState(hidden).isAir(),
+                "direct palette copy exposed sealed cavity or mutated live world");
         // Both changes occur at the same world tick, before the next large visibility scan.
         world.setBlockState(first, Blocks.AIR.getDefaultState());
         world.setBlockState(second, Blocks.AIR.getDefaultState());
