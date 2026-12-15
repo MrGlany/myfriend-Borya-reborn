@@ -59,13 +59,17 @@ final class SophisticatedStock {
         };
     }
 
-    private static boolean standalone(BlockEntity be) {
+    private static Boolean mainChest(BlockEntity be) {
+        if(be==null)return null;
         try {
-            return Boolean.TRUE.equals(be.getClass().getMethod("isMainChest").invoke(be));
+            Object value=be.getClass().getMethod("isMainChest").invoke(be);
+            return value instanceof Boolean b?b:null;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
-            return false;
+            return null;
         }
     }
+
+    private static boolean standalone(BlockEntity be) { return Boolean.TRUE.equals(mainChest(be)); }
 
     private static boolean allowed(BoryaEntity who, ServerWorld world, BlockPos pos) {
         return who.хозяин() != null
@@ -75,7 +79,8 @@ final class SophisticatedStock {
     }
 
     static boolean candidate(BoryaEntity who, ServerWorld world, BlockPos pos) {
-        return allowed(who,world,pos) && supported(world.getBlockEntity(pos),world.getBlockState(pos))
+        return WorldAccess.available(world,pos) && supported(world.getBlockEntity(pos),world.getBlockState(pos))
+                && allowed(who,world,pos)
                 && validPair(who,world,pos);
     }
 
@@ -93,12 +98,13 @@ final class SophisticatedStock {
         if(!allowed(who,world,second))return false;
         var pair=world.getBlockState(second);
         var be=world.getBlockEntity(second);
-        return pair.getBlock()==state.getBlock() && supported(be,pair)
+        Boolean main=mainChest(world.getBlockEntity(pos)), otherMain=mainChest(be);
+        return main!=null && otherMain!=null && !main.equals(otherMain)
+                && pair.getBlock()==state.getBlock() && supported(be,pair)
                 && pair.contains(Properties.CHEST_TYPE) && pair.get(Properties.CHEST_TYPE)!=ChestType.SINGLE
                 && pair.get(Properties.CHEST_TYPE)!=state.get(Properties.CHEST_TYPE)
                 && pair.get(Properties.HORIZONTAL_FACING)==state.get(Properties.HORIZONTAL_FACING)
                 && pos.equals(other(pair,second))
-                && standalone(world.getBlockEntity(pos))!=standalone(be)
                 && !net.minecraft.block.ChestBlock.isChestBlocked(world,second);
     }
 

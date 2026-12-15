@@ -215,3 +215,58 @@ if (project.hasProperty('lootrIntegration')) {
     }
     tasks.matching { it.name == 'checkstyleLootrtest' }.configureEach { enabled = false }
 }
+
+// Real Fabric ports, only for isolated production server tests.
+if (project.hasProperty('sophisticatedIntegration')) {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = 'https://www.cursemaven.com' } }
+            filter { includeGroup('curse.maven') }
+        }
+    }
+    configurations {
+        sophisticatedProductionMods {
+            canBeConsumed = false
+            canBeResolved = true
+            transitive = false
+        }
+    }
+    dependencies {
+        sophisticatedProductionMods "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+        sophisticatedProductionMods(fabricApi.module('fabric-gametest-api-v1', fabricApiVersion))
+        sophisticatedProductionMods 'curse.maven:sophisticated-core-unofficial-fabric-port-979317:7344653'
+        sophisticatedProductionMods 'curse.maven:sophisticated-storage-unofficial-fabric-port-979326:7344673'
+        sophisticatedProductionMods 'curse.maven:sophisticated-backpacks-unofficial-fabric-port-979322:6844426'
+        sophisticatedProductionMods 'curse.maven:forge-config-api-port-547434:6798213'
+    }
+    sourceSets {
+        sophisticatedtest {
+            java.srcDirs = ['tests/sophisticated/java', 'tests/game/java']
+            java.include 'net/donila/friend/task/SophisticatedGameTests.java', 'net/donila/friend/test/ConnectedTestPlayer.java'
+            resources.srcDirs = ['tests/sophisticated/resources']
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        }
+    }
+    def testJar = tasks.register('sophisticatedTestJar', Jar) {
+        from sourceSets.sophisticatedtest.output
+        archiveClassifier.set('sophisticated-test-dev')
+    }
+    def remappedTests = tasks.register('remapSophisticatedTestJar', net.fabricmc.loom.task.RemapJarTask) {
+        dependsOn testJar
+        inputFile.set(testJar.flatMap { it.archiveFile })
+        archiveClassifier.set('sophisticated-test')
+        classpath.from(sourceSets.sophisticatedtest.compileClasspath)
+        addNestedDependencies.set(false)
+    }
+    tasks.register('runSophisticatedtest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+        dependsOn tasks.named('remapJar'), remappedTests
+        mods.setFrom(tasks.named('remapJar'), remappedTests, configurations.sophisticatedProductionMods)
+        getLoaderVersion().set('0.17.0')
+        getMinecraftVersion().set(mcVersion)
+        runDir.set(layout.buildDirectory.dir('sophisticated-gametest'))
+        jvmArgs.addAll("-Dfabric-api.gametest",
+                "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('sophisticated-gametest.xml').get().asFile}",
+                "-Xmx2g", "-Xshare:off", "-XX:TieredStopAtLevel=1")
+    }
+    tasks.matching { it.name == 'checkstyleSophisticatedtest' }.configureEach { enabled = false }
+}

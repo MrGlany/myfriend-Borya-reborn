@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "mcfriend_sophisticatedtest",
+  "version": "1.0.0",
+  "name": "McFriend Sophisticated integration GameTest",
+  "environment": "server",
+  "entrypoints": {
+    "fabric-gametest": [
+      "net.donila.friend.task.SophisticatedGameTests"
+    ]
+  },
+  "depends": {
+    "mcfriend": "*",
+    "fabric-gametest-api-v1": "*",
+    "sophisticatedstorage": "*",
+    "sophisticatedbackpacks": "*"
+  }
+}

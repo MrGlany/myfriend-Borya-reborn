@@ -73,7 +73,7 @@ implements Task {
         this.кончил = this.решено == null;
         who.роща().отпустить();
         if (!this.кончил) {
-            this.сундук.начать(who, this.решено);
+            this.сундук.начатьДом(who, this.решено);
             McFriend.LOGGER.info("Боря: роща — несу {} саженцев в сундук {}", Роща.вМешке(who), this.решено.toShortString());
         }
         this.решено = null;
@@ -86,7 +86,7 @@ implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
-        ДоСундука.Итог итог = this.сундук.тик(мир, who, ящик -> Box.move(who.bag(), ящик, Роща::саженец, Integer.MAX_VALUE));
+        ДоСундука.Итог итог = this.сундук.тикДом(мир,who,visit->visit.moveFromBag(who,Роща::саженец,Integer.MAX_VALUE));
         if (итог != ДоСундука.Итог.ИДЁТ) {
             McFriend.LOGGER.info("Боря: роща — саженцы в сундук: {}, с собой осталось {}", (итог == ДоСундука.Итог.ГОТОВО ? "положил" : "не дошёл"), Роща.вМешке(who));
             this.кончил = true;

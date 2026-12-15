@@ -46,9 +46,13 @@ final class ДоСундука {
         approach.begin(who);
     }
 
-    void survey(BoryaEntity who,BlockPos pos) {
+    void начатьДом(BoryaEntity who,BlockPos pos) {
         начать(who,pos);
         if(chestWorld instanceof ServerWorld world)visit=ContainerVisit.captureHome(world,pos,who);
+    }
+
+    void survey(BoryaEntity who,BlockPos pos) {
+        начатьДом(who,pos);
         survey=true;
     }
 
@@ -57,6 +61,14 @@ final class ДоСундука {
     }
 
     Итог тик(ServerWorld мир, BoryaEntity who, Consumer<Inventory> дело) {
+        return tickInternal(мир,who,дело,null);
+    }
+
+    Итог тикДом(ServerWorld мир,BoryaEntity who,Consumer<ContainerVisit> дело) {
+        return tickInternal(мир,who,null,дело);
+    }
+
+    private Итог tickInternal(ServerWorld мир,BoryaEntity who,Consumer<Inventory> дело,Consumer<ContainerVisit> homeAction) {
         if (this.сундук == null || visit == null || this.chestWorld != мир || who.getWorld() != мир
                 || !BehaviorMining.canChange(мир, this.сундук)) return Итог.НЕ_ДОШЁЛ;
         Vec3d aim = Vec3d.ofCenter(сундук);
@@ -76,12 +88,13 @@ final class ДоСундука {
             return Итог.ИДЁТ;
         }
         if (this.шаг == 1) {
-            Inventory ящик = survey ? visit.observation(who) : visit.inventory(who);
+            Inventory ящик = survey || homeAction!=null ? visit.observation(who) : visit.inventory(who);
             if (ящик == null) {
                 закрыть(мир);
                 return Итог.НЕ_ДОШЁЛ;
             }
-            if(!survey) {
+            if(homeAction!=null)homeAction.accept(visit);
+            else if(!survey) {
                 дело.accept(ящик);
                 ящик.markDirty();
                 who.bag().markDirty();

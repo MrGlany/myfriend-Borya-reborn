@@ -297,13 +297,19 @@ public final class Роща {
         return все;
     }
 
+    private static List<BlockPos> склады(ServerWorld world,BoryaEntity who,HomeMemory.Дом home) {
+        var positions=new ArrayList<>(сундуки(world,home));
+        positions.addAll(SophisticatedStock.nearHome(who,world));
+        return positions;
+    }
+
     static boolean саженец(ItemStack s) {
         return !s.isEmpty() && s.isIn(ItemTags.SAPLINGS) && s.getItem() instanceof BlockItem;
     }
 
     static int вСундуках(ServerWorld мир, BoryaEntity who, HomeMemory.Дом дом) {
         int n = 0;
-        for (BlockPos p : Роща.сундуки(мир, дом)) {
+        for (BlockPos p : Роща.склады(мир, who, дом)) {
             n += net.donila.friend.box.Box.count(ChestKnowledge.remembered(who, мир, p), Роща::саженец);
         }
         return n;
@@ -328,7 +334,7 @@ public final class Роща {
     static BlockPos сундукСМестом(ServerWorld мир, BoryaEntity who, HomeMemory.Дом дом) {
         BlockPos ближе = null;
         double даль = Double.MAX_VALUE;
-        for (BlockPos p : Роща.сундуки(мир, дом)) {
+        for (BlockPos p : Роща.склады(мир, who, дом)) {
             double d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p));
             if (!(d < даль) || !Роща.местоЕсть(ChestKnowledge.remembered(who, мир, p))) continue;
             ближе = p;
@@ -340,13 +346,30 @@ public final class Роща {
     static BlockPos сундукССаженцами(ServerWorld мир, BoryaEntity who, HomeMemory.Дом дом) {
         BlockPos лучше = null;
         int больше = 0;
-        for (BlockPos p : Роща.сундуки(мир, дом)) {
+        for (BlockPos p : Роща.склады(мир, who, дом)) {
             int n = net.donila.friend.box.Box.count(ChestKnowledge.remembered(who, мир, p), Роща::саженец);
             if (n <= больше) continue;
             лучше = p;
             больше = n;
         }
         return лучше;
+    }
+
+    static int взять(BoryaEntity who,ContainerVisit visit,int cells) {
+        if(!visit.modded()){Inventory inv=visit.inventory(who);return inv==null?0:взять(who,inv,cells);}
+        Inventory snapshot=visit.observation(who);
+        if(snapshot==null||cells<=0)return 0;
+        int taken=0;
+        var variants=new java.util.LinkedHashSet<Item>();
+        for(int i=0;i<snapshot.size();i++)if(саженец(snapshot.getStack(i)))variants.add(snapshot.getStack(i).getItem());
+        for(Item item:variants) {
+            if(cells<=0)break;
+            int available=net.donila.friend.box.Box.count(snapshot,st->st.isOf(item));
+            int amount=item==Items.DARK_OAK_SAPLING?Math.min(available/4,cells)*4:Math.min(available,cells);
+            int moved=visit.moveToBag(who,st->st.isOf(item),amount);
+            taken+=moved;cells-=item==Items.DARK_OAK_SAPLING?moved/4:moved;
+        }
+        return taken;
     }
 
     static int взять(BoryaEntity who, Inventory ящик, int клеток) {

@@ -268,7 +268,7 @@ implements Task,
                 ДеревянныеВещи.Заказ з1 = iterator.next();
                 ДеревянныеВещи.Вещь в = з1.вещь();
                 List<ItemStack> мои = ДеревянныеВещи.мои(who, в);
-                for (BlockPos ящикПоз : ДеревянныеВещи.сундукиДома(who, мир)) {
+                for (BlockPos ящикПоз : ДеревянныеВещи.складыДома(who, мир)) {
                     Inventory ящик = ChestKnowledge.remembered(who, мир, ящикПоз);
                     if (ящик == null || ДеревянныеВещи.готоваяВ(ящик, в, мои, з1.ступень()).isEmpty()) continue;
                     this.сундук = ящикПоз;
@@ -549,7 +549,7 @@ implements Task,
     }
 
     private void уСундука(BoryaEntity who, ServerWorld мир, long сейчас) {
-        if (!BehaviorMining.canChange(мир, this.сундук) || !(мир.getBlockState(this.сундук).getBlock() instanceof ChestBlock)) {
+        if (!BehaviorMining.canChange(мир, this.сундук) || !Лишнее.цел(мир,this.сундук)) {
             this.кончил = true;
             return;
         }
@@ -563,7 +563,7 @@ implements Task,
             }
             who.stop();
             this.trip = -1;
-            this.открыт = ContainerVisit.open(мир, this.сундук, who);
+            this.открыт = ContainerVisit.openHome(мир, this.сундук, who);
             if (this.открыт == null) { this.кончил = true; return; }
             Gaze.глазами(who, Vec3d.ofCenter((Vec3i)this.сундук));
             this.уСундука = true;
@@ -575,9 +575,11 @@ implements Task,
             return;
         }
         if (!this.переложил) {
-            Inventory ящик = this.открыт == null ? null : this.открыт.inventory(who);
-            if (ящик == null) { this.кончил = true; return; }
-            {
+            if(this.открыт==null){this.кончил=true;return;}
+            if(this.открыт.modded())workModStock(who,мир,this.открыт);
+            else {
+                Inventory ящик=this.открыт.inventory(who);
+                if(ящик==null){this.кончил=true;return;}
                 switch (this.шаг.ordinal()) {
                     case 0: {
                         this.взятьГотовое(who, ящик);
@@ -614,6 +616,47 @@ implements Task,
         if (this.открыт != null) this.открыт.close();
         this.открыт = null;
         this.кончил = true;
+    }
+
+    private void workModStock(BoryaEntity who,ServerWorld world,ContainerVisit visit) {
+        switch(this.шаг) {
+            case ГОТОВОЕ -> {
+                Inventory snapshot=visit.observation(who);
+                if(snapshot==null)return;
+                ItemStack selected=ДеревянныеВещи.готоваяВ(snapshot,this.вещь,ДеревянныеВещи.мои(who,this.вещь),this.ступень);
+                if(!selected.isEmpty())visit.moveToBag(who,s->ItemStack.areItemsAndComponentsEqual(s,selected),1);
+            }
+            case ДЕРЕВО -> {
+                boolean table=верстакДома(who,world,who.дом().дом())!=null||ДеревянныеВещи.верстакВМешке(who);
+                for(int i=0;i<256;i++){
+                    var wood=ДеревянныеВещи.вМешке(who);
+                    int need=ДеревянныеВещи.досокНа(this.делать,!table&&!this.пусто(),wood.палок())
+                            +(this.пусто()?ДеревянныеВещи.досокНаНабор(who):0)+this.досокСверх();
+                    if(wood.вДосках()>=need||visit.moveToBag(who,ДеревянныеВещи::дерево,1)==0)break;
+                }
+            }
+            case ЛИШНЕЕ -> {
+                int sticks=ДеревянныеВещи.наборНужен()?2:0, boards=ДеревянныеВещи.наборСДосками()?3:0;
+                visit.moveFromBag(who,ДеревянныеВещи::бревно,Integer.MAX_VALUE);
+                visit.moveFromBag(who,ДеревянныеВещи::доска,Math.max(0,Box.count(who.bag(),ДеревянныеВещи::доска)-boards));
+                visit.moveFromBag(who,ДеревянныеВещи::палка,Math.max(0,Box.count(who.bag(),ДеревянныеВещи::палка)-sticks));
+            }
+            case КАМЕНЬ -> visit.moveToBag(who,ДеревянныеВещи::камень,this.камняНадо);
+            case ЖЕЛЕЗО -> {
+                int ingots=visit.moveToBag(who,ЖелезныеВещи::слиток,this.железаНадо);
+                visit.moveToBag(who,ЖелезныеВещи::сырьё,this.железаНадо-ingots);
+                visit.moveToBag(who,ЖелезныеВещи::уголь,ЖелезныеВещи.угляНа(ЖелезныеВещи.сырьяУНего(who))-ЖелезныеВещи.угляУНего(who));
+                who.запасЖелеза().пересчитать();
+            }
+            case ТОПЛИВО -> {
+                visit.moveToBag(who,ЖелезныеВещи::уголь,ЖелезныеВещи.угляНа(this.железаНадо)-ЖелезныеВещи.угляУНего(who));
+                if(ЖелезныеВещи.угляУНего(who)<=0)for(int i=0;i<256;i++){
+                    if(ДеревянныеВещи.вМешке(who).вДосках()>=ЖелезныеВещи.досокНаПлавку(this.железаНадо)
+                            ||visit.moveToBag(who,st->ДеревянныеВещи.бревно(st)||ДеревянныеВещи.доска(st),1)==0)break;
+                }
+            }
+            default -> {}
+        }
     }
 
     private void взятьГотовое(BoryaEntity who, Inventory ящик) {

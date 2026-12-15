@@ -67,6 +67,23 @@ final class ContainerVisit {
         return opened && mod!=null && who==visitor?mod.deposit(who,world,slot,limit):0;
     }
 
+    int moveFromBag(BoryaEntity who,java.util.function.Predicate<net.minecraft.item.ItemStack> wanted,int limit) {
+        if(limit<=0)return 0;
+        if(!modded()){Inventory inv=inventory(who);return inv==null?0:Box.move(who.bag(),inv,wanted,limit);}
+        int moved=0;
+        for(int i=0;i<who.bag().size() && moved<limit;i++){
+            var stack=who.bag().getStack(i);
+            if(!stack.isEmpty()&&wanted.test(stack))moved+=(int)deposit(who,i,Math.min(stack.getCount(),limit-moved));
+        }
+        return moved;
+    }
+
+    int moveToBag(BoryaEntity who,java.util.function.Predicate<net.minecraft.item.ItemStack> wanted,int limit) {
+        if(limit<=0)return 0;
+        if(modded())return (int)take(who,wanted,limit);
+        Inventory inv=inventory(who);return inv==null?0:Box.move(inv,who.bag(),wanted,limit);
+    }
+
     Inventory observation(BoryaEntity who) {
         if(mod==null)return inventory(who);
         if(!opened||who!=visitor)return null;

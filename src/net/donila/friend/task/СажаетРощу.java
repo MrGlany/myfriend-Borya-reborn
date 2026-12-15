@@ -156,7 +156,7 @@ implements Task {
             if (this.решено == СУНДУК_НЕ_НУЖЕН) {
                 this.пошёл(who);
             } else {
-                this.сундук.начать(who, this.решено);
+                this.сундук.начатьДом(who, this.решено);
                 McFriend.LOGGER.info("Боря: роща — беру саженцы из сундука {}, с собой {}", this.решено.toShortString(), Роща.вМешке(who));
             }
         }
@@ -174,7 +174,7 @@ implements Task {
         if (plantingPhase() && роща.plantingPaused(мир.getTime())) return;
         switch (this.шаг.ordinal()) {
             case 0: {
-                ДоСундука.Итог итог = this.сундук.тик(мир, who, ящик -> Роща.взять(who, ящик, роща.надо(мир) - Роща.клетокВМешке(who)));
+                ДоСундука.Итог итог = this.сундук.тикДом(мир,who,visit->Роща.взять(who,visit,роща.надо(мир)-Роща.клетокВМешке(who)));
                 if (итог == ДоСундука.Итог.ИДЁТ) {
                     return;
                 }
@@ -270,10 +270,10 @@ implements Task {
                         this.кончил = true;
                         return;
                     }
-                    this.сундук.начать(who, с);
+                    this.сундук.начатьДом(who, с);
                     this.назадНачат = true;
                 }
-                if (this.сундук.тик(мир, who, ящик -> Box.move(who.bag(), ящик, Роща::саженец, Integer.MAX_VALUE)) == ДоСундука.Итог.ИДЁТ) break;
+                if (this.сундук.тикДом(мир,who,visit->visit.moveFromBag(who,Роща::саженец,Integer.MAX_VALUE)) == ДоСундука.Итог.ИДЁТ) break;
                 McFriend.LOGGER.info("Боря: роща — остаток в сундук, с собой {}", Роща.вМешке(who));
                 this.кончил = true;
                 break;
