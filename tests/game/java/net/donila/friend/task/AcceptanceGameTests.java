@@ -55,6 +55,28 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.getWorld().getServer().getPlayerManager().remove(p);
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "dungeonExactLoot")
+    public void dungeonTransfersActualStacksOnlyToRequester(TestContext c) {
+        var source=new net.minecraft.inventory.SimpleInventory(3);
+        source.setStack(0,new ItemStack(Items.DIAMOND,32));
+        source.setStack(1,new ItemStack(Items.BREAD,21));
+        var queue=new PendingReturns();
+        var entries=new java.util.ArrayList<PendingReturns.Entry>();
+        var owner=UUID.randomUUID();
+        c.assertTrue(ЛутаетДанж.take(source,queue,owner,100,entries)==53,"dungeon truncated loot");
+        c.assertTrue(source.isEmpty() && entries.size()==2 && entries.stream().allMatch(e->owner.equals(e.recipient())),
+                "wrong recipient or duplicate source loot");
+        c.assertTrue(ЛутаетДанж.take(source,queue,owner,100,entries)==0 && entries.size()==2,"second visit duplicated loot");
+        for(int i=0;i<126;i++) queue.acceptOrderLoot(new ItemStack(Items.COBBLESTONE),owner,100);
+        source.setStack(2,new ItemStack(Items.GOLD_INGOT,18));
+        c.assertTrue(ЛутаетДанж.take(source,queue,owner,100,entries)==0 && source.getStack(2).getCount()==18,
+                "full queue consumed source");
+        c.assertTrue(ЛутаетДанж.within(base(c),base(c).east(24))
+                && !ЛутаетДанж.within(base(c),base(c).east(25))
+                && !ЛутаетДанж.within(base(c),base(c).up(13)),"dungeon search escaped bounds");
+        c.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "inventoryCapacityWarning")
     public void inventoryWarningRequiresActuallyFullGeneralBag(TestContext c) {
         var pos=base(c).up(6);

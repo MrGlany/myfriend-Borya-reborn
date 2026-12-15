@@ -928,5 +928,6 @@
   "mcfriend.catnip.enjoy.0": "Whoa, that feels good!",
   "mcfriend.catnip.enjoy.1": "Mmm, I love this catnip!",
   "mcfriend.catnip.enjoy.2": "Whoa, my whiskers are tingling!",
-  "mcfriend.catnip.enjoy.3": "Now that's a tasty treat!"
+  "mcfriend.catnip.enjoy.3": "Now that's a tasty treat!",
+  "mcfriend.dungeon.summary": "Borya: items collected: %s, containers looted: %s, skipped: %s."
 }

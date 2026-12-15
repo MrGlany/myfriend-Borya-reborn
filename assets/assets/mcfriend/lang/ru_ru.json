@@ -928,5 +928,6 @@
   "mcfriend.catnip.enjoy.0": "Ёма, как же хорошо!",
   "mcfriend.catnip.enjoy.1": "М-м-м, обожаю эту мяту!",
   "mcfriend.catnip.enjoy.2": "Ух, аж усы щекочет!",
-  "mcfriend.catnip.enjoy.3": "Вот это вкуснятина!"
+  "mcfriend.catnip.enjoy.3": "Вот это вкуснятина!",
+  "mcfriend.dungeon.summary": "Боря: собрано предметов: %s, сундуков с добычей: %s, пропущено: %s."
 }

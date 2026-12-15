@@ -32,7 +32,8 @@ public final class Box {
     public static Inventory at(World level, BlockPos where) {
         if (!available(level, where)) return null;
         BlockState state = level.getBlockState(where);
-        if (state.getBlock() instanceof TrappedChestBlock) return null;
+        // Personal loot must never fall back to a block entity's shared/reference inventory.
+        if (state.getBlock() instanceof TrappedChestBlock || LootrCompatibility.personal(state)) return null;
         BlockEntity entity = level.getBlockEntity(where);
         if (!(entity instanceof Inventory inventory) || entity.isRemoved()) return null;
         if (state.getBlock() instanceof ChestBlock chest) {

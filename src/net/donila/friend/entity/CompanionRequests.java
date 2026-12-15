@@ -13,7 +13,7 @@ final class CompanionRequests {
     }
     BlockPos destination(int age) { return age < walkUntil ? destination : null; }
     void clearWalk() { destination = null; walkUntil = -1L; }
-    void loot(int age) { lootUntil = age + LOOT_TICKS; }
+    void loot(int age) { clearWalk(); clearOre(); recallUntil = -1L; lootUntil = age + LOOT_TICKS; }
     boolean looting(int age) { return age < lootUntil; }
     void clearLoot() { lootUntil = -1L; }
     void ore(int age) { clearWalk(); recallUntil = -1L; oreUntil = age + 1200L; }
