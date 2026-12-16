@@ -938,5 +938,15 @@
   "mcfriend.status.delight_approach": "Going to the kitchen",
   "mcfriend.status.delight_cutting": "Cutting ingredients",
   "mcfriend.status.delight_cooking": "Cooking a meal",
-  "mcfriend.status.delight_pantry": "Getting ingredients from storage"
+  "mcfriend.status.delight_pantry": "Getting ingredients from storage",
+  "mcfriend.tooltip.companion": "Companion",
+  "mcfriend.tooltip.sleeping": "Sleeping",
+  "mcfriend.tooltip.fainted": "Fainted",
+  "mcfriend.tooltip.unconscious": "Unconscious",
+  "mcfriend.tooltip.action": "Activity: %s",
+  "mcfriend.tooltip.satiety": "Hunger: %s%%",
+  "mcfriend.tooltip.energy": "Energy: %s%%",
+  "mcfriend.tooltip.relationship": "Relationship: %s%%",
+  "config.jade.plugin_mcfriend.companion": "Borya information",
+  "config.waila.plugin_mcfriend.companion": "Borya information"
 }

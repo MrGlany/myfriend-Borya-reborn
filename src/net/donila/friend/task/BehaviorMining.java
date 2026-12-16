@@ -39,7 +39,19 @@ final class BehaviorMining {
                 || !canChange(world, pos) || !(expected.getBlock() instanceof net.minecraft.block.CropBlock crop)
                 || !crop.isMature(expected)) return false;
         var owner = net.donila.friend.home.Placed.of(world).containerOwner(pos);
-        return (owner == null || owner.equals(who.хозяин())) && HarvestTransaction.collectCrop(who, world, pos, expected, onLoot);
+        if(owner!=null&&!owner.equals(who.хозяин()))return false;
+        if(expected.getBlock() instanceof net.donila.friend.item.CatnipBush bush){
+            if(!(who.bag() instanceof net.donila.friend.entity.МешокБори bag)
+                    ||!WorldAccess.autonomous(who,world,pos,WorldAccess.Action.INTERACT))return false;
+            return bush.harvest(world,pos,expected,bag::canFitAll,
+                    ()->WorldAccess.changeExpected(who,world,pos,expected,bush.withAge(2),net.minecraft.block.Block.NOTIFY_ALL,WorldAccess.Action.INTERACT),
+                    stack->{
+                        if(!net.donila.friend.drop.DeathReturns.spawn(world,pos,stack,null))
+                            net.donila.friend.drop.DeathReturns.of(world).retain(pos,stack,null);
+                        onLoot.accept(stack);
+                    });
+        }
+        return HarvestTransaction.collectCrop(who, world, pos, expected, onLoot);
     }
 
     /** Original trapped-companion reaction: only the owner's observed barricade

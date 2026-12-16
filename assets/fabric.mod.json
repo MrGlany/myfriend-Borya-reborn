@@ -1,34 +1,37 @@
 {
-	"schemaVersion": 1,
-	"id": "mcfriend",
-	"version": "${version}",
-	"name": "McFriend (MyFriend Borya)",
-	"description": "A friend who lives nearby, learns from you and grows with you. Beta. / Друг, который живёт рядом, учится у тебя и растёт вместе с тобой. Бета.",
-	"authors": [
-		"DoNila"
-	],
-	"license": "All-Rights-Reserved",
-	"icon": "assets/mcfriend/icon.png",
-	"environment": "*",
-	"entrypoints": {
-		"main": [
-			"net.donila.friend.McFriend"
-		],
-		"client": [
-			"net.donila.friend.client.McFriendClient"
-		]
-	},
-	"mixins": [
-		"mcfriend.mixins.json",
-		{
-			"config": "mcfriend.client.mixins.json",
-			"environment": "client"
-		}
-	],
-	"depends": {
-		"fabricloader": ">=0.15.11",
-		"minecraft": "1.21.1",
-		"java": ">=21",
-		"fabric-api": "*"
-	}
+  "schemaVersion": 1,
+  "id": "mcfriend",
+  "version": "${version}",
+  "name": "McFriend (MyFriend Borya)",
+  "description": "A friend who lives nearby, learns from you and grows with you. Beta. / Друг, который живёт рядом, учится у тебя и растёт вместе с тобой. Бета.",
+  "authors": [
+    "DoNila"
+  ],
+  "license": "All-Rights-Reserved",
+  "icon": "assets/mcfriend/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "net.donila.friend.McFriend"
+    ],
+    "client": [
+      "net.donila.friend.client.McFriendClient"
+    ],
+    "jade": [
+      "net.donila.friend.compat.JadePlugin"
+    ]
+  },
+  "mixins": [
+    "mcfriend.mixins.json",
+    {
+      "config": "mcfriend.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=0.15.11",
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
 }

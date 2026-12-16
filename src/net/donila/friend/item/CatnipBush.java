@@ -24,12 +24,25 @@ public final class CatnipBush extends CropBlock {
         if (!isMature(state)) return ActionResult.PASS;
         if (!world.isClient) {
             if (!player.canModifyBlocks() || !world.canPlayerModifyAt(player,pos)) return ActionResult.FAIL;
-            if (world.setBlockState(pos,withAge(2),Block.NOTIFY_ALL)) {
-                Block.dropStack(world,pos,new ItemStack(ModItems.CATNIP,3+world.getRandom().nextInt(2)));
-                if (world.getRandom().nextFloat()<0.35f) Block.dropStack(world,pos,new ItemStack(ModItems.CATNIP_SEEDS));
-            }
+            harvest((net.minecraft.server.world.ServerWorld)world,pos,state,loot->true,
+                    ()->world.setBlockState(pos,state.with(getAgeProperty(),2),Block.NOTIFY_ALL),
+                    stack->Block.dropStack(world,pos,stack));
         }
         return ActionResult.success(world.isClient);
+    }
+    /** One shared yield and regrowth rule for player and companion. Caller supplies authorization,
+     * capacity and a confirmed state transition; the bush is never broken by harvesting. */
+    public boolean harvest(net.minecraft.server.world.ServerWorld world,BlockPos pos,BlockState expected,
+                           java.util.function.Predicate<java.util.List<ItemStack>> fits,
+                           java.util.function.BooleanSupplier reset,
+                           java.util.function.Consumer<ItemStack> emit){
+        if(!expected.isOf(this)||!isMature(expected)||!world.getBlockState(pos).equals(expected)
+                ||!world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS))return false;
+        var loot=new java.util.ArrayList<ItemStack>();
+        loot.add(new ItemStack(ModItems.CATNIP,3+world.getRandom().nextInt(2)));
+        if(world.getRandom().nextFloat()<0.35f)loot.add(new ItemStack(ModItems.CATNIP_SEEDS));
+        if(!fits.test(loot)||!reset.getAsBoolean()||!world.getBlockState(pos).equals(expected.with(getAgeProperty(),2)))return false;
+        loot.forEach(emit);return true;
     }
     static void registerLoot() {
         LootTableEvents.MODIFY.register((key,table,source,registries)-> {

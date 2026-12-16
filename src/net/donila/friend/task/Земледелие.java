@@ -385,7 +385,7 @@ public final class Земледелие implements Task {
         // Beetroot, stems and pitcher crops do not share one universal AGE property.
         BlockState росток = культура.getDefaultState();
         if(!росток.canPlaceAt(мир,над))return false;
-        boolean placed=DelightCrops.id(росток).isEmpty()?net.donila.friend.net.WorldAccess.placeExpected(who,мир,над,мир.getBlockState(над),росток,3)
+        boolean placed=DelightCrops.id(росток).isEmpty()&&!(культура instanceof net.donila.friend.item.CatnipBush)?net.donila.friend.net.WorldAccess.placeExpected(who,мир,над,мир.getBlockState(над),росток,3)
                 :net.donila.friend.home.Placed.duringPlacement(мир,who.хозяин(),()->net.donila.friend.net.WorldAccess.placeExpected(who,мир,над,мир.getBlockState(над),росток,3));
         if(!placed||!мир.getBlockState(над).isOf(культура))return false;
         if (расход) who.bag().removeStack(слот, 1);
@@ -396,6 +396,7 @@ public final class Земледелие implements Task {
         if (stack.isEmpty()) {
             return null;
         }
+        if(stack.isOf(net.donila.friend.item.ModItems.CATNIP_SEEDS))return net.donila.friend.item.ModItems.CATNIP_BUSH;
         Identifier id = Registries.ITEM.getId(stack.getItem());
         if (!"minecraft".equals(id.getNamespace())) return DelightCrops.seed(stack);
         String путь = id.getPath();

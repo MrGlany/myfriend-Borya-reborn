@@ -938,5 +938,15 @@
   "mcfriend.status.delight_approach": "Идёт на кухню",
   "mcfriend.status.delight_cutting": "Нарезает продукты",
   "mcfriend.status.delight_cooking": "Готовит в кастрюле",
-  "mcfriend.status.delight_pantry": "Берёт ингредиенты из сундука"
+  "mcfriend.status.delight_pantry": "Берёт ингредиенты из сундука",
+  "mcfriend.tooltip.companion": "Компаньон",
+  "mcfriend.tooltip.sleeping": "Спит",
+  "mcfriend.tooltip.fainted": "В обмороке",
+  "mcfriend.tooltip.unconscious": "Без сознания",
+  "mcfriend.tooltip.action": "Занятие: %s",
+  "mcfriend.tooltip.satiety": "Сытость: %s%%",
+  "mcfriend.tooltip.energy": "Энергия: %s%%",
+  "mcfriend.tooltip.relationship": "Отношения: %s%%",
+  "config.jade.plugin_mcfriend.companion": "Информация о Боре",
+  "config.waila.plugin_mcfriend.companion": "Информация о Боре"
 }
