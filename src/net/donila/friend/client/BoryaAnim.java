@@ -72,26 +72,28 @@ final class BoryaAnim {
         if (кто.isInSwimmingPose() || кто.isSwimming()) {
             Клип плавание = КЛИПЫ.get("swim");
             if (плавание != null) {
-                BoryaAnim.наложить(модель, плавание, (возраст + доля) / 20.0f, 1.0f, true);
+                BoryaAnim.наложить(модель, плавание, возраст / 20.0f, 1.0f, true);
                 return;
             }
         }
-        ItemStack рука = кто.getMainHandStack();
+        // The renderer interpolates the swing between simulation ticks. The
+        // detached preview has the same previous/current pair as the live mob.
+        float прогресс = SwingPose.phase(кто.getHandSwingProgress(доля));
+        ItemStack рука = кто.getStackInHand(кто.preferredHand == net.minecraft.util.Hand.OFF_HAND
+                ? net.minecraft.util.Hand.OFF_HAND : net.minecraft.util.Hand.MAIN_HAND);
         String особый = null;
-        float прогресс = 0.0f;
-        if (кто.handSwingProgress > 0.0f && !рука.isEmpty()) {
+        if (прогресс > 0.0f && !рука.isEmpty()) {
             if (рука.isIn(ItemTags.SWORDS)) {
                 особый = "attack";
-                прогресс = кто.handSwingProgress;
             } else if (рука.isIn(ItemTags.PICKAXES) || рука.isIn(ItemTags.AXES) || рука.isIn(ItemTags.SHOVELS)) {
                 особый = "mine";
-                прогресс = кто.handSwingProgress;
             }
         }
         if (особый != null) {
             Клип клип = КЛИПЫ.get(особый);
             if (клип != null) {
-                BoryaAnim.наложить(модель, клип, прогресс * клип.длина(), 1.0f, true);
+                BoryaAnim.наложить(модель, клип, прогресс * клип.длина(), SwingPose.weight(прогресс), true, true,
+                        кто.preferredHand == net.minecraft.util.Hand.OFF_HAND);
             }
             return;
         }
@@ -106,7 +108,7 @@ final class BoryaAnim {
         }
         Клип покой = КЛИПЫ.get("idle");
         if (покой != null) {
-            BoryaAnim.наложить(модель, покой, (возраст + доля) / 20.0f, 1.0f - весХодьбы * 0.6f, false);
+            BoryaAnim.наложить(модель, покой, возраст / 20.0f, 1.0f - весХодьбы * 0.6f, false);
         }
     }
 
@@ -116,8 +118,14 @@ final class BoryaAnim {
      * @param вес    степень влияния клипа, 0..1.
      */
     private static void наложить(PlayerEntityModel<?> модель, Клип клип, float t, float вес, boolean замена) {
+        наложить(модель, клип, t, вес, замена, false, false);
+    }
+
+    private static void наложить(PlayerEntityModel<?> модель, Клип клип, float t, float вес, boolean замена,
+                                 boolean swing, boolean mirror) {
         for (Map.Entry<String, Кость> запись : клип.кости().entrySet()) {
-            ModelPart часть = BoryaAnim.часть(модель, запись.getKey());
+            String name=mirror ? SwingPose.mirrorBone(запись.getKey()) : запись.getKey();
+            ModelPart часть = BoryaAnim.часть(модель, name);
             if (часть == null) {
                 continue;
             }
@@ -126,9 +134,11 @@ final class BoryaAnim {
                 float[] в = BoryaAnim.значение(кость.поворот(), t, клип.цикл(), клип.длина());
                 if (в != null) {
                     float x = (float)Math.toRadians(-в[0]);
-                    float y = (float)Math.toRadians(-в[1]);
-                    float z = (float)Math.toRadians(в[2]);
-                    if (замена) {
+                    float y = (float)Math.toRadians(mirror ? в[1] : -в[1]);
+                    float z = (float)Math.toRadians(mirror ? -в[2] : в[2]);
+                    // Mining must preserve the real target gaze; head motion is
+                    // a small additive reaction, not an absolute forward pose.
+                    if (замена && !(swing && name.equals("head"))) {
                         часть.pitch += (x - часть.pitch) * вес;
                         часть.yaw += (y - часть.yaw) * вес;
                         часть.roll += (z - часть.roll) * вес;
@@ -144,7 +154,7 @@ final class BoryaAnim {
                 if (п != null) {
                     // Bedrock-смещение задаётся в пикселях модели (16 = блок),
                     // как и pivot у ModelPart.
-                    часть.pivotX += п[0] * вес;
+                    часть.pivotX += (mirror ? -п[0] : п[0]) * вес;
                     часть.pivotY += п[1] * вес;
                     часть.pivotZ += п[2] * вес;
                 }

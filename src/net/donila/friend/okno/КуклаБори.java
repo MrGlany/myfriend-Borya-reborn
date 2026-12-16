@@ -31,6 +31,8 @@ extends BoryaEntity {
     }
 
     public void принять(ОкноБориФигура ф) {
+        if (this.приняла && ф.тик() == this.age) { holdFrame(); return; }
+        boolean adjacent = this.приняла && ф.тик() > this.age && ф.тик() - this.age <= 2;
         for (int i = 0; i < ОкноБориФигура.МЕСТА.size() && i < ф.вещи().size(); ++i) {
             EquipmentSlot место = ОкноБориФигура.МЕСТА.get(i);
             ItemStack пришла = ф.вещи().get(i);
@@ -69,7 +71,7 @@ extends BoryaEntity {
         if (this.приняла && ф.боль() > this.hurtTime) {
             this.limbAnimator.setSpeed(1.5f);
         }
-        this.lastHandSwingProgress = this.приняла ? this.handSwingProgress : ф.замах();
+        this.lastHandSwingProgress = adjacent ? this.handSwingProgress : ф.замах();
         this.handSwingProgress = ф.замах();
         this.preferredHand = ф.правой() ? Hand.MAIN_HAND : Hand.OFF_HAND;
         this.hurtTime = ф.боль();
@@ -87,6 +89,21 @@ extends BoryaEntity {
         if (this.getWorld().isClient) {
             this.eyes().tick();
         }
+    }
+
+    /** No new packet: hold the received pose instead of replaying the previous
+     * interpolation segment on every client tick while the server is late. */
+    public void holdFrame() {
+        this.prevX = this.getX();
+        this.prevY = this.getY();
+        this.prevZ = this.getZ();
+        this.prevYaw = this.getYaw();
+        this.prevPitch = this.getPitch();
+        this.prevBodyYaw = this.bodyYaw;
+        this.prevHeadYaw = this.headYaw;
+        this.lastHandSwingProgress = this.handSwingProgress;
+        this.плавалО = this.плавает;
+        this.updateLimbs(false);
     }
 
     private static boolean равны(Object было, Object пришло) {

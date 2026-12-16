@@ -450,6 +450,8 @@ implements ScreenHandlerProvider<ОкноБори> {
         ждутКукле.clear();
         if (ф != null && кукла != null && кукла.getWorld() == this.client.world) {
             кукла.принять(ф);
+        } else if (кукла != null && кукла.getWorld() == this.client.world) {
+            кукла.holdFrame();
         }
         if (this.закр >= 0L && this.миг() <= 0.0 && this.client.player != null) {
             this.client.player.closeHandledScreen();
