@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "mcfriend_tooltiptest",
+  "version": "1.0.0",
+  "name": "McFriend tooltip integration GameTest",
+  "environment": "server",
+  "entrypoints": {
+    "fabric-gametest": [
+      "net.donila.friend.task.TooltipAndCatnipGameTests"
+    ]
+  },
+  "depends": {
+    "mcfriend": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

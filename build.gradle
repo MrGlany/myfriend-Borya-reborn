@@ -326,3 +326,55 @@ if (project.hasProperty('delightIntegration')) {
     }
     tasks.matching { it.name == 'checkstyleDelighttest' }.configureEach { enabled = false }
 }
+
+
+// Actual released Jade/WTHIT on an intermediary dedicated server. Test them independently.
+if (project.hasProperty('tooltipIntegration')) {
+    configurations {
+        tooltipProductionMods {
+            canBeConsumed = false
+            canBeResolved = true
+            transitive = false
+        }
+    }
+    def tooltipKind = project.property('tooltipIntegration')
+    dependencies {
+        tooltipProductionMods "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+        tooltipProductionMods(fabricApi.module('fabric-gametest-api-v1', fabricApiVersion))
+        if (tooltipKind == 'jade') tooltipProductionMods 'maven.modrinth:nvQzSEkH:adpNvTZS'
+        else if (tooltipKind == 'wthit') {
+            tooltipProductionMods 'maven.modrinth:6AQIaxuO:tXthPZH8'
+            tooltipProductionMods 'maven.modrinth:ftdbN0KK:hjhT2sMz'
+        } else throw new GradleException('unknown tooltip integration')
+    }
+    sourceSets {
+        tooltiptest {
+            java.srcDirs = ['tests/game/java']
+            java.include 'net/donila/friend/task/TooltipAndCatnipGameTests.java', 'net/donila/friend/test/ConnectedTestPlayer.java'
+            resources.srcDirs = ['tests/tooltip/resources']
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        }
+    }
+    def testJar = tasks.register('tooltipTestJar', Jar) {
+        from sourceSets.tooltiptest.output
+        archiveClassifier.set('tooltip-test-dev')
+    }
+    def remappedTests = tasks.register('remapTooltipTestJar', net.fabricmc.loom.task.RemapJarTask) {
+        dependsOn testJar
+        inputFile.set(testJar.flatMap { it.archiveFile })
+        archiveClassifier.set('tooltip-test')
+        classpath.from(sourceSets.tooltiptest.compileClasspath)
+        addNestedDependencies.set(false)
+    }
+    tasks.register('runTooltiptest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+        dependsOn tasks.named('remapJar'), remappedTests
+        mods.setFrom(tasks.named('remapJar'), remappedTests, configurations.tooltipProductionMods)
+        getLoaderVersion().set('0.19.0')
+        getMinecraftVersion().set(mcVersion)
+        runDir.set(layout.buildDirectory.dir('tooltip-gametest'))
+        jvmArgs.addAll("-Dfabric-api.gametest",
+                "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('tooltip-gametest.xml').get().asFile}",
+                "-Xmx2g", "-Xshare:off", "-XX:TieredStopAtLevel=1")
+    }
+    tasks.matching { it.name == 'checkstyleTooltiptest' }.configureEach { enabled = false }
+}
