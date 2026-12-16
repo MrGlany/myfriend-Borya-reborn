@@ -113,6 +113,7 @@ implements ClientModInitializer {
     }
 
     public void onInitializeClient() {
+        NativeChestVisualClient.register();
         net.fabricmc.fabric.api.blockrenderlayer.v1.BlockRenderLayerMap.INSTANCE.putBlock(net.donila.friend.item.ModItems.CATNIP_BUSH,net.minecraft.client.render.RenderLayer.getCutout());
         // Нельзя читать MinecraftClient.getInstance().options прямо здесь:
         // клиентский entrypoint вызывается из конструктора MinecraftClient,

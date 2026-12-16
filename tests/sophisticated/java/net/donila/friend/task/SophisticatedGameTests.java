@@ -185,6 +185,13 @@ public final class SophisticatedGameTests implements FabricGameTest {
             seed(c,nativeStore,diamond,12);
             var visit=ContainerVisit.openHome(world,main,who);
             c.assertTrue(visit!=null && visit.modded(),"owned double chest refused");
+            var firstLid=net.donila.friend.net.SophisticatedLidVisual.animator(world.getBlockEntity(main));
+            c.assertTrue(firstLid!=null && net.donila.friend.net.SophisticatedLidVisual.active(world.getBlockEntity(main))
+                    && net.donila.friend.net.SophisticatedLidVisual.active(world.getBlockEntity(other)),
+                    "native double chest did not publish both lid visuals");
+            firstLid.setOpen(true);firstLid.step();
+            c.assertTrue(firstLid.getProgress(1.0f)>0,"native animator did not open");
+            firstLid.setOpen(false);firstLid.step();
             c.assertTrue(visit.moveToBag(who,st->st.isOf(Items.DIAMOND),5)==5
                     && count(nativeStore,diamond)==7,"double chest exact transfer failed");
             invoke(world.getBlockEntity(other),"setMainPos",BlockPos.class,at.west());

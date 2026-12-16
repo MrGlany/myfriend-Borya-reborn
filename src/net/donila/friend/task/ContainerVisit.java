@@ -136,7 +136,7 @@ final class ContainerVisit {
     boolean open(BoryaEntity who) {
         if (mod!=null) {
             if(who!=visitor || mod.snapshot(who,world)==null)return false;
-            who.eyes().workAction(Vec3d.ofCenter(pos),false);opened=true;return true;
+            who.eyes().workAction(Vec3d.ofCenter(pos),false);mod.visualize(who,world);opened=true;return true;
         }
         if (resolve(who) == null) return false;
         who.eyes().workAction(Vec3d.ofCenter(pos), false);

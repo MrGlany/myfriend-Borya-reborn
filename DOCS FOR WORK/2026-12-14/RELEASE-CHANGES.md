@@ -64,3 +64,7 @@
 
 
 **16.12 — OFFLINE-COMPANION (🟦 CI ожидается).** Dedicated server: при настоящем disconnect снимаются персональные/маршрутные wake tickets, активная задача завершается штатным cleanup, полное NBT сущности сохраняется в OwnLoading до удаления UNLOADED_TO_CHUNK, включая UUID, позицию, измерение, мешок и состояние. Блокируется подмена яйцом/OP recovery. JOIN снимает offline reservation и восстанавливает тот же UUID из сохранённого чанка только после чтения entity storage; marker защищает от устаревшей native копии после аварии, после успешного восстановления native entity storage flush до удаления снимка. Офлайн-время не начисляет очки общей ветки. Другие владельцы не затрагиваются; незавершённые временные маршруты пересчитываются, сон освобождает кровать перед сохранением. Добавлена регрессия общего чанка, двух владельцев, сохранения NBT и повторного входа. Синхронный flush при восстановлении требует измерения на большом сервере, реальный disconnect/restart и CI ещё не подтверждены. Версия 1.5.19 без релиза.
+
+
+### 2026-12-16 — COMPAT-CHEST-LID
+- Sophisticated Storage: native lid animator, visual-only S2C pulse for accepted single/double chest visits and transfers, bounded lifetime; no fake player, opener count or inventory changes. H preview receives the same visual positions. Lootr inventory/ownership unchanged. Added real-mod double chest visual/animator assertions. CI and client visual acceptance pending.

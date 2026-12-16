@@ -184,6 +184,14 @@ final class SophisticatedStock {
         return valid(who,world) && FarmApproach.reachable(who,world,Vec3d.ofCenter(pos),pos);
     }
 
+    void visualize(BoryaEntity who,ServerWorld world) {
+        try {
+            if (!reachable(who,world)) return;
+            net.donila.friend.net.SophisticatedLidVisual.pulse(world,expected,true);
+            net.donila.friend.net.SophisticatedLidVisual.pulse(world,partnerEntity,false);
+        } catch (RuntimeException | LinkageError failure) { warn(failure); }
+    }
+
     private Storage<ItemVariant> storage(BoryaEntity who,ServerWorld world) {
         if (!reachable(who,world)) return null;
         var hit=world.raycast(new RaycastContext(who.getEyePos(),Vec3d.ofCenter(pos),
@@ -218,7 +226,9 @@ final class SophisticatedStock {
 
     long take(BoryaEntity who,ServerWorld world,Predicate<ItemStack> wanted,int limit) {
         try {
-            return transfer(storage(who,world),InventoryStorage.of(who.bag(),null),wanted,limit,()->reachable(who,world));
+            long moved=transfer(storage(who,world),InventoryStorage.of(who.bag(),null),wanted,limit,()->reachable(who,world));
+            if (moved>0) visualize(who,world);
+            return moved;
         } catch(RuntimeException | LinkageError failure){warn(failure);return 0;}
     }
 
@@ -228,7 +238,9 @@ final class SophisticatedStock {
         try {
             var dest=storage(who,world);
             var from=InventoryStorage.of(who.bag(),null).getSlot(slot);
-            return transfer(from,dest,st->true,limit,()->reachable(who,world));
+            long moved=transfer(from,dest,st->true,limit,()->reachable(who,world));
+            if (moved>0) visualize(who,world);
+            return moved;
         } catch(RuntimeException | LinkageError failure){warn(failure);return 0;}
     }
 
@@ -259,7 +271,7 @@ final class SophisticatedStock {
             }
             long moved = transfer(source,InventoryStorage.of(who.bag(),null),filter,limit,
                     () -> valid(who,world) && FarmApproach.reachable(who,world,target,pos));
-            if (moved > 0) who.swingHand(Hand.MAIN_HAND);
+            if (moved > 0) { who.swingHand(Hand.MAIN_HAND); visualize(who,world); }
         } catch (RuntimeException | LinkageError failure) {
             if (!loggedFailure) {
                 loggedFailure = true;

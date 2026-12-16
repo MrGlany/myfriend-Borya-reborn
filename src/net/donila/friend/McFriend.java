@@ -98,6 +98,7 @@ implements ModInitializer {
     public void onInitialize() {
         Settings.get(); // migrate obsolete configuration before any game or debug feature is used
         ModEntities.register();
+        PayloadTypeRegistry.playS2C().register(net.donila.friend.net.SophisticatedLidVisual.TYPE, net.donila.friend.net.SophisticatedLidVisual.CODEC);
         BoryaBag.register();
         PayloadTypeRegistry.playC2S().register(net.donila.friend.net.BagOpen.TYPE, net.donila.friend.net.BagOpen.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(net.donila.friend.net.BagOpen.TYPE, (packet, context) ->

@@ -9,6 +9,8 @@ import net.donila.friend.McFriend;
 import net.donila.friend.entity.BoryaEntity;
 import net.minecraft.block.AbstractFurnaceBlock;
 import net.minecraft.block.entity.ChestBlockEntity;
+import net.minecraft.block.entity.BlockEntity;
+import net.donila.friend.net.SophisticatedLidVisual;
 import net.minecraft.network.RegistryByteBuf;
 import net.minecraft.network.codec.PacketCodec;
 import net.minecraft.network.packet.CustomPayload;
@@ -26,7 +28,7 @@ public record WindowBlockVisuals(int entity, int syncId, List<Long> openChests) 
             PacketCodec.ofStatic(WindowBlockVisuals::write, WindowBlockVisuals::read);
     private static final int MAX_OPEN = 128;
     private static final int MAX_TRACKED = 2048;
-    private static final Map<ChestBlockEntity, Boolean> OPEN = new WeakHashMap<>();
+    private static final Map<BlockEntity, Boolean> OPEN = new WeakHashMap<>();
 
     public static void lid(ChestBlockEntity chest, boolean open) {
         if (!(chest.getWorld() instanceof ServerWorld)) return;
@@ -35,13 +37,19 @@ public record WindowBlockVisuals(int entity, int syncId, List<Long> openChests) 
         OPEN.put(chest, Boolean.TRUE);
     }
 
+    public static void nativeLid(BlockEntity chest) {
+        if (SophisticatedLidVisual.supported(chest)
+                && (OPEN.size()<MAX_TRACKED || OPEN.containsKey(chest))) OPEN.put(chest,Boolean.TRUE);
+    }
+
     static void clear() { OPEN.clear(); }
 
     public static WindowBlockVisuals snapshot(BoryaEntity who, int syncId) {
         List<Long> positions = new ArrayList<>();
         if (who.getWorld() instanceof ServerWorld world) {
-            OPEN.keySet().removeIf(chest -> chest == null || chest.isRemoved() || chest.getWorld() == null);
-            for (ChestBlockEntity chest : OPEN.keySet()) {
+            OPEN.keySet().removeIf(chest -> chest == null || chest.isRemoved() || chest.getWorld() == null
+                    || SophisticatedLidVisual.supported(chest) && !SophisticatedLidVisual.active(chest));
+            for (BlockEntity chest : OPEN.keySet()) {
                 if (chest == null || chest.getWorld() != world) continue;
                 BlockPos pos = chest.getPos();
                 if (pos.getSquaredDistance(who.getBlockPos()) > 900

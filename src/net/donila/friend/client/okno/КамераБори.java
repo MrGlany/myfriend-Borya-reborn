@@ -403,7 +403,9 @@ public final class КамераБори {
                         }
                         // Optimization mods can expose vanilla chests as baked MODEL blocks.
                         // A detached preview needs their animated block entity, not a closed mesh.
-                        boolean animatedChest = блок.getBlock() instanceof net.minecraft.block.ChestBlock;
+                        boolean animatedChest = блок.getBlock() instanceof net.minecraft.block.ChestBlock
+                                || net.minecraft.registry.Registries.BLOCK.getId(блок.getBlock()).toString().startsWith("sophisticatedstorage:")
+                                && net.minecraft.registry.Registries.BLOCK.getId(блок.getBlock()).getPath().endsWith("chest");
                         форма = блок.getRenderType();
                         if (!animatedChest && форма == BlockRenderType.MODEL) {
                             int слойБлока = КамераБори.слой(слои, RenderLayers.getBlockLayer((BlockState)блок));
@@ -414,8 +416,9 @@ public final class КамераБори {
                             continue;
                         }
                         if ((!animatedChest && форма != BlockRenderType.ENTITYBLOCK_ANIMATED) || !((i3 = блок.getBlock()) instanceof BlockEntityProvider) || (вещь = (сущ = (BlockEntityProvider)i3).createBlockEntity(p.toImmutable(), блок)) == null) continue;
-                        if (вещь instanceof net.minecraft.block.entity.ChestBlockEntity chest)
-                            вещь = PreviewChestLids.model(chest, блок);
+                        if (вещь instanceof net.minecraft.block.entity.ChestBlockEntity
+                                || net.donila.friend.net.SophisticatedLidVisual.supported(вещь))
+                            вещь = PreviewChestLids.model(вещь, блок);
                         вещь.setWorld((World)игра.world);
                         вещи.add(вещь);
                     }
