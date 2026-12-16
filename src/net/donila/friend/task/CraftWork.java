@@ -37,7 +37,7 @@ public final class CraftWork implements Task {
     private boolean visiting,modVisit,mining;
     private BlockPos center;
     private ServerWorld dimension;
-    private Item waitingItem=Items.AIR;
+    private Item waitingItem=Items.AIR,toolGoal=Items.AIR;
     private int waitingCount;
     @Override public String name(){return "изготовление";}
     @Override public String doing(){return "craft_order";}
@@ -65,7 +65,7 @@ public final class CraftWork implements Task {
     }
     private void reset(BoryaEntity who){
         end(who);smelting.reset(who);supply.resetWood();exhausted.clear();unavailable.clear();rejected.clear();visited.clear();
-        step=null;waitingItem=Items.AIR;waitingCount=0;waitUntil=0;nextTick=0;
+        step=null;waitingItem=Items.AIR;toolGoal=Items.AIR;waitingCount=0;waitUntil=0;nextTick=0;
     }
     private static int count(BoryaEntity who,Item item){return ConstructionRecipes.count(who.bag(),item);}
     private static Block mineSource(Item item){
@@ -108,10 +108,11 @@ public final class CraftWork implements Task {
             exhausted.clear();unavailable.clear();visited.clear();rejected.clear();step=null;
         }
         if(deliver(who,order))return;
+        if(toolGoal!=Items.AIR&&ConstructionToolRules.hasEquipment(who,toolGoal)){toolGoal=Items.AIR;step=null;}
         if(step==null){
             step=new CraftRecipePlanner(world,who.bag(),exhausted,unavailable,rejected,ConstructionRecipes.table(who,world),
                         count(who,Items.FURNACE)>0||ConstructionSmelting.find(who,world)!=null,ConstructionSmelting.hasFuel(who))
-                    .next(order.item(),Math.max(1,order.count()-order.done()));
+                    .next(toolGoal==Items.AIR?order.item():toolGoal,toolGoal==Items.AIR?Math.max(1,order.count()-order.done()):1);
             baseline=count(who,step.item());
             stockGoal=baseline+Math.max(1,step.amount());
         }
@@ -149,12 +150,9 @@ public final class CraftWork implements Task {
                 Item tool=ConstructionToolRules.missingForRaw(who,raw);
                 if(tool==null&&source!=null&&!who.естьКирка())tool=Items.WOODEN_PICKAXE;
                 if(tool!=null&&ConstructionToolRules.allows(who,tool)){
-                    if(!exhausted.contains(tool)){
-                        step=new CraftRecipePlanner(world,who.bag(),exhausted,unavailable,rejected,ConstructionRecipes.table(who,world),
-                            count(who,Items.FURNACE)>0||ConstructionSmelting.find(who,world)!=null,ConstructionSmelting.hasFuel(who)).next(tool,1);
-                        baseline=count(who,step.item());stockGoal=baseline+Math.max(1,step.amount());break;
-                    }
-                    ask(who,world,tool,1);break;
+                    if(toolGoal==Items.AIR){toolGoal=tool;step=null;break;}
+                    // A missing tool cannot be its own prerequisite.
+                    ask(who,world,toolGoal,1);break;
                 }
                 unavailable.add(raw);step=null;
             }

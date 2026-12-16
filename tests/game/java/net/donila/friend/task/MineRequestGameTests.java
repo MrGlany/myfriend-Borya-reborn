@@ -210,5 +210,35 @@ public final class MineRequestGameTests implements FabricGameTest {
         loaded.cancel();context.assertFalse(loaded.active(),"cancel did not stop order");
         context.complete();
     }
-}
 
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="craftSupplyMining")
+    public void manufactureKeepsActualMiningLoot(TestContext context) {
+        var world=context.getWorld();
+        var at=context.getAbsolutePos(new BlockPos(1,1,1));
+        var target=context.getAbsolutePos(new BlockPos(2,1,1));
+        var who=ModEntities.BORYA.create(world);
+        context.assertTrue(who!=null,"missing companion");
+        var owner=ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            who.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+0.5,0,0);
+            owner.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+1.5,0,0);
+            who.хозяин(owner.getUuid());
+            context.assertTrue(world.spawnEntity(who),"companion spawn rejected");
+            var trip=who.свояШахта().начать(owner.getUuid(),world.getTime(),8,false);
+            var order=who.заказДобычи();
+            order.начать(owner.getUuid(),"minecraft:cobblestone",2);order.retainForCraft();order.bindExpedition(trip.начат);
+            who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND,new net.minecraft.item.ItemStack(Items.IRON_PICKAXE));
+            var state=Blocks.STONE.getDefaultState();world.setBlockState(target,state,3);
+            int before=ConstructionRecipes.count(who.bag(),Items.COBBLESTONE);
+            context.assertTrue(OrderHarvest.harvestRequested(who,world,target,state),"craft supply did not harvest");
+            context.assertTrue(order.добыто()==1&&ConstructionRecipes.count(who.bag(),Items.COBBLESTONE)==before+1,
+                "manufacturing ingredient not retained in bag");
+            context.assertFalse(who.снаряжение().returns().hasOrderFor(owner.getUuid()),"ingredient was sent to player prematurely");
+            var nbt=new NbtCompound();order.save(nbt);var loaded=new ЗаказДобычи();loaded.load(nbt);
+            context.assertTrue(loaded.craftSupply()&&loaded.matchesTrip(trip),"internal mining state lost");
+            context.complete();
+        } finally {
+            who.discard();world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+}
