@@ -977,5 +977,7 @@
   "mcfriend.requests.partial": "Borya: I managed %s of %s for now. I'm heading back.",
   "mcfriend.requests.complete": "Borya: got everything, heading back!",
   "mcfriend.requests.catalog": "Mine resources",
-  "mcfriend.requests.page": "%s / %s"
+  "mcfriend.requests.page": "%s / %s",
+  "mcfriend.requests.quantity_label": "Block count",
+  "mcfriend.requests.quantity_range": "Enter a number from 1 to 128"
 }

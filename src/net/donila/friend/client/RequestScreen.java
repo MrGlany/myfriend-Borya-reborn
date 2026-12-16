@@ -24,15 +24,18 @@ import net.minecraft.text.Text;
 public final class RequestScreen extends Screen {
     private static final int GOLD=0xFFFFD49A, PAPER=0xFFE9D9BC, INK=0xFF2C211A, DARK=0xFF211A16;
     private static final int ROWS=5;
+    private static final int[] QUICK_STEPS={-64,-32,-16,16,32,64};
     private final ClientSession session;
     private final List<Block> catalog=new ArrayList<>();
     private List<Block> results=List.of();
     private TextFieldWidget search;
+    private TextFieldWidget quantity;
     private Block selected;
-    private int left,top,w,h,page,count=16,ticks,lastQuery=-100,lastAction=-100;
+    private int left,top,w,h,page,ticks,lastQuery=-100,lastAction=-100;
     private float open=0;
     private MineRequests.Snapshot snapshot;
     private String previousSearch="";
+    private String previousQuantity="16";
     private boolean waiting;
 
     private RequestScreen(MinecraftClient client) {
@@ -69,7 +72,8 @@ public final class RequestScreen extends Screen {
     @Override public boolean shouldPause(){return false;}
     @Override protected void init(){
         if(search!=null) previousSearch=search.getText();
-        w=Math.min(368,width-10);h=Math.min(244,height-10);
+        if(quantity!=null) previousQuantity=quantity.getText();
+        w=Math.min(368,width-10);h=Math.min(252,height-10);
         left=(width-w)/2;top=(height-h)/2;
         search=new TextFieldWidget(textRenderer,left+12,top+54,w*56/100-19,18,tr("search"));
         search.setMaxLength(80);
@@ -77,6 +81,11 @@ public final class RequestScreen extends Screen {
         search.setSuggestion(previousSearch.isEmpty()?tr("search").getString():null);
         search.setChangedListener(value->{page=0;filter(value);search.setSuggestion(value.isEmpty()?tr("search").getString():null);});
         addDrawableChild(search);
+        quantity=new TextFieldWidget(textRenderer,centerRight()-23,quantityY(),46,17,tr("quantity_label"));
+        quantity.setMaxLength(3);
+        quantity.setTextPredicate(RequestQuantity::digits);
+        quantity.setText(previousQuantity);
+        addDrawableChild(quantity);
         filter(previousSearch);
         if(snapshot==null) send(MineRequests.QUERY);
     }
@@ -89,7 +98,9 @@ public final class RequestScreen extends Screen {
         if(!live() || !ClientPlayNetworking.canSend(MineRequests.Request.TYPE)) return;
         if(action==MineRequests.QUERY ? ticks-lastQuery<20 : ticks-lastAction<10) return;
         String id=selected==null?"":Registries.BLOCK.getId(selected).toString();
-        ClientPlayNetworking.send(new MineRequests.Request(action,id,count));
+        int count=quantityValue();
+        if(action==MineRequests.START && count<0) return;
+        ClientPlayNetworking.send(new MineRequests.Request(action,id,action==MineRequests.START?count:0));
         if(action==MineRequests.QUERY) lastQuery=ticks;
         else {lastAction=ticks;waiting=true;}
     }
@@ -101,6 +112,19 @@ public final class RequestScreen extends Screen {
         if(!waiting && ticks-lastQuery>=20) send(MineRequests.QUERY);
     }
     private int split(){return left+w*56/100;}
+    private int centerRight(){return (split()+left+w-8)/2;}
+    private int quantityY(){return top+h-120;}
+    private int quickY(){return quantityY()+21;}
+    private int quickWidth(){return Math.max(1,(left+w-13-(split()+6)-5*2)/6);}
+    private int quickX(int index){return split()+6+index*(quickWidth()+2);}
+    private int quantityValue(){return RequestQuantity.valid(quantity==null?previousQuantity:quantity.getText());}
+    private boolean canAdjust(int step){
+        int value=quantityValue();
+        return value<0 || (step<0?value>RequestQuantity.MIN:value<RequestQuantity.MAX);
+    }
+    private void adjust(int step){
+        if(canAdjust(step))quantity.setText(Integer.toString(RequestQuantity.adjust(quantity.getText(),step)));
+    }
     private int rowH(){return Math.max(18,Math.min(24,(h-109)/ROWS));}
     private int pages(){return Math.max(1,(results.size()+ROWS-1)/ROWS);}
     private boolean hit(double x,double y,int a,int b,int ww,int hh){return x>=a&&x<a+ww&&y>=b&&y<b+hh;}
@@ -120,7 +144,7 @@ public final class RequestScreen extends Screen {
         label(g,text,x+ww/2,y+(hh-8)/2,ww-5,enabled?GOLD:0xFFA9A098,true);
     }
     private boolean busy(){return snapshot!=null&&(snapshot.status()==MineRequests.WORKING||snapshot.status()==MineRequests.RETURNING);}
-    private boolean ready(){return snapshot!=null&&snapshot.near()&&!busy()&&!waiting&&selected!=null&&ticks-lastAction>=10;}
+    private boolean ready(){return snapshot!=null&&snapshot.near()&&!busy()&&!waiting&&selected!=null&&quantityValue()>0&&ticks-lastAction>=10;}
     @Override public void render(DrawContext g,int mx,int my,float delta){
         if(!live()){close();return;}
         renderBackground(g,mx,my,delta);
@@ -150,18 +174,29 @@ public final class RequestScreen extends Screen {
         label(g,tr("page",page+1,pages()),(left+middle)/2,footer+4,middle-left-65,PAPER,true);
         button(g,Text.literal(">"),middle-31,footer,24,16,page+1<pages(),mx,my);
         int cx=(middle+right-8)/2,rw=right-middle-17;
-        label(g,tr("catalog"),cx,top+54,rw,GOLD,true);
-        if(selected!=null){
-            var m=g.getMatrices();m.push();m.translate(cx,top+78,0);
-            float s=1.5f+.5f*open;m.scale(s,s,1);g.drawItem(new ItemStack(selected),-8,0);m.pop();
-            label(g,selected.getName(),cx,top+113,rw,GOLD,true);
-            label(g,Text.literal(Registries.BLOCK.getId(selected).toString()),cx,top+125,rw,0xFFC8B6A0,true);
-        } else label(g,tr("select"),cx,top+95,rw,PAPER,true);
-        int qy=top+139;
-        button(g,Text.literal("-"),middle+6,qy,21,17,count>1,mx,my);
-        label(g,tr("quantity",count),cx,qy+5,rw-45,PAPER,true);
-        button(g,Text.literal("+"),right-34,qy,21,17,count<128,mx,my);
-        label(g,tr("drops"),cx,qy+21,rw,0xFFBEB09E,true);
+        int qy=quantityY();
+        if(h>=230){
+            label(g,tr("catalog"),cx,top+54,rw,GOLD,true);
+            if(selected!=null){
+                var m=g.getMatrices();m.push();m.translate(cx,qy-59,0);
+                float s=1.2f+.4f*open;m.scale(s,s,1);g.drawItem(new ItemStack(selected),-8,0);m.pop();
+                label(g,selected.getName(),cx,qy-29,rw,GOLD,true);
+                label(g,Text.literal(Registries.BLOCK.getId(selected).toString()),cx,qy-19,rw,0xFFC8B6A0,true);
+            } else label(g,tr("select"),cx,qy-32,rw,PAPER,true);
+        } else if(selected!=null){
+            int iy=Math.max(top+49,qy-34);
+            g.drawItem(new ItemStack(selected),middle+7,iy);
+            label(g,selected.getName(),middle+26,iy+4,rw-21,GOLD,false);
+        } else label(g,tr("select"),cx,top+54,rw,PAPER,true);
+        label(g,tr("quantity_label"),cx,qy-9,rw,PAPER,true);
+        button(g,Text.literal("-1"),cx-48,qy,21,17,canAdjust(-1),mx,my);
+        button(g,Text.literal("+1"),cx+27,qy,21,17,canAdjust(1),mx,my);
+        for(int i=0;i<QUICK_STEPS.length;i++){
+            int step=QUICK_STEPS[i];
+            button(g,Text.literal(step>0?"+"+step:Integer.toString(step)),quickX(i),quickY(),quickWidth(),17,canAdjust(step),mx,my);
+        }
+        if(quantityValue()<0) label(g,tr("quantity_range"),cx,qy+40,rw,0xFFFFA280,true);
+        else if(snapshot==null || snapshot.count()==0) label(g,tr("drops"),cx,qy+40,rw,0xFFBEB09E,true);
         int sy=bottom-63;
         if(snapshot!=null && snapshot.count()>0 && h>=230){
             Block active=ЗаказДобычи.resolve(snapshot.block());
@@ -184,6 +219,7 @@ public final class RequestScreen extends Screen {
         // Screen.render also renders the background (including the blur pass).
         // The custom ledger has already drawn it before its panels; draw only its widget here.
         search.render(g,mx,my,delta);
+        quantity.render(g,mx,my,delta);
         for(int i=0;i<ROWS&&start+i<results.size();i++)if(hit(mx,my,left+11,top+76+i*rh,middle-left-18,rh-2)){
             Block b=results.get(start+i);
             g.drawTooltip(textRenderer,List.of(b.getName(),Text.literal(Registries.BLOCK.getId(b).toString())),mx,my);
@@ -198,9 +234,12 @@ public final class RequestScreen extends Screen {
         }
         if(hit(x,y,left+12,bottom-31,24,16)){page=Math.max(0,page-1);return true;}
         if(hit(x,y,middle-31,bottom-31,24,16)){page=Math.min(pages()-1,page+1);return true;}
-        int step=hasShiftDown()?16:1;
-        if(hit(x,y,middle+6,top+139,21,17)){count=Math.max(1,count-step);return true;}
-        if(hit(x,y,right-34,top+139,21,17)){count=Math.min(128,count+step);return true;}
+        int cx=centerRight(),qy=quantityY();
+        if(hit(x,y,cx-48,qy,21,17)){adjust(hasShiftDown()?-16:-1);return true;}
+        if(hit(x,y,cx+27,qy,21,17)){adjust(hasShiftDown()?16:1);return true;}
+        for(int i=0;i<QUICK_STEPS.length;i++)if(hit(x,y,quickX(i),quickY(),quickWidth(),17)){
+            adjust(QUICK_STEPS[i]);return true;
+        }
         if(hit(x,y,middle+6,bottom-31,right-middle-20,16)){
             if(!waiting&&busy()&&snapshot.status()==MineRequests.WORKING)send(MineRequests.CANCEL);
             else if(ready())send(MineRequests.START);

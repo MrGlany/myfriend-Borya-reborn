@@ -977,5 +977,7 @@
   "mcfriend.requests.partial": "Боря: пока получилось добыть %s из %s. Возвращаюсь.",
   "mcfriend.requests.complete": "Боря: всё добыл, возвращаюсь!",
   "mcfriend.requests.catalog": "Ресурсы шахты",
-  "mcfriend.requests.page": "%s / %s"
+  "mcfriend.requests.page": "%s / %s",
+  "mcfriend.requests.quantity_label": "Количество блоков",
+  "mcfriend.requests.quantity_range": "Введи число от 1 до 128"
 }
