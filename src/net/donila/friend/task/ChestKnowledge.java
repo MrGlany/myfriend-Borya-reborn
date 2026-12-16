@@ -14,7 +14,7 @@ import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 
 /** Per-companion short-term observations. Selection never reads live slots at a distance. */
-final class ChestKnowledge {
+public final class ChestKnowledge {
     private static final long FRESH = 1200L;
     private static final int LIMIT = 64;
     private record Seen(long at, BlockEntity entity, BlockPos other, BlockEntity otherEntity, List<ItemStack> slots) {}
@@ -33,7 +33,8 @@ final class ChestKnowledge {
         }
     }
 
-    void invalidate(BlockPos pos){
+    public static void invalidate(BoryaEntity who,BlockPos pos){who.tasks().chestKnowledge().invalidate(pos);}
+    private void invalidate(BlockPos pos){
         seen.remove(pos);seen.values().removeIf(note->pos.equals(note.other));
         refused.remove(pos);origins.removeIf(o->pos.equals(o.pos));
     }

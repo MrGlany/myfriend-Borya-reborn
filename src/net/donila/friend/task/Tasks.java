@@ -13,7 +13,6 @@ public final class Tasks {
     private final TaskBackoff<Task> backoff = new TaskBackoff<>();
     private final ChestKnowledge chestKnowledge = new ChestKnowledge();
     ChestKnowledge chestKnowledge() { return chestKnowledge; }
-    public void invalidateStock(net.minecraft.util.math.BlockPos pos){chestKnowledge.invalidate(pos);}
     private final List<Task> all;
     private Task current;
     private Task ending;

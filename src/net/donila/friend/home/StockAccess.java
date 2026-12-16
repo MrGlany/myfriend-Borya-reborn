@@ -88,7 +88,7 @@ public final class StockAccess {
         if(enabled(world,pos,player.getUuid())==allow)return false;
         for(BlockPos p:cells(world,pos)){
             Placed.of(world).setStockAccess(p,player.getUuid(),allow);
-            who.tasks().invalidateStock(p);
+            net.donila.friend.task.ChestKnowledge.invalidate(who,p);
         }
         StockPawSync.refresh(player);
         return true;
