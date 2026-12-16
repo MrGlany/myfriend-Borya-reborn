@@ -98,6 +98,7 @@ final class HarvestTransaction {
         if (ownOre && recipient == null) {
             return physical(who,world,pos,expected,loot,drops,chargeTool,false);
         }
+        if (recipient != null && who.заказДобычи().expedition() && loot.isEmpty()) return false;
         PendingReturns pending = who.снаряжение().returns();
         if (!pending.hasRoom(loot.size())) return false;
         List<PendingReturns.Entry> reserved = new ArrayList<>(loot.size());

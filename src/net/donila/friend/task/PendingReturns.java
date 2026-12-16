@@ -40,6 +40,10 @@ final class PendingReturns {
         UUID recipient() { return recipient; }
     }
 
+    boolean hasOrderFor(UUID recipient) {
+        return recipient != null && entries.stream().anyMatch(e -> e.directOrder && recipient.equals(e.recipient));
+    }
+
     boolean hasRoom() { return hasRoom(1); }
     boolean hasRoom(int count) { return count >= 0 && count <= LIMIT - entries.size(); }
     boolean contains(Entry entry) { return entry != null && entries.contains(entry); }

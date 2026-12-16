@@ -54,7 +54,7 @@ public final class ДобычаПоЗаказу implements Task {
 
     @Override
     public boolean claims(BoryaEntity who) {
-        return who.заказДобычи().активен() && who.getWorld() instanceof ServerWorld
+        return who.заказДобычи().активен() && !who.заказДобычи().expedition() && who.getWorld() instanceof ServerWorld
             && validOwner(who)
             && !who.isSleeping() && !who.вОбмороке() && !who.ordered()
             && Поесть.сытость(who) >= 2.0;

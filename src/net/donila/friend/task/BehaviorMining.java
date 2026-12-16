@@ -104,6 +104,13 @@ final class BehaviorMining {
     static OreResult breakOre(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState state) {
         if (who.getWorld() != world || !canChange(world, pos) || state.isAir()
                 || !world.getBlockState(pos).equals(state)) return OreResult.FAILED;
+        var order = who.заказДобычи();
+        if (order.requested(who.свояШахта().поход(), state.getBlock())) {
+            if (!OrderHarvest.eligible(who, world, order.хозяин(), pos, state)
+                    || !HarvestTransaction.collect(who, world, pos, state, order.хозяин(), false, 1, false)) return OreResult.FAILED;
+            order.добыл(1);
+            return OreResult.BROKEN;
+        }
         int luck = Math.max(0, Math.min(MineProgress.удача(), Добывает.УДАЧА.length - 1));
         boolean bonus = world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS) && luck > 0 && who.getRandom().nextDouble() < Добывает.УДАЧА[luck];
         if (net.donila.friend.home.Placed.of(world).есть(pos) || ПодЗемлёй.руда(state) == null

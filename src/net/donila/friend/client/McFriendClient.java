@@ -144,7 +144,8 @@ implements ClientModInitializer {
         openBuilding = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.mcfriend.building", InputUtil.Type.KEYSYM, 74, "category.mcfriend"));
         ПроверкаКлиент.register();
         openMark = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.mark", InputUtil.Type.KEYSYM, 66, "category.mcfriend"));
-        lowGraphicsKey = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.low_graphics", InputUtil.Type.KEYSYM, 71, "category.mcfriend"));
+        lowGraphicsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.mcfriend.low_graphics", InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), "category.mcfriend"));
+        RequestScreen.register();
         revealSkillsKey = KeyBindingHelper.registerKeyBinding((KeyBinding)new KeyBinding("key.mcfriend.reveal_skills", InputUtil.Type.KEYSYM, 80, "category.mcfriend"));
         ОкноБориКлиент.register();
         RescueMarkerHud.register();

@@ -15,8 +15,21 @@ public final class ЗаказДобычи {
     private int добыто;
     private UUID хозяин;
     private long revision;
+    private long expeditionStart = -1;
 
     long revision() { return revision; }
+
+    public boolean expedition() { return expeditionStart >= 0; }
+    public boolean matchesTrip(СвояШахта.Поход trip) {
+        return trip != null && expedition() && expeditionStart == trip.начат && хозяин != null && хозяин.equals(trip.чей);
+    }
+    public boolean requested(СвояШахта.Поход trip, Block block) {
+        return активен && matchesTrip(trip) && resolve(блок) == block;
+    }
+    public void bindExpedition(long start) { if (активен) expeditionStart = start; }
+    public void finish() { revision++; активен = false; }
+    public void detachExpedition() { expeditionStart = -1; }
+
 
     public static Block resolve(String raw) {
         if (raw == null || raw.isBlank() || raw.length() > 256) return null;
@@ -34,6 +47,7 @@ public final class ЗаказДобычи {
     public void начать(UUID хозяин, String блок, int надо) {
         if (хозяин == null || resolve(блок) == null || надо < 1 || надо > 128) return;
         revision++;
+        this.expeditionStart = -1;
         this.активен = true;
         this.хозяин = хозяин;
         this.блок = блок;
@@ -44,6 +58,7 @@ public final class ЗаказДобычи {
     public void сбросить() {
         revision++;
         this.активен = false;
+        this.expeditionStart = -1;
         this.блок = "";
         this.надо = 0;
         this.добыто = 0;
@@ -77,6 +92,7 @@ public final class ЗаказДобычи {
     public void save(NbtCompound nbt) {
         NbtCompound т = new NbtCompound();
         т.putBoolean("активен", this.активен);
+        if (expedition()) т.putLong("ExpeditionStart", expeditionStart);
         т.putString("блок", this.блок);
         т.putInt("надо", this.надо);
         т.putInt("добыто", this.добыто);
@@ -103,6 +119,7 @@ public final class ЗаказДобычи {
             сбросить();
             return;
         }
+        expeditionStart = т.contains("ExpeditionStart", net.minecraft.nbt.NbtElement.LONG_TYPE) ? Math.max(-1, т.getLong("ExpeditionStart")) : -1;
         добыто = Math.max(0, Math.min(надо, добыто));
         активен = активен && добыто < надо;
     }
