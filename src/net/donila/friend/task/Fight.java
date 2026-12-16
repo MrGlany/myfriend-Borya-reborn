@@ -892,6 +892,7 @@ implements Task {
             this.вбокСторона = -this.вбокСторона;
         }
         if (who.isOnGround() && Fight.ступенькаВпереди(who, лицом, вперёд, this.вбокСторона)) {
+            if(!net.donila.friend.move.FarmFooting.combatJumpAllowed(who))return false;
             who.setSprinting(false);
             who.getJumpControl().setActive();
         }
@@ -1207,7 +1208,7 @@ implements Task {
 
     private boolean прыгнуть(BoryaEntity who, MobEntity м, long сейчас) {
         CreeperEntity крипер;
-        if (!Снаряжение.умеетПрыжок(who) || сейчас < this.безПрыжкаДо || !who.isOnGround() || who.isTouchingWater() || who.isInLava() || who.isClimbing()) {
+        if (!net.donila.friend.move.FarmFooting.combatJumpAllowed(who) || !Снаряжение.умеетПрыжок(who) || сейчас < this.безПрыжкаДо || !who.isOnGround() || who.isTouchingWater() || who.isInLava() || who.isClimbing()) {
             return false;
         }
         if (м instanceof CreeperEntity && Enemies.шипит((MobEntity)(крипер = (CreeperEntity)м)) && !Fight.успеет(who, крипер, 12)) {
@@ -1377,7 +1378,7 @@ implements Task {
     private void порывВетра(BoryaEntity who, ItemStack меч) {
         int уровень = net.donila.friend.item.Чары.уровень(меч,
             (net.minecraft.registry.RegistryKey<net.minecraft.enchantment.Enchantment>)net.minecraft.enchantment.Enchantments.WIND_BURST);
-        if (уровень <= 0 || !(who.getWorld() instanceof ServerWorld)) {
+        if (уровень <= 0 || !(who.getWorld() instanceof ServerWorld) || !net.donila.friend.move.FarmFooting.combatJumpAllowed(who)) {
             return;
         }
         ServerWorld мир = (ServerWorld)who.getWorld();

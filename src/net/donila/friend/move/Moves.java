@@ -122,6 +122,7 @@ public final class Moves {
         if (body.fearsWater()) {
             Moves.dry(level, at, out, was);
         }
+        if(body.protectFarmland())out.subList(was,out.size()).removeIf(move->FarmFooting.forbiddenMove(level,move,body.stepHeight()));
     }
 
     private static void подСтруёйБезРаботы(BlockView level, BlockPos at, Body body, List<Move> out, int was) {
@@ -1542,7 +1543,11 @@ public final class Moves {
         return ticks;
     }
 
-    public record Body(double walkCost, double stepHeight, double height, boolean canJump, double width, boolean honest, double airKeep, Digging digging, Laying laying, boolean fearsWater, boolean hops, Danger danger) {
+    public record Body(double walkCost, double stepHeight, double height, boolean canJump, double width, boolean honest, double airKeep, Digging digging, Laying laying, boolean fearsWater, boolean hops, Danger danger, boolean protectFarmland) {
+        public Body(double walkCost, double stepHeight, double height, boolean canJump, double width, boolean honest, double airKeep, Digging digging, Laying laying, boolean fearsWater, boolean hops, Danger danger) {
+            this(walkCost, stepHeight, height, canJump, width, honest, airKeep, digging, laying, fearsWater, hops, danger, false);
+        }
+
         public Body(double walkCost, double stepHeight, double height, boolean canJump, double width, boolean honest, double airKeep, Digging digging, Laying laying, boolean fearsWater, boolean hops) {
             this(walkCost, stepHeight, height, canJump, width, honest, airKeep, digging, laying, fearsWater, hops, Danger.NONE);
         }
@@ -1568,31 +1573,35 @@ public final class Moves {
         }
 
         public Body danger(Danger with) {
-            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, this.digging, this.laying, this.fearsWater, this.hops, with);
+            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, this.digging, this.laying, this.fearsWater, this.hops, with, this.protectFarmland);
         }
 
         public Body digging(Digging with) {
-            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, with, this.laying, this.fearsWater, this.hops, this.danger);
+            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, with, this.laying, this.fearsWater, this.hops, this.danger, this.protectFarmland);
         }
 
         public Body laying(Laying with) {
-            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, this.digging, with, this.fearsWater, this.hops, this.danger);
+            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, this.digging, with, this.fearsWater, this.hops, this.danger, this.protectFarmland);
         }
 
         public Body jumping() {
-            return new Body(this.walkCost, this.stepHeight, this.height, true, this.width, this.honest, this.airKeep, this.digging, this.laying, this.fearsWater, this.hops, this.danger);
+            return new Body(this.walkCost, this.stepHeight, this.height, true, this.width, this.honest, this.airKeep, this.digging, this.laying, this.fearsWater, this.hops, this.danger, this.protectFarmland);
         }
 
         public Body afraidOfWater() {
-            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, this.digging, this.laying, true, this.hops, this.danger);
+            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, this.digging, this.laying, true, this.hops, this.danger, this.protectFarmland);
         }
 
         public Body hopping() {
-            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, this.digging, this.laying, this.fearsWater, true, this.danger);
+            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, this.honest, this.airKeep, this.digging, this.laying, this.fearsWater, true, this.danger, this.protectFarmland);
         }
 
         public Body honestly() {
-            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, true, this.airKeep, this.digging, this.laying, this.fearsWater, this.hops, this.danger);
+            return new Body(this.walkCost, this.stepHeight, this.height, this.canJump, this.width, true, this.airKeep, this.digging, this.laying, this.fearsWater, this.hops, this.danger, this.protectFarmland);
+        }
+
+        public Body protectingFarmland() {
+            return new Body(this.walkCost,this.stepHeight,this.height,this.canJump,this.width,this.honest,this.airKeep,this.digging,this.laying,this.fearsWater,this.hops,this.danger,true);
         }
 
         public double jumpCost() {

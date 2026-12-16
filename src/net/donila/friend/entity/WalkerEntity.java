@@ -799,6 +799,7 @@ extends PathAwareEntity {
     private Moves.Body body(double attribute, boolean run) {
         Moves.Body тело = new Moves.Body(WalkerEntity.ticksPerBlock(attribute), this.getAttributeValue(EntityAttributes.GENERIC_STEP_HEIGHT), this.getHeight(), true, this.getWidth(), run ? 1.1385 : 0.818).honestly().digging(this.digs()).laying(this.bricks());
         if (!navigationWorkAllowed()) тело = тело.digging(Moves.Digging.NO).laying(Moves.Laying.NO);
+        if(this instanceof BoryaEntity)тело=тело.protectingFarmland();
         return run ? тело.hopping() : тело;
     }
 
@@ -1930,6 +1931,7 @@ extends PathAwareEntity {
             this.carryOn("снесло с хода в воде");
             return;
         }
+        if (rejectFarmJump(move)) return;
         this.hold(move);
         this.створкуСДороги(move);
         if (!this.leaping && !this.fleeing && !this.злойБлизко() && this.постоять(move)) {
@@ -1978,6 +1980,7 @@ extends PathAwareEntity {
                 return;
             }
             move = this.route.move(this.step);
+            if (rejectFarmJump(move)) return;
             this.hold(move);
             if (this.lay(move)) {
                 return;
@@ -1992,6 +1995,16 @@ extends PathAwareEntity {
         }
         this.open(move);
         this.drive(move);
+    }
+
+    /** A player may till a planned landing after the snapshot was captured. */
+    private boolean rejectFarmJump(Move move){
+        if(!(this instanceof BoryaEntity)||this.leaping||!this.isOnGround()||this.isTouchingWater()||this.isInLava())return false;
+        if(!net.donila.friend.move.FarmFooting.forbiddenMove(this.getWorld(),move,this.getStepHeight())
+                && !(net.donila.friend.move.FarmFooting.onBed(this)&&(move.kind()==Move.Kind.JUMP||move.kind()==Move.Kind.PILLAR||move.kind()==Move.Kind.ASCEND)))return false;
+        if(this.getJumpControl() instanceof Hop hop)hop.release();
+        this.rejectedWork(move,"грядки — ищу проход без прыжка",true);
+        return true;
     }
 
     private void open(Move move) {

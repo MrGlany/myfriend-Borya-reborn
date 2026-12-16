@@ -1095,6 +1095,63 @@ public final class BehaviorGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="farmFooting")
+    public void farmlandJumpPolicyKeepsWalkingAndRejectsAirMoves(TestContext c){
+        floor(c);var w=c.getWorld();var who=companion(c,1,1);
+        try{
+            var at=c.getAbsolutePos(new BlockPos(1,0,1));
+            var to=at.east();var farm=Blocks.FARMLAND.getDefaultState();
+            w.setBlockState(at,farm);w.setBlockState(to,farm);
+            who.refreshPositionAndAngles(at.getX()+0.5,at.getY()+15.0/16.0,at.getZ()+0.5,0,0);
+            who.setOnGround(true);
+            var hop=(net.donila.friend.entity.Hop)who.getJumpControl();
+            hop.setActive();
+            c.assertFalse(hop.pressed(),"jump request allowed from farmland");
+            c.assertFalse(net.donila.friend.move.FarmFooting.combatJumpAllowed(who),"combat jump allowed on field");
+            var body=who.body(true);
+            c.assertTrue(body.protectFarmland()&&body.digging(net.donila.friend.move.Moves.Digging.NO).hopping().protectFarmland(),"policy lost through body modifiers");
+            var moves=new java.util.ArrayList<net.donila.friend.move.Move>();
+            net.donila.friend.move.Moves.from(w,at,body,moves);
+            c.assertTrue(moves.stream().anyMatch(m->m.to().equals(to)&&m.kind()==net.donila.friend.move.Move.Kind.WALK),"ordinary walking across farmland was blocked");
+            c.assertFalse(moves.stream().anyMatch(m->net.donila.friend.move.FarmFooting.forbiddenMove(w,m,body.stepHeight())),"unsafe air move returned by router");
+            for(var kind:List.of(net.donila.friend.move.Move.Kind.JUMP,net.donila.friend.move.Move.Kind.DROP,net.donila.friend.move.Move.Kind.ASCEND,net.donila.friend.move.Move.Kind.PILLAR)){
+                var move=new net.donila.friend.move.Move(at,to,1,kind);
+                c.assertTrue(net.donila.friend.move.FarmFooting.forbiddenMove(w,move,body.stepHeight()),"unsafe "+kind+" allowed");
+            }
+            var plain=at.south(3).east(3);
+            who.refreshPositionAndAngles(plain.getX()+0.5,plain.getY()+1,plain.getZ()+0.5,0,0);who.setOnGround(true);
+            hop.setActive();
+            c.assertTrue(hop.pressed(),"ordinary jump was disabled away from farmland");
+            c.complete();
+        }finally{who.discard();}
+    }
+
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="farmLanding")
+    public void accidentalFarmlandLandingPreservesCropAndVanillaFallDamage(TestContext c){
+        floor(c);var w=c.getWorld();var who=companion(c,1,1);
+        var cow=net.minecraft.entity.EntityType.COW.create(w);
+        try{
+            var at=c.getAbsolutePos(new BlockPos(1,0,1));
+            var other=at.east(2);
+            var farm=Blocks.FARMLAND.getDefaultState();
+            var crop=Blocks.WHEAT.getDefaultState();
+            w.setBlockState(at,farm);w.setBlockState(at.up(),crop);
+            w.setBlockState(other,farm);
+            float health=who.getHealth();
+            Blocks.FARMLAND.onLandedUpon(w,farm,at,who,5.0f);
+            c.assertTrue(w.getBlockState(at).equals(farm)&&w.getBlockState(at.up()).equals(crop),"Borya trampled crop on accidental landing");
+            c.assertTrue(who.getHealth()<health,"farmland protection removed fall damage");
+            c.assertFalse(who.tasks().find(GardenRepair.class).pending(w,at),"protected bed incorrectly queued for repair");
+            // Vanilla mobs still trample if mob griefing is enabled. Distance >1.5 makes the roll certain.
+            if(w.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_MOB_GRIEFING)){
+                cow.refreshPositionAndAngles(other.getX()+0.5,other.getY()+1,other.getZ()+0.5,0,0);
+                Blocks.FARMLAND.onLandedUpon(w,farm,other,cow,5.0f);
+                c.assertTrue(w.getBlockState(other).isOf(Blocks.DIRT),"non-companion trampling was changed");
+            }
+            c.complete();
+        }finally{who.discard();if(cow!=null)cow.discard();}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "garden")
     public void gardenPlantsBeetrootOnlyOnSuccessfulPlacement(TestContext context) {
         floor(context);

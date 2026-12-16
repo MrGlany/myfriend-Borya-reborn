@@ -8,8 +8,25 @@ import net.minecraft.entity.mob.MobEntity;
 
 public final class Hop
 extends JumpControl {
+    private final MobEntity actor;
+
     public Hop(MobEntity mob) {
         super(mob);
+        this.actor=mob;
+    }
+
+    private boolean blocked(){
+        return actor instanceof BoryaEntity && net.donila.friend.move.FarmFooting.onBed(actor);
+    }
+
+    @Override public void setActive(){
+        if(!blocked())super.setActive();
+        else release();
+    }
+
+    @Override public void tick(){
+        if(blocked())release();
+        super.tick();
     }
 
     public boolean pressed() {

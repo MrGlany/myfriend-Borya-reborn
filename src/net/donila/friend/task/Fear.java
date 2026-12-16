@@ -337,7 +337,8 @@ implements Task {
             return;
         }
         for (double шаг : new double[]{0.8, 1.4}) {
-            if (Fear.ровно(who, ноги, BlockPos.ofFloored((double)(who.getX() - кX / длина * шаг), (double)ноги.getY(), (double)(who.getZ() - кZ / длина * шаг)))) continue;
+            BlockPos landing=BlockPos.ofFloored(who.getX()-кX/длина*шаг,ноги.getY(),who.getZ()-кZ/длина*шаг);
+            if (Fear.ровно(who, ноги, landing) && !net.donila.friend.move.FarmFooting.bedAt(who.getWorld(),landing)) continue;
             return;
         }
         who.setVelocity(-кX / длина * 0.1, who.getVelocity().y, -кZ / длина * 0.1);
