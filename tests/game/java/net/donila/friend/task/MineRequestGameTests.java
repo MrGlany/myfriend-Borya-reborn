@@ -76,6 +76,33 @@ public final class MineRequestGameTests implements FabricGameTest {
         }
     }
 
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="requestPause")
+    public void brokenPickaxePreservesRemainingOrder(TestContext context) {
+        var owner=UUID.randomUUID();
+        var shaft=new СвояШахта();
+        var trip=shaft.начать(owner,31,8,false);
+        var order=new ЗаказДобычи();
+        order.начать(owner,"minecraft:cobblestone",128);
+        order.bindExpedition(trip.начат);
+        order.добыл(90);
+        order.pauseForPickaxe();
+        context.assertTrue(order.waitingForPickaxe() && !order.активен() && order.matchesTrip(trip),"tool pause lost return state");
+        context.assertFalse(order.resumeExpedition(100),"resumed underground before return");
+        order.endTrip();
+        var root=new NbtCompound();
+        order.save(root);
+        var loaded=new ЗаказДобычи();
+        loaded.load(root);
+        context.assertTrue(loaded.waitingForPickaxe() && !loaded.expedition() && loaded.добыто()==90,"paused request lost after reload");
+        var next=shaft.начать(owner,100,8,false);
+        context.assertTrue(loaded.resumeExpedition(next.начат) && loaded.matchesTrip(next),"replacement tool cannot resume");
+        loaded.добыл(38);
+        context.assertTrue(!loaded.активен() && loaded.добыто()==128,"resume reset or exceeded quantity");
+        order.finish();
+        context.assertFalse(order.resumeExpedition(101),"cancelled paused order resumed");
+        context.complete();
+    }
+
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="requestPriority")
     public void explicitTripOutranksChoresButNotSurvival(TestContext context) {
         var who=ModEntities.BORYA.create(context.getWorld());

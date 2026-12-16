@@ -10,6 +10,7 @@ import net.minecraft.nbt.NbtCompound;
 /** Заказ «добыть N блоков», который игрок даёт Боре через окно. */
 public final class ЗаказДобычи {
     private boolean активен;
+    private boolean waitingForPickaxe;
     private String блок = "";
     private int надо;
     private int добыто;
@@ -43,7 +44,23 @@ public final class ЗаказДобычи {
         return true;
     }
     public void bindExpedition(long start) { if (активен) expeditionStart = start; }
-    public void finish() { revision++; активен = false; }
+    public boolean waitingForPickaxe() { return waitingForPickaxe; }
+    public void pauseForPickaxe() {
+        if (активен && добыто < надо) { revision++; активен = false; waitingForPickaxe = true; }
+    }
+    public boolean resumeExpedition(long start) {
+        if (!waitingForPickaxe || expedition() || добыто >= надо) return false;
+        revision++;
+        waitingForPickaxe = false;
+        активен = true;
+        expeditionStart = start;
+        return true;
+    }
+    public void finish() { revision++; активен = false; waitingForPickaxe = false; }
+    public void endTrip() {
+        if (!waitingForPickaxe) finish();
+        detachExpedition();
+    }
     public void detachExpedition() { expeditionStart = -1; }
 
 
@@ -64,6 +81,7 @@ public final class ЗаказДобычи {
         if (хозяин == null || resolve(блок) == null || надо < 1 || надо > 128) return;
         revision++;
         this.expeditionStart = -1;
+        this.waitingForPickaxe = false;
         this.активен = true;
         this.хозяин = хозяин;
         this.блок = блок;
@@ -74,6 +92,7 @@ public final class ЗаказДобычи {
     public void сбросить() {
         revision++;
         this.активен = false;
+        this.waitingForPickaxe = false;
         this.expeditionStart = -1;
         this.блок = "";
         this.надо = 0;
@@ -108,6 +127,7 @@ public final class ЗаказДобычи {
     public void save(NbtCompound nbt) {
         NbtCompound т = new NbtCompound();
         т.putBoolean("активен", this.активен);
+        т.putBoolean("WaitingForPickaxe", waitingForPickaxe);
         if (expedition()) т.putLong("ExpeditionStart", expeditionStart);
         т.putString("блок", this.блок);
         т.putInt("надо", this.надо);
@@ -137,6 +157,7 @@ public final class ЗаказДобычи {
         }
         expeditionStart = т.contains("ExpeditionStart", net.minecraft.nbt.NbtElement.LONG_TYPE) ? Math.max(-1, т.getLong("ExpeditionStart")) : -1;
         добыто = Math.max(0, Math.min(надо, добыто));
-        активен = активен && добыто < надо;
+        waitingForPickaxe = т.getBoolean("WaitingForPickaxe") && добыто < надо;
+        активен = активен && !waitingForPickaxe && добыто < надо;
     }
 }

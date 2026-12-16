@@ -30,7 +30,7 @@ import net.minecraft.world.World;
 public final class MineRequests {
     private MineRequests() {}
     public static final int QUERY=0, START=1, CANCEL=2;
-    public static final int ABSENT=0, IDLE=1, WORKING=2, RETURNING=3, FINISHED=4;
+    public static final int ABSENT=0, IDLE=1, WORKING=2, RETURNING=3, FINISHED=4, PAUSED=5;
     private static final TagKey<Block> ORES=TagKey.of(RegistryKeys.BLOCK,Identifier.of("c","ores"));
     private static final TagKey<Block> STONES=TagKey.of(RegistryKeys.BLOCK,Identifier.of("c","stones"));
 
@@ -87,7 +87,7 @@ public final class MineRequests {
         var order=who.заказДобычи();
         var trip=who.свояШахта().поход();
         boolean own=player.getUuid().equals(order.хозяин());
-        int status=!own?IDLE:order.matchesTrip(trip) && (trip.шаг==СвояШахта.Шаг.НАВЕРХ || trip.шаг==СвояШахта.Шаг.ОТДАТЬ || !order.активен())?RETURNING:order.активен()?WORKING:order.надо()>0?FINISHED:IDLE;
+        int status=!own?IDLE:order.matchesTrip(trip) && (trip.шаг==СвояШахта.Шаг.НАВЕРХ || trip.шаг==СвояШахта.Шаг.ОТДАТЬ || !order.активен())?RETURNING:order.waitingForPickaxe()?PAUSED:order.активен()?WORKING:order.надо()>0?FINISHED:IDLE;
         return new Snapshot(status,own?order.блок():"",own?order.добыто():0,own?order.надо():0,player.squaredDistanceTo(who)<=625);
     }
     private static void say(ServerPlayerEntity player,String key,Object... args) {
@@ -99,7 +99,7 @@ public final class MineRequests {
         var order=who.заказДобычи();
         var trip=who.свояШахта().поход();
         if(packet.action==CANCEL) {
-            if(player.getUuid().equals(order.хозяин()) && order.активен()) {
+            if(player.getUuid().equals(order.хозяин()) && (order.активен() || order.waitingForPickaxe())) {
                 order.finish();
                 if(order.matchesTrip(trip)) trip.бросил="заказ отменён";
                 net.donila.friend.talk.MineRequestSpeech.cancel(who, player);
@@ -113,7 +113,7 @@ public final class MineRequests {
         if(!player.canModifyBlocks() || !catalog(block) || packet.count<1 || packet.count>128) {
             say(player,"mcfriend.requests.invalid");return snapshot(player,who);
         }
-        if(order.активен() || trip!=null || who.стройки().первый()!=null || who.ordered()) {
+        if(order.активен() || order.waitingForPickaxe() || trip!=null || who.стройки().первый()!=null || who.ordered()) {
             say(player,"mcfriend.requests.busy");return snapshot(player,who);
         }
         WorldSkills.под(player.getUuid());

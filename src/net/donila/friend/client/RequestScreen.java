@@ -143,7 +143,7 @@ public final class RequestScreen extends Screen {
         if(hover)g.fill(x+2,y+hh-3,x+ww-2,y+hh-2,0x88FFE2B0);
         label(g,text,x+ww/2,y+(hh-8)/2,ww-5,enabled?GOLD:0xFFA9A098,true);
     }
-    private boolean busy(){return snapshot!=null&&(snapshot.status()==MineRequests.WORKING||snapshot.status()==MineRequests.RETURNING);}
+    private boolean busy(){return snapshot!=null&&(snapshot.status()==MineRequests.WORKING||snapshot.status()==MineRequests.RETURNING||snapshot.status()==MineRequests.PAUSED);}
     private boolean ready(){return snapshot!=null&&snapshot.near()&&!busy()&&!waiting&&selected!=null&&quantityValue()>0&&ticks-lastAction>=10;}
     @Override public void render(DrawContext g,int mx,int my,float delta){
         if(!live()){close();return;}
@@ -207,6 +207,7 @@ public final class RequestScreen extends Screen {
             case MineRequests.WORKING->tr("active",snapshot.got(),snapshot.count());
             case MineRequests.RETURNING->tr("returning",snapshot.got(),snapshot.count());
             case MineRequests.FINISHED->tr("finished",snapshot.got(),snapshot.count());
+            case MineRequests.PAUSED->tr("paused_pickaxe",snapshot.got(),snapshot.count());
             default->snapshot.near()?tr("none"):tr("near");
         };
         label(g,status,cx,sy,rw,PAPER,true);
@@ -215,7 +216,7 @@ public final class RequestScreen extends Screen {
             g.fill(bx,sy+11,bx+bw,sy+15,0xFF211A16);
             g.fill(bx,sy+11,bx+(int)(bw*Math.min(1f,snapshot.got()/(float)snapshot.count())),sy+15,0xFFD4A565);
         }
-        button(g,tr(busy()?"cancel":"submit"),middle+6,bottom-31,right-middle-20,16,busy()? !waiting && snapshot.status()==MineRequests.WORKING:ready(),mx,my);
+        button(g,tr(busy()?"cancel":"submit"),middle+6,bottom-31,right-middle-20,16,busy()? !waiting && (snapshot.status()==MineRequests.WORKING||snapshot.status()==MineRequests.PAUSED):ready(),mx,my);
         // Screen.render also renders the background (including the blur pass).
         // The custom ledger has already drawn it before its panels; draw only its widget here.
         search.render(g,mx,my,delta);
@@ -241,7 +242,7 @@ public final class RequestScreen extends Screen {
             adjust(QUICK_STEPS[i]);return true;
         }
         if(hit(x,y,middle+6,bottom-31,right-middle-20,16)){
-            if(!waiting&&busy()&&snapshot.status()==MineRequests.WORKING)send(MineRequests.CANCEL);
+            if(!waiting&&busy()&&(snapshot.status()==MineRequests.WORKING||snapshot.status()==MineRequests.PAUSED))send(MineRequests.CANCEL);
             else if(ready())send(MineRequests.START);
             return true;
         }

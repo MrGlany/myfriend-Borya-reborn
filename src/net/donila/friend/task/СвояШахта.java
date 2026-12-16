@@ -457,9 +457,30 @@ public final class СвояШахта {
         }
         ServerWorld мир = (ServerWorld)world;
         var order = who.заказДобычи();
-        if (order.expedition() && (!order.matchesTrip(this.поход) || !java.util.Objects.equals(order.хозяин(), who.хозяин()))) {
+        if ((order.expedition() || order.waitingForPickaxe()) && !java.util.Objects.equals(order.хозяин(), who.хозяин())) {
             order.finish();
             order.detachExpedition();
+        } else if (order.expedition() && !order.matchesTrip(this.поход)) {
+            // Unexpected trip loss is not permission to restart a cancelled or invalid route.
+            order.finish();
+            order.detachExpedition();
+        }
+        if (order.waitingForPickaxe() && !order.expedition() && this.поход == null
+                && who.естьКирка() && who.стройки().первый() == null && !who.ordered()
+                && who.meters().value("сытость") >= 3.0
+                && мир.getRegistryKey().equals(World.OVERWORLD)) {
+            var owner = мир.getPlayerByUuid(order.хозяин());
+            if (owner != null && owner.isAlive() && !owner.isSpectator()
+                    && !owner.isRemoved() && owner.squaredDistanceTo(who) <= 625) {
+                net.donila.friend.skills.WorldSkills.под(order.хозяин());
+                try {
+                    if (Wheel.вШахтуНельзя(who).isEmpty()) {
+                        Wheel.вШахтуПойти(who, order.хозяин(), мир.getTime());
+                        if (this.поход != null && order.resumeExpedition(this.поход.начат))
+                            net.donila.friend.talk.MineRequestSpeech.resume(who, owner, order.надо()-order.добыто());
+                    }
+                } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            }
         }
         this.послеДождяПроверить(who, мир);
         if (!this.вернутьКнопку) {

@@ -979,5 +979,8 @@
   "mcfriend.requests.catalog": "Ресурсы шахты",
   "mcfriend.requests.page": "%s / %s",
   "mcfriend.requests.quantity_label": "Количество блоков",
-  "mcfriend.requests.quantity_range": "Введи число от 1 до 128"
+  "mcfriend.requests.quantity_range": "Введи число от 1 до 128",
+  "mcfriend.requests.partial_reason": "Боря: добыл %s из %s, но %s. Возвращаюсь.",
+  "mcfriend.requests.paused_pickaxe": "Ждёт кирку: %s / %s",
+  "mcfriend.requests.resume": "Боря: кирка есть! Осталось добыть %s блоков."
 }

@@ -979,5 +979,8 @@
   "mcfriend.requests.catalog": "Mine resources",
   "mcfriend.requests.page": "%s / %s",
   "mcfriend.requests.quantity_label": "Block count",
-  "mcfriend.requests.quantity_range": "Enter a number from 1 to 128"
+  "mcfriend.requests.quantity_range": "Enter a number from 1 to 128",
+  "mcfriend.requests.partial_reason": "Borya: I got %s of %s, but %s. Heading back.",
+  "mcfriend.requests.paused_pickaxe": "Waiting for pickaxe: %s / %s",
+  "mcfriend.requests.resume": "Borya: got a pickaxe! %s blocks left."
 }

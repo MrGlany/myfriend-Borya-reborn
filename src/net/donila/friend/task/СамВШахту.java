@@ -741,9 +741,10 @@ implements Task {
     private void домой(BoryaEntity who, ServerWorld мир, СвояШахта ш, СвояШахта.Поход п, String почему) {
         var order = who.заказДобычи();
         if (order.matchesTrip(п) && order.активен()) {
-            order.finish();
+            boolean tool = "нет кирки".equals(почему);
+            if (tool) order.pauseForPickaxe(); else order.finish();
             var owner = мир.getPlayerByUuid(order.хозяин());
-            if (owner != null) net.donila.friend.talk.MineRequestSpeech.partial(who, owner, order.добыто(), order.надо());
+            if (owner != null) net.donila.friend.talk.MineRequestSpeech.partial(who, owner, order.добыто(), order.надо(), почему, tool);
         } else if (order.matchesTrip(п) && order.добыто() >= order.надо()) {
             var owner = мир.getPlayerByUuid(order.хозяин());
             if (owner != null) net.donila.friend.talk.MineRequestSpeech.complete(who, owner);
@@ -2473,14 +2474,14 @@ implements Task {
                 who.flip("ходить за мной", true);
             }
             McFriend.LOGGER.info("Боря: своя шахта — поход кончен ({}), ты рядом: {}; руды {} из {} ({}/{}/{}), за {} с", new Object[]{п.бросил.isEmpty() ? "норма" : п.бросил, руда ? "отдаю тебе" : "отдавать нечего", п.всего(), п.норма, п.добыто[0], п.добыто[1], п.добыто[2], (мир.getTime() - п.начат) / 20L});
-            if (who.заказДобычи().matchesTrip(п)) { who.заказДобычи().finish(); who.заказДобычи().detachExpedition(); }
+            if (who.заказДобычи().matchesTrip(п)) { who.заказДобычи().endTrip(); }
             ш.кончить(false);
             this.кончил = true;
             return;
         }
         if (who.дом().дом() != null || !руда) {
             McFriend.LOGGER.info("Боря: своя шахта — поход кончен ({}), тебя рядом нет: {}; руды {} из {} ({}/{}/{}), за {} с", new Object[]{п.бросил.isEmpty() ? "норма" : п.бросил, руда ? "несу домой в сундук" : "нести нечего", п.всего(), п.норма, п.добыто[0], п.добыто[1], п.добыто[2], (мир.getTime() - п.начат) / 20L});
-            if (who.заказДобычи().matchesTrip(п)) { who.заказДобычи().finish(); who.заказДобычи().detachExpedition(); }
+            if (who.заказДобычи().matchesTrip(п)) { who.заказДобычи().endTrip(); }
             ш.кончить(п.заМной);
             this.кончил = true;
             return;
