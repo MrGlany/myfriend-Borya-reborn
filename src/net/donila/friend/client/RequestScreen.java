@@ -29,7 +29,7 @@ public final class RequestScreen extends Screen {
     private List<Block> results=List.of();
     private TextFieldWidget search;
     private Block selected;
-    private int left,top,w,h,page,count=16,ticks,lastSend=-100;
+    private int left,top,w,h,page,count=16,ticks,lastQuery=-100,lastAction=-100;
     private float open=0;
     private MineRequests.Snapshot snapshot;
     private String previousSearch="";
@@ -74,7 +74,8 @@ public final class RequestScreen extends Screen {
         search=new TextFieldWidget(textRenderer,left+12,top+54,w*56/100-19,18,tr("search"));
         search.setMaxLength(80);
         search.setText(previousSearch);
-        search.setChangedListener(value->{page=0;filter(value);});
+        search.setSuggestion(previousSearch.isEmpty()?tr("search").getString():null);
+        search.setChangedListener(value->{page=0;filter(value);search.setSuggestion(value.isEmpty()?tr("search").getString():null);});
         addDrawableChild(search);
         filter(previousSearch);
         if(snapshot==null) send(MineRequests.QUERY);
@@ -85,17 +86,19 @@ public final class RequestScreen extends Screen {
                 || Registries.BLOCK.getId(b).toString().toLowerCase(Locale.ROOT).contains(q)).toList();
     }
     private void send(int action) {
-        if(!live() || !ClientPlayNetworking.canSend(MineRequests.Request.TYPE) || ticks-lastSend<10) return;
+        if(!live() || !ClientPlayNetworking.canSend(MineRequests.Request.TYPE)) return;
+        if(action==MineRequests.QUERY ? ticks-lastQuery<20 : ticks-lastAction<10) return;
         String id=selected==null?"":Registries.BLOCK.getId(selected).toString();
         ClientPlayNetworking.send(new MineRequests.Request(action,id,count));
-        lastSend=ticks;
-        if(action!=MineRequests.QUERY) waiting=true;
+        if(action==MineRequests.QUERY) lastQuery=ticks;
+        else {lastAction=ticks;waiting=true;}
     }
     @Override public void tick(){
         super.tick();
         if(!live()){close();return;}
         ticks++;
-        if(ticks-lastSend>=20) send(MineRequests.QUERY);
+        if(waiting && ticks-lastAction>=60) waiting=false;
+        if(!waiting && ticks-lastQuery>=20) send(MineRequests.QUERY);
     }
     private int split(){return left+w*56/100;}
     private int rowH(){return Math.max(18,Math.min(24,(h-109)/ROWS));}
@@ -117,7 +120,7 @@ public final class RequestScreen extends Screen {
         label(g,text,x+ww/2,y+(hh-8)/2,ww-5,enabled?GOLD:0xFFA9A098,true);
     }
     private boolean busy(){return snapshot!=null&&(snapshot.status()==MineRequests.WORKING||snapshot.status()==MineRequests.RETURNING);}
-    private boolean ready(){return snapshot!=null&&snapshot.near()&&!busy()&&!waiting&&selected!=null;}
+    private boolean ready(){return snapshot!=null&&snapshot.near()&&!busy()&&!waiting&&selected!=null&&ticks-lastAction>=10;}
     @Override public void render(DrawContext g,int mx,int my,float delta){
         if(!live()){close();return;}
         renderBackground(g,mx,my,delta);
@@ -160,6 +163,10 @@ public final class RequestScreen extends Screen {
         button(g,Text.literal("+"),right-34,qy,21,17,count<128,mx,my);
         label(g,tr("drops"),cx,qy+21,rw,0xFFBEB09E,true);
         int sy=bottom-63;
+        if(snapshot!=null && snapshot.count()>0 && h>=230){
+            Block active=ЗаказДобычи.resolve(snapshot.block());
+            if(active!=null) label(g,active.getName(),cx,sy-10,rw,GOLD,true);
+        }
         Text status=snapshot==null?tr("wait"):switch(snapshot.status()){
             case MineRequests.ABSENT->tr("unavailable");
             case MineRequests.WORKING->tr("active",snapshot.got(),snapshot.count());

@@ -685,7 +685,7 @@ implements Task {
         }
         var order = who.заказДобычи();
         if (order.matchesTrip(п) && !order.активен()) return "заказ";
-        if (п.набрал()) {
+        if (!order.matchesTrip(п) && п.набрал()) {
             return "норма";
         }
         if (мир.getTime() - п.начат >= 24000L) {
@@ -1131,6 +1131,11 @@ implements Task {
         return 0;
     }
 
+    private static boolean needsLayer(BoryaEntity who, СвояШахта.Поход trip, int layer) {
+        var order = who.заказДобычи();
+        return order.активен() && order.matchesTrip(trip) || trip.надо(layer);
+    }
+
     private void вниз(BoryaEntity who, ServerWorld мир, СвояШахта ш, СвояШахта.Поход п) {
         int низ;
         boolean конец;
@@ -1175,7 +1180,7 @@ implements Task {
         int пояс = СвояШахта.пояс(ступень.getY());
         п.перенестиВниз(пояс);
         boolean bl = конец = я == ш.ступени().size() - 1 && (ступень.getY() <= -58 || this.упёрлась);
-        if (п.надо(пояс) && (СвояШахта.высотаЭтажа(пояс, ступень.getY()) || конец)) {
+        if (needsLayer(who, п, пояс) && (СвояШахта.высотаЭтажа(пояс, ступень.getY()) || конец)) {
             boolean новый;
             СвояШахта.Этаж э = ш.этаж(пояс);
             новый = !э.начат() ? ступень.getY() == СвояШахта.ЭТАЖИ[пояс] || конец : (!э.площадка().equals(ступень) && э.следующий() == null && (пояс == 2 ? ступень.getY() > э.площадка().getY() : ступень.getY() < э.площадка().getY()));
@@ -1214,7 +1219,7 @@ implements Task {
         if (ш.низ().getY() <= -58 || this.упёрлась) {
             int последний = СвояШахта.пояс(ш.низ().getY());
             СвояШахта.Этаж нижний = ш.этаж(последний);
-            if (п.надо(последний) && нижний.начат() && нижний.следующий() == null) {
+            if (needsLayer(who, п, последний) && нижний.начат() && нижний.следующий() == null) {
                 int выше = нижний.площадка().getY() + 5;
                 int к = -1;
                 for (int i = ш.ступени().size() - 1; i >= 0 && СвояШахта.пояс(выше) == последний && выше <= ш.низ().getY() + 20; --i) {
@@ -1236,7 +1241,7 @@ implements Task {
 
     private boolean вПещеру(BoryaEntity who, ServerWorld мир, СвояШахта ш, СвояШахта.Поход п) {
         BlockPos я = who.getBlockPos();
-        if (я.equals(this.окноСмотрел) || !п.надо(СвояШахта.пояс(я.getY())) || !ш.место(я) || !Where.подЗемлёй(мир, я)) {
+        if (я.equals(this.окноСмотрел) || !needsLayer(who, п, СвояШахта.пояс(я.getY())) || !ш.место(я) || !Where.подЗемлёй(мир, я)) {
             return false;
         }
         if (!БЕЗ_МНОГО_ЗЛЫХ && ЗлойВШахте.многоЗлых(who, мир) != null) {
@@ -1261,7 +1266,7 @@ implements Task {
         BlockPos я = who.getBlockPos();
         if (!в.назад) {
             String хватит;
-            хватит = !п.надо(СвояШахта.пояс(в.окно.getY())) ? "доля пояса набрана" : (who.age - в.начал > 3600 ? "три минуты прошли" : (в.длина() > 48.0 ? "далеко от шахты" : null));
+            хватит = !needsLayer(who, п, СвояШахта.пояс(в.окно.getY())) ? "доля пояса набрана" : (who.age - в.начал > 3600 ? "три минуты прошли" : (в.длина() > 48.0 ? "далеко от шахты" : null));
             if (хватит != null) {
                 McFriend.LOGGER.info("Боря: своя шахта — из пещеры назад ({}); точек пути {}, руды {} из {}", new Object[]{хватит, в.путь.size(), п.всего(), п.норма});
                 в.назад = true;
@@ -1367,7 +1372,7 @@ implements Task {
             McFriend.LOGGER.info("Боря: своя шахта — этаж пояса {} не даёт нужной руды ({} блоков камня подряд): иду ниже; руды {} из {} ({}/{}/{})", new Object[]{пояс + 1, this.пустых, п.всего(), п.норма, п.добыто[0], п.добыто[1], п.добыто[2]});
             this.этажПройден[пояс] = true;
         }
-        СвояШахта.Забой забой = з = п.надо(пояс) && !this.этажПройден[пояс] ? э.следующий() : null;
+        СвояШахта.Забой забой = з = needsLayer(who, п, пояс) && !this.этажПройден[пояс] ? э.следующий() : null;
         if (з == null) {
             this.этажПройден[пояс] = true;
             if (наСтупени >= 0) {
@@ -1706,6 +1711,7 @@ implements Task {
             if (к.самОт == null) {
                 return false;
             }
+            if (к.жила != null && !к.orderAllows(who, к.жила.образец)) к.бросить(мир, "другая руда в поручении");
             if (к.жила != null) {
                 if (!к.докопать(мир, who)) {
                     к.бросить(мир, "докапывать нельзя");
@@ -1985,6 +1991,10 @@ implements Task {
         BlockPos target = requestTarget;
         if (!orderFace(who, world, shaft, target, block)) {
             requestTarget = null;
+            if(target.equals(this.бью)) {
+                world.setBlockBreakingInfo(who.getId(),target,-1);
+                this.бью=null;
+            }
             return false;
         }
         BlockState state = world.getBlockState(target);
@@ -2023,7 +2033,8 @@ implements Task {
             BlockPos neighbor = pos.offset(side);
             if (!BehaviorMining.canChange(world, neighbor) || !world.getFluidState(neighbor).isEmpty()) return false;
         }
-        if (world.getBlockState(pos.up()).getBlock() instanceof FallingBlock) return false;
+        if (world.getBlockState(pos.up()).getBlock() instanceof FallingBlock || shaft.опасноБлиже(pos,3.0)
+                || Кирка.подИгроком(world,pos) || ЗлойВШахте.злойУ(who,pos,10.0)!=null) return false;
         return FarmApproach.reachable(who, world, Vec3d.ofCenter(pos), pos)
                 && OrderHarvest.eligible(who, world, who.хозяин(), pos, world.getBlockState(pos));
     }

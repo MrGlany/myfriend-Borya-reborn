@@ -1,0 +1,94 @@
+package net.donila.friend.task;
+
+import java.util.UUID;
+import net.donila.friend.entity.ModEntities;
+import net.donila.friend.net.MineRequests;
+import net.donila.friend.test.ConnectedTestPlayer;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.block.Blocks;
+import net.minecraft.item.Items;
+import net.minecraft.nbt.NbtCompound;
+import net.minecraft.test.GameTest;
+import net.minecraft.test.TestContext;
+import net.minecraft.util.math.BlockPos;
+
+public final class MineRequestGameTests implements FabricGameTest {
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="requestLedger")
+    public void requestTripAndCatalog(TestContext context) {
+        UUID owner=UUID.randomUUID();
+        var shaft=new СвояШахта();
+        var trip=shaft.начать(owner,31,8,false);
+        var order=new ЗаказДобычи();
+        order.начать(owner,"minecraft:stone",16);
+        order.bindExpedition(trip.начат);
+        order.добыл(5);
+        var root=new NbtCompound();
+        order.save(root);
+        var loaded=new ЗаказДобычи();
+        loaded.load(root);
+        context.assertTrue(loaded.активен() && loaded.matchesTrip(trip) && loaded.добыто()==5
+                && loaded.requested(trip,Blocks.STONE) && !loaded.requested(trip,Blocks.DIAMOND_ORE),"request NBT or target lost");
+        var other=new СвояШахта().начать(UUID.randomUUID(),31,8,false);
+        context.assertFalse(loaded.matchesTrip(other),"another owner's trip accepted");
+        loaded.finish();
+        context.assertTrue(!loaded.активен() && loaded.matchesTrip(trip) && loaded.добыто()==5,"partial result lost");
+        loaded.detachExpedition();
+        context.assertFalse(loaded.matchesTrip(trip),"detached order still controls trip");
+        context.assertTrue(MineRequests.catalog(Blocks.STONE) && MineRequests.catalog(Blocks.DIAMOND_ORE)
+                && MineRequests.isOre(TestLootFixture.ORE) && !MineRequests.catalog(Blocks.CHEST)
+                && !MineRequests.catalog(Blocks.NETHER_QUARTZ_ORE),"catalog policy rejected natural resources or admitted unsafe target");
+        context.complete();
+    }
+
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="requestActualHarvest")
+    public void requestLootAndOwnerIsolation(TestContext context) {
+        var world=context.getWorld();
+        var at=context.getAbsolutePos(new BlockPos(1,1,1));
+        var target=context.getAbsolutePos(new BlockPos(2,1,1));
+        var who=ModEntities.BORYA.create(world);
+        context.assertTrue(who!=null,"missing companion");
+        var owner=ConnectedTestPlayer.createWithGameMode(context);
+        var guest=ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            who.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+0.5,0,0);
+            owner.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+1.5,0,0);
+            guest.refreshPositionAndAngles(at.getX()+1.5,at.getY(),at.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            context.assertTrue(world.spawnEntity(who),"companion spawn rejected");
+            var trip=who.свояШахта().начать(owner.getUuid(),world.getTime(),8,false);
+            var order=who.заказДобычи();
+            order.начать(owner.getUuid(),"mcfriend_gametest:fixture_ore",2);
+            order.bindExpedition(trip.начат);
+            var query=new MineRequests.Request(MineRequests.QUERY,"",0);
+            var own=MineRequests.receive(owner,query);
+            var foreign=MineRequests.receive(guest,query);
+            context.assertTrue(own!=null && own.status()==MineRequests.WORKING && own.count()==2,
+                    "owner did not see own request");
+            context.assertTrue(foreign!=null && foreign.status()==MineRequests.ABSENT && foreign.block().isEmpty(),
+                    "foreign user saw private request");
+            context.assertFalse(who.tasks().find(ДобычаПоЗаказу.class).claims(who),"legacy task competed with expedition");
+            var state=TestLootFixture.ORE.getDefaultState();
+            world.setBlockState(target,state,3);
+            context.assertTrue(BehaviorMining.breakOre(who,world,target,state)==BehaviorMining.OreResult.BROKEN,
+                    "requested external ore harvest failed");
+            context.assertTrue(order.добыто()==1 && world.getBlockState(target).isAir(),"progress did not track actual break");
+            var entries=who.снаряжение().returns().snapshot();
+            context.assertTrue(entries.size()==2 && entries.stream().allMatch(e->owner.getUuid().equals(e.recipient())),
+                    "request loot assigned to wrong recipient");
+            context.assertTrue(entries.stream().filter(e->e.stack().isOf(Items.AMETHYST_SHARD)).mapToInt(e->e.stack().getCount()).sum()==3,
+                    "custom loot table not preserved");
+            context.assertTrue(BehaviorMining.breakOre(who,world,target,state)==BehaviorMining.OreResult.FAILED
+                    && order.добыто()==1,"repeated break duplicated progress");
+            MineRequests.receive(guest,new MineRequests.Request(MineRequests.CANCEL,"",0));
+            context.assertTrue(order.активен(),"foreign cancellation succeeded");
+            MineRequests.receive(owner,new MineRequests.Request(MineRequests.CANCEL,"",0));
+            context.assertTrue(!order.активен() && order.добыто()==1 && order.matchesTrip(trip)
+                    && who.снаряжение().returns().hasOrderFor(owner.getUuid()),"cancellation lost return state or items");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(guest);
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+}

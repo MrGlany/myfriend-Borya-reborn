@@ -456,6 +456,11 @@ public final class СвояШахта {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
+        var order = who.заказДобычи();
+        if (order.expedition() && (!order.matchesTrip(this.поход) || !java.util.Objects.equals(order.хозяин(), who.хозяин()))) {
+            order.finish();
+            order.detachExpedition();
+        }
         this.послеДождяПроверить(who, мир);
         if (!this.вернутьКнопку) {
             return;

@@ -699,6 +699,12 @@ public final class Кирка {
     /** A newly cut face must be inspected before the next stair/corridor block. */
     void exposedOreFace() { oreExposure = true; }
 
+    boolean orderAllows(BoryaEntity who, BlockState state) {
+        var order = who.заказДобычи();
+        var trip = who.свояШахта().поход();
+        return !order.активен() || !order.matchesTrip(trip) || order.requested(trip,state.getBlock());
+    }
+
     BlockPos найти(ServerWorld мир, BoryaEntity who) {
         BlockPos here = who.getBlockPos();
         if (!this.сам() && (who.вПутиДомой() || !Теснота.подЗемлёй(мир, here))) {
@@ -709,6 +715,7 @@ public final class Кирка {
         boolean cached = sameContext && who.age >= this.искалВ && who.age - this.искалВ < 20;
         if (cached && this.нашёл != null && (!BehaviorMining.canChange(мир, this.нашёл)
                 || !Кирка.поНавыку(мир.getBlockState(this.нашёл))
+                || this.сам() && !orderAllows(who, мир.getBlockState(this.нашёл))
                 || this.неТрогать.containsKey(this.нашёл)
                 || !FollowMovement.oreTargetAllowed(who, this.нашёл)
                 || this.сам() && this.нашёл.getSquaredDistance(this.самОт) > 256.0)) this.нашёл = null;
@@ -758,7 +765,7 @@ public final class Кирка {
                     к.set(центр.getX() + dx, центр.getY() + dy, центр.getZ() + dz);
                     if (!BehaviorMining.canChange(мир, к)) continue;
                     BlockState s = мир.getBlockState((BlockPos)к);
-                    if (!Кирка.поНавыку(s) || this.неТрогать.containsKey(к) || (сам ? к.getSquaredDistance((Vec3i)this.самОт) > 256.0 : Vec3d.ofCenter((Vec3i)к).distanceTo(ты.getPos()) > 24.0)
+                    if (!Кирка.поНавыку(s) || сам && !orderAllows(who,s) || this.неТрогать.containsKey(к) || (сам ? к.getSquaredDistance((Vec3i)this.самОт) > 256.0 : Vec3d.ofCenter((Vec3i)к).distanceTo(ты.getPos()) > 24.0)
                             || !FollowMovement.oreTargetAllowed(escortOwner, к, leashSq)) continue;
                     годные.add(к.toImmutable());
                 }

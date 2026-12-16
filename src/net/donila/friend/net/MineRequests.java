@@ -7,6 +7,7 @@ import net.donila.friend.entity.ModEntities;
 import net.donila.friend.skills.WorldSkills;
 import net.donila.friend.task.ЗаказДобычи;
 import net.donila.friend.task.СвояШахта;
+import net.donila.friend.task.ПодЗемлёй;
 import net.donila.friend.wheel.Wheel;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -36,13 +37,15 @@ public final class MineRequests {
     public static boolean isOre(Block block) {
         var state=block.getDefaultState();
         String path=Registries.BLOCK.getId(block).getPath();
-        return state.isIn(ORES) || (state.isIn(BlockTags.PICKAXE_MINEABLE) && (path.endsWith("_ore") || path.startsWith("ore_")))
+        return ПодЗемлёй.руда(state)!=null || state.isIn(ORES) || (state.isIn(BlockTags.PICKAXE_MINEABLE) && (path.endsWith("_ore") || path.startsWith("ore_")))
                 || block==Blocks.ANCIENT_DEBRIS;
     }
     public static boolean catalog(Block block) {
         if (block==null || block.asItem()==Items.AIR || ЗаказДобычи.resolve(Registries.BLOCK.getId(block).toString())==null) return false;
         var state=block.getDefaultState();
-        return isOre(block) || state.isIn(BlockTags.BASE_STONE_OVERWORLD) || state.isIn(BlockTags.BASE_STONE_NETHER)
+        if(block==Blocks.ANCIENT_DEBRIS || block==Blocks.NETHER_QUARTZ_ORE || block==Blocks.NETHER_GOLD_ORE
+                || state.isIn(BlockTags.BASE_STONE_NETHER)) return false;
+        return isOre(block) || state.isIn(BlockTags.BASE_STONE_OVERWORLD)
                 || state.isIn(STONES) || block==Blocks.CALCITE || block==Blocks.TUFF
                 || block==Blocks.COBBLESTONE || block==Blocks.COBBLED_DEEPSLATE;
     }
@@ -66,10 +69,14 @@ public final class MineRequests {
         PayloadTypeRegistry.playS2C().register(Snapshot.TYPE,Snapshot.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(Request.TYPE,(packet,context)->{
             ServerPlayerEntity player=context.player();
-            if (!RequestGuard.allow(player,RequestGuard.Action.REQUESTS)) return;
-            Snapshot result=handle(player,packet);
-            if (ServerPlayNetworking.canSend(player,Snapshot.TYPE)) ServerPlayNetworking.send(player,result);
+            Snapshot result=receive(player,packet);
+            if (result!=null && ServerPlayNetworking.canSend(player,Snapshot.TYPE)) ServerPlayNetworking.send(player,result);
         });
+    }
+    public static Snapshot receive(ServerPlayerEntity player,Request packet) {
+        if (packet==null || packet.action<QUERY || packet.action>CANCEL || !RequestGuard.allow(player,
+                packet.action==QUERY?RequestGuard.Action.REQUESTS_QUERY:RequestGuard.Action.REQUESTS)) return null;
+        return handle(player,packet);
     }
     private static BoryaEntity own(ServerPlayerEntity player) {
         return player.getServerWorld().getEntitiesByType(ModEntities.BORYA,b->BoryaAccess.owns(player,b))
@@ -113,8 +120,8 @@ public final class MineRequests {
         try {
             String blocker=Wheel.вШахтуНельзя(who);
             if(!blocker.isEmpty()) {say(player,blocker);return snapshot(player,who);}
-            order.начать(player.getUuid(),Registries.BLOCK.getId(block).toString(),packet.count);
             Wheel.вШахтуПойти(who,player.getUuid(),player.getWorld().getTime());
+            order.начать(player.getUuid(),Registries.BLOCK.getId(block).toString(),packet.count);
             order.bindExpedition(who.свояШахта().поход().начат);
             say(player,"mcfriend.requests.accepted",block.getName(),packet.count);
         } finally {WorldSkills.назад();}

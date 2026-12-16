@@ -14,7 +14,8 @@
       "net.donila.friend.skills.SkillGameTests",
       "net.donila.friend.home.HomeScanGameTests",
       "net.donila.friend.talk.DialogueGameTests",
-      "net.donila.friend.task.TooltipAndCatnipGameTests"
+      "net.donila.friend.task.TooltipAndCatnipGameTests",
+      "net.donila.friend.task.MineRequestGameTests"
     ]
   },
   "depends": {
