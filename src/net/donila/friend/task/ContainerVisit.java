@@ -166,6 +166,7 @@ final class ContainerVisit {
     }
 
     boolean open(BoryaEntity who) {
+        if(!net.donila.friend.home.StockAccess.routePermitted(world,pos,who.хозяин()))return false;
         if (mod!=null) {
             if(who!=visitor)return false;
             Inventory before=mod.snapshot(who,world);if(before==null)return false;
@@ -184,7 +185,8 @@ final class ContainerVisit {
 
     private Inventory resolve(BoryaEntity who) {
         if (who != visitor || who.interactionRevision()!=revision || who.getWorld() != world || !who.isAlive()
-                || !FarmApproach.reachable(who,world,Vec3d.ofCenter(pos),pos) || !intact()) return null;
+                || !FarmApproach.reachable(who,world,Vec3d.ofCenter(pos),pos) || !intact()
+                || !net.donila.friend.home.StockAccess.routePermitted(world,pos,who.хозяин())) return null;
         return authorized == null ? Box.autonomousAt(who, world, pos) : authorized.get();
     }
 

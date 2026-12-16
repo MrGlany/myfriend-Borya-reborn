@@ -26,14 +26,16 @@ public final class StockPawSync {
     public static void forget(ServerPlayerEntity player){sent.remove(player.getUuid());}
     public static void tick(MinecraftServer server){
         if(server.getTicks()%20!=0)return;
-        for(var world:server.getWorlds())for(var player:world.getPlayers()){
-            if(!ServerPlayNetworking.canSend(player,StockPaws.TYPE))continue;
-            long[] positions=visible(world,player);
-            Sent previous=sent.get(player.getUuid());
-            if(previous!=null&&previous.world==world&&Arrays.equals(previous.positions,positions))continue;
-            ServerPlayNetworking.send(player,new StockPaws(world.getRegistryKey().getValue(),positions));
-            sent.put(player.getUuid(),new Sent(world,positions));
-        }
+        for(var world:server.getWorlds())for(var player:world.getPlayers())refresh(player);
+    }
+    public static void refresh(ServerPlayerEntity player){
+        if(!ServerPlayNetworking.canSend(player,StockPaws.TYPE))return;
+        var world=player.getServerWorld();
+        long[] positions=visible(world,player);
+        Sent previous=sent.get(player.getUuid());
+        if(previous!=null&&previous.world==world&&Arrays.equals(previous.positions,positions))return;
+        ServerPlayNetworking.send(player,new StockPaws(world.getRegistryKey().getValue(),positions));
+        sent.put(player.getUuid(),new Sent(world,positions));
     }
     private static long[] visible(ServerWorld world,ServerPlayerEntity player){
         if(world.getEntitiesByType(ModEntities.BORYA,b->BoryaAccess.owns(player,b)).isEmpty())return new long[0];

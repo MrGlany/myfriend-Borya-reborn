@@ -68,7 +68,9 @@ final class КСундуку {
             закрыть(мир);
             return Итог.НЕ_ДОШЁЛ;
         }
-        if (visit == null || !Лишнее.цел(мир, this.сундук)) {
+        if (visit == null || !Лишнее.цел(мир, this.сундук)
+                || !net.donila.friend.home.StockAccess.routePermitted(мир,this.сундук,who.хозяин())) {
+            this.стоп(who);
             this.закрыть(мир);
             return this.следующий(who, мир, сейчас) ? Итог.ИДЁТ : Итог.ГОТОВО;
         }

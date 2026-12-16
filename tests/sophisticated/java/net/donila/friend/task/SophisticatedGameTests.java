@@ -210,6 +210,14 @@ public final class SophisticatedGameTests implements FabricGameTest {
             firstLid.setOpen(false);firstLid.step();
             c.assertTrue(visit.moveToBag(who,st->st.isOf(Items.DIAMOND),5)==5
                     && count(nativeStore,diamond)==7,"double chest exact transfer failed");
+            c.assertTrue(net.donila.friend.home.StockAccess.marked(world,main,owner.getUuid())
+                    && !net.donila.friend.home.StockAccess.marked(world,other,owner.getUuid()),"double chest should have one owner paw");
+            Placed.of(world).setStockAccess(other,owner.getUuid(),false);
+            c.assertTrue(!SophisticatedStock.candidate(who,world,main)&&!SophisticatedStock.candidate(who,world,other)
+                    && !net.donila.friend.home.StockAccess.marked(world,main,owner.getUuid())
+                    && visit.moveToBag(who,st->true,1)==0,"secondary denial bypassed primary visit");
+            Placed.of(world).setStockAccess(other,owner.getUuid(),true);
+            c.assertTrue(SophisticatedStock.candidate(who,world,main),"double chest permission not restored");
             invoke(world.getBlockEntity(other),"setMainPos",BlockPos.class,at.west());
             c.assertTrue(visit.moveToBag(who,st->true,1)==0 && count(nativeStore,diamond)==7,
                     "invalid native link did not invalidate visit");

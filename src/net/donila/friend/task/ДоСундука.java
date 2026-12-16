@@ -70,7 +70,10 @@ final class ДоСундука {
 
     private Итог tickInternal(ServerWorld мир,BoryaEntity who,Consumer<Inventory> дело,Consumer<ContainerVisit> homeAction) {
         if (this.сундук == null || visit == null || this.chestWorld != мир || who.getWorld() != мир
-                || !BehaviorMining.canChange(мир, this.сундук)) return Итог.НЕ_ДОШЁЛ;
+                || !BehaviorMining.canChange(мир, this.сундук)
+                || !net.donila.friend.home.StockAccess.routePermitted(мир,this.сундук,who.хозяин())) {
+            approach.stop(who);закрыть(мир);return Итог.НЕ_ДОШЁЛ;
+        }
         Vec3d aim = Vec3d.ofCenter(сундук);
         if (this.шаг == 0) {
             if (approach.expired(who)) return Итог.НЕ_ДОШЁЛ;

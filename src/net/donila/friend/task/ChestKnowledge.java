@@ -33,6 +33,10 @@ final class ChestKnowledge {
         }
     }
 
+    void invalidate(BlockPos pos){
+        seen.remove(pos);seen.values().removeIf(note->pos.equals(note.other));
+        refused.remove(pos);origins.removeIf(o->pos.equals(o.pos));
+    }
     boolean mayRetry(BoryaEntity who,ServerWorld current,BlockPos pos){
         scope(who,current);
         Long until=refused.get(pos);

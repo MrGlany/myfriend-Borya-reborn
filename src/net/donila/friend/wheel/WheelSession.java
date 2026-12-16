@@ -23,8 +23,13 @@ public final class WheelSession {
         UUID token = UUID.randomUUID();
         Set<String> allowed = answers.stream().filter(WheelShow.Ответ::можно)
                 .map(WheelShow.Ответ::id).collect(Collectors.toUnmodifiableSet());
+        var world=player.getServerWorld();
+        var stock=new java.util.LinkedHashMap<net.minecraft.util.math.BlockPos,UUID>();
+        if(position!=Long.MIN_VALUE&&(allowed.contains("stock_deny")||allowed.contains("stock_allow")))
+            for(var p:net.donila.friend.home.StockAccess.cells(world,net.minecraft.util.math.BlockPos.fromLong(position)))
+                stock.put(p,net.donila.friend.home.Placed.of(world).trackIdentity(p));
         OPEN.put(player, new Session(token, new java.lang.ref.WeakReference<>(borya), borya.getUuid(), borya.interactionRevision(), player.getServerWorld(),
-                player.getServer().getTicks(), position, allowed));
+                player.getServer().getTicks(), position, allowed,java.util.Map.copyOf(stock)));
         return token;
     }
 
@@ -35,6 +40,11 @@ public final class WheelSession {
         if (!RequestGuard.connected(player) || session.world != player.getServerWorld() || !matches(session.token, pick.session(),
                 session.position, pick.кровать(), session.allowed, pick.id(),
                 session.opened, player.getServer().getTicks())) return null;
+        if(pick.id().equals("stock_allow")||pick.id().equals("stock_deny")){
+            var cells=net.donila.friend.home.StockAccess.cells(session.world,net.minecraft.util.math.BlockPos.fromLong(session.position));
+            if(cells.isEmpty()||!session.stock.keySet().equals(java.util.Set.copyOf(cells))
+                    ||session.stock.entrySet().stream().anyMatch(e->!net.donila.friend.home.Placed.of(session.world).matchesIdentity(e.getKey(),e.getValue())))return null;
+        }
         if (!(session.world.getEntity(session.borya) instanceof BoryaEntity target)
                 || session.instance.get() != target || session.revision != target.interactionRevision()
                 || !BoryaAccess.owns(player, target) || target.squaredDistanceTo(player) > 16384.0) return null;
@@ -52,5 +62,5 @@ public final class WheelSession {
 
     private record Session(UUID token, java.lang.ref.WeakReference<BoryaEntity> instance, UUID borya,
                            long revision, ServerWorld world, int opened,
-                           long position, Set<String> allowed) {}
+                           long position, Set<String> allowed, Map<net.minecraft.util.math.BlockPos,UUID> stock) {}
 }

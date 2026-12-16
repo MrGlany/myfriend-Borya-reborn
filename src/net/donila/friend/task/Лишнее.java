@@ -218,6 +218,7 @@ public final class Лишнее {
 
     static boolean цел(ServerWorld мир, BlockPos p) {
         return BehaviorMining.canChange(мир, p) && (мир.getBlockState(p).getBlock() instanceof ChestBlock
+                || мир.getBlockState(p).getBlock() instanceof net.minecraft.block.BarrelBlock
                 || SophisticatedStock.supported(мир.getBlockEntity(p),мир.getBlockState(p)));
     }
 

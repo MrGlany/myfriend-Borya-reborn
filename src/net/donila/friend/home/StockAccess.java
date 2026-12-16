@@ -50,6 +50,16 @@ public final class StockAccess {
     public static boolean permitted(ServerWorld world,BlockPos pos,UUID owner) {
         return Placed.of(world).stockPermitted(pos,owner);
     }
+    /** Permission-only check for an in-flight visit, including either half. */
+    public static boolean routePermitted(ServerWorld world,BlockPos pos,UUID owner) {
+        if(!WorldAccess.available(world,pos)||!permitted(world,pos,owner))return false;
+        var state=world.getBlockState(pos);
+        if(state.contains(Properties.CHEST_TYPE)&&state.get(Properties.CHEST_TYPE)!=ChestType.SINGLE){
+            BlockPos other=pos.offset(ChestBlock.getFacing(state));
+            if(!WorldAccess.available(world,other)||!permitted(world,other,owner))return false;
+        }
+        return true;
+    }
     private static boolean legacyHome(BoryaEntity who,ServerWorld world,BlockPos pos) {
         return who.дом().дом()!=null && BoryaBed.вДоме(who.дом().дом(),pos)
                 && Structures.какая(world,pos)==null && !net.donila.friend.diary.Where.вШахте(world,pos);
@@ -76,9 +86,11 @@ public final class StockAccess {
         if(!manageable(player,who,pos))return false;
         var world=player.getServerWorld();
         if(enabled(world,pos,player.getUuid())==allow)return false;
-        for(BlockPos p:cells(world,pos))Placed.of(world).setStockAccess(p,player.getUuid(),allow);
-        if(!allow) who.tasks().прервать(who,"запретили пользоваться сундуком");
-        StockPawSync.forget(player);
+        for(BlockPos p:cells(world,pos)){
+            Placed.of(world).setStockAccess(p,player.getUuid(),allow);
+            who.tasks().invalidateStock(p);
+        }
+        StockPawSync.refresh(player);
         return true;
     }
     /** Called only after a successful physical opening, not during remote selection. */

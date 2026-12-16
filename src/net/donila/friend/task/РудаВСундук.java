@@ -174,7 +174,9 @@ implements Task {
         }
         ServerWorld мир = (ServerWorld)world;
         long сейчас = мир.getTime();
-        if (!BehaviorMining.canChange(мир, this.сундук) || !Лишнее.цел(мир,this.сундук)) {
+        if (!BehaviorMining.canChange(мир, this.сундук) || !Лишнее.цел(мир,this.сундук)
+                || !net.donila.friend.home.StockAccess.routePermitted(мир,this.сундук,who.хозяин())) {
+            this.стоп(who);
             this.дальше(who, мир);
             return;
         }
