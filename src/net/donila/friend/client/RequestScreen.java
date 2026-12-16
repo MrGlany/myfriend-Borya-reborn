@@ -181,7 +181,9 @@ public final class RequestScreen extends Screen {
             g.fill(bx,sy+11,bx+(int)(bw*Math.min(1f,snapshot.got()/(float)snapshot.count())),sy+15,0xFFD4A565);
         }
         button(g,tr(busy()?"cancel":"submit"),middle+6,bottom-31,right-middle-20,16,busy()? !waiting && snapshot.status()==MineRequests.WORKING:ready(),mx,my);
-        super.render(g,mx,my,delta);
+        // Screen.render also renders the background (including the blur pass).
+        // The custom ledger has already drawn it before its panels; draw only its widget here.
+        search.render(g,mx,my,delta);
         for(int i=0;i<ROWS&&start+i<results.size();i++)if(hit(mx,my,left+11,top+76+i*rh,middle-left-18,rh-2)){
             Block b=results.get(start+i);
             g.drawTooltip(textRenderer,List.of(b.getName(),Text.literal(Registries.BLOCK.getId(b).toString())),mx,my);
