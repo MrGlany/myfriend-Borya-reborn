@@ -1700,6 +1700,33 @@ public final class AcceptanceGameTests implements FabricGameTest {
         } finally { who.discard();removePlayer(c,player); }
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "homeRepairFallback")
+    public void homeRepairUsesPlanksForMissingDecorativeWall(TestContext c) {
+        var world=c.getWorld();var pos=base(c).up(10);
+        floor(c,pos,-5,5,-5,5);
+        var player=player(c,pos.north(3));var who=companion(c,pos.north(2));
+        var wall=pos.north().up();
+        try{
+            who.хозяин(player.getUuid());
+            who.дом().поставить(new net.donila.friend.home.HomeMemory.Дом(pos.getX(),pos.getZ(),pos.getY(),pos.getY()+4,
+                    new float[]{pos.getX()-5,pos.getX()+5,pos.getX()+5,pos.getX()-5},
+                    new float[]{pos.getZ()-5,pos.getZ()-5,pos.getZ()+5,pos.getZ()+5},
+                    net.donila.friend.home.HomeGuess.Ступень.ДОМ,1.0,true,world.getTime(),player.getUuid()));
+            world.setBlockState(wall,Blocks.CHISELED_STONE_BRICKS.getDefaultState(),3);
+            var before=HomeDamage.capture(who,world,wall,List.of(wall));
+            c.assertTrue(before.size()==1&&before.getFirst().structure(),"unmarked decorative wall not captured");
+            var cell=before.getFirst();
+            world.setBlockState(wall,Blocks.AIR.getDefaultState(),3);
+            who.bag().setStack(0,new ItemStack(Items.BIRCH_PLANKS,3));
+            c.assertTrue(CraterRepair.fallbackInBag(who,world,cell)==Items.BIRCH_PLANKS,"available planks not selected");
+            c.assertFalse(CraterRepair.placeStructure(who,world,cell,Items.DIRT),"dirt accepted as wall substitute");
+            c.assertTrue(CraterRepair.placeStructure(who,world,cell,Items.BIRCH_PLANKS),"plank fallback failed");
+            c.assertTrue(world.getBlockState(wall).isOf(Blocks.BIRCH_PLANKS)&&who.howMany(Items.BIRCH_PLANKS)==2,"fallback did not consume real plank");
+            c.assertFalse(CraterRepair.placeStructure(who,world,cell,Items.BIRCH_PLANKS),"fallback overwrote repaired wall");
+            c.complete();
+        }finally{who.discard();removePlayer(c,player);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "pitUnderHouse")
     public void manualPitBelowRoofAndBedNeverFillsRoom(TestContext c) {
         var world=c.getWorld();

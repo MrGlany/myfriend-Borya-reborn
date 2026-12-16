@@ -55,6 +55,8 @@ public final class CraterRepair implements Task {
     private boolean finished, checkedHome;
     private UUID rainRemarkSite;
     private final Set<Item> exhaustedMaterials = new HashSet<>();
+    private final Set<Item> unavailableStructure = new HashSet<>();
+    private final Set<BlockPos> deferredStructure = new HashSet<>();
 
     @Override public String name() { return "восстанавливает ландшафт"; }
     @Override public int rank() { return 13; }
@@ -285,6 +287,7 @@ public final class CraterRepair implements Task {
         failedSources.clear();
         search = null;
         exhaustedMaterials.clear();
+        unavailableStructure.clear();deferredStructure.clear();
         target = null;
         collectQuiet = 0;
         inspectedTicks = 0;
@@ -453,12 +456,13 @@ public final class CraterRepair implements Task {
 
     private void fillOrMissing(BoryaEntity who, Needs n) {
         if (hasFillBatch(who, n)) transition(who, Phase.FILL);
+        else if(hasPendingStructure()) terrainDone(who);
         else missing(who);
     }
 
     private void supply(BoryaEntity who) {
         Needs n = needs();
-        if (n.blocked) { pause(); return; }
+        if (n.blocked) { terrainStalled(who); return; }
         if (n.total == 0) { terrainDone(who); return; }
         int dirt = who.howMany(Items.DIRT), stone = who.howMany(Items.COBBLESTONE);
         if (enough(n.total, n.surface, dirt, stone) || (long)dirt + stone >= 32 && hasFillBatch(who, n)) {
@@ -562,7 +566,7 @@ public final class CraterRepair implements Task {
 
     private void fill(BoryaEntity who) {
         Needs n = needs();
-        if (n.blocked) { pause(); return; }
+        if (n.blocked) { terrainStalled(who); return; }
         if (n.total == 0) { terrainDone(who); return; }
         if (!hasFillBatch(who, n)) { checkedHome=false; triedChests.clear(); transition(who, Phase.SUPPLY); return; }
         List<ItemEntity> remainingDrops=groundDrops();
@@ -584,7 +588,7 @@ public final class CraterRepair implements Task {
                     .orElse(null);
             if (next == null) {
                 McFriend.LOGGER.info("Боря: ремонт — доступных клеток сейчас нет, осталось {}",n.total);
-                pause(); return;
+                terrainStalled(who); return;
             }
             setTarget(who,next);
         }
@@ -617,29 +621,46 @@ public final class CraterRepair implements Task {
         return true;
     }
 
+    private boolean hasPendingStructure() {
+        return site.cells.stream().anyMatch(c->c.structure()&&WorldAccess.available(workWorld,c.pos())&&workWorld.getBlockState(c.pos()).isAir());
+    }
+    private void terrainStalled(BoryaEntity who) {
+        if(hasPendingStructure())terrainDone(who);else pause();
+    }
+
     private void terrainDone(BoryaEntity who) {
-        if(site.cells.stream().anyMatch(CraterSite.Cell::structure)) {
+        if(hasPendingStructure()) {
             failedCells.clear();
             triedChests.clear();
             transition(who,Phase.REBUILD);
-        } else complete(who);
+        } else { Needs n=needs();if(n.blocked||n.total>0||site.cells.stream().anyMatch(c->c.structure()&&!WorldAccess.available(workWorld,c.pos())))pause();else complete(who); }
     }
 
     private void rebuild(BoryaEntity who) {
         var remaining=site.cells.stream().filter(CraterSite.Cell::structure)
                 .filter(c->!WorldAccess.available(workWorld,c.pos()) || workWorld.getBlockState(c.pos()).isAir()).toList();
-        if(remaining.isEmpty()) { complete(who); return; }
+        if(remaining.isEmpty()) { terrainDone(who); return; }
         var cell=remaining.stream().filter(c->WorldAccess.available(workWorld,c.pos()) && !failedCells.contains(c.pos())
                         && WorldAccess.autonomous(who,workWorld,c.pos(),WorldAccess.Action.PLACE)
-                        && c.original().canPlaceAt(workWorld,c.pos()))
+                        && !deferredStructure.contains(c.pos()))
                 .min(java.util.Comparator.comparingInt((CraterSite.Cell c)->c.pos().getY())
                         .thenComparingDouble(c->who.squaredDistanceTo(Vec3d.ofCenter(c.pos())))).orElse(null);
         if(target!=null) {
             var current=remaining.stream().filter(c->c.pos().equals(target)).findFirst().orElse(null);
-            if(current!=null && !failedCells.contains(target) && WorldAccess.available(workWorld,target)) cell=current;
+            if(current!=null && !failedCells.contains(target) && !deferredStructure.contains(target) && WorldAccess.available(workWorld,target)) cell=current;
         }
         if(cell==null) { pause();return; }
-        Item item=cell.original().getBlock().asItem();
+        Item original=cell.original().getBlock().asItem();
+        Item item=original;
+        if(ConstructionRecipes.count(who.bag(),original)==0 && unavailableStructure.contains(original)){
+            item=fallbackInBag(who,workWorld,cell);
+            if(item==null)item=fallbackFromStock(who,workWorld,cell);
+            if(item==null&&BuildSkills.procurement(who)){
+                var wood=preferredWood(who,workWorld,cell);
+                if(!unavailableStructure.contains(wood.planks))item=wood.planks;
+            }
+            if(item==null){deferredStructure.add(cell.pos());setTarget(who,null);return;}
+        }
         if(structureItem!=item) {
             structureItem=item;triedChests.clear();structureSupply.stop(who);setTarget(who,null);
         }
@@ -648,10 +669,10 @@ public final class CraterRepair implements Task {
             var chain=BuildSkills.procurement(who)?ConstructionRecipes.needs(who,workWorld,item)
                     :List.of(new ConstructionRecipes.Need(item,1));
             for(var need:chain) {
-                for(BlockPos pos:ChestKnowledge.candidates(who,workWorld,ДеревянныеВещи.сундукиДома(who,workWorld),s->ConstructionRecipes.plain(s,need.item()))) {
+                for(BlockPos pos:ChestKnowledge.candidates(who,workWorld,ДеревянныеВещи.складыДома(who,workWorld),s->ConstructionRecipes.plain(s,need.item()))) {
                     if(triedChests.size()>=16 || triedChests.contains(pos)) continue;
                     structureSupply.stop(who);
-                    triedChests.add(pos);stockItem=need.item();chest.начать(who,pos);phase=Phase.REBUILD_CHEST;return;
+                    triedChests.add(pos);stockItem=need.item();chest.начатьДом(who,pos);phase=Phase.REBUILD_CHEST;return;
                 }
             }
             Item raw=chain.get(chain.size()-1).item();
@@ -659,18 +680,20 @@ public final class CraterRepair implements Task {
                 if(ConstructionRecipes.craft(who,workWorld,raw)) { structureSupply.stop(who);triedChests.clear();return; }
                 if(structureSupply.tick(who,workWorld,site.center,site.owner,raw)==ConstructionMaterialSearch.Result.WORKING) return;
             }
-            if(workWorld.getTime()>=nextMissingRemark) {
+            unavailableStructure.add(item);structureSupply.stop(who);triedChests.clear();structureItem=null;
+            if(item!=original)deferredStructure.add(cell.pos());
+            if(workWorld.getTime()>=nextMissingRemark && fallbackInBag(who,workWorld,cell)==null) {
                 nextMissingRemark=workWorld.getTime()+600;
                 Remark.сказать(who,McFriend.id("home_repair_missing"),null,Set.of(),Set.of(),
                         java.util.Map.of("material",new ItemStack(raw).getName().getString()));
             }
-            pause();return;
+            return;
         }
         structureSupply.stop(who);
         if(!cell.pos().equals(target)) setTarget(who,cell.pos());
         if(approach.expired(who)) { failedCells.add(target);setTarget(who,null);return; }
         if(!approach.readyPlacement(who,workWorld,target,BuildSkills.placementTicks(who))) return;
-        if(occupied(target,false) || !placeStructure(who,workWorld,cell)) {
+        if(occupied(target,false) || !placeStructure(who,workWorld,cell,item)) {
             failedCells.add(target);setTarget(who,null);return;
         }
         site.placed++;
@@ -678,24 +701,69 @@ public final class CraterRepair implements Task {
         setTarget(who,null);
     }
 
+    private static net.donila.friend.build.WoodPalette preferredWood(BoryaEntity who,ServerWorld world,CraterSite.Cell cell){
+        var family=net.donila.friend.build.WoodPalette.forItem(cell.original().getBlock().asItem());
+        if(family!=null)return family;
+        String path=net.minecraft.registry.Registries.BLOCK.getId(cell.original().getBlock()).getPath();
+        for(var wood:net.donila.friend.build.WoodPalette.values())
+            if(path.contains(net.minecraft.registry.Registries.ITEM.getId(wood.planks).getPath().replace("_planks","")+"_"))return wood;
+        family=net.donila.friend.build.WoodPalette.best(who.bag());
+        return family==null?net.donila.friend.build.WoodPalette.OAK:family;
+    }
+    static Item fallbackInBag(BoryaEntity who,ServerWorld world,CraterSite.Cell cell){
+        Item preferred=preferredWood(who,world,cell).planks;
+        if(ConstructionRecipes.count(who.bag(),preferred)>0)return preferred;
+        Item best=null;int count=0;
+        for(int i=0;i<who.bag().size();i++){
+            ItemStack stack=who.bag().getStack(i);
+            if(!stack.isIn(net.minecraft.registry.tag.ItemTags.PLANKS)||!ConstructionRecipes.plain(stack,stack.getItem()))continue;
+            if(stack.getItem() instanceof net.minecraft.item.BlockItem block&&HomeDamage.fullBuildingBlock(block.getBlock().getDefaultState(),world,cell.pos())&&stack.getCount()>count){
+                best=stack.getItem();count=stack.getCount();
+            }
+        }
+        return best;
+    }
+    private Item fallbackFromStock(BoryaEntity who,ServerWorld world,CraterSite.Cell cell){
+        Item preferred=preferredWood(who,world,cell).planks;
+        Item best=null;int count=0;
+        for(BlockPos p:ДеревянныеВещи.складыДома(who,world)){
+            var inv=ChestKnowledge.remembered(who,world,p);if(inv==null)continue;
+            for(int i=0;i<inv.size();i++){
+                ItemStack stack=inv.getStack(i);Item item=stack.getItem();
+                if(unavailableStructure.contains(item)||!stack.isIn(net.minecraft.registry.tag.ItemTags.PLANKS)||!ConstructionRecipes.plain(stack,item))continue;
+                if(!(item instanceof net.minecraft.item.BlockItem block)||!HomeDamage.fullBuildingBlock(block.getBlock().getDefaultState(),world,cell.pos()))continue;
+                if(item==preferred)return item;
+                if(stack.getCount()>count){best=item;count=stack.getCount();}
+            }
+        }
+        return best;
+    }
+
     private void visitStructure(BoryaEntity who) {
-        var result=chest.тик(workWorld,who,inv->net.donila.friend.box.Box.move(inv,who.bag(),
-                s->ConstructionRecipes.plain(s,stockItem),16));
+        var result=chest.тикДом(workWorld,who,visit->visit.moveToBag(who,s->ConstructionRecipes.plain(s,stockItem),16));
         if(result==ДоСундука.Итог.ИДЁТ) return;
         chest.стоп(who);chest.закрыть(workWorld);
         phase=Phase.REBUILD;
     }
 
     static boolean placeStructure(BoryaEntity who,ServerWorld world,CraterSite.Cell cell) {
+        return cell.structure()&&placeStructure(who,world,cell,cell.original().getBlock().asItem());
+    }
+    static boolean placeStructure(BoryaEntity who,ServerWorld world,CraterSite.Cell cell,Item item) {
         if(!cell.structure() || !HomeDamage.restorable(cell.original()) || !WorldAccess.available(world,cell.pos())
-                || !world.getBlockState(cell.pos()).isAir() || !cell.original().isSolidBlock(world,cell.pos())
+                || !world.getBlockState(cell.pos()).isAir()
                 || !FarmApproach.reachablePlacement(who,world,cell.pos())
                 || !world.getOtherEntities(null,new Box(cell.pos()),e->e.isAlive() && (e instanceof LivingEntity || e instanceof ItemEntity)).isEmpty()) return false;
-        Item item=cell.original().getBlock().asItem();
+        var state=cell.original();
+        if(item!=state.getBlock().asItem()){
+            if(!(item instanceof net.minecraft.item.BlockItem block)||!new ItemStack(item).isIn(net.minecraft.registry.tag.ItemTags.PLANKS))return false;
+            state=block.getBlock().getDefaultState();
+        }
+        if(!HomeDamage.fullBuildingBlock(state,world,cell.pos()))return false;
         for(int i=0;i<who.bag().size();i++) {
             ItemStack stack=who.bag().getStack(i);
             if(!ConstructionRecipes.plain(stack,item)) continue;
-            if(!BehaviorMining.placeFromBag(who,world,cell.pos(),cell.original(),stack)) return false;
+            if(!BehaviorMining.placeFromBag(who,world,cell.pos(),state,stack)) return false;
             net.donila.friend.home.Placed.of(world).отметить(cell.pos());
             return true;
         }

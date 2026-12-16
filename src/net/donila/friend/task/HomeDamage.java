@@ -50,6 +50,23 @@ final class HomeDamage {
                 && !(state.getBlock() instanceof net.minecraft.block.TntBlock);
     }
 
+    static boolean fullBuildingBlock(BlockState state,ServerWorld world,BlockPos pos) {
+        return restorable(state) && (state.isSolidBlock(world,pos)
+                || net.minecraft.block.Block.isShapeFullCube(state.getCollisionShape(world,pos)));
+    }
+
+    /** Old decorative blocks may have lost their placement mark after chiseling. */
+    static boolean houseMaterial(BoryaEntity who,ServerWorld world,BlockPos pos,BlockState state) {
+        if(Placed.of(world).есть(pos)||state.isIn(BlockTags.PLANKS))return true;
+        var home=who.дом().дом();
+        if(home==null||!BoryaBed.вДоме(home,pos)||pos.getY()<home.низ()-1)return false;
+        var id=net.minecraft.registry.Registries.BLOCK.getId(state.getBlock());
+        String path=id.getPath(),ns=id.getNamespace();
+        return path.contains("plank")||path.contains("wood")||path.contains("brick")
+                ||path.contains("terracotta")||path.contains("concrete")||path.contains("chiseled")
+                ||ns.equals("rechiseled")||ns.equals("chipped");
+    }
+
     static List<CraterSite.Cell> capture(BoryaEntity who, ServerWorld world, BlockPos center, List<BlockPos> affected) {
         if(!nearHome(who,world,center)) return List.of();
         Map<BlockPos,BlockState> ground=new LinkedHashMap<>();
@@ -66,8 +83,7 @@ final class HomeDamage {
             if(CraterSite.terrain(state) && (!marked || soil)) {
                 ground.put(pos.toImmutable(),state);
                 tops.merge(BlockPos.asLong(pos.getX(),0,pos.getZ()),pos.getY(),Math::max);
-            } else if(restorable(state) && state.isSolidBlock(world,pos)
-                    && (marked || state.isIn(BlockTags.PLANKS))) {
+            } else if(fullBuildingBlock(state,world,pos) && houseMaterial(who,world,pos,state)) {
                 cells.add(new CraterSite.Cell(pos.toImmutable(),false,state));
             }
             if(ground.size()+cells.size()>CraterSite.LIMIT) return List.of();
