@@ -67,21 +67,21 @@ public final class TooltipAndCatnipGameTests implements FabricGameTest {
             who.хозяин(owner.getUuid());who.meters().set(Meters.СЫТОСТЬ,4.2);who.meters().set(Meters.ЭНЕРГИЯ,6);
             who.bag().setStack(0,new ItemStack(Items.DIAMOND,17));
             var nbt=new NbtCompound();CompanionTooltip.write(nbt,who,owner);
-            var snap=nbt.getCompound(CompanionTooltip.KEY);
+            var snap=nbt.getCompound(CompanionTooltip.SNAPSHOT_TAG);
             c.assertTrue(snap.getCompound("owner").getInt("satiety")==42&&snap.getCompound("owner").getInt("energy")==60,"owner snapshot incorrect");
             c.assertTrue(CompanionTooltip.lines(nbt,who,owner,false).size()==4,"owner lines missing");
             c.assertTrue(CompanionTooltip.lines(nbt,who,owner,true).size()==5,"detail line missing");
             c.assertTrue(CompanionTooltip.lines(nbt,who,guest,true).size()==1,"cached owner data visible to guest");
             c.assertFalse(nbt.toString().contains("diamond"),"inventory leaked into tooltip");
             CompanionTooltip.write(nbt,who,guest);
-            snap=nbt.getCompound(CompanionTooltip.KEY);
+            snap=nbt.getCompound(CompanionTooltip.SNAPSHOT_TAG);
             c.assertTrue(!snap.contains("owner")&&!snap.contains("viewer")&&snap.getKeys().size()==2,"guest received private data");
             who.хозяин(guest.getUuid());
             CompanionTooltip.write(nbt,who,owner);
-            c.assertFalse(nbt.getCompound(CompanionTooltip.KEY).contains("owner"),"old owner retained access");
+            c.assertFalse(nbt.getCompound(CompanionTooltip.SNAPSHOT_TAG).contains("owner"),"old owner retained access");
             owner.refreshPositionAndAngles(who.getX()+20,who.getY(),who.getZ(),0,0);
             CompanionTooltip.write(nbt,who,owner);
-            c.assertFalse(nbt.contains(CompanionTooltip.KEY),"remote request accepted");
+            c.assertFalse(nbt.contains(CompanionTooltip.SNAPSHOT_TAG),"remote request accepted");
             c.complete();
         }finally{who.discard();w.getServer().getPlayerManager().remove(owner);w.getServer().getPlayerManager().remove(guest);}
     }

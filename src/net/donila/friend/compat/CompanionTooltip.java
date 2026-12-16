@@ -16,7 +16,7 @@ import net.minecraft.util.Formatting;
 
 /** Read-only snapshot for both optional HUD APIs. Never serialize the entity or its inventory. */
 public final class CompanionTooltip {
-    public static final String KEY="mcfriend:companion";
+    public static final String SNAPSHOT_TAG="mcfriend:companion";
     private CompanionTooltip(){}
     public static NbtCompound snapshot(BoryaEntity who,PlayerEntity viewer){
         var result=new NbtCompound();
@@ -43,13 +43,13 @@ public final class CompanionTooltip {
         return Math.max(0,Math.min(100,(int)Math.round(who.meters().value(name)*10)));
     }
     public static void write(NbtCompound data,BoryaEntity who,PlayerEntity viewer){
-        data.remove(KEY);
+        data.remove(SNAPSHOT_TAG);
         NbtCompound snap=snapshot(who,viewer);
-        if(!snap.isEmpty())data.put(KEY,snap);
+        if(!snap.isEmpty())data.put(SNAPSHOT_TAG,snap);
     }
     public static List<Text> lines(NbtCompound data,BoryaEntity who,PlayerEntity viewer,boolean details){
-        if(!data.contains(KEY,NbtElement.COMPOUND_TYPE))return List.of();
-        NbtCompound snap=data.getCompound(KEY);
+        if(!data.contains(SNAPSHOT_TAG,NbtElement.COMPOUND_TYPE))return List.of();
+        NbtCompound snap=data.getCompound(SNAPSHOT_TAG);
         if(!snap.containsUuid("entity")||!who.getUuid().equals(snap.getUuid("entity")))return List.of();
         var result=new ArrayList<Text>();
         String state=snap.getString("state");
