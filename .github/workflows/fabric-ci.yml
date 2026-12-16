@@ -141,3 +141,30 @@ jobs:
             gh api --method DELETE "repos/$GH_REPO/actions/runs/$run_id"
             echo "Deleted completed development run $run_id."
           done <<< "$runs"
+
+  cleanup-keep-three:
+    # Explicit, one-shot repository-owner request. Never runs for ordinary pushes.
+    if: success() && github.event_name == 'push' && startsWith(github.event.head_commit.message || '', '[keep-3-runs]')
+    needs: fabric
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Retain the latest three repository Actions runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          runs=$(gh api --paginate "repos/$GH_REPO/actions/runs?per_page=100" | jq -s '[.[].workflow_runs[]] | unique_by(.id) | sort_by(.created_at, .id) | reverse')
+          echo "Retaining the three newest runs:"
+          jq -r '.[0:3][] | "\(.id) \(.name) #\(.run_number)"' <<< "$runs"
+          jq -r --argjson current "$CURRENT_RUN_ID" '.[3:][] | select(.status == "completed" and .id != $current) | .id' <<< "$runs" | while IFS= read -r id; do
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api --method DELETE "repos/$GH_REPO/actions/runs/$id"
+            echo "Deleted old completed run $id"
+          done

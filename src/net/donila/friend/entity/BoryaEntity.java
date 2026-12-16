@@ -1505,8 +1505,12 @@ Speaks {
     }
 
     public boolean ответить(Identifier вид, PlayerEntity кому, Set<String> есть) {
+        return this.ответить(вид, кому, есть, Map.of());
+    }
+
+    public boolean ответить(Identifier вид, PlayerEntity кому, Set<String> есть, Map<String,String> words) {
         Object знак = new Object();
-        if (!Remark.сказать(this, вид, знак, есть)) {
+        if (!Remark.сказать(this, вид, знак, есть, Set.of(), words)) {
             return false;
         }
         this.ответ = знак;

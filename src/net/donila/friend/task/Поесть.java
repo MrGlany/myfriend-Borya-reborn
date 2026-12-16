@@ -270,8 +270,11 @@ implements Task {
     }
 
     @Override public int rank(BoryaEntity who) {
-        return homeMeal(who) || who.вПутиДомой() && who.tasks().current()==this
-                && this.шаг==Шаг.ЕСТ && !this.кончил ? 25 : rank();
+        boolean request = who.заказДобычи().matchesTrip(who.свояШахта().поход());
+        boolean eating = who.tasks().current()==this && this.шаг==Шаг.ЕСТ && !this.кончил;
+        return homeMeal(who) || who.вПутиДомой() && eating
+                || request && (Поесть.сытость(who)<4.0 || eating || who.голод().кусочекДали()!=null)
+                ? 25 : rank();
     }
 
     @Override
@@ -324,6 +327,9 @@ implements Task {
         }
         // /строй важнее будничного перекуса: при сытости 3 и выше Боря не
         // бросает постройку. Совсем голодным (ниже 2) он всё же идёт есть.
+        boolean request=who.заказДобычи().matchesTrip(who.свояШахта().поход());
+        // A requested expedition still needs meals carried in the bag.
+        if (request && (who.голод().кусочекДали()!=null || сыт<4.0 && !Поесть.выбрать(who, сыт).isEmpty())) return true;
         if ((who.стройки().первый() != null || who.заказДобычи().активен()) && сыт >= 2.0) {
             return false;
         }

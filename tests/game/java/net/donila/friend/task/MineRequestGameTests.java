@@ -40,6 +40,37 @@ public final class MineRequestGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="requestPriority")
+    public void explicitTripOutranksChoresButNotSurvival(TestContext context) {
+        var who=ModEntities.BORYA.create(context.getWorld());
+        context.assertTrue(who!=null,"missing companion");
+        var tasks=who.tasks();
+        var mining=tasks.find(СамВШахту.class);
+        var food=tasks.find(Поесть.class);
+        var owner=UUID.randomUUID();
+        who.хозяин(owner);
+        who.meters().set(net.donila.friend.meter.Meters.ЭНЕРГИЯ,10);
+        who.meters().set(net.donila.friend.meter.Meters.СЫТОСТЬ,10);
+        var trip=who.свояШахта().начать(owner,context.getWorld().getTime(),8,false);
+        context.assertTrue(mining.rank(who)==2,"ordinary trip priority changed");
+        var order=who.заказДобычи();
+        order.начать(owner,"minecraft:stone",16);
+        order.bindExpedition(trip.начат);
+        context.assertTrue(mining.rank(who)>tasks.find(Земледелие.class).rank(who)
+                && mining.rank(who)>tasks.find(CraterRepair.class).rank(who)
+                && mining.rank(who)>tasks.find(StockSurvey.class).rank(who),"chores outrank request");
+        context.assertTrue(tasks.find(Fight.class).rank(who)>mining.rank(who),"request outranks combat");
+        who.meters().set(net.donila.friend.meter.Meters.СЫТОСТЬ,1);
+        who.bag().setStack(0,new net.minecraft.item.ItemStack(Items.BREAD,3));
+        context.assertTrue(food.rank(who)>mining.rank(who) && food.claims(who),"urgent meal blocked");
+        order.finish();
+        trip.шаг=СвояШахта.Шаг.НАВЕРХ;
+        context.assertTrue(mining.rank(who)>tasks.find(CraterRepair.class).rank(who),"return interrupted by repairs");
+        order.detachExpedition();
+        context.assertTrue(mining.rank(who)==2,"old request still changes priority");
+        context.complete();
+    }
+
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="requestActualHarvest")
     public void requestLootAndOwnerIsolation(TestContext context) {
         var world=context.getWorld();

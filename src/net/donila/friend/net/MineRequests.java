@@ -102,7 +102,7 @@ public final class MineRequests {
             if(player.getUuid().equals(order.хозяин()) && order.активен()) {
                 order.finish();
                 if(order.matchesTrip(trip)) trip.бросил="заказ отменён";
-                say(player,"mcfriend.requests.cancelled");
+                net.donila.friend.talk.MineRequestSpeech.cancel(who, player);
             }
             return snapshot(player,who);
         }
@@ -123,7 +123,7 @@ public final class MineRequests {
             Wheel.вШахтуПойти(who,player.getUuid(),player.getWorld().getTime());
             order.начать(player.getUuid(),Registries.BLOCK.getId(block).toString(),packet.count);
             order.bindExpedition(who.свояШахта().поход().начат);
-            say(player,"mcfriend.requests.accepted",block.getName(),packet.count);
+            net.donila.friend.talk.MineRequestSpeech.accept(who, player, block, packet.count);
         } finally {WorldSkills.назад();}
         return snapshot(player,who);
     }

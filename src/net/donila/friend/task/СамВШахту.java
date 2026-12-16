@@ -231,7 +231,13 @@ implements Task {
 
     @Override
     public int rank() {
-        return 2;
+        return RANK;
+    }
+
+    /** Only an explicit mining request outranks routine garden/storage/repair work.
+     * Retain the priority on the way back, even after the requested quota is reached. */
+    @Override public int rank(BoryaEntity who) {
+        return who.заказДобычи().matchesTrip(who.свояШахта().поход()) ? 14 : rank();
     }
 
     @Override
@@ -737,10 +743,10 @@ implements Task {
         if (order.matchesTrip(п) && order.активен()) {
             order.finish();
             var owner = мир.getPlayerByUuid(order.хозяин());
-            if (owner != null) owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.requests.partial", order.добыто(), order.надо()), false);
+            if (owner != null) net.donila.friend.talk.MineRequestSpeech.partial(who, owner, order.добыто(), order.надо());
         } else if (order.matchesTrip(п) && order.добыто() >= order.надо()) {
             var owner = мир.getPlayerByUuid(order.хозяин());
-            if (owner != null) owner.sendMessage(net.minecraft.text.Text.translatable("mcfriend.requests.complete"), false);
+            if (owner != null) net.donila.friend.talk.MineRequestSpeech.complete(who, owner);
         }
         requestTarget = null;
         п.бросил = почему;
