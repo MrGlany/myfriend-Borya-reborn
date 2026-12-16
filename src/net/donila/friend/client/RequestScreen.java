@@ -140,7 +140,7 @@ public final class RequestScreen extends Screen {
         boolean hover=enabled&&hit(mx,my,x,y,ww,hh);
         g.fill(x,y,x+ww,y+hh,enabled?(hover?0xFF916A40:0xFF624A32):0xFF3B3531);
         g.drawBorder(x,y,ww,hh,enabled?0xFFC49A61:0xFF746A5E);
-        if(hover)g.fill(x+2,y+2,x+ww-2,y+3,0x88FFE2B0);
+        if(hover)g.fill(x+2,y+hh-3,x+ww-2,y+hh-2,0x88FFE2B0);
         label(g,text,x+ww/2,y+(hh-8)/2,ww-5,enabled?GOLD:0xFFA9A098,true);
     }
     private boolean busy(){return snapshot!=null&&(snapshot.status()==MineRequests.WORKING||snapshot.status()==MineRequests.RETURNING);}
