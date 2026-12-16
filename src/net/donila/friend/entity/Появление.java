@@ -192,6 +192,17 @@ extends PersistentState {
         return (Появление)сервер.getOverworld().getPersistentStateManager().getOrCreate(FACTORY, ИМЯ);
     }
 
+    static Set<UUID> knownOwners(MinecraftServer server) {
+        return память(server).владельцы.keySet().stream().map(UUID::fromString)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    static UUID ownerForCompanion(MinecraftServer server, UUID id) {
+        for (var entry : память(server).владельцы.entrySet())
+            if (id.toString().equals(entry.getValue())) return UUID.fromString(entry.getKey());
+        return null;
+    }
+
     /** Ищет Борю по UUID во всех измерениях: его чанк может быть загружен не там, где игрок. */
     private static BoryaEntity найти(MinecraftServer сервер, String uuid) {
         final UUID id;

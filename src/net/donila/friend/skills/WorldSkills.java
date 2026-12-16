@@ -171,6 +171,8 @@ extends PersistentState {
         CONTEXT.select(КОРЕНЬ, view);
     }
 
+    UUID ownerId() { return чей; }
+
     public static UUID чей() {
         return WorldSkills.get().чей;
     }

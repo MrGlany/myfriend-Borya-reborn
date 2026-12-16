@@ -39,7 +39,8 @@ public final class BoryaProgress {
             }
             long прошло = часы - п.часыБыли;
             п.часыБыли = часы;
-            if (SkillPurchaseRules.complete(п,"borya")) continue;
+            if (SkillPurchaseRules.complete(п,"borya")
+                    || net.donila.friend.entity.OwnLoading.ownerOffline(мир.getServer(), п.ownerId())) continue;
             // Сон перескакивает ночь одним скачком (~11000 тиков). Это не
             // прожитое время Бори: раньше каждая ночь надувала прогресс на
             // пару очков. Большие скачки просто переставляют отметку.

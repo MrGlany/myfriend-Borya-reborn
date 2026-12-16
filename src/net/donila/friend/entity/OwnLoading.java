@@ -12,6 +12,8 @@ import net.donila.friend.McFriend;
 import net.donila.friend.mind.Settings;
 import net.donila.friend.move.NavigationCorridor;
 import net.donila.friend.move.NavigationProfile;
+import net.donila.friend.skills.WorldSkills;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -34,6 +36,7 @@ public final class OwnLoading extends PersistentState {
     public static final ChunkTicketType<UUID> БУДИЛЬНИК = ChunkTicketType.create("mcfriend_borya_wake", Comparator.<UUID>naturalOrder(), БУДИТЬ);
     private static final ChunkTicketType<UUID> CORRIDOR = ChunkTicketType.create("mcfriend_route", Comparator.<UUID>naturalOrder());
     private static MinecraftServer running;
+    private static final Set<UUID> offlineOwners = new HashSet<>();
     private final Map<UUID, Long> где = new HashMap<>();
     private final Map<UUID, Set<ChunkPos>> corridors = new HashMap<>();
     private final Map<UUID, Long> corridorAt = new HashMap<>();
@@ -47,6 +50,7 @@ public final class OwnLoading extends PersistentState {
     // An entity unloaded into a player's save (e.g. Carry On) is not in the
     // chunk's entity storage. Keep this reservation across disconnect/restart.
     private final Set<UUID> storedWithPlayer = new HashSet<>();
+    private final Map<UUID, NbtCompound> dormant = new HashMap<>();
     private record Wake(ChunkPos pos, int radius, int deadline) {}
 
     public static OwnLoading of(ServerWorld level) {
@@ -56,18 +60,30 @@ public final class OwnLoading extends PersistentState {
     public static void register() {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             running = server;
+            offlineOwners.clear();
+            if (server.isDedicated()) offlineOwners.addAll(Появление.knownOwners(server));
+            for (ServerWorld world : server.getWorlds()) {
+                OwnLoading data = of(world);
+                for (NbtCompound tag : data.dormant.values()) offlineOwners.add(tag.getUuid("Хозяин"));
+            }
             for (ServerWorld world : server.getWorlds()) {
                 OwnLoading data = of(world);
                 data.waiting.putAll(data.где);
                 data.waiting.keySet().removeAll(data.storedWithPlayer);
+                data.waiting.keySet().removeIf(id -> data.offline(server,id));
             }
         });
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (entity instanceof BoryaEntity borya && borya.isAlive()) держать(borya);
         });
         ServerTickEvents.END_WORLD_TICK.register(OwnLoading::wakeTick);
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            if (server.isDedicated() && running == server) suspendOwned(server, handler.getPlayer().getUuid());
+        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> resumeOwned(server,handler.getPlayer().getUuid()));
         ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
             running = null;
+            offlineOwners.clear();
             for (ServerWorld world : server.getWorlds()) {
                 OwnLoading data = of(world);
                 for (UUID id : new ArrayList<>(data.corridors.keySet())) data.clearCorridor(world, id);
@@ -77,6 +93,128 @@ public final class OwnLoading extends PersistentState {
                 data.verifiedAbsent.clear();
             }
         });
+    }
+
+    public static boolean ownerOffline(MinecraftServer server, UUID owner) {
+        return server == running && owner != null && offlineOwners.contains(owner);
+    }
+
+    private boolean offline(MinecraftServer server, UUID id) {
+        NbtCompound tag = dormant.get(id);
+        UUID owner = tag == null ? Появление.ownerForCompanion(server,id) : tag.getUuid("Хозяин");
+        return ownerOffline(server,owner);
+    }
+
+    /** Actual disconnect, not a dimension change or a death/respawn. */
+    public static void suspendOwned(MinecraftServer server, UUID owner) {
+        if (running != server || owner == null) return;
+        offlineOwners.add(owner);
+        for (ServerWorld world : server.getWorlds()) {
+            OwnLoading data = of(world);
+            for (UUID id : new ArrayList<>(data.waking.keySet()))
+                if (data.offline(server,id)) data.finishWake(world,id);
+            data.waiting.keySet().removeIf(id -> data.offline(server,id));
+            for (BoryaEntity who : new ArrayList<>(world.getEntitiesByType(ModEntities.BORYA,
+                    b -> b.isAlive() && owner.equals(b.хозяин())))) suspendIfOffline(who);
+        }
+    }
+
+    public static void resumeOwned(MinecraftServer server, UUID owner) {
+        if (running != server || owner == null) return;
+        offlineOwners.remove(owner);
+        for (ServerWorld world : server.getWorlds()) {
+            OwnLoading data = of(world);
+            for (UUID id : new ArrayList<>(data.где.keySet())) {
+                NbtCompound tag = data.dormant.get(id);
+                UUID recorded = tag == null ? Появление.ownerForCompanion(server,id) : tag.getUuid("Хозяин");
+                if (owner.equals(recorded)) requestWake(server,id);
+            }
+        }
+    }
+
+    /** Store full entity NBT before removing the live entity, even in shared loaded chunks.
+     * The owner association and saved chunk remain reserved. */
+    static boolean suspendIfOffline(BoryaEntity who) {
+        if (!(who.getWorld() instanceof ServerWorld world) || !who.isAlive()
+                || !ownerOffline(world.getServer(),who.хозяин())) return false;
+        OwnLoading data = of(world);
+        UUID id = who.getUuid();
+        NbtCompound previous = data.dormant.get(id);
+        if (previous != null && !previous.getUuid("OfflineSnapshotV1").equals(who.offlineSnapshotId)) {
+            // A stale native entity after a crash cannot overwrite the durable snapshot.
+            who.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            return true;
+        }
+        try {
+            WorldSkills.под(who.хозяин());
+            try {
+                who.tasks().прервать(who,"владелец отключился");
+                if (who.isSleeping()) who.wakeUp();
+                who.stop();
+                who.stopRiding();
+                who.removeAllPassengers();
+                who.setVelocity(net.minecraft.util.math.Vec3d.ZERO);
+                NbtCompound saved = who.writeNbt(new NbtCompound());
+                saved.putUuid("OfflineSnapshotV1",UUID.randomUUID());
+                data.dormant.put(id,saved);
+                data.где.put(id,who.getChunkPos().toLong());
+                data.markDirty();
+                // Commit the snapshot before letting native chunk storage forget this entity.
+                world.getPersistentStateManager().save();
+                who.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+            } finally { WorldSkills.назад(); }
+        } catch (RuntimeException failure) {
+            McFriend.LOGGER.error("Could not suspend offline Borya {}",id,failure);
+            data.releaseTickets(world,who);
+        }
+        return true;
+    }
+
+    private void releaseTickets(ServerWorld world, BoryaEntity who) {
+        UUID id = who.getUuid();
+        clearCorridor(world,id);
+        finishWake(world,id);
+        if (who.билетГде != null) {
+            world.getChunkManager().removeTicket(БИЛЕТ,who.билетГде,who.билетРадиус,id);
+            who.билетГде = null;
+        }
+    }
+
+    private boolean restoreDormant(ServerWorld world, UUID id, Wake wake) {
+        NbtCompound saved = dormant.get(id);
+        if (saved == null || offline(world.getServer(),id)) return false;
+        if (!entityManager(world).isLoaded(wake.pos.toLong())) return false;
+        for (ServerWorld other : world.getServer().getWorlds())
+            if (other != world && entityManager(other).has(id)) return false;
+        Entity present = world.getEntity(id);
+        if (present != null && (!(present instanceof BoryaEntity borya)
+                || !saved.getUuid("Хозяин").equals(borya.хозяин()))) return false;
+        try {
+            if (present instanceof BoryaEntity stale
+                    && !saved.getUuid("OfflineSnapshotV1").equals(stale.offlineSnapshotId)) {
+                stale.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+                present = null;
+            }
+            if (present == null) {
+                if (entityManager(world).has(id)) return false;
+                BoryaEntity restored = ModEntities.BORYA.create(world);
+                if (restored == null) return false;
+                restored.readNbt(saved.copy());
+                if (!id.equals(restored.getUuid()) || !saved.getUuid("Хозяин").equals(restored.хозяин())
+                        || !restored.getChunkPos().equals(wake.pos) || !restored.isAlive()
+                        || !world.spawnEntity(restored)) return false;
+            }
+            // Native entity data must be durable before the offline reservation is erased.
+            entityManager(world).flush();
+            dormant.remove(id);
+            markDirty();
+            world.getPersistentStateManager().save();
+            finishWake(world,id);
+            return true;
+        } catch (RuntimeException failure) {
+            McFriend.LOGGER.error("Could not restore offline Borya {}",id,failure);
+            return false;
+        }
     }
 
     private static void wakeTick(ServerWorld world) {
@@ -92,8 +230,8 @@ public final class OwnLoading extends PersistentState {
             ChunkPos pos = new ChunkPos(entry.getValue());
             it.remove();
             count++;
-            if (data.storedWithPlayer.contains(id)) continue;
-            if (world.getEntity(id) instanceof BoryaEntity borya && borya.isAlive()) {
+            if (data.storedWithPlayer.contains(id) || data.offline(running,id)) continue;
+            if (!data.dormant.containsKey(id) && world.getEntity(id) instanceof BoryaEntity borya && borya.isAlive()) {
                 // Already loaded; the normal entity tick owns its ticket.
                 continue;
             }
@@ -104,8 +242,13 @@ public final class OwnLoading extends PersistentState {
         for (var entry : new ArrayList<>(data.waking.entrySet())) {
             UUID id = entry.getKey();
             Wake wake = entry.getValue();
-            if (storedWithPlayer(world.getServer(),id)) {
+            if (storedWithPlayer(world.getServer(),id) || data.offline(running,id)) {
                 data.finishWake(world,id);
+                continue;
+            }
+            if (data.dormant.containsKey(id)) {
+                if (data.restoreDormant(world,id,wake)) continue;
+                if (now - wake.deadline >= 0) data.finishWake(world,id);
                 continue;
             }
             var manager = entityManager(world);
@@ -137,7 +280,8 @@ public final class OwnLoading extends PersistentState {
             if (pos == null) continue;
             recorded = true;
             if (java.util.Objects.equals(data.verifiedAbsent.get(id),pos)) continue;
-            if (world.getEntity(id) == null && !data.waking.containsKey(id)
+            if (data.offline(server,id)) continue;
+            if ((world.getEntity(id) == null || data.dormant.containsKey(id)) && !data.waking.containsKey(id)
                     && data.waiting.putIfAbsent(id, pos) == null) {
                 data.timedOut.remove(id);
             }
@@ -178,6 +322,7 @@ public final class OwnLoading extends PersistentState {
             var manager=entityManager(world);
             if(manager.has(id)||world.getEntity(id)!=null)return false;
             OwnLoading data=of(world);
+            if(data.dormant.containsKey(id))return false;
             Long pos=data.где.get(id);
             if(pos==null)continue;
             recorded=true;
@@ -208,6 +353,7 @@ public final class OwnLoading extends PersistentState {
             Entity entity = world.getEntity(id);
             if (saved == null && entity == null) continue;
             String state = entity != null ? "loaded"
+                    : data.dormant.containsKey(id) ? "owner offline; saved entity"
                     : data.storedWithPlayer.contains(id) ? "stored with player; not missing"
                     : data.waking.containsKey(id) ? "waking"
                     : data.waiting.containsKey(id) ? "queued"
@@ -227,7 +373,7 @@ public final class OwnLoading extends PersistentState {
         if (storedWithPlayer(server,id)) return false;
         for (ServerWorld world : server.getWorlds()) {
             OwnLoading data = of(world);
-            if (entityManager(world).has(id) || world.getEntity(id) != null || data.waiting.containsKey(id) || data.waking.containsKey(id)
+            if (data.dormant.containsKey(id) || entityManager(world).has(id) || world.getEntity(id) != null || data.waiting.containsKey(id) || data.waking.containsKey(id)
                     || data.где.containsKey(id) && !data.timedOut.contains(id) && !data.verifiedAbsent.containsKey(id)) return false;
         }
         return true;
@@ -261,6 +407,12 @@ public final class OwnLoading extends PersistentState {
         int radius = Settings.get().ownLoading();
         UUID id = borya.getUuid();
         OwnLoading data = of(world);
+        if (ownerOffline(world.getServer(),borya.хозяин())) {
+            data.releaseTickets(world,borya);
+            if (!data.dormant.containsKey(id) && !java.util.Objects.equals(data.где.put(id,here.toLong()),here.toLong()))
+                data.markDirty();
+            return;
+        }
         if (borya.билетГде == null) {
             // Carry On restores the same UUID, possibly in another dimension.
             // Retire only old player-storage reservations, never an unrelated
@@ -356,9 +508,12 @@ public final class OwnLoading extends PersistentState {
             return;
         }
         if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK) {
-            if (running == world.getServer() && data.где.containsKey(id)) data.waiting.put(id, data.где.get(id));
+            if (running == world.getServer() && data.где.containsKey(id)
+                    && !data.dormant.containsKey(id) && !ownerOffline(running,borya.хозяин()))
+                data.waiting.put(id, data.где.get(id));
             return;
         }
+        if (data.dormant.remove(id) != null) data.markDirty();
         if (data.где.remove(id) != null) data.markDirty();
     }
 
@@ -369,6 +524,9 @@ public final class OwnLoading extends PersistentState {
         NbtCompound carried = new NbtCompound();
         storedWithPlayer.forEach(id -> carried.putBoolean(id.toString(),true));
         nbt.put("StoredWithPlayerV1",carried);
+        NbtCompound sleeping = new NbtCompound();
+        dormant.forEach((id,tag) -> sleeping.put(id.toString(),tag.copy()));
+        nbt.put("OfflineCompanionsV1",sleeping);
         return nbt;
     }
 
@@ -386,6 +544,13 @@ public final class OwnLoading extends PersistentState {
         NbtCompound carried=tag.getCompound("StoredWithPlayerV1");
         for (UUID id:data.где.keySet())
             if (carried.getBoolean(id.toString())) data.storedWithPlayer.add(id);
+        NbtCompound sleeping = tag.getCompound("OfflineCompanionsV1");
+        for (UUID id : data.где.keySet()) {
+            NbtCompound saved = sleeping.getCompound(id.toString());
+            if (saved.containsUuid("UUID") && id.equals(saved.getUuid("UUID"))
+                    && saved.containsUuid("Хозяин") && saved.containsUuid("OfflineSnapshotV1"))
+                data.dormant.put(id,saved.copy());
+        }
         return data;
     }
 }

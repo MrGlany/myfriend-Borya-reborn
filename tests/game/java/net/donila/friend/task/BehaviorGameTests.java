@@ -5671,6 +5671,49 @@ public final class BehaviorGameTests implements FabricGameTest {
     }
 
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "offlineCompanion")
+    public void offlineOwnerUnloadsAndRestoresSameCompanionInSharedChunk(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var server=world.getServer();
+        var owner=net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var other=net.donila.friend.test.ConnectedTestPlayer.createWithGameMode(context);
+        var old=companion(context,2,2);
+        var live=companion(context,3,3);
+        old.хозяин(owner.getUuid());live.хозяин(other.getUuid());
+        context.assertTrue(world.spawnEntity(old)&&world.spawnEntity(live),"fixture spawn failed");
+        net.donila.friend.entity.Появление.закрепить(old,owner);
+        old.bag().setStack(0,new ItemStack(Items.DIAMOND,3));
+        UUID id=old.getUuid();
+        var position=old.getPos();
+        net.donila.friend.entity.OwnLoading.suspendOwned(server,owner.getUuid());
+        context.assertTrue(world.getEntity(id)==null&&world.getEntity(live.getUuid())==live,"offline entity remained or other owner affected");
+        context.assertTrue(net.donila.friend.entity.Появление.missingForEgg(owner)==null,"offline companion replaceable");
+        var memory=net.donila.friend.entity.OwnLoading.of(world).writeNbt(new NbtCompound(),world.getRegistryManager());
+        var reloaded=net.donila.friend.entity.OwnLoading.load(memory,world.getRegistryManager()).writeNbt(new NbtCompound(),world.getRegistryManager());
+        context.assertTrue(reloaded.getCompound("OfflineCompanionsV1").contains(id.toString()),"offline snapshot lost on reload");
+        context.runAtTick(10,()->{
+            context.assertTrue(world.getEntity(id)==null,"offline companion woke spontaneously");
+            net.donila.friend.entity.OwnLoading.resumeOwned(server,owner.getUuid());
+        });
+        context.runAtTick(20,()->{
+            try {
+                context.assertTrue(world.getEntity(id) instanceof BoryaEntity,"offline companion did not restore");
+                var restored=(BoryaEntity)world.getEntity(id);
+                context.assertTrue(owner.getUuid().equals(restored.хозяин())&&restored.getPos().squaredDistanceTo(position)<4,
+                        "restored companion identity or location changed");
+                context.assertTrue(restored.bag().getStack(0).isOf(Items.DIAMOND)&&restored.bag().getStack(0).getCount()==3,"offline inventory lost");
+                context.assertTrue(world.getEntity(live.getUuid())==live,"other companion affected");
+                context.complete();
+            } finally {
+                if(world.getEntity(id) instanceof BoryaEntity restored)restored.discard();
+                live.discard();
+                server.getPlayerManager().remove(other);
+                server.getPlayerManager().remove(owner);
+            }
+        });
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "playerStoredCompanion")
     public void playerStoredCompanionCannotBeReplacedAndRestoresSameUuid(TestContext context) {
         floor(context);

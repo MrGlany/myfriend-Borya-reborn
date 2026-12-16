@@ -918,8 +918,11 @@ Speaks {
         builder.add(CATNIP_SCENE, 0);
     }
 
+    UUID offlineSnapshotId;
+
     @Override
     public void tick() {
+        if (!this.getWorld().isClient && OwnLoading.suspendIfOffline(this)) return;
         // Навыки у каждого хозяина свои: весь тик Бори читает и пишет только
         // его профиль (issue #11). У дикой Бори профиль общий.
         boolean сервер = !this.getWorld().isClient;
@@ -3703,6 +3706,7 @@ Speaks {
     public void readCustomDataFromNbt(NbtCompound nbt) {
         nbt = netherMemory.read(nbt, getWorld());
         super.readCustomDataFromNbt(nbt);
+        offlineSnapshotId = nbt.containsUuid("OfflineSnapshotV1") ? nbt.getUuid("OfflineSnapshotV1") : null;
         foodRequest.read(nbt, this.getWorld().getTime());
         pickups.clear();
         requests.clear();
@@ -3826,6 +3830,7 @@ Speaks {
     @Override
     public void writeCustomDataToNbt(NbtCompound nbt) {
         super.writeCustomDataToNbt(nbt);
+        if (offlineSnapshotId != null) nbt.putUuid("OfflineSnapshotV1", offlineSnapshotId);
         if (this.хозяин != null) nbt.putString("OwnerLanguage", dialogueLanguage());
         nbt.putBoolean("VisualOffhandV2", true);
         this.цветы.save(nbt);
