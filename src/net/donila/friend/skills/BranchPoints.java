@@ -100,7 +100,7 @@ public final class BranchPoints {
     }
 
     public static void заработать(String ветка, int сколько) {
-        if (сколько <= 0 || !BranchPoints.своя(ветка)) {
+        if (сколько <= 0 || !BranchPoints.своя(ветка) || SkillPurchaseRules.complete(ветка)) {
             return;
         }
         WorldSkills п = WorldSkills.get();
@@ -143,6 +143,7 @@ public final class BranchPoints {
         WorldSkills.под(who.хозяин());
         try {
             WorldSkills profile = WorldSkills.get();
+            if (SkillPurchaseRules.complete(branch)) return;
             boolean award;
             synchronized (profile) {
                 switch (branch) {

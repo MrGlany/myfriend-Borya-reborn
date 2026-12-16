@@ -74,6 +74,7 @@ public final class OpenSkills {
     private static void сохранить(List<String> новые) {
         WorldSkills п = WorldSkills.get();
         п.открытые = List.copyOf(новые);
+        SkillPurchaseRules.clearCompleted(п);
         п.изменено();
     }
 }

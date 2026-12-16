@@ -30,6 +30,48 @@ public final class SkillPurchaseRules {
 
     private SkillPurchaseRules() {}
 
+    static boolean complete(WorldSkills profile, String branch) {
+        List<String> ids = switch (branch) {
+            case "borya" -> List.copyOf(BORYA);
+            case "fight" -> FIGHT.stream().map(Node::id).toList();
+            case "mine" -> MINE.stream().map(Node::id).toList();
+            default -> BRANCHES.get(branch);
+        };
+        return ids != null && ids.stream().allMatch(id -> profile.открытые.contains(branch + "." + id));
+    }
+
+    static boolean complete(String branch) { return complete(WorldSkills.get(), branch); }
+
+    /** Discard only surplus in fully purchased trees, including fractional progress. */
+    static boolean clearCompleted(WorldSkills p) {
+        boolean changed = false;
+        if (complete(p,"borya")) {
+            int earned = SkillNumbers.add(SkillNumbers.earned(p.прожито),p.debugBoryaPoints);
+            long lived = p.прожито < 0 ? p.прожито : SkillNumbers.threshold(SkillNumbers.earned(p.прожито));
+            if (p.очкиБориВзято != earned || p.очкиБориПоказано != earned || p.прожито != lived) {
+                p.очкиБориВзято = earned;
+                p.очкиБориПоказано = earned;
+                p.прожито = lived;
+                changed = true;
+            }
+        }
+        if (complete(p,"fight") && (p.очкиБоя != 0 || p.опытБоя != 0)) {
+            p.очкиБоя = 0; p.опытБоя = 0; changed = true;
+        }
+        if (complete(p,"mine") && (p.очкиШахты != 0 || p.опытШахты != 0)) {
+            p.очкиШахты = 0; p.опытШахты = 0; changed = true;
+        }
+        if (complete(p,"garden") && (p.очкиСада != 0 || p.gardenActionRemainder != 0)) {
+            p.очкиСада = 0; p.gardenActionRemainder = 0; changed = true;
+        }
+        if (complete(p,"herd") && (p.очкиСтада != 0 || p.herdActionRemainder != 0)) {
+            p.очкиСтада = 0; p.herdActionRemainder = 0; changed = true;
+        }
+        if (complete(p,"friend") && p.очкиДружбы != 0) { p.очкиДружбы = 0; changed = true; }
+        if (complete(p,"build") && p.очкиСтройки != 0) { p.очкиСтройки = 0; changed = true; }
+        return changed;
+    }
+
     public static boolean wallOpen(String branch,int after) {
         List<Node> nodes;
         int[] needed;

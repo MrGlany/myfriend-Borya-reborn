@@ -95,7 +95,7 @@ public final class MineProgress {
 
     public static synchronized int добавитьОпыт(int сколько) {
         WorldSkills н = WorldSkills.get();
-        if (н.уровеньШахты >= ПОСЛЕДНИЙ || сколько <= 0) {
+        if (н.уровеньШахты >= ПОСЛЕДНИЙ || сколько <= 0 || SkillPurchaseRules.complete("mine")) {
             return 0;
         }
         int был = н.уровеньШахты;
@@ -118,7 +118,7 @@ public final class MineProgress {
 
     public static synchronized void плюсУровень() {
         WorldSkills н = WorldSkills.get();
-        if (н.уровеньШахты >= ПОСЛЕДНИЙ) {
+        if (н.уровеньШахты >= ПОСЛЕДНИЙ || SkillPurchaseRules.complete("mine")) {
             return;
         }
         if (н.уровеньШахты == 0) {

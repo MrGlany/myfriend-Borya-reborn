@@ -7,6 +7,29 @@ import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 
 public final class SkillGameTests implements FabricGameTest {
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "profiles")
+    public void completedGardenClearsSurplusAndMigratesOldWallet(TestContext c) {
+        UUID owner = UUID.randomUUID();
+        WorldSkills.под(owner);
+        try {
+            DebugSkillPoints.grant("garden",400);
+            DebugSkillPoints.grant("herd",7);
+            for (String id : java.util.List.of("wooden_hoe","stone_hoe","iron_hoe","diamond_hoe","netherite_hoe"))
+                c.assertTrue(SkillPurchaseRules.purchase("garden",id),"garden purchase failed: "+id);
+            c.assertTrue(BranchPoints.очки("garden")==0,"surplus retained after final purchase");
+            BranchPoints.заработать("garden",100);
+            DebugSkillPoints.grant("garden",100);
+            c.assertTrue(BranchPoints.очки("garden")==0 && BranchPoints.очки("herd")==7,"completed wallet or other branch changed");
+            NbtCompound old=WorldSkills.selectedSnapshot();
+            old.putInt("очкиСада",400);
+            old.putInt("gardenActionRemainder",4);
+            var restored=WorldSkills.load(old,c.getWorld().getRegistryManager());
+            c.assertTrue(restored.очкиСада==0 && restored.gardenActionRemainder==0 && restored.очкиСтада==7
+                    && restored.открытые.contains("garden.netherite_hoe"),"legacy completed wallet migration failed");
+            c.complete();
+        } finally { WorldSkills.назад(); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "debugSkillCommands")
     public void debugSkillCommandsMatchMenuGrantAndUnlockOnlyOwner(TestContext c) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         var player=net.donila.friend.test.ConnectedTestPlayer.create(c);

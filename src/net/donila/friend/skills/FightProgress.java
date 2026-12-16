@@ -57,7 +57,7 @@ public final class FightProgress {
 
     public static synchronized int добавитьОпыт(int сколько) {
         WorldSkills н = WorldSkills.get();
-        if (сколько <= 0 || н.уровеньБоя >= ПОСЛЕДНИЙ) {
+        if (сколько <= 0 || н.уровеньБоя >= ПОСЛЕДНИЙ || SkillPurchaseRules.complete("fight")) {
             return 0;
         }
         н.уровеньБоя = Math.max(0, н.уровеньБоя);
@@ -77,7 +77,7 @@ public final class FightProgress {
 
     public static synchronized void плюсУровень() {
         WorldSkills н = WorldSkills.get();
-        if (н.уровеньБоя >= ПОСЛЕДНИЙ) return;
+        if (н.уровеньБоя >= ПОСЛЕДНИЙ || SkillPurchaseRules.complete("fight")) return;
         н.уровеньБоя = Math.max(0, н.уровеньБоя) + 1;
         н.очкиБоя = SkillNumbers.add(н.очкиБоя, 1);
         н.изменено();

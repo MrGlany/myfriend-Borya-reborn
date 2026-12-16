@@ -23,6 +23,7 @@ public final class DebugSkillPoints {
     public static void grant(String branch,int amount) {
         if (amount<=0 || !SkillTiers.есть(branch)) return;
         unlock(branch);
+        if (SkillPurchaseRules.complete(branch)) return;
         WorldSkills p=WorldSkills.get();
         switch (branch) {
             case "borya" -> p.debugBoryaPoints=SkillNumbers.add(p.debugBoryaPoints,amount);

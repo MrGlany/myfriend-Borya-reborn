@@ -309,6 +309,9 @@ extends PersistentState {
             // Мир до разделения очков: прогресс один, отдадим первому хозяину.
             п.наследие = true;
         }
+        boolean cleaned = SkillPurchaseRules.clearCompleted(п);
+        for (WorldSkills profile : п.профили.values()) cleaned |= SkillPurchaseRules.clearCompleted(profile);
+        if (cleaned) п.markDirty();
         return п;
     }
 
