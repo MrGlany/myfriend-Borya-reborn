@@ -86,7 +86,7 @@ public final class Земледелие implements Task {
         // A full plot survey keeps its normal rest. A small, visible empty
         // bed near Borya may still be noticed and planted in between surveys.
         if (!surveyAllowed(world.getTime())) {
-            if (world.getTime() < nextLocalSurvey || семена(who) < 0) return false;
+            if (world.getTime() < nextLocalSurvey || !anySeed(who)) return false;
             nextLocalSurvey = world.getTime() + LOCAL_SCAN_INTERVAL;
             if (nearbyEmpty(мир, who) == null) return false;
             localOnly = true;
@@ -101,7 +101,7 @@ public final class Земледелие implements Task {
         if (this.найти(мир, who, центр, true) != null) {
             return true;
         }
-        if (this.семена(who) >= 0 && (nearbyEmpty(мир, who) != null || this.найти(мир, who, центр, false) != null)) return true;
+        if (anySeed(who) && (nearbyEmpty(мир, who) != null || this.найти(мир, who, центр, false) != null)) return true;
         nextSurvey = мир.getTime() + (failed.isEmpty() ? SESSION_REST_TICKS : PARTIAL_REST_TICKS);
         return false;
     }
@@ -152,16 +152,16 @@ public final class Земледелие implements Task {
         if (target == null) {
             harvesting = false;
             if (localOnly) {
-                target = localActions < LOCAL_MAX_ACTIONS && семена(who) >= 0 ? nearbyEmpty(мир, who) : null;
+                target = localActions < LOCAL_MAX_ACTIONS && anySeed(who) ? nearbyEmpty(мир, who) : null;
             } else {
                 target = garden.nearestReplant(who, мир, центр, radius(),
                         bed -> !failed.containsKey(bed) && !who.tasks().find(GardenRepair.class).pending(мир, bed) && семена(who, garden.preferred(bed)) >= 0);
-                if (target == null && семена(who) >= 0) target = nearbyEmpty(мир, who);
+                if (target == null && anySeed(who)) target = nearbyEmpty(мир, who);
                 if (target == null) {
                     target = найти(мир, who, центр, true);
                     harvesting = target != null;
                 }
-                if (target == null && семена(who) >= 0) target = найти(мир, who, центр, false);
+                if (target == null && anySeed(who)) target = найти(мир, who, центр, false);
             }
             if (target == null) {
                 исчерпал = true;
@@ -180,7 +180,7 @@ public final class Земледелие implements Task {
         }
         BlockState state = мир.getBlockState(цель);
         if (harvesting ? !DelightCrops.mature(state)
-                : !(state.getBlock() instanceof FarmlandBlock) || слот < 0 || !мир.getBlockState(цель.up()).isAir()) {
+                : !plantableBed(мир,цель) || слот < 0) {
             abandon(who, мир);
             return;
         }
@@ -258,8 +258,7 @@ public final class Земледелие implements Task {
         for (BlockPos bed : BlockPos.iterate(center.add(-LOCAL_RADIUS,-2,-LOCAL_RADIUS),
                 center.add(LOCAL_RADIUS,0,LOCAL_RADIUS))) {
             if (!net.donila.friend.net.WorldAccess.available(world, bed)
-                    || !(world.getBlockState(bed).getBlock() instanceof FarmlandBlock)
-                    || !world.getBlockState(bed.up()).isAir()
+                    || !plantableBed(world,bed)
                     || failed.containsKey(bed) || who.tasks().find(GardenRepair.class).pending(world,bed)
                     || plantingSlot(world,who,bed) < 0) continue;
             Vec3d point = Vec3d.ofCenter(bed.up());
@@ -272,7 +271,15 @@ public final class Земледелие implements Task {
         return best;
     }
 
+    private static boolean plantableBed(ServerWorld world,BlockPos bed){
+        return (world.getBlockState(bed).getBlock() instanceof FarmlandBlock&&world.getBlockState(bed.up()).isAir())
+                ||DelightCrops.riceBed(world,bed);
+    }
+
+    private boolean anySeed(BoryaEntity who){return семена(who)>=0||DelightCrops.riceSlot(who)>=0;}
+
     private int plantingSlot(ServerWorld world, BoryaEntity who, BlockPos bed) {
+        if(DelightCrops.riceBed(world,bed))return DelightCrops.riceSlot(who);
         Block preferred = garden.preferred(bed);
         if (preferred != null) {
             int slot = семена(who,preferred);
@@ -303,9 +310,10 @@ public final class Земледелие implements Task {
                     if (!мир.isChunkLoaded(к.getX() >> 4, к.getZ() >> 4)) continue;
                     BlockState state = мир.getBlockState(к);
                     boolean special=спелые&&DelightCrops.special(state)&&DelightCrops.mature(state);
-                    if (!special && !(state.getBlock() instanceof FarmlandBlock)) continue;
+                    boolean rice=!спелые&&DelightCrops.riceSlot(who)>=0&&DelightCrops.riceBed(мир,к);
+                    if (!special && !rice && !(state.getBlock() instanceof FarmlandBlock)) continue;
                     BlockState сверху = special?state:мир.getBlockState(к.up());
-                    boolean годится = спелые ? DelightCrops.mature(сверху) : сверху.isAir();
+                    boolean годится = спелые ? DelightCrops.mature(сверху) : (rice||сверху.isAir());
                     if (годится) {
                         // Для сбора возвращаем позицию культуры, а не грядки:
                         // раньше tick() проверял CropBlock на FarmlandBlock и
@@ -313,7 +321,7 @@ public final class Земледелие implements Task {
                         BlockPos candidate = special?к:(спелые ? к.up() : к);
                         if (failed.containsKey(candidate) || спелые && harvestedThisSession.contains(candidate)) continue;
                         if (!спелые && who.tasks().find(GardenRepair.class).pending(мир, candidate)) continue;
-                        if (!спелые && garden.waitingForSeed(candidate)
+                        if (!спелые && !rice && garden.waitingForSeed(candidate)
                                 && семена(who, garden.preferred(candidate)) < 0) continue;
                         // Prefer unworked/older beds when crops grow rapidly, then the
                         // nearest one. Never repeatedly favor one freshly harvested bed.
@@ -355,7 +363,7 @@ public final class Земледелие implements Task {
     private int семена(BoryaEntity who, Block preferred) {
         for (int i = 0; i < who.bag().size(); ++i) {
             Block type = культура(who.bag().getStack(i));
-            if (type != null && (preferred == null || type == preferred)) {
+            if (type != null && (preferred == null || DelightCrops.seedMatches(type,preferred))) {
                 return i;
             }
         }
@@ -363,6 +371,7 @@ public final class Земледелие implements Task {
     }
 
     static boolean посадить(ServerWorld мир, BoryaEntity who, BlockPos грядка, int слот, boolean расход) {
+        if(DelightCrops.riceBed(мир,грядка))return DelightCrops.plantRice(who,мир,грядка,слот,расход);
         if (слот < 0 || слот >= who.bag().size()
                 || !мир.isChunkLoaded(грядка.getX() >> 4, грядка.getZ() >> 4)
                 || !(мир.getBlockState(грядка).getBlock() instanceof FarmlandBlock)) return false;
@@ -373,8 +382,10 @@ public final class Земледелие implements Task {
         if (культура == null) return false;
         // Beetroot, stems and pitcher crops do not share one universal AGE property.
         BlockState росток = культура.getDefaultState();
-        if (!росток.canPlaceAt(мир, над) || !net.donila.friend.net.WorldAccess.placeExpected(who, мир, над, мир.getBlockState(над), росток, 3)
-                || !мир.getBlockState(над).isOf(культура)) return false;
+        if(!росток.canPlaceAt(мир,над))return false;
+        boolean placed=DelightCrops.id(росток).isEmpty()?net.donila.friend.net.WorldAccess.placeExpected(who,мир,над,мир.getBlockState(над),росток,3)
+                :net.donila.friend.home.Placed.duringPlacement(мир,who.хозяин(),()->net.donila.friend.net.WorldAccess.placeExpected(who,мир,над,мир.getBlockState(над),росток,3));
+        if(!placed||!мир.getBlockState(над).isOf(культура))return false;
         if (расход) who.bag().removeStack(слот, 1);
         return true;
     }

@@ -105,7 +105,12 @@ extends PersistentState {
         PlacementScope scope = SCOPES.get().peek();
         отметки.recentActors.remove(pos.asLong());
         if (отметки.identities.remove(pos.asLong()) != null) отметки.markDirty();
-        if (отметки.containerOwners.remove(pos.asLong()) != null) отметки.markDirty();
+        UUID formerOwner=отметки.containerOwners.remove(pos.asLong());
+        if(formerOwner!=null)отметки.markDirty();
+        // Budding tomatoes turn into a different block when growing, not a new player's placement.
+        if(formerOwner!=null&&isDelightCrop(было,"budding_tomatoes")&&isDelightCrop(стало,"tomatoes")){
+            отметки.containerOwners.put(pos.asLong(),formerOwner);отметки.markDirty();
+        }
         UUID actor = scope != null && scope.world() == level ? scope.player() : null;
         net.donila.friend.place.Watch.changed(level, pos, было, стало, actor);
         if (scope != null && (scope.world() == null || scope.world() == level && scope.player() != null)
@@ -113,7 +118,8 @@ extends PersistentState {
             отметки.отметить(pos);
             отметки.запомнить(pos, level.getTime());
             if (scope.player() != null) {
-                if (стало.hasBlockEntity() || стало.getBlock() instanceof net.minecraft.block.CropBlock) {
+                if (стало.hasBlockEntity() || стало.getBlock() instanceof net.minecraft.block.CropBlock
+                        ||isDelightCrop(стало,"rice")||isDelightCrop(стало,"budding_tomatoes")) {
                     отметки.containerOwners.put(pos.asLong(), scope.player());
                     отметки.markDirty();
                 }
@@ -146,6 +152,10 @@ extends PersistentState {
             return;
         }
         отметки.снять(pos);
+    }
+
+    private static boolean isDelightCrop(BlockState state,String path){
+        return net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).equals(net.minecraft.util.Identifier.of("farmersdelight",path));
     }
 
     /** No inference from proximity: only an actual observed placement is attributed. */

@@ -270,3 +270,55 @@ if (project.hasProperty('sophisticatedIntegration')) {
     }
     tasks.matching { it.name == 'checkstyleSophisticatedtest' }.configureEach { enabled = false }
 }
+
+// Real Farmer's Delight Refabricated integration, no dependency in distributed mod.
+if (project.hasProperty('delightIntegration')) {
+    repositories {
+        exclusiveContent {
+            forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+            filter { includeGroup('maven.modrinth') }
+        }
+    }
+    configurations {
+        delightProductionMods {
+            canBeConsumed = false
+            canBeResolved = true
+            transitive = false
+        }
+    }
+    dependencies {
+        delightProductionMods "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+        delightProductionMods(fabricApi.module('fabric-gametest-api-v1', fabricApiVersion))
+        delightProductionMods 'maven.modrinth:7vxePowz:wbVXT4Ua'
+    }
+    sourceSets {
+        delighttest {
+            java.srcDirs = ['tests/delight/java', 'tests/game/java']
+            java.include 'net/donila/friend/task/DelightGameTests.java', 'net/donila/friend/test/ConnectedTestPlayer.java'
+            resources.srcDirs = ['tests/delight/resources']
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        }
+    }
+    def testJar = tasks.register('delightTestJar', Jar) {
+        from sourceSets.delighttest.output
+        archiveClassifier.set('delight-test-dev')
+    }
+    def remappedTests = tasks.register('remapDelightTestJar', net.fabricmc.loom.task.RemapJarTask) {
+        dependsOn testJar
+        inputFile.set(testJar.flatMap { it.archiveFile })
+        archiveClassifier.set('delight-test')
+        classpath.from(sourceSets.delighttest.compileClasspath)
+        addNestedDependencies.set(false)
+    }
+    tasks.register('runDelighttest', net.fabricmc.loom.task.prod.ServerProductionRunTask) {
+        dependsOn tasks.named('remapJar'), remappedTests
+        mods.setFrom(tasks.named('remapJar'), remappedTests, configurations.delightProductionMods)
+        getLoaderVersion().set('0.19.0')
+        getMinecraftVersion().set(mcVersion)
+        runDir.set(layout.buildDirectory.dir('delight-gametest'))
+        jvmArgs.addAll("-Dfabric-api.gametest",
+                "-Dfabric-api.gametest.report-file=${layout.buildDirectory.file('delight-gametest.xml').get().asFile}",
+                "-Xmx2g", "-Xshare:off", "-XX:TieredStopAtLevel=1")
+    }
+    tasks.matching { it.name == 'checkstyleDelighttest' }.configureEach { enabled = false }
+}

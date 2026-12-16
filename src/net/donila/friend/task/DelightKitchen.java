@@ -45,11 +45,13 @@ public final class DelightKitchen implements Task {
     private UUID owner;
     private long revision,next,started,actionAt;
     private boolean done,loaded,cutting;
+    private ItemStack boardInput=ItemStack.EMPTY;
+    private long cutAt;
     private final java.util.Set<UUID> cutDrops=new java.util.HashSet<>();
     private final NearbyDropPickup pickup=new NearbyDropPickup(e->cutDrops.contains(e.getUuid()));
 
-    @Override public String name(){return "готовит блюда";}
-    @Override public String doing(){return cutting?"работает на разделочной доске":loaded?"готовит в кастрюле":"идёт на кухню";}
+    @Override public String name(){return net.donila.friend.talk.Язык.uiRussian("mcfriend.text.delight_kitchen");}
+    @Override public String doing(){return net.donila.friend.talk.Язык.uiRussian(cutting?"mcfriend.text.delight_cutting":loaded?"mcfriend.text.delight_cooking":"mcfriend.text.delight_approach");}
     @Override public int rank(){return 10;}
 
     static boolean installed(){return FabricLoader.getInstance().isModLoaded(MOD);}
@@ -100,7 +102,7 @@ public final class DelightKitchen implements Task {
         for(int i=0;i<27&&i<bag.size();i++){
             ItemStack s=bag.getStack(i);
             if(!plain(s)||options.stream().anyMatch(x->same(x,s)))continue;
-            int count=total(bag,s)-(Земледелие.культура(s)!=null?1:0);
+            int count=total(bag,s)-(Земледелие.культура(s)!=null||DelightCrops.riceSeed(s)?1:0);
             if(!container.isEmpty()&&same(s,container))count-=portions;
             if(count>0){options.add(s.copyWithCount(1));counts.add(count);}
         }
@@ -129,7 +131,7 @@ public final class DelightKitchen implements Task {
 
     private static Plan cooking(BoryaEntity who,ServerWorld world)throws ReflectiveOperationException{
         Plan best=null;double score=0;
-        for(var entry:recipes(world,"cooking")){
+        for(var entry:recipes(world,"cooking").stream().limit(256).toList()){
             Recipe<?> recipe=entry.value();
             ItemStack result=recipe.getResult(world.getRegistryManager());
             if(!Поесть.можноСамому(result)||result.getCount()>16||!plain(result))continue;
@@ -149,9 +151,9 @@ public final class DelightKitchen implements Task {
     }
 
     private static Plan cutting(BoryaEntity who,ServerWorld world)throws ReflectiveOperationException{
-        for(var entry:recipes(world,"cutting")){
+        for(var entry:recipes(world,"cutting").stream().limit(256).toList()){
             var recipe=entry.value();var result=recipe.getResult(world.getRegistryManager());
-            if(!Поесть.можноСамому(result)||!plain(result)||recipe.getIngredients().size()!=1)continue;
+            if((!Поесть.можноСамому(result)&&!DelightCrops.riceSeed(result))||!plain(result)||recipe.getIngredients().size()!=1)continue;
             var input=ingredients(who.bag(),recipe.getIngredients(),ItemStack.EMPTY,1);
             if(input==null)continue;
             ItemStack source=input.getFirst();
@@ -189,7 +191,7 @@ public final class DelightKitchen implements Task {
     @Override public boolean claims(BoryaEntity who){
         if(who.tasks().current()==this)return !done;
         if(!installed()||!(who.getWorld() instanceof ServerWorld w)||who.ordered()||who.isSleeping()||who.вОбмороке()
-                ||who.isTouchingWater()||who.опасно()||who.хозяин()==null||!who.уДома()
+                ||who.isTouchingWater()||who.fleeing()||who.isOnFire()||who.хозяин()==null||!who.уДома()
                 ||!BranchPerks.есть("garden","wooden_hoe")||Поесть.запас(who)>24)return false;
         if(world!=w){world=w;next=0;}
         if(w.getTime()<next)return false;next=w.getTime()+SCAN_INTERVAL;
@@ -212,9 +214,20 @@ public final class DelightKitchen implements Task {
         }catch(ReflectiveOperationException|RuntimeException|LinkageError failure){warn(failure);}
         return false;
     }
+    /** Same native recipe/station selection used by the scheduler and production GameTests. */
+    boolean prepareAt(BoryaEntity who,ServerWorld w,BlockPos pos){
+        if(!installed()||!permitted(who,w,pos))return false;
+        try{
+            var be=w.getBlockEntity(pos);Plan selected=null;boolean cut=false;
+            if(stationType(be,"cooking_pot")&&Boolean.TRUE.equals(call(be,"isHeated"))&&empty(call(be,"getInventory"),9))selected=cooking(who,w);
+            else if(stationType(be,"cutting_board")&&Boolean.TRUE.equals(call(be,"isEmpty"))){selected=cutting(who,w);cut=true;}
+            if(selected==null)return false;
+            world=w;select(be,selected,cut);return true;
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError failure){warn(failure);return false;}
+    }
     private void select(BlockEntity be,Plan p,boolean cut){station=be;target=be.getPos().toImmutable();plan=p;cutting=cut;}
     @Override public void begin(BoryaEntity who){
-        owner=who.хозяин();revision=who.interactionRevision();done=false;loaded=false;cutDrops.clear();
+        owner=who.хозяин();revision=who.interactionRevision();done=false;loaded=false;cutDrops.clear();boardInput=ItemStack.EMPTY;
         started=world.getTime();actionAt=started;approach.begin(who);
     }
     private boolean valid(BoryaEntity who){
@@ -266,7 +279,7 @@ public final class DelightKitchen implements Task {
         }
     }
 
-    private boolean cut(BoryaEntity who)throws ReflectiveOperationException{
+    private boolean prepareBoard(BoryaEntity who)throws ReflectiveOperationException{
         if(!reachable(who)||!Boolean.TRUE.equals(call(station,"isEmpty")))return false;
         var fresh=ingredients(who.bag(),plan.recipe().value().getIngredients(),ItemStack.EMPTY,1);
         if(fresh==null||plan.tool()<0||plan.tool()>=who.bag().size())return false;
@@ -276,6 +289,14 @@ public final class DelightKitchen implements Task {
         ItemStack input=take(who.bag(),fresh.getFirst());if(input.isEmpty())return false;
         ItemStack rem=(ItemStack)call(station,"addItem",new Class<?>[]{ItemStack.class},input);
         if(!rem.isEmpty()){returnBag(who,rem);return false;}
+        boardInput=input.copy();cutAt=world.getTime()+12;
+        who.showOffhand(this,knife.copyWithCount(1));who.swingHand(Hand.MAIN_HAND);return true;
+    }
+    private boolean cut(BoryaEntity who)throws ReflectiveOperationException{
+        if(!reachable(who)||boardInput.isEmpty()||!same((ItemStack)call(station,"getStoredItem"),boardInput)
+                ||((ItemStack)call(station,"getStoredItem")).getCount()!=1)return false;
+        ItemStack knife=who.bag().getStack(plan.tool());
+        if(knife.isEmpty()||!((Ingredient)call(plan.recipe().value(),"getTool")).test(knife))return false;
         var bounds=new Box(target).expand(2);
         var before=world.getEntitiesByClass(ItemEntity.class,bounds,e->true).stream().map(ItemEntity::getUuid).collect(java.util.stream.Collectors.toSet());
         who.showOffhand(this,knife.copyWithCount(1));
@@ -283,27 +304,30 @@ public final class DelightKitchen implements Task {
         if(knife.isEmpty())who.bag().setStack(plan.tool(),ItemStack.EMPTY);
         who.bag().markDirty();
         if(!success){
-            if(reachable(who)&&same((ItemStack)call(station,"getStoredItem"),input))
-                returnBag(who,(ItemStack)call(station,"removeItem"));
+            // End() returns only the exact, still present, one-item board input.
             return false;
         }
         for(ItemEntity e:world.getEntitiesByClass(ItemEntity.class,bounds,item->!before.contains(item.getUuid())))cutDrops.add(e.getUuid());
-        pickup.scanNow();who.swingHand(Hand.MAIN_HAND);return true;
+        boardInput=ItemStack.EMPTY;pickup.scanNow();who.swingHand(Hand.MAIN_HAND);return true;
     }
 
     @Override public void tick(BoryaEntity who){
-        if(done||!valid(who)||world.getTime()-started>MAX_WAIT||who.ordered()||who.опасно()){done=true;return;}
+        if(done||!valid(who)||world.getTime()-started>MAX_WAIT||who.ordered()||who.fleeing()||who.isOnFire()){done=true;return;}
         try{
             if(cutting&&loaded){
-                if(cutDrops.isEmpty()||!pickup.hasNearby(who,world)&&!pickup.active()){done=true;return;}
+                if(cutDrops.isEmpty()||world.getTime()-actionAt>20&&!pickup.hasNearby(who,world)&&!pickup.active()){done=true;return;}
                 if(world.getTime()-actionAt>100){done=true;return;}
-                pickup.tick(who,world);return;
+                pickup.tick(who,world,()->approach.stop(who));return;
             }
             if(!loaded){
                 if(approach.expired(who)){done=true;return;}
                 if(!approach.ready(who,world,Vec3d.ofCenter(target).add(0,cutting?-0.25:0,0),target,null,null))return;
                 if(!reachable(who)){done=true;return;}
-                if(cutting){loaded=cut(who);done=!loaded;actionAt=world.getTime();return;}
+                if(cutting){
+                    if(boardInput.isEmpty()){if(!prepareBoard(who))done=true;return;}
+                    if(world.getTime()<cutAt)return;
+                    loaded=cut(who);done=!loaded;actionAt=world.getTime();return;
+                }
                 if(!loadPot(who,call(station,"getInventory"))){done=true;return;}
                 who.swingHand(Hand.MAIN_HAND);actionAt=world.getTime();return;
             }
@@ -325,6 +349,11 @@ public final class DelightKitchen implements Task {
     }
     @Override public boolean done(BoryaEntity who){return done||who.getWorld()!=world;}
     @Override public void end(BoryaEntity who){
+        if(cutting&&!boardInput.isEmpty()&&reachable(who))try{
+            ItemStack stored=(ItemStack)call(station,"getStoredItem");
+            if(stored.getCount()==1&&same(stored,boardInput))returnBag(who,(ItemStack)call(station,"removeItem"));
+        }catch(ReflectiveOperationException|RuntimeException|LinkageError failure){warn(failure);}
+        boardInput=ItemStack.EMPTY;
         approach.stop(who);pickup.clear(who);who.clearOffhand(this);cutDrops.clear();
         // An interrupted pot remains a normal owner-owned cooking pot. Never reclaim a stale batch
         // after another task, a restart or a changed owner.

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "mcfriend_delighttest",
+  "version": "1.0.0",
+  "name": "McFriend Farmer's Delight integration GameTest",
+  "environment": "server",
+  "entrypoints": {
+    "fabric-gametest": [
+      "net.donila.friend.task.DelightGameTests"
+    ]
+  },
+  "depends": {
+    "mcfriend": "*",
+    "fabric-gametest-api-v1": "*",
+    "farmersdelight": "*"
+  }
+}

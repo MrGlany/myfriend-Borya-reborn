@@ -82,6 +82,20 @@ public final class Food {
         return Math.max(1, Math.round(food.eatSeconds() * 20.0f));
     }
 
+    /** Return the actual food container after confirmed consumption, including modded meals. */
+    public static double eat(net.donila.friend.entity.BoryaEntity who,ItemStack stack){
+        FoodComponent component=stack.get(DataComponentTypes.FOOD);
+        double value=eat(who.bag(),stack);
+        if(value<=0||component==null)return value;
+        component.usingConvertsTo().ifPresent(container->{
+            ItemStack left=who.stow(container.copy());
+            if(!left.isEmpty()&&who.getWorld() instanceof net.minecraft.server.world.ServerWorld world
+                    &&!net.donila.friend.drop.DeathReturns.spawn(world,who.getBlockPos(),left,null))
+                net.donila.friend.drop.DeathReturns.of(world).retain(who.getBlockPos(),left,null);
+        });
+        return value;
+    }
+
     public static double eat(Inventory bag, ItemStack stack) {
         if (bag == null || !Food.edible(stack)) {
             return 0.0;

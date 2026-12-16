@@ -929,5 +929,9 @@
   "mcfriend.catnip.enjoy.1": "Mmm, I love this catnip!",
   "mcfriend.catnip.enjoy.2": "Whoa, my whiskers are tingling!",
   "mcfriend.catnip.enjoy.3": "Now that's a tasty treat!",
-  "mcfriend.dungeon.summary": "Borya: items collected: %s, containers looted: %s, skipped: %s."
+  "mcfriend.dungeon.summary": "Borya: items collected: %s, containers looted: %s, skipped: %s.",
+  "mcfriend.text.delight_kitchen": "preparing meals",
+  "mcfriend.text.delight_cutting": "using the cutting board",
+  "mcfriend.text.delight_cooking": "cooking in the pot",
+  "mcfriend.text.delight_approach": "heading to the kitchen"
 }

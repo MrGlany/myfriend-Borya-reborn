@@ -968,7 +968,7 @@ implements Task {
             who.clearActiveItem();
         }
         String имя = this.еда.getName().getString();
-        double даёт = Food.eat(who.bag(), this.еда);
+        double даёт = Food.eat(who, this.еда);
         if (даёт <= 0) {
             this.благодарить = false;
             this.снять(who);
