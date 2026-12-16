@@ -2,7 +2,13 @@ package net.donila.friend.compat;
 import net.donila.friend.entity.BoryaEntity;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.util.Identifier;
-import snownee.jade.api.*;
+import snownee.jade.api.EntityAccessor;
+import snownee.jade.api.IEntityComponentProvider;
+import snownee.jade.api.IServerDataProvider;
+import snownee.jade.api.ITooltip;
+import snownee.jade.api.IWailaClientRegistration;
+import snownee.jade.api.IWailaCommonRegistration;
+import snownee.jade.api.IWailaPlugin;
 import snownee.jade.api.config.IPluginConfig;
 
 /** Discovered only by Jade. No Jade classes are referenced by McFriend's main entrypoint. */

@@ -1,6 +1,11 @@
 package net.donila.friend.compat;
 import net.donila.friend.entity.BoryaEntity;
-import mcp.mobius.waila.api.*;
+import mcp.mobius.waila.api.IClientRegistrar;
+import mcp.mobius.waila.api.IEntityAccessor;
+import mcp.mobius.waila.api.IEntityComponentProvider;
+import mcp.mobius.waila.api.IPluginConfig;
+import mcp.mobius.waila.api.ITooltip;
+import mcp.mobius.waila.api.IWailaClientPlugin;
 
 public final class WthitClient implements IWailaClientPlugin {
     @Override public void register(IClientRegistrar registrar){
