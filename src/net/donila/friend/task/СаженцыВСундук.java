@@ -86,7 +86,7 @@ implements Task {
             return;
         }
         ServerWorld мир = (ServerWorld)world;
-        ДоСундука.Итог итог = this.сундук.тикДом(мир,who,visit->visit.moveFromBag(who,Роща::саженец,Integer.MAX_VALUE));
+        ДоСундука.Итог итог = this.сундук.тикДом(мир,who,visit->{var allowed=StockSorting.accepted(who,visit,StockSorting.bag(who,Роща::саженец));visit.moveFromBag(who,st->Роща.саженец(st)&&allowed.test(st),Integer.MAX_VALUE);});
         if (итог != ДоСундука.Итог.ИДЁТ) {
             McFriend.LOGGER.info("Боря: роща — саженцы в сундук: {}, с собой осталось {}", (итог == ДоСундука.Итог.ГОТОВО ? "положил" : "не дошёл"), Роща.вМешке(who));
             this.кончил = true;

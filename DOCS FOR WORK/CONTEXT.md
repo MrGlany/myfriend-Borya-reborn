@@ -1199,3 +1199,6 @@ CI №225 (`24a3602`): compileJava FAIL, три ошибки — два вызо
 
 ### 2026-12-16 — COMPAT-CHEST-LID
 - Sophisticated Storage: native lid animator, visual-only S2C pulse for accepted single/double chest visits and transfers, bounded lifetime; no fake player, opener count or inventory changes. H preview receives the same visual positions. Lootr inventory/ownership unchanged. Added real-mod double chest visual/animator assertions. CI and client visual acceptance pending.
+
+
+**16.12 — SMART-STOCK (🟦 CI / 🟧 ручная приёмка):** выбор домашнего хранилища по наблюдаемому содержимому: точный предмет/компоненты, исходный физически посещённый сундук (ограниченная память), состав модов, преобладающая тематическая группа, затем пустой сундук с одной темой. Несовместимый склад не засоряется; при отсутствии места предметы остаются в мешке. Общая разгрузка, руда, саженцы используют StockSorting и повторную проверку содержимого при открытии; нативные и Sophisticated через ContainerVisit, без удалённого чтения или перемещения чужого содержимого. GameTest: руда/еда/растения, пустой, полный, точный предмет. Происхождение — подсказка для одинаковых стеков, не постоянная история каждого экземпляра. Ручная проверка нескольких сундуков, модов и реальной навигации остаётся. Версия 1.5.19.

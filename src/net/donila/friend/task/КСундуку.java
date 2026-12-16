@@ -111,7 +111,7 @@ final class КСундуку {
             return false;
         }
         BlockPos другой = Лишнее.сундук(who, мир, this.даль);
-        if (другой == null) {
+        if (другой == null || другой.equals(this.сундук) || другой.equals(Box.otherHalf(мир,this.сундук))) {
             return false;
         }
         int было = this.сундуков;

@@ -331,16 +331,8 @@ public final class Роща {
         return false;
     }
 
-    static BlockPos сундукСМестом(ServerWorld мир, BoryaEntity who, HomeMemory.Дом дом) {
-        BlockPos ближе = null;
-        double даль = Double.MAX_VALUE;
-        for (BlockPos p : Роща.склады(мир, who, дом)) {
-            double d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p));
-            if (!(d < даль) || !Роща.местоЕсть(ChestKnowledge.remembered(who, мир, p))) continue;
-            ближе = p;
-            даль = d;
-        }
-        return ближе;
+    static BlockPos сундукСМестом(ServerWorld мир,BoryaEntity who,HomeMemory.Дом дом) {
+        return StockSorting.choose(who,мир,64,StockSorting.bag(who,Роща::саженец));
     }
 
     static BlockPos сундукССаженцами(ServerWorld мир, BoryaEntity who, HomeMemory.Дом дом) {

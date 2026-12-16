@@ -22,12 +22,14 @@ final class ChestKnowledge {
     private final LinkedHashMap<BlockPos,Long> refused=new LinkedHashMap<>();
     private record Busy(long until, BlockEntity entity) {}
     private final LinkedHashMap<BlockPos,Busy> busyFurnaces = new LinkedHashMap<>();
+    private record Origin(ItemStack stack, BlockPos pos, BlockEntity entity, long at) {}
+    private final List<Origin> origins=new ArrayList<>();
     private ServerWorld world;
     private long revision = -1;
 
     private void scope(BoryaEntity who, ServerWorld current) {
         if (world != current || revision != who.interactionRevision()) {
-            seen.clear(); refused.clear(); busyFurnaces.clear(); world=current; revision=who.interactionRevision();
+            seen.clear(); refused.clear(); busyFurnaces.clear(); origins.clear(); world=current; revision=who.interactionRevision();
         }
     }
 
@@ -99,6 +101,19 @@ final class ChestKnowledge {
         var copy=new SimpleInventory(note.slots.size());
         for(int i=0;i<note.slots.size();i++) copy.setStack(i,note.slots.get(i).copy());
         return copy;
+    }
+
+    void rememberOrigin(BoryaEntity who,ServerWorld current,BlockPos pos,ItemStack stack){
+        scope(who,current);var entity=current.getBlockEntity(pos);if(entity==null)return;
+        origins.removeIf(o->ItemStack.areItemsAndComponentsEqual(o.stack,stack));
+        origins.add(new Origin(stack.copyWithCount(1),pos.toImmutable(),entity,current.getTime()));
+        while(origins.size()>LIMIT)origins.removeFirst();
+    }
+    BlockPos origin(BoryaEntity who,ServerWorld current,ItemStack stack){
+        scope(who,current);
+        origins.removeIf(o->current.getTime()<o.at||current.getTime()-o.at>12000||o.entity.isRemoved());
+        for(Origin o:origins)if(ItemStack.areItemsAndComponentsEqual(o.stack,stack)&&known(who,current,o.pos)!=null&&current.getBlockEntity(o.pos)==o.entity)return o.pos;
+        return null;
     }
 
     static Inventory remembered(BoryaEntity who, ServerWorld world, BlockPos pos) {

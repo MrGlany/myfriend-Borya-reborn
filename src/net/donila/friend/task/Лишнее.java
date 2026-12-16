@@ -150,45 +150,9 @@ public final class Лишнее {
     }
 
     public static BlockPos сундук(BoryaEntity who, ServerWorld мир, double даль) {
-        HomeMemory.Дом дом = who.дом().дом();
-        if (дом == null || Math.hypot(who.getX() - дом.x(), who.getZ() - дом.z()) > даль + 24.0) {
-            return null;
-        }
-        List<ItemStack> лишнее = Лишнее.лишнее(who);
-        if (лишнее.isEmpty()) {
-            return null;
-        }
-        int cx = MathHelper.floor((double)дом.x());
-        int cz = MathHelper.floor((double)дом.z());
-        int нужная = Сортировка.категория(лишнее.get(0));
-        BlockPos лучший = null;
-        double ближе = Double.MAX_VALUE;
-        int лучшийСчёт = Integer.MAX_VALUE;
-        // Раньше перебирались все клетки дома (десятки тысяч), и на каждой
-        // читался блок. Теперь — только блок-сущности загруженных кусков.
-        for (BlockPos p : Сундуки.вРядом(мир, cx, cz, 24, дом.низ() - 1, дом.верх() + 1)) {
-            Inventory ящик;
-            double d;
-            if (Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p)
-                || (d = who.squaredDistanceTo(Vec3d.ofCenter(p))) > даль * даль
-                || (ящик = ChestKnowledge.remembered(who, мир, p)) == null || !Лишнее.местоЕсть(ящик, лишнее)) {
-                continue;
-            }
-            int cat = Сортировка.категорияСундука(ящик);
-            int счёт = cat == нужная ? 0 : (cat < 0 ? 1 : 2);
-            if (счёт > лучшийСчёт || счёт == лучшийСчёт && d >= ближе) {
-                continue;
-            }
-            лучший = p.toImmutable();
-            ближе = d;
-            лучшийСчёт = счёт;
-        }
-        if(лучший==null) for(BlockPos p:SophisticatedStock.nearHome(who,мир)) {
-            if(who.squaredDistanceTo(Vec3d.ofCenter(p))>даль*даль)continue;
-            Inventory known=ChestKnowledge.remembered(who,мир,p);
-            if(known!=null && местоЕсть(known,лишнее))return p;
-        }
-        return лучший;
+        HomeMemory.Дом дом=who.дом().дом();
+        if(дом==null||Math.hypot(who.getX()-дом.x(),who.getZ()-дом.z())>даль+24)return null;
+        return StockSorting.choose(who,мир,даль,лишнее(who));
     }
 
     static List<ItemStack> лишнее(BoryaEntity who) {
@@ -218,12 +182,13 @@ public final class Лишнее {
         Inventory мешок = who.bag();
         int[] своё = Лишнее.своё(who);
         int положил = 0;
+        var accepted=StockSorting.accepted(ящик,лишнее(who));
         for (int i = 0; i < 27; ++i) {
             ItemStack часть;
             int легло;
             ItemStack s = мешок.getStack(i);
             int лишнего = s.getCount() - своё[i];
-            if (лишнего <= 0 || (легло = лишнего - Лишнее.вЯщик(ящик, часть = s.copyWithCount(лишнего)).getCount()) <= 0) continue;
+            if (лишнего <= 0 || !accepted.test(s) || (легло = лишнего - Лишнее.вЯщик(ящик, часть = s.copyWithCount(лишнего)).getCount()) <= 0) continue;
             s.decrement(легло);
             положил += легло;
             if (!s.isEmpty()) continue;
@@ -235,13 +200,12 @@ public final class Лишнее {
     }
 
     static int положить(BoryaEntity who,ContainerVisit visit) {
-        if(!visit.modded()) {
-            var inv=visit.inventory(who);return inv==null?0:положить(who,inv);
-        }
+        var allowed=StockSorting.accepted(who,visit,лишнее(who));
         int[] reserve=своё(who);int moved=0;
         for(int i=0;i<27;i++) {
-            int amount=who.bag().getStack(i).getCount()-reserve[i];
-            if(amount>0)moved+=(int)visit.deposit(who,i,amount);
+            var stack=who.bag().getStack(i);
+            int amount=stack.getCount()-reserve[i];
+            if(amount>0&&allowed.test(stack))moved+=visit.depositBag(who,i,amount);
         }
         return moved;
     }

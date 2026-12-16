@@ -121,41 +121,9 @@ implements Task {
         return есть;
     }
 
-    static BlockPos сундук(BoryaEntity who, ServerWorld мир) {
-        HomeMemory.Дом дом = who.дом().дом();
-        if (дом == null || Math.hypot(who.getX() - дом.x(), who.getZ() - дом.z()) > 88.0) {
-            return null;
-        }
-        Map<Item, Integer> руда = РудаВСундук.нести(who);
-        if (руда.isEmpty()) {
-            return null;
-        }
-        int cx = MathHelper.floor((double)дом.x());
-        int cz = MathHelper.floor((double)дом.z());
-        BlockPos лучший = null;
-        int лучшийРод = Integer.MAX_VALUE;
-        double ближе = 4096.0;
-        for (BlockPos p : net.donila.friend.box.Сундуки.вРядом(мир, cx, cz, 24, дом.низ() - 1, дом.верх() + 1)) {
-            int род;
-            Inventory ящик;
-            double d;
-            if (Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p)
-                || (d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p))) > 4096.0
-                || (ящик = ChestKnowledge.remembered(who, мир, p)) == null
-                || !РудаВСундук.местоЕсть(ящик, руда)
-                || (род = РудаВСундук.род(ящик, руда)) >= лучшийРод && (род != лучшийРод || !(d < ближе))) {
-                continue;
-            }
-            лучший = p.toImmutable();
-            лучшийРод = род;
-            ближе = d;
-        }
-        if(лучший==null)for(BlockPos p:SophisticatedStock.nearHome(who,мир)) {
-            if(who.squaredDistanceTo(Vec3d.ofCenter(p))>4096.0)continue;
-            Inventory known=ChestKnowledge.remembered(who,мир,p);
-            if(known!=null && местоЕсть(known,руда))return p;
-        }
-        return лучший;
+    static BlockPos сундук(BoryaEntity who,ServerWorld мир) {
+        var counts=нести(who);
+        return StockSorting.choose(who,мир,64,StockSorting.bag(who,st->counts.getOrDefault(st.getItem(),0)>0));
     }
 
     static int род(Inventory ящик, Map<Item, Integer> руда) {
@@ -242,18 +210,15 @@ implements Task {
         if (this.шаг == 1) {
             int n=0;
             if(this.открыт!=null) {
-                if(this.открыт.modded()) {
-                    Map<Item,Integer> counts=нести(who);
-                    for(int i=0;i<who.bag().size();i++) {
-                        ItemStack stack=who.bag().getStack(i);
-                        if(stack.isEmpty())continue;
-                        Item item=stack.getItem();int count=Math.min(stack.getCount(),counts.getOrDefault(item,0));
-                        if(count<=0)continue;
-                        int moved=(int)this.открыт.deposit(who,i,count);
-                        if(moved>0){counts.put(item,counts.get(item)-moved);who.кирка().отдал(item,moved);n+=moved;}
-                    }
-                } else {
-                    Inventory ящик=this.открыт.inventory(who);if(ящик!=null)n=положить(who,ящик);
+                Map<Item,Integer> counts=нести(who);
+                var allowed=StockSorting.accepted(who,this.открыт,StockSorting.bag(who,st->counts.getOrDefault(st.getItem(),0)>0));
+                for(int i=0;i<who.bag().size();i++) {
+                    ItemStack stack=who.bag().getStack(i);
+                    if(stack.isEmpty()||!allowed.test(stack))continue;
+                    Item item=stack.getItem();int count=Math.min(stack.getCount(),counts.getOrDefault(item,0));
+                    if(count<=0)continue;
+                    int moved=this.открыт.depositBag(who,i,count);
+                    if(moved>0){counts.put(item,counts.get(item)-moved);who.кирка().отдал(item,moved);n+=moved;}
                 }
             }
             this.положено += n;
@@ -289,6 +254,7 @@ implements Task {
         Map<Item, Integer> нести = РудаВСундук.нести(who);
         Inventory мешок = who.bag();
         int положил = 0;
+        var allowed=StockSorting.accepted(ящик,StockSorting.bag(who,st->нести.getOrDefault(st.getItem(),0)>0));
         for (int i = 0; i < мешок.size(); ++i) {
             ItemStack кладу;
             ItemStack не;
@@ -297,7 +263,7 @@ implements Task {
             Integer можно;
             ItemStack s = мешок.getStack(i);
             Integer n = можно = s.isEmpty() ? null : нести.get(s.getItem());
-            if (можно == null || можно <= 0 || (легло = (сколько = Math.min(можно, s.getCount())) - (не = HopperBlockEntity.transfer((Inventory)мешок, (Inventory)ящик, (ItemStack)(кладу = s.copyWithCount(сколько)), (Direction)Direction.UP)).getCount()) <= 0) continue;
+            if (можно == null || можно <= 0 || !allowed.test(s) || (легло = (сколько = Math.min(можно, s.getCount())) - (не = HopperBlockEntity.transfer((Inventory)мешок, (Inventory)ящик, (ItemStack)(кладу = s.copyWithCount(сколько)), (Direction)Direction.UP)).getCount()) <= 0) continue;
             s.decrement(легло);
             мешок.setStack(i, s.isEmpty() ? ItemStack.EMPTY : s);
             нести.put(кладу.getItem(), можно - легло);

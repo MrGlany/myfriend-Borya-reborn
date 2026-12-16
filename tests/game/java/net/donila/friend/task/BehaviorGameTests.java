@@ -5337,6 +5337,33 @@ public final class BehaviorGameTests implements FabricGameTest {
         } finally {who.discard();}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "stockSorting")
+    public void smartStockKeepsThemes(TestContext context) {
+        var ore=new net.minecraft.inventory.SimpleInventory(4);
+        ore.setStack(0,new ItemStack(Items.RAW_IRON,32));
+        ore.setStack(1,new ItemStack(Items.DIAMOND,4));
+        ore.setStack(2,new ItemStack(Items.DIRT,1));
+        var garden=new net.minecraft.inventory.SimpleInventory(4);
+        garden.setStack(0,new ItemStack(Items.WHEAT_SEEDS,16));
+        garden.setStack(1,new ItemStack(Items.CARROT,8));
+        var copper=new ItemStack(Items.COPPER_INGOT);
+        var apple=new ItemStack(Items.APPLE);
+        var sapling=new ItemStack(Items.OAK_SAPLING);
+        var rock=new ItemStack(Items.COBBLESTONE);
+        context.assertTrue(new StockSorting.Profile(ore).affinity(copper)>0,"ore majority ignored");
+        context.assertTrue(new StockSorting.Profile(ore).affinity(apple)==0,"food polluted mineral storage");
+        context.assertTrue(new StockSorting.Profile(garden).affinity(sapling)>0,"saplings not grouped with plants");
+        context.assertTrue(new StockSorting.Profile(garden).affinity(copper)==0,"ore polluted garden storage");
+        var empty=new net.minecraft.inventory.SimpleInventory(4);
+        var accepted=StockSorting.accepted(empty,java.util.List.of(copper,apple,sapling,rock));
+        context.assertTrue(accepted.test(apple)&&accepted.test(sapling)&&!accepted.test(copper)&&!accepted.test(rock),"empty chest became mixed");
+        var full=new net.minecraft.inventory.SimpleInventory(1);
+        full.setStack(0,new ItemStack(Items.COPPER_INGOT,64));
+        context.assertTrue(!StockSorting.room(full,copper),"full stack selected");
+        context.assertTrue(new StockSorting.Profile(ore).affinity(new ItemStack(Items.RAW_IRON))>new StockSorting.Profile(ore).affinity(copper),"exact stack not preferred");
+        context.complete();
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "chestObservationRealism")
     public void chestMemoryIsObservedNotLiveAndIsolated(TestContext context) {
         floor(context);

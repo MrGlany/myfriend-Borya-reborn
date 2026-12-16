@@ -27,6 +27,38 @@ final class ContainerVisit {
     private BoryaEntity visitor;
     private long revision;
     private java.util.function.Supplier<Inventory> authorized;
+    private java.util.List<net.minecraft.item.ItemStack> bagBefore, stockBefore;
+    BlockPos position(){return pos;}
+
+    private static java.util.List<net.minecraft.item.ItemStack> copy(Inventory inv){
+        var list=new java.util.ArrayList<net.minecraft.item.ItemStack>();
+        for(int i=0;i<inv.size();i++)if(!inv.getStack(i).isEmpty())list.add(inv.getStack(i).copy());
+        return list;
+    }
+    private void startOrigin(BoryaEntity who,Inventory inv){
+        if(inv==null||authorized!=null||who.дом().дом()==null||!net.donila.friend.home.BoryaBed.вДоме(who.дом().дом(),pos))return;
+        bagBefore=copy(who.bag());stockBefore=copy(inv);
+    }
+    private static long count(java.util.List<net.minecraft.item.ItemStack> list,net.minecraft.item.ItemStack sample){
+        return list.stream().filter(s->net.minecraft.item.ItemStack.areItemsAndComponentsEqual(s,sample)).mapToLong(net.minecraft.item.ItemStack::getCount).sum();
+    }
+    private void finishOrigin(Inventory inv){
+        if(inv!=null&&bagBefore!=null&&stockBefore!=null){
+            var after=copy(visitor.bag());var stockAfter=copy(inv);
+            for(var stack:after)if(count(after,stack)>count(bagBefore,stack)&&count(stockBefore,stack)>count(stockAfter,stack))
+                visitor.tasks().chestKnowledge().rememberOrigin(visitor,world,pos,stack);
+        }
+        bagBefore=null;stockBefore=null;
+    }
+    int depositBag(BoryaEntity who,int slot,int limit){
+        if(limit<=0)return 0;
+        if(modded())return (int)deposit(who,slot,limit);
+        Inventory inv=inventory(who);if(inv==null)return 0;
+        var stack=who.bag().getStack(slot);int n=Math.min(limit,stack.getCount());if(n<=0)return 0;
+        int moved=n-Box.insert(inv,stack.copyWithCount(n)).getCount();
+        if(moved>0){stack.decrement(moved);if(stack.isEmpty())who.bag().setStack(slot,net.minecraft.item.ItemStack.EMPTY);who.bag().markDirty();}
+        return moved;
+    }
 
     private ContainerVisit(ServerWorld world, BlockPos pos, BlockState state, BlockEntity entity,
                            BlockPos other, BlockState otherState, BlockEntity otherEntity) {
@@ -135,10 +167,13 @@ final class ContainerVisit {
 
     boolean open(BoryaEntity who) {
         if (mod!=null) {
-            if(who!=visitor || mod.snapshot(who,world)==null)return false;
+            if(who!=visitor)return false;
+            Inventory before=mod.snapshot(who,world);if(before==null)return false;
+            startOrigin(who,before);
             who.eyes().workAction(Vec3d.ofCenter(pos),false);mod.visualize(who,world);opened=true;return true;
         }
-        if (resolve(who) == null) return false;
+        Inventory before=resolve(who);if(before==null)return false;
+        startOrigin(who,before);
         who.eyes().workAction(Vec3d.ofCenter(pos), false);
         Box.open(world, pos);
         opened = true;
@@ -160,13 +195,15 @@ final class ContainerVisit {
     void close() {
         if(mod!=null){
             if(opened){
-                if(observation(visitor)!=null && transferAttempted&&!transferred)
+                Inventory after=observation(visitor);finishOrigin(after);
+                if(after!=null && transferAttempted&&!transferred)
                     visitor.tasks().chestKnowledge().refused(visitor,world,pos);
             }
             opened=false;return;
         }
         if (opened && intact()) {
             Inventory inv=resolve(visitor);
+            finishOrigin(inv);
             if(inv!=null) visitor.tasks().chestKnowledge().remember(visitor,world,pos,inv);
             Box.close(world, pos);
         }
