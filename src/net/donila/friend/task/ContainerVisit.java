@@ -169,10 +169,12 @@ final class ContainerVisit {
         if (mod!=null) {
             if(who!=visitor)return false;
             Inventory before=mod.snapshot(who,world);if(before==null)return false;
+            net.donila.friend.home.StockAccess.observed(who,world,pos);
             startOrigin(who,before);
             who.eyes().workAction(Vec3d.ofCenter(pos),false);mod.visualize(who,world);opened=true;return true;
         }
         Inventory before=resolve(who);if(before==null)return false;
+        net.donila.friend.home.StockAccess.observed(who,world,pos);
         startOrigin(who,before);
         who.eyes().workAction(Vec3d.ofCenter(pos), false);
         Box.open(world, pos);

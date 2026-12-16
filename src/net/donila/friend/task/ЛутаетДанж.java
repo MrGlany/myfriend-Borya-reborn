@@ -91,7 +91,7 @@ public final class ЛутаетДанж implements Task {
     }
 
     private static boolean unowned(ServerWorld world,BlockPos pos) {
-        return !Placed.of(world).есть(pos) && Placed.of(world).containerOwner(pos)==null
+        return !Placed.of(world).есть(pos) && Placed.of(world).stockOwner(pos)==null
                 && Book.of(world).whose(pos)==Book.Whose.UNKNOWN;
     }
 

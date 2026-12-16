@@ -55,6 +55,8 @@ public final class Wheel {
     public static final String ИДИ = "иди";
     public static final String НЕ_ХОДИ = "не_ходи";
     public static final String ДОМОЙ = "домой";
+    public static final String STOCK_DENY = "stock_deny";
+    public static final String STOCK_ALLOW = "stock_allow";
     public static final String GROVE_PAUSE = "grove_pause";
     public static final String GROVE_RESUME = "grove_resume";
     public static final String КРОВАТЬ = "кровать";
@@ -133,6 +135,10 @@ public final class Wheel {
     public static List<WheelShow.Ответ> ответы(ServerPlayerEntity игрок, BoryaEntity боря, BlockPos кровать, BlockPos цель) {
         String пойти;
         ArrayList<WheelShow.Ответ> ответы = new ArrayList<WheelShow.Ответ>();
+        if(net.donila.friend.home.StockAccess.manageable(игрок,боря,цель)) {
+            boolean enabled=net.donila.friend.home.StockAccess.enabled(игрок.getServerWorld(),цель,игрок.getUuid());
+            ответы.add(new WheelShow.Ответ(enabled?STOCK_DENY:STOCK_ALLOW,enabled?"mcfriend.wheel_text.stock_deny":"mcfriend.wheel_text.stock_allow",true,""));
+        }
         if (боря.reunion().restricted()) {
             if (боря.reunion().canApologize(боря,игрок))
                 ответы.add(new WheelShow.Ответ("reunion_apologize","mcfriend.reunion.apologize",true,""));
@@ -265,7 +271,7 @@ public final class Wheel {
             ответы.add(new WheelShow.Ответ(ЗАСЫПЬ_ЯМУ,"mcfriend.wheel_text.fill_this_hole",reason.isEmpty(),reason,ПОПРОСИТЬ));
         }
         if (вАду) {
-            ответы.removeIf(answer -> !java.util.Set.of(ИДИ,НЕ_ХОДИ,ПОКА_ТАК,ЕДА_НЕТ,ЭТО_ТЕБЕ).contains(answer.id()));
+            ответы.removeIf(answer -> !java.util.Set.of(ИДИ,НЕ_ХОДИ,ПОКА_ТАК,ЕДА_НЕТ,ЭТО_ТЕБЕ,STOCK_DENY,STOCK_ALLOW).contains(answer.id()));
             return ответы;
         }
         Wheel.дрова(боря, ответы, ждёшь);
@@ -601,6 +607,9 @@ public final class Wheel {
         if (ответ.id().startsWith("crater_")) return repair.answer(боря, игрок, ответ.id());
         if ("reunion_apologize".equals(ответ.id())) return боря.reunion().apologize(боря,игрок);
         switch (ответ.id()) {
+            case STOCK_DENY, STOCK_ALLOW: {
+                return net.donila.friend.home.StockAccess.toggle(игрок,боря,цель,STOCK_ALLOW.equals(ответ.id()));
+            }
             case GROVE_PAUSE: {
                 if (!net.donila.friend.task.Роща.plantingActive(боря)) return false;
                 боря.роща().pausePlanting(игрок.getServerWorld().getTime());

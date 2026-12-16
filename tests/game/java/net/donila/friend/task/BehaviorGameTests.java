@@ -5388,6 +5388,39 @@ public final class BehaviorGameTests implements FabricGameTest {
         } finally {who.discard();world.getServer().getPlayerManager().remove(owner);}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "stockAccess")
+    public void stockPermissionRevocationAndReplacement(TestContext context) {
+        floor(context);
+        var world=context.getWorld();var who=companion(context,2,2);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var pos=who.getBlockPos().south();
+        try {
+            who.хозяин(owner.getUuid());
+            var placed=net.donila.friend.home.Placed.of(world);
+            context.assertTrue(net.donila.friend.home.Placed.duringPlacement(world,owner.getUuid(),
+                    ()->world.setBlockState(pos,Blocks.CHEST.getDefaultState(),3)),"fixture chest");
+            var inv=(net.minecraft.inventory.Inventory)world.getBlockEntity(pos);
+            inv.setStack(0,new ItemStack(Items.DIAMOND,5));
+            context.assertTrue(net.donila.friend.home.StockAccess.marked(world,pos,owner.getUuid()),"owner paw absent");
+            var visit=ContainerVisit.openHome(world,pos,who);
+            context.assertTrue(visit!=null&&visit.observation(who)!=null,"default access refused");
+            placed.setStockAccess(pos,owner.getUuid(),false);
+            context.assertTrue(!net.donila.friend.home.StockAccess.marked(world,pos,owner.getUuid()),"denied paw visible");
+            context.assertTrue(visit.moveToBag(who,s->true,5)==0&&inv.getStack(0).getCount()==5,"opened visit bypassed revocation");
+            visit.close();
+            context.assertTrue(ContainerVisit.captureHome(world,pos,who)==null&&ChestKnowledge.remembered(who,world,pos)==null,"denied inventory remained available");
+            var restored=net.donila.friend.home.Placed.load(placed.writeNbt(new NbtCompound(),world.getRegistryManager()),world.getRegistryManager());
+            context.assertTrue(!restored.stockPermitted(pos,owner.getUuid()),"denial did not persist");
+            placed.setStockAccess(pos,owner.getUuid(),true);
+            context.assertTrue(net.donila.friend.home.StockAccess.marked(world,pos,owner.getUuid()),"re-enabled paw absent");
+            placed.setStockAccess(pos,owner.getUuid(),false);
+            world.setBlockState(pos,Blocks.AIR.getDefaultState(),3);
+            net.donila.friend.home.Placed.duringPlacement(world,owner.getUuid(),()->world.setBlockState(pos,Blocks.CHEST.getDefaultState(),3));
+            context.assertTrue(net.donila.friend.home.StockAccess.enabled(world,pos,owner.getUuid()),"replacement inherited denial");
+            context.complete();
+        } finally {who.discard();world.getServer().getPlayerManager().remove(owner);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "stockSorting")
     public void smartStockKeepsThemes(TestContext context) {
         var ore=new net.minecraft.inventory.SimpleInventory(4);

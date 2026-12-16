@@ -129,6 +129,7 @@ implements ModInitializer {
         }
         OwnLoading.register();
         BoryaBedSync.register();
+        net.donila.friend.home.StockPawSync.register();
         ЗлыеВокругБори.register();
         net.donila.friend.move.Thinker.register();
         PlayerTrace.register();
@@ -191,12 +192,15 @@ implements ModInitializer {
         ОкноБориСервер.register();
         net.donila.friend.net.RescueMarkers.register();
         PayloadTypeRegistry.playS2C().register(BoryaBeds.TYPE, BoryaBeds.CODEC);
+        PayloadTypeRegistry.playS2C().register(net.donila.friend.home.StockPaws.TYPE,net.donila.friend.home.StockPaws.CODEC);
+        ServerTickEvents.END_SERVER_TICK.register(server->safeTick("stock paws",()->net.donila.friend.home.StockPawSync.tick(server)));
         ServerTickEvents.END_SERVER_TICK.register(server -> safeTick("кровати", () -> BoryaBedSync.тик(server)));
         ServerPlayConnectionEvents.DISCONNECT.register((обработчик, сервер) -> {
             SpeedTest.disconnect(обработчик.getPlayer());
             JumpTest.disconnect(обработчик.getPlayer());
             ChiselTest.forget(обработчик.getPlayer());
             BoryaBedSync.забыть(обработчик.getPlayer());
+            net.donila.friend.home.StockPawSync.forget(обработчик.getPlayer());
             net.donila.friend.net.RequestGuard.forget(обработчик.getPlayer());
             net.donila.friend.wheel.WheelSession.forget(обработчик.getPlayer());
         });

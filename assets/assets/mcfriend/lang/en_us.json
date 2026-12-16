@@ -1,5 +1,7 @@
 {
-  "mcfriend.skills.server_required": "This server does not support Borya skill synchronization. Update the server mod.",
+  "mcfriend.wheel_text.stock_deny": "Don't use this container",
+  "mcfriend.wheel_text.stock_allow": "You can use this container",
+"mcfriend.skills.server_required": "This server does not support Borya skill synchronization. Update the server mod.",
   "entity.mcfriend.friend": "Friend",
   "entity.mcfriend.walker": "Walker",
   "entity.mcfriend.borya": "Borya",

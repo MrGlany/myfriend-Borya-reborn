@@ -43,6 +43,8 @@ extends PersistentState {
     private final Map<Long, UUID> identities = new LinkedHashMap<>();
     // Authoritative placement data, not a time-limited cache. Deleted with the block.
     private final Map<Long, UUID> containerOwners = new LinkedHashMap<>();
+    private final Map<Long, UUID> stockOwners = new LinkedHashMap<>();
+    private final LongOpenHashSet stockDenied = new LongOpenHashSet();
     private final LongOpenHashSet выросло = new LongOpenHashSet();
     private long саженецУбран = Long.MIN_VALUE;
     private long саженецКогда = -1L;
@@ -105,6 +107,8 @@ extends PersistentState {
         PlacementScope scope = SCOPES.get().peek();
         отметки.recentActors.remove(pos.asLong());
         if (отметки.identities.remove(pos.asLong()) != null) отметки.markDirty();
+        if(отметки.stockOwners.remove(pos.asLong())!=null)отметки.markDirty();
+        if(отметки.stockDenied.remove(pos.asLong()))отметки.markDirty();
         UUID formerOwner=отметки.containerOwners.remove(pos.asLong());
         if(formerOwner!=null)отметки.markDirty();
         // Budding tomatoes turn into a different block when growing, not a new player's placement.
@@ -169,6 +173,20 @@ extends PersistentState {
      * A block-type transition invalidates the generation, including removal and identical replacement.
      */
     public UUID containerOwner(BlockPos pos) { return containerOwners.get(pos.asLong()); }
+    public UUID stockOwner(BlockPos pos) {
+        UUID placed=containerOwner(pos);return placed==null?stockOwners.get(pos.asLong()):placed;
+    }
+    public boolean stockPermitted(BlockPos pos,UUID owner) {
+        UUID known=stockOwner(pos);
+        return (known==null||known.equals(owner))&&!stockDenied.contains(pos.asLong());
+    }
+    public void setStockAccess(BlockPos pos,UUID owner,boolean allowed) {
+        if(owner==null||stockOwner(pos)!=null&&!owner.equals(stockOwner(pos)))return;
+        long key=pos.asLong();
+        if(containerOwner(pos)==null)stockOwners.put(key,owner);
+        if(allowed)stockDenied.remove(key);else stockDenied.add(key);
+        markDirty();
+    }
 
     public UUID trackIdentity(BlockPos pos) {
         long key = pos.asLong();
@@ -326,6 +344,10 @@ extends PersistentState {
             owners.add(entry);
         });
         nbt.put("containerOwnersV1", owners);
+        NbtList stock=new NbtList();
+        stockOwners.forEach((pos,owner)->{NbtCompound e=new NbtCompound();e.putLong("pos",pos);e.putUuid("owner",owner);stock.add(e);});
+        nbt.put("stockOwnersV1",stock);
+        nbt.putLongArray("stockDeniedV1",stockDenied.toLongArray());
         return nbt;
     }
 
@@ -357,6 +379,9 @@ extends PersistentState {
                 отметки.containerOwners.put(entry.getLong("pos"), entry.getUuid("owner"));
             }
         }
+        NbtList stock=tag.getList("stockOwnersV1",NbtElement.COMPOUND_TYPE);
+        for(int i=0;i<stock.size();i++){NbtCompound e=stock.getCompound(i);if(e.contains("pos",NbtElement.LONG_TYPE)&&e.containsUuid("owner"))отметки.stockOwners.put(e.getLong("pos"),e.getUuid("owner"));}
+        for(long pos:tag.getLongArray("stockDeniedV1"))if(отметки.stockOwners.containsKey(pos)||отметки.containerOwners.containsKey(pos))отметки.stockDenied.add(pos);
         return отметки;
     }
 }

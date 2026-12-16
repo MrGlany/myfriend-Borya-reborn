@@ -85,8 +85,7 @@ public final class WorldAccess {
      * Unknown legacy ownership stays unknown; no proximity-based ownership claim. */
     public static boolean containerAllowed(ServerWorld world, BlockPos pos, UUID owner) {
         if (!available(world, pos)) return false;
-        UUID placedBy = net.donila.friend.home.Placed.of(world).containerOwner(pos);
-        if (placedBy != null && !placedBy.equals(owner)) return false;
+        if(!net.donila.friend.home.StockAccess.permitted(world,pos,owner))return false;
         if (!(world.getBlockEntity(pos) instanceof net.minecraft.block.entity.LockableContainerBlockEntity container)
                 || container.isRemoved()) return false;
         var player = owner == null ? null : world.getServer().getPlayerManager().getPlayer(owner);

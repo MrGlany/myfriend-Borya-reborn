@@ -88,7 +88,8 @@ final class SophisticatedStock {
         return who.хозяин() != null
                 && WorldAccess.explicit(world, who.хозяин(), pos, WorldAccess.Action.CONTAINER)
                 && WorldAccess.autonomous(who, world, pos, WorldAccess.Action.CONTAINER)
-                && who.хозяин().equals(Placed.of(world).containerOwner(pos));
+                && who.хозяин().equals(Placed.of(world).containerOwner(pos))
+                && net.donila.friend.home.StockAccess.permitted(world,pos,who.хозяин());
     }
 
     static boolean candidate(BoryaEntity who, ServerWorld world, BlockPos pos) {

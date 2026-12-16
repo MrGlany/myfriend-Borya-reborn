@@ -165,6 +165,7 @@ implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(BoxReport.TYPE, (payload, context) -> dispatch(context.client(), () -> BoxRenderer.accept(payload)));
         ClientPlayNetworking.registerGlobalReceiver(PlacedMarks.TYPE, (payload, context) -> dispatch(context.client(), () -> PlacedRenderer.accept(payload)));
         ClientPlayNetworking.registerGlobalReceiver(BoryaBeds.TYPE, (payload, context) -> dispatch(context.client(), () -> BedPawRenderer.accept(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(net.donila.friend.home.StockPaws.TYPE,(payload,context)->dispatch(context.client(),()->StockPawRenderer.accept(payload)));
         ClientPlayNetworking.registerGlobalReceiver(ВерстакПоказ.TYPE, (payload, context) -> dispatch(context.client(), () -> ВерстакПризрак.показ(payload.on(), payload.печка())));
         ClientPlayNetworking.registerGlobalReceiver(HomeZones.TYPE, (payload, context) -> dispatch(context.client(), () -> PlacedRenderer.accept(payload)));
         ClientPlayNetworking.registerGlobalReceiver(HoldKeys.TYPE, (payload, context) -> dispatch(context.client(), () -> {
@@ -184,6 +185,7 @@ implements ClientModInitializer {
             BoxRenderer.forget();
             PlacedRenderer.reset();
             BedPawRenderer.forget();
+            StockPawRenderer.forget();
             WalkerWatch.reset();
             ChiselRenderer.showing(false);
             Tracer.set(client, false);
@@ -314,6 +316,7 @@ implements ClientModInitializer {
         WorldRenderEvents.AFTER_ENTITIES.register(RouteDebugRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(PlacedRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(BedPawRenderer::render);
+        WorldRenderEvents.AFTER_ENTITIES.register(StockPawRenderer::render);
         WorldRenderEvents.AFTER_ENTITIES.register(ВерстакПризрак::render);
         WorldRenderEvents.AFTER_ENTITIES.register(net.donila.friend.client.skills.BuildGhost::render);
     }
