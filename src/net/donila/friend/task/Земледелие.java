@@ -179,7 +179,7 @@ public final class Земледелие implements Task {
             return;
         }
         BlockState state = мир.getBlockState(цель);
-        if (harvesting ? !(state.getBlock() instanceof CropBlock crop && crop.isMature(state))
+        if (harvesting ? !DelightCrops.mature(state)
                 : !(state.getBlock() instanceof FarmlandBlock) || слот < 0 || !мир.getBlockState(цель.up()).isAir()) {
             abandon(who, мир);
             return;
@@ -191,8 +191,8 @@ public final class Земледелие implements Task {
         boolean убрал = false;
         if (state.getBlock() instanceof CropBlock && ((CropBlock)state.getBlock()).isMature(state)) {
             var loot = new java.util.LinkedHashMap<net.minecraft.item.Item, Integer>();
-            убрал = BehaviorMining.harvestCrop(who, мир, цель, state,
-                    stack -> loot.merge(stack.getItem(), stack.getCount(), Integer::sum));
+            java.util.function.Consumer<net.minecraft.item.ItemStack> record=stack->loot.merge(stack.getItem(),stack.getCount(),Integer::sum);
+            убрал = DelightCrops.special(state)?DelightCrops.harvest(who,мир,цель,state,record):BehaviorMining.harvestCrop(who,мир,цель,state,record);
             if (убрал) {
                 harvestedThisSession.add(цель.toImmutable());
                 garden.harvested(мир, цель, state.getBlock(), loot.keySet());
@@ -298,27 +298,26 @@ public final class Земледелие implements Task {
         int р = radius();
         for (int dx = -р; dx <= р; ++dx) {
             for (int dz = -р; dz <= р; ++dz) {
-                for (int dy = -3; dy <= 1; ++dy) {
+                for (int dy = -3; dy <= (спелые?3:1); ++dy) {
                     к.set(ноги.getX() + dx, ноги.getY() + dy, ноги.getZ() + dz);
                     if (!мир.isChunkLoaded(к.getX() >> 4, к.getZ() >> 4)) continue;
                     BlockState state = мир.getBlockState(к);
-                    if (!(state.getBlock() instanceof FarmlandBlock)) {
-                        continue;
-                    }
-                    BlockState сверху = мир.getBlockState(к.up());
-                    boolean годится = спелые ? сверху.getBlock() instanceof CropBlock && ((CropBlock)сверху.getBlock()).isMature(сверху) : сверху.isAir();
+                    boolean special=спелые&&DelightCrops.special(state)&&DelightCrops.mature(state);
+                    if (!special && !(state.getBlock() instanceof FarmlandBlock)) continue;
+                    BlockState сверху = special?state:мир.getBlockState(к.up());
+                    boolean годится = спелые ? DelightCrops.mature(сверху) : сверху.isAir();
                     if (годится) {
                         // Для сбора возвращаем позицию культуры, а не грядки:
                         // раньше tick() проверял CropBlock на FarmlandBlock и
                         // урожай не собирался никогда.
-                        BlockPos candidate = спелые ? к.up() : к;
+                        BlockPos candidate = special?к:(спелые ? к.up() : к);
                         if (failed.containsKey(candidate) || спелые && harvestedThisSession.contains(candidate)) continue;
                         if (!спелые && who.tasks().find(GardenRepair.class).pending(мир, candidate)) continue;
                         if (!спелые && garden.waitingForSeed(candidate)
                                 && семена(who, garden.preferred(candidate)) < 0) continue;
                         // Prefer unworked/older beds when crops grow rapidly, then the
                         // nearest one. Never repeatedly favor one freshly harvested bed.
-                        long last = спелые ? garden.lastHarvest(к) : Long.MIN_VALUE;
+                        long last = спелые ? garden.lastHarvest(candidate.down()) : Long.MIN_VALUE;
                         double distance = who.getPos().squaredDistanceTo(Vec3d.ofCenter(candidate));
                         if (last < oldest || last == oldest && distance < nearest) {
                             best = candidate.toImmutable();
@@ -385,7 +384,7 @@ public final class Земледелие implements Task {
             return null;
         }
         Identifier id = Registries.ITEM.getId(stack.getItem());
-        if (!"minecraft".equals(id.getNamespace())) return null;
+        if (!"minecraft".equals(id.getNamespace())) return DelightCrops.seed(stack);
         String путь = id.getPath();
         String имя = switch (путь) {
             case "wheat_seeds" -> "wheat";
