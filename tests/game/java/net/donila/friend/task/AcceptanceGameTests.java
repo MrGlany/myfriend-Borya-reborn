@@ -1727,6 +1727,36 @@ public final class AcceptanceGameTests implements FabricGameTest {
         }finally{who.discard();removePlayer(c,player);}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "homeRepairBlockedTerrain")
+    public void homeRepairContinuesDespiteBlockedTerrain(TestContext c) {
+        var world=c.getWorld();var pos=base(c).up(10);
+        floor(c,pos,-5,5,-5,5);
+        var player=player(c,pos.north(3));var who=companion(c,pos.north(2));
+        var wall=pos.north().up();var blocked=pos.south().down();
+        try{
+            who.хозяин(player.getUuid());
+            who.дом().поставить(new net.donila.friend.home.HomeMemory.Дом(pos.getX(),pos.getZ(),pos.getY(),pos.getY()+4,
+                    new float[]{pos.getX()-5,pos.getX()+5,pos.getX()+5,pos.getX()-5},
+                    new float[]{pos.getZ()-5,pos.getZ()-5,pos.getZ()+5,pos.getZ()+5},
+                    net.donila.friend.home.HomeGuess.Ступень.ДОМ,1.0,true,world.getTime(),player.getUuid()));
+            c.assertTrue(net.donila.friend.build.BuildSkills.completedRepair(who),"fixture unlock");
+            world.setBlockState(blocked,Blocks.WATER.getDefaultState(),3);
+            world.setBlockState(wall,Blocks.AIR.getDefaultState(),3);
+            who.bag().setStack(0,new ItemStack(Items.BIRCH_PLANKS,3));
+            var repair=who.tasks().find(CraterRepair.class);
+            c.assertTrue(repair.rememberHome(who,world,wall,List.of(new CraterSite.Cell(blocked,true),
+                    new CraterSite.Cell(wall,false,Blocks.CHISELED_STONE_BRICKS.getDefaultState()))),"repair not remembered");
+            repair.begin(who);
+            for(int i=0;i<20&&!repair.done(who)&&!repair.doing().equals("восстанавливает дом");i++){who.age++;repair.tick(who);}
+            c.assertTrue(repair.doing().equals("восстанавливает дом")&&!repair.done(who),"blocked ground prevented wall repair");
+            repair.end(who);
+            var nbt=new net.minecraft.nbt.NbtCompound();repair.save(nbt);
+            var saved=CraterSite.read(nbt.getCompound("CraterRepairV1"));
+            c.assertTrue(saved!=null&&saved.cells.size()==2,"unfinished terrain or wall forgotten");
+            c.complete();
+        }finally{who.discard();removePlayer(c,player);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "pitUnderHouse")
     public void manualPitBelowRoofAndBedNeverFillsRoom(TestContext c) {
         var world=c.getWorld();

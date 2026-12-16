@@ -468,11 +468,11 @@ public final class CraterRepair implements Task {
         if (enough(n.total, n.surface, dirt, stone) || (long)dirt + stone >= 32 && hasFillBatch(who, n)) {
             transition(who, Phase.FILL); return;
         }
-        if (!checkedHome) for (BlockPos pos : ChestKnowledge.candidates(who,workWorld,ДеревянныеВещи.сундукиДома(who, workWorld),
+        if (!checkedHome) for (BlockPos pos : ChestKnowledge.candidates(who,workWorld,ДеревянныеВещи.складыДома(who, workWorld),
                 s -> s.isOf(Items.DIRT) || dirt >= n.surface && s.isOf(Items.COBBLESTONE))) {
             if (triedChests.size() >= 8 || triedChests.contains(pos)) continue;
             triedChests.add(pos);
-            chest.начать(who, pos);
+            chest.начатьДом(who, pos);
             phase = Phase.CHEST;
             return;
         }
@@ -489,20 +489,12 @@ public final class CraterRepair implements Task {
     }
 
     private void visit(BoryaEntity who) {
-        var result = chest.тик(workWorld, who, inv -> {
-            Needs n = needs();
-            if (n.blocked) return;
-            for (Item item : List.of(Items.DIRT, Items.COBBLESTONE)) {
-                int dirt = who.howMany(Items.DIRT), stone = who.howMany(Items.COBBLESTONE);
-                int missing = item == Items.DIRT ? Math.max(n.surface-dirt,n.total-dirt-stone)
-                        : dirt >= n.surface ? n.total-dirt-stone : 0;
-                for (int i=0; i<inv.size() && missing>0; i++) {
-                    ItemStack stack = inv.getStack(i);
-                    if (!stack.isOf(item)) continue;
-                    int count = Math.min(missing, stack.getCount());
-                    int taken = count - who.stow(stack.copyWithCount(count)).getCount();
-                    if (taken > 0) { stack.decrement(taken); missing -= taken; }
-                }
+        var result = chest.тикДом(workWorld,who,visit->{
+            Needs n=needs();if(n.blocked)return;
+            for(Item item:List.of(Items.DIRT,Items.COBBLESTONE)){
+                int dirt=who.howMany(Items.DIRT),stone=who.howMany(Items.COBBLESTONE);
+                int missing=item==Items.DIRT?Math.max(n.surface-dirt,n.total-dirt-stone):dirt>=n.surface?n.total-dirt-stone:0;
+                if(missing>0)visit.moveToBag(who,stack->stack.isOf(item),missing);
             }
         });
         if (result == ДоСундука.Итог.ИДЁТ) return;
@@ -512,9 +504,9 @@ public final class CraterRepair implements Task {
     }
 
     private void search(BoryaEntity who) {
-        if (!BuildSkills.repairProcurement(who, site.manual)) { missing(who); return; }
+        if (!BuildSkills.repairProcurement(who, site.manual)) { if(hasPendingStructure())terrainDone(who);else missing(who); return; }
         Needs n = needs();
-        if (n.blocked) { pause(); return; }
+        if (n.blocked) { terrainStalled(who); return; }
         if (enough(n.total,n.surface,who.howMany(Items.DIRT),who.howMany(Items.COBBLESTONE))) {
             transition(who,Phase.COLLECT); return;
         }
@@ -531,7 +523,7 @@ public final class CraterRepair implements Task {
     }
 
     private void mine(BoryaEntity who) {
-        if (!BuildSkills.repairProcurement(who, site.manual)) { missing(who); return; }
+        if (!BuildSkills.repairProcurement(who, site.manual)) { if(hasPendingStructure())terrainDone(who);else missing(who); return; }
         if (!CraterMaterialSearch.safe(who, workWorld, site.center, target, material) || approach.expired(who)) {
             failSource(who); return;
         }
@@ -644,6 +636,7 @@ public final class CraterRepair implements Task {
                         && WorldAccess.autonomous(who,workWorld,c.pos(),WorldAccess.Action.PLACE)
                         && !deferredStructure.contains(c.pos()))
                 .min(java.util.Comparator.comparingInt((CraterSite.Cell c)->c.pos().getY())
+                        .thenComparing(c->!FarmApproach.reachablePlacement(who,workWorld,c.pos()))
                         .thenComparingDouble(c->who.squaredDistanceTo(Vec3d.ofCenter(c.pos())))).orElse(null);
         if(target!=null) {
             var current=remaining.stream().filter(c->c.pos().equals(target)).findFirst().orElse(null);
@@ -705,7 +698,7 @@ public final class CraterRepair implements Task {
         var family=net.donila.friend.build.WoodPalette.forItem(cell.original().getBlock().asItem());
         if(family!=null)return family;
         String path=net.minecraft.registry.Registries.BLOCK.getId(cell.original().getBlock()).getPath();
-        for(var wood:net.donila.friend.build.WoodPalette.values())
+        for(var wood:java.util.Arrays.stream(net.donila.friend.build.WoodPalette.values()).sorted(java.util.Comparator.comparingInt((net.donila.friend.build.WoodPalette w)->w.name().length()).reversed()).toList())
             if(path.contains(net.minecraft.registry.Registries.ITEM.getId(wood.planks).getPath().replace("_planks","")+"_"))return wood;
         family=net.donila.friend.build.WoodPalette.best(who.bag());
         return family==null?net.donila.friend.build.WoodPalette.OAK:family;
