@@ -138,7 +138,7 @@ if "--jar" in sys.argv:
             dialogue = [n for n in names if re.match(r"assets/mcfriend/lines(?:_en)?/.*\.md$", n)]
             if len(dialogue) != EXPECTED_DIALOGUE_COUNT:
                 errors.append(f"{jar.name}: expected {ORIGINAL_DIALOGUE_COUNT} original and "
-                              f"{len(APPROVED_DIALOGUE_ADDITIONS)} approved repair dialogue resources; got {len(dialogue)}")
+                              f"{len(APPROVED_DIALOGUE_ADDITIONS)} approved additional dialogue resources; got {len(dialogue)}")
             else:
                 print(f"{jar.name}: {len(dialogue)} dialogue resources")
             absent = APPROVED_DIALOGUE_ADDITIONS - set(dialogue)

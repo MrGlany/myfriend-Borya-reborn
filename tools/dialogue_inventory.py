@@ -4,6 +4,7 @@ APPROVED_DIALOGUE_ADDITIONS = {
     f"assets/mcfriend/{directory}/{kind}.md"
     for directory in ("lines", "lines_en")
     for kind in (
+        "mine_request_accept", "mine_request_cancel", "mine_request_partial", "mine_request_complete",
         "garden_repair_hoe", "garden_repair_seed", "build_tool_missing",
         "grove_pause", "grove_resume",
         "nether_piglin_angry", "nether_zpiglin_angry", "nether_enderman_angry",
