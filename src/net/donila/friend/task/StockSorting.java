@@ -40,7 +40,7 @@ final class StockSorting {
                 ||word(p,"sword","hoe","helmet","chestplate","leggings","boots","bow","crossbow","shield","trident","shears","fishing_rod","wrench","hammer","knife","tool"))return "equipment";
         if(s.contains(DataComponentTypes.FOOD)||s.isIn(ItemTags.SAPLINGS)||s.isIn(ItemTags.VILLAGER_PLANTABLE_SEEDS)
                 ||tagged(s,"foods","crops","seeds","fruits","vegetables","mushrooms")
-                ||word(p,"seed","seeds","wheat","carrot","potato","beetroot","crop","apple","bread","melon","pumpkin","berry","berries","mushroom","fungus","sapling","leaves","flower","herb","mint","catnip","reed","cane","cactus","kelp","bamboo","nether_wart","cocoa_beans","egg","honey","meat","fish"))return "garden_food";
+                ||word(p,"hay","seed","seeds","wheat","carrot","potato","beetroot","crop","apple","bread","melon","pumpkin","berry","berries","mushroom","fungus","sapling","leaves","flower","herb","mint","catnip","reed","cane","cactus","kelp","bamboo","nether_wart","cocoa_beans","egg","honey","meat","fish"))return "garden_food";
         if(tagged(s,"ores","raw_materials","ingots","nuggets","gems","dusts","storage_blocks","plates")
                 ||word(p,"ore","raw","ingot","nugget","gem","diamond","emerald","iron","gold","copper","tin","silver","lead","zinc","osmium","lapis","redstone","coal","charcoal","quartz","amethyst","netherite","ancient_debris","scrap","dust","crystal","alloy"))return "minerals";
         if(s.isIn(ItemTags.LOGS)||s.isIn(ItemTags.PLANKS)||word(p,"log","wood","planks","plank","stick","chest","barrel","fence","door","trapdoor","sign"))return "wood";
@@ -90,8 +90,11 @@ final class StockSorting {
         return false;
     }
     static List<ItemStack> bag(BoryaEntity who,Predicate<ItemStack> filter) {
+        return bag(who,filter,who.bag().size());
+    }
+    static List<ItemStack> bag(BoryaEntity who,Predicate<ItemStack> filter,int slots) {
         List<ItemStack> out=new ArrayList<>();
-        for(int i=0;i<who.bag().size();i++){
+        for(int i=0;i<Math.min(slots,who.bag().size());i++){
             ItemStack s=who.bag().getStack(i);
             if(!s.isEmpty()&&filter.test(s))out.add(s.copy());
         }
@@ -154,19 +157,27 @@ final class StockSorting {
         return s->chosen!=null&&sameTheme(chosen,s);
     }
     static Predicate<ItemStack> accepted(BoryaEntity who,ContainerVisit visit,List<ItemStack> offered) {
+        return accepted(who,visit,offered,64);
+    }
+    static Predicate<ItemStack> accepted(BoryaEntity who,ContainerVisit visit,List<ItemStack> offered,double range) {
         Inventory inv=visit.observation(who);
         if(inv==null||!(who.getWorld() instanceof ServerWorld world))return s->false;
         BlockPos target=visit.position();
-        List<Store> stores=stores(who,world,64,target,inv);
+        List<Store> stores=stores(who,world,range,target,inv);
         List<ItemStack> matching=new ArrayList<>();
+        ItemStack returning=null;
         // Re-evaluate the live contents and prefer an exact or original store elsewhere.
         for(ItemStack s:offered){
             Choice c=best(who,world,stores,s);
-            if(c!=null&&(target.equals(c.store.pos)||target.equals(Box.otherHalf(world,c.store.pos))))matching.add(s);
+            if(c!=null&&(target.equals(c.store.pos)||target.equals(Box.otherHalf(world,c.store.pos)))){
+                matching.add(s);
+                if(c.score>=2000&&returning==null)returning=s;
+            }
         }
         // A closer chest of the same rank may appear while walking: never empty into unrelated storage.
         if(matching.isEmpty())return s->false;
-        Predicate<ItemStack> theme=accepted(inv,matching);
+        ItemStack originAnchor=returning;
+        Predicate<ItemStack> theme=new Profile(inv).empty()&&originAnchor!=null?s->sameTheme(originAnchor,s):accepted(inv,matching);
         return s->theme.test(s)&&matching.stream().anyMatch(a->ItemStack.areItemsAndComponentsEqual(a,s));
     }
 }

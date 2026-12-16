@@ -5337,6 +5337,57 @@ public final class BehaviorGameTests implements FabricGameTest {
         } finally {who.discard();}
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "smartStockOrigin")
+    public void smartStockReturnsToObservedSource(TestContext context) {
+        floor(context);
+        var world=context.getWorld();
+        var who=companion(context,2,2);
+        var owner=net.donila.friend.test.ConnectedTestPlayer.create(context);
+        var at=who.getBlockPos();
+        var source=at.north();var ore=at.south();var garden=at.east();
+        try {
+            who.хозяин(owner.getUuid());
+            who.дом().поставить(new net.donila.friend.home.HomeMemory.Дом(at.getX()+0.5,at.getZ()+0.5,at.getY(),at.getY()+3,
+                    new float[]{at.getX()-2,at.getX()+3,at.getX()+3,at.getX()-2},
+                    new float[]{at.getZ()-2,at.getZ()-2,at.getZ()+3,at.getZ()+3},
+                    net.donila.friend.home.HomeGuess.Ступень.ДОМ,1.0,true,world.getTime(),owner.getUuid()));
+            for(var p:List.of(source,ore,garden)) {
+                context.assertTrue(net.donila.friend.home.Placed.duringPlacement(world,owner.getUuid(),
+                        ()->world.setBlockState(p,Blocks.CHEST.getDefaultState(),3)),"fixture chest");
+            }
+            var src=(net.minecraft.inventory.Inventory)world.getBlockEntity(source);
+            var minerals=(net.minecraft.inventory.Inventory)world.getBlockEntity(ore);
+            var plants=(net.minecraft.inventory.Inventory)world.getBlockEntity(garden);
+            var copper=new ItemStack(Items.COPPER_INGOT);
+            var apple=new ItemStack(Items.APPLE);
+            var sapling=new ItemStack(Items.OAK_SAPLING);
+            src.setStack(0,copper.copy());
+            minerals.setStack(0,new ItemStack(Items.COPPER_INGOT,32));
+            plants.setStack(0,new ItemStack(Items.CARROT,8));
+            for(var p:List.of(ore,garden)){
+                var observation=ContainerVisit.openHome(world,p,who);
+                context.assertTrue(observation!=null,"inspection refused");
+                observation.observation(who);observation.close();
+            }
+            var take=ContainerVisit.openHome(world,source,who);
+            context.assertTrue(take!=null&&take.moveToBag(who,s->s.isOf(Items.COPPER_INGOT),1)==1,"source withdrawal failed");
+            take.close();
+            context.assertTrue(src.isEmpty(),"source did not become empty");
+            context.assertTrue(source.equals(StockSorting.choose(who,world,64,List.of(copper))),"original chest lost to another exact stack");
+            var returning=ContainerVisit.openHome(world,source,who);
+            context.assertTrue(returning!=null,"source return refused");
+            var allowed=StockSorting.accepted(who,returning,List.of(copper,apple,sapling));
+            context.assertTrue(allowed.test(copper)&&!allowed.test(apple)&&!allowed.test(sapling),"empty source polluted by larger food group");
+            context.assertTrue(returning.moveFromBag(who,allowed,1)==1,"source return failed");
+            returning.close();
+            context.assertTrue(src.getStack(0).isOf(Items.COPPER_INGOT)&&src.getStack(0).getCount()==1,"original item lost");
+            world.setBlockState(source,Blocks.AIR.getDefaultState(),3);
+            world.setBlockState(source,Blocks.CHEST.getDefaultState(),3);
+            context.assertTrue(who.tasks().chestKnowledge().origin(who,world,copper)==null,"replacement inherited source preference");
+            context.complete();
+        } finally {who.discard();world.getServer().getPlayerManager().remove(owner);}
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "stockSorting")
     public void smartStockKeepsThemes(TestContext context) {
         var ore=new net.minecraft.inventory.SimpleInventory(4);

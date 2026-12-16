@@ -121,6 +121,22 @@ public final class SophisticatedGameTests implements FabricGameTest {
         }
     }
 
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="realModStockThemes")
+    public void modNamespacesStayTogether(TestContext c) {
+        var chest=Registries.ITEM.get(Identifier.of("sophisticatedstorage:chest"));
+        var barrel=Registries.ITEM.get(Identifier.of("sophisticatedstorage:barrel"));
+        var backpack=Registries.ITEM.get(Identifier.of("sophisticatedbackpacks:backpack"));
+        c.assertTrue(chest!=Items.AIR&&barrel!=Items.AIR&&backpack!=Items.AIR,"missing mod items");
+        var inv=new net.minecraft.inventory.SimpleInventory(4);
+        inv.setStack(0,new ItemStack(chest));
+        inv.setStack(1,new ItemStack(backpack));
+        var profile=new StockSorting.Profile(inv);
+        c.assertTrue(profile.affinity(new ItemStack(barrel))>0,"same mod rejected");
+        c.assertTrue(profile.affinity(new ItemStack(Items.CHEST))==0,"vanilla polluted mod-only chest");
+        c.assertTrue(profile.affinity(new ItemStack(net.donila.friend.item.ModItems.CATNIP))==0,"unrelated mod accepted");
+        c.complete();
+    }
+
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="realSophisticatedLocked")
     public void fullBagAndLockedChest(TestContext c) {
         var at=base(c);var world=c.getWorld();var pos=at.east();var owner=ConnectedTestPlayer.create(c);

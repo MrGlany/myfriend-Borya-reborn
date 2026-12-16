@@ -195,7 +195,7 @@ implements Task {
         }
         МешокБори мешок = (МешокБори)inventory;
         int всего = ЗапасБлоков.всего(who);
-        if (мешок.блоковВМешке() >= 64 && Блоки.сундукДома(who, мир, дом, true) != null) {
+        if (всего > 128 && мешок.блоковВМешке() >= 64 && Блоки.сундукДома(who, мир, дом, true) != null) {
             return Шаг.ПОЛОЖИТЬ;
         }
         if (всего < 128 && мешок.canInsert(new ItemStack((ItemConvertible)Items.DIRT)) && Блоки.сундукДома(who, мир, дом, false) != null) {
@@ -252,7 +252,7 @@ implements Task {
             case 0: 
             case 1: {
                 this.сундук = дом == null ? null : Блоки.сундукДома(who, мир, дом, this.шаг == Шаг.ПОЛОЖИТЬ);
-                this.visit = this.сундук == null ? null : ContainerVisit.capture(мир, this.сундук, who);
+                this.visit = this.сундук == null ? null : ContainerVisit.captureHome(мир, this.сундук, who);
                 this.кончил = this.visit == null;
                 McFriend.LOGGER.info("Боря: блоки — {} {}", (this.шаг == Шаг.ВЗЯТЬ ? "иду взять из сундука" : "несу лишнее в сундук"), (this.сундук == null ? "—" : this.сундук.toShortString()));
                 break;
@@ -395,22 +395,13 @@ implements Task {
         this.смотрелВ = -20L;
     }
 
-    static BlockPos сундукДома(BoryaEntity who, ServerWorld мир, HomeMemory.Дом дом, boolean положить) {
-        int cx = MathHelper.floor((double)дом.x());
-        int cz = MathHelper.floor((double)дом.z());
-        BlockPos лучший = null;
-        double ближе = Double.MAX_VALUE;
-        for (BlockPos p : net.donila.friend.box.Сундуки.вРядом(мир, cx, cz, 24, дом.низ() - 1, дом.верх() + 1)) {
-            Inventory ящик;
-            double d;
-            if (Box.trapped((World)мир, p) || !BoryaBed.вДоме(дом, p)
-                || (d = who.squaredDistanceTo(Vec3d.ofCenter((Vec3i)p))) >= ближе
-                || (ящик = ChestKnowledge.remembered(who, мир, p)) == null
-                || (положить ? !Блоки.местоЕсть(ящик) : !Box.has(ящик, МешокБори::блок))) {
-                continue;
-            }
-            лучший = p.toImmutable();
-            ближе = d;
+    static BlockPos сундукДома(BoryaEntity who,ServerWorld мир,HomeMemory.Дом дом,boolean положить) {
+        if(положить)return StockSorting.choose(who,мир,64,StockSorting.bag(who,МешокБори::блок,27));
+        BlockPos лучший=null;double ближе=4096.0;
+        for(BlockPos p:ДеревянныеВещи.складыДома(who,мир)){
+            double d=who.squaredDistanceTo(Vec3d.ofCenter(p));
+            if(d>=ближе||!Box.has(ChestKnowledge.remembered(who,мир,p),МешокБори::блок))continue;
+            лучший=p;ближе=d;
         }
         return лучший;
     }
@@ -425,7 +416,7 @@ implements Task {
     }
 
     private void уСундука(BoryaEntity who, ServerWorld мир, long сейчас) {
-        if (this.сундук == null || this.visit == null || Box.autonomousAt(who, мир, this.сундук) == null) {
+        if (this.сундук == null || this.visit == null || (Box.autonomousAt(who, мир, this.сундук) == null && !SophisticatedStock.candidate(who,мир,this.сундук))) {
             this.кончил = true;
             return;
         }
@@ -451,11 +442,25 @@ implements Task {
         }
         if (!this.переложил) {
             Inventory inventory;
-            Inventory ящик = visit.inventory(who);
+            Inventory ящик = visit.observation(who);
             if (ящик == null) { this.кончил = true; return; }
             if (ящик != null && (inventory = who.bag()) instanceof МешокБори) {
                 МешокБори мешок = (МешокБори)inventory;
-                int сколько = this.шаг == Шаг.ВЗЯТЬ ? Блоки.взять(ящик, мешок, 128 - ЗапасБлоков.всего(who)) : Блоки.положить(мешок, ящик, ЗапасБлоков.всего(who) - 128);
+                int сколько;
+                if(this.шаг==Шаг.ВЗЯТЬ){
+                    int need=128-ЗапасБлоков.всего(who);
+                    сколько=visit.modded()?visit.moveToBag(who,МешокБори::блок,need):Блоки.взять(ящик,мешок,need);
+                    if(visit.modded())мешок.добратьБлоки();
+                } else {
+                    int limit=ЗапасБлоков.всего(who)-128;
+                    var allowed=StockSorting.accepted(who,visit,StockSorting.bag(who,МешокБори::блок,27));
+                    сколько=0;
+                    for(int i=0;i<27&&сколько<limit;i++){
+                        var stack=мешок.getStack(i);
+                        if(МешокБори.блок(stack)&&allowed.test(stack))
+                            сколько+=visit.depositBag(who,i,Math.min(stack.getCount(),limit-сколько));
+                    }
+                }
                 McFriend.LOGGER.info("Боря: блоки — {} {} шт., блоков {}", new Object[]{this.шаг == Шаг.ВЗЯТЬ ? "взял из сундука" : "положил в сундук", сколько, ЗапасБлоков.всего(who)});
             }
             who.swingHand(Hand.MAIN_HAND);

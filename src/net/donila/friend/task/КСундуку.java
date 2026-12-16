@@ -94,7 +94,7 @@ final class КСундуку {
             return Итог.ИДЁТ;
         }
         if (!this.переложил) {
-            int n = Лишнее.положить(who,visit);
+            int n = Лишнее.положить(who,visit,this.даль);
             this.положено += n;
             McFriend.LOGGER.info("Боря: инвентарь — положил лишнее в сундук {}: {} шт., лишнего осталось мест {}", new Object[]{this.сундук.toShortString(), n, Лишнее.мест(who)});
             who.swingHand(Hand.MAIN_HAND);

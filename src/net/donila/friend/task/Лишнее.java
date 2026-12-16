@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import net.donila.friend.box.Box;
-import net.donila.friend.box.Сортировка;
 import net.donila.friend.box.Сундуки;
 import net.donila.friend.drop.Toss;
 import net.donila.friend.entity.BoryaEntity;
@@ -200,7 +199,10 @@ public final class Лишнее {
     }
 
     static int положить(BoryaEntity who,ContainerVisit visit) {
-        var allowed=StockSorting.accepted(who,visit,лишнее(who));
+        return положить(who,visit,64);
+    }
+    static int положить(BoryaEntity who,ContainerVisit visit,double range) {
+        var allowed=StockSorting.accepted(who,visit,лишнее(who),range);
         int[] reserve=своё(who);int moved=0;
         for(int i=0;i<27;i++) {
             var stack=who.bag().getStack(i);

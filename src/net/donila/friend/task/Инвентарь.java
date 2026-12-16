@@ -117,6 +117,10 @@ public final class Инвентарь {
             this.некудаДо = сейчас + 100L;
             return;
         }
+        // A missing suitable home store is not permission to throw resources away.
+        if(who.дом().дом()!=null && who.запасБлоков().уСвоегоДома(who)) {
+            this.некудаПро=e;this.некудаДо=сейчас+НЕКУДА_ПЕРЕРЫВ;return;
+        }
         ItemStack выкинул = Лишнее.выкинуть(who);
         if (выкинул.isEmpty()) {
             McFriend.LOGGER.info("Боря: инвентарь забит, {} не влезает, выкинуть нечего — лежит", что);
