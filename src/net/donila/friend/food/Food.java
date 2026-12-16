@@ -85,14 +85,24 @@ public final class Food {
     /** Return the actual food container after confirmed consumption, including modded meals. */
     public static double eat(net.donila.friend.entity.BoryaEntity who,ItemStack stack){
         FoodComponent component=stack.get(DataComponentTypes.FOOD);
+        if(component==null)return 0;
+        // Refabricated's ConsumableItem returns its crafting remainder on eating,
+        // rather than declaring FoodComponent.usingConvertsTo.
+        ItemStack remainder=component.usingConvertsTo().orElse(ItemStack.EMPTY);
+        if(remainder.isEmpty()&&net.minecraft.registry.Registries.ITEM.getId(stack.getItem()).getNamespace().equals("farmersdelight")){
+            ItemStack nativeRemainder=stack.getRecipeRemainder();
+            if(nativeRemainder.isOf(net.minecraft.item.Items.BOWL)||nativeRemainder.isOf(net.minecraft.item.Items.GLASS_BOTTLE))
+                remainder=nativeRemainder;
+        }
         double value=eat(who.bag(),stack);
-        if(value<=0||component==null)return value;
-        component.usingConvertsTo().ifPresent(container->{
+        if(value<=0)return value;
+        if(!remainder.isEmpty()){
+            ItemStack container=remainder;
             ItemStack left=who.stow(container.copy());
             if(!left.isEmpty()&&who.getWorld() instanceof net.minecraft.server.world.ServerWorld world
                     &&!net.donila.friend.drop.DeathReturns.spawn(world,who.getBlockPos(),left,null))
                 net.donila.friend.drop.DeathReturns.of(world).retain(who.getBlockPos(),left,null);
-        });
+        }
         return value;
     }
 

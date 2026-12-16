@@ -933,5 +933,10 @@
   "mcfriend.text.delight_kitchen": "готовит блюда",
   "mcfriend.text.delight_cutting": "работает на разделочной доске",
   "mcfriend.text.delight_cooking": "готовит в кастрюле",
-  "mcfriend.text.delight_approach": "идёт на кухню"
+  "mcfriend.text.delight_approach": "идёт на кухню",
+  "mcfriend.status.delight_kitchen": "Готовит блюда",
+  "mcfriend.status.delight_approach": "Идёт на кухню",
+  "mcfriend.status.delight_cutting": "Нарезает продукты",
+  "mcfriend.status.delight_cooking": "Готовит в кастрюле",
+  "mcfriend.status.delight_pantry": "Берёт ингредиенты из сундука"
 }

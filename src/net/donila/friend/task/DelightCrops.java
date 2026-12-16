@@ -23,6 +23,7 @@ import net.minecraft.world.GameRules;
 final class DelightCrops {
     private static final boolean INSTALLED=net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("farmersdelight");
     private DelightCrops(){}
+    static boolean installed(){return INSTALLED;}
     static String id(BlockState state){
         if(!INSTALLED)return "";
         var id=Registries.BLOCK.getId(state.getBlock());

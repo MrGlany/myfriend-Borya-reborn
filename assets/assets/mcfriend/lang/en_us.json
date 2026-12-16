@@ -933,5 +933,10 @@
   "mcfriend.text.delight_kitchen": "preparing meals",
   "mcfriend.text.delight_cutting": "using the cutting board",
   "mcfriend.text.delight_cooking": "cooking in the pot",
-  "mcfriend.text.delight_approach": "heading to the kitchen"
+  "mcfriend.text.delight_approach": "heading to the kitchen",
+  "mcfriend.status.delight_kitchen": "Preparing meals",
+  "mcfriend.status.delight_approach": "Going to the kitchen",
+  "mcfriend.status.delight_cutting": "Cutting ingredients",
+  "mcfriend.status.delight_cooking": "Cooking a meal",
+  "mcfriend.status.delight_pantry": "Getting ingredients from storage"
 }

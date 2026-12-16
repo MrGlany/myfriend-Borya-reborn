@@ -303,14 +303,16 @@ public final class Земледелие implements Task {
         long oldest = Long.MAX_VALUE;
         BlockPos.Mutable к = new BlockPos.Mutable();
         int р = radius();
+        boolean riceSeeds=!спелые&&DelightCrops.riceSlot(who)>=0;
+        int top=спелые&&DelightCrops.installed()?3:1;
         for (int dx = -р; dx <= р; ++dx) {
             for (int dz = -р; dz <= р; ++dz) {
-                for (int dy = -3; dy <= (спелые?3:1); ++dy) {
+                for (int dy = -3; dy <= top; ++dy) {
                     к.set(ноги.getX() + dx, ноги.getY() + dy, ноги.getZ() + dz);
                     if (!мир.isChunkLoaded(к.getX() >> 4, к.getZ() >> 4)) continue;
                     BlockState state = мир.getBlockState(к);
                     boolean special=спелые&&DelightCrops.special(state)&&DelightCrops.mature(state);
-                    boolean rice=!спелые&&DelightCrops.riceSlot(who)>=0&&DelightCrops.riceBed(мир,к);
+                    boolean rice=riceSeeds&&DelightCrops.riceBed(мир,к);
                     if (!special && !rice && !(state.getBlock() instanceof FarmlandBlock)) continue;
                     BlockState сверху = special?state:мир.getBlockState(к.up());
                     boolean годится = спелые ? DelightCrops.mature(сверху) : (rice||сверху.isAir());

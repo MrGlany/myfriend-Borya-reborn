@@ -45,6 +45,9 @@ public final class DelightKitchen implements Task {
     private UUID owner;
     private long revision,next,started,actionAt;
     private boolean done,loaded,cutting;
+    private BlockPos pantry;
+    private List<ItemStack> supplies=List.of();
+    private final ДоСундука pantryVisit=new ДоСундука();
     private ItemStack boardInput=ItemStack.EMPTY;
     private long cutAt;
     private final java.util.Set<UUID> cutDrops=new java.util.HashSet<>();
@@ -52,6 +55,12 @@ public final class DelightKitchen implements Task {
 
     @Override public String name(){return net.donila.friend.talk.Язык.uiRussian("mcfriend.text.delight_kitchen");}
     @Override public String doing(){return net.donila.friend.talk.Язык.uiRussian(cutting?"mcfriend.text.delight_cutting":loaded?"mcfriend.text.delight_cooking":"mcfriend.text.delight_approach");}
+    public String statusKey(){return pantry!=null?"mcfriend.status.delight_pantry":!loaded&&boardInput.isEmpty()?"mcfriend.status.delight_approach":cutting?"mcfriend.status.delight_cutting":"mcfriend.status.delight_cooking";}
+    public net.minecraft.item.Item statusItem(){
+        if(pantry!=null)return net.minecraft.item.Items.CHEST;
+        var item=Registries.ITEM.get(id(cutting?"cutting_board":"cooking_pot"));
+        return item==net.minecraft.item.Items.AIR?net.minecraft.item.Items.BOWL:item;
+    }
     @Override public int rank(){return 10;}
 
     static boolean installed(){return FabricLoader.getInstance().isModLoaded(MOD);}
@@ -90,8 +99,11 @@ public final class DelightKitchen implements Task {
     }
     private static boolean same(ItemStack a,ItemStack b){return ItemStack.areItemsAndComponentsEqual(a,b);}
     private static int total(Inventory bag,ItemStack stack){
-        int n=0;for(int i=0;i<27&&i<bag.size();i++)if(same(bag.getStack(i),stack))n+=bag.getStack(i).getCount();return n;
+        int n=0;for(int i=0;i<limit(bag);i++)if(same(bag.getStack(i),stack))n+=bag.getStack(i).getCount();return n;
     }
+
+    private static int limit(Inventory bag){return bag instanceof МешокБори?Math.min(27,bag.size()):bag.size();}
+    private static int seedReserve(ItemStack stack){return Земледелие.культура(stack)!=null||DelightCrops.riceSeed(stack)?1:0;}
 
     /** Backtracking is bounded by the six native ingredient slots and a fixed search budget.
      * Reserve at least one plantable item of each species. No named/enchanted inputs. */
@@ -99,10 +111,10 @@ public final class DelightKitchen implements Task {
         if(ingredients.isEmpty()||ingredients.size()>6||portions<1||portions>16)return null;
         var options=new ArrayList<ItemStack>();
         var counts=new ArrayList<Integer>();
-        for(int i=0;i<27&&i<bag.size();i++){
+        for(int i=0;i<limit(bag);i++){
             ItemStack s=bag.getStack(i);
             if(!plain(s)||options.stream().anyMatch(x->same(x,s)))continue;
-            int count=total(bag,s)-(Земледелие.культура(s)!=null||DelightCrops.riceSeed(s)?1:0);
+            int count=total(bag,s)-seedReserve(s);
             if(!container.isEmpty()&&same(s,container))count-=portions;
             if(count>0){options.add(s.copyWithCount(1));counts.add(count);}
         }
@@ -129,7 +141,7 @@ public final class DelightKitchen implements Task {
         return (List)world.getRecipeManager().listAllOfType((RecipeType)t);
     }
 
-    private static Plan cooking(BoryaEntity who,ServerWorld world)throws ReflectiveOperationException{
+    private static Plan cooking(BoryaEntity who,ServerWorld world,Inventory available)throws ReflectiveOperationException{
         Plan best=null;double score=0;
         for(var entry:recipes(world,"cooking").stream().limit(256).toList()){
             Recipe<?> recipe=entry.value();
@@ -138,7 +150,7 @@ public final class DelightKitchen implements Task {
             int ticks=(Integer)call(recipe,"getCookTime");
             if(ticks<1||ticks>1200)continue;
             ItemStack container=(ItemStack)call(recipe,"getOutputContainer");
-            var inputs=ingredients(who.bag(),recipe.getIngredients(),container,result.getCount());
+            var inputs=ingredients(available,recipe.getIngredients(),container,result.getCount());
             if(inputs==null)continue;
             // Prefer a nutritious meal; don't convert more edible nutrition into less.
             double gain=Food.restores(result)*result.getCount()-inputs.stream().filter(Поесть::можноСамому).mapToDouble(Food::restores).sum();
@@ -150,11 +162,11 @@ public final class DelightKitchen implements Task {
         return best;
     }
 
-    private static Plan cutting(BoryaEntity who,ServerWorld world)throws ReflectiveOperationException{
+    private static Plan cutting(BoryaEntity who,ServerWorld world,Inventory available)throws ReflectiveOperationException{
         for(var entry:recipes(world,"cutting").stream().limit(256).toList()){
             var recipe=entry.value();var result=recipe.getResult(world.getRegistryManager());
             if((!Поесть.можноСамому(result)&&!DelightCrops.riceSeed(result))||!plain(result)||recipe.getIngredients().size()!=1)continue;
-            var input=ingredients(who.bag(),recipe.getIngredients(),ItemStack.EMPTY,1);
+            var input=ingredients(available,recipe.getIngredients(),ItemStack.EMPTY,1);
             if(input==null)continue;
             ItemStack source=input.getFirst();
             String path=Registries.ITEM.getId(source.getItem()).getPath();
@@ -188,6 +200,45 @@ public final class DelightKitchen implements Task {
         return result.stream().sorted(Comparator.comparingDouble(b->b.getPos().getSquaredDistance(center))).limit(MAX_STATIONS).toList();
     }
 
+    private static boolean pantryAllowed(BoryaEntity who,ServerWorld w,BlockPos pos){
+        if(!permitted(who,w,pos))return false;
+        BlockPos other=net.donila.friend.box.Box.otherHalf(w,pos);
+        return (other==null||permitted(who,w,other))
+                &&(net.donila.friend.box.Box.autonomousAt(who,w,pos)!=null||SophisticatedStock.candidate(who,w,pos));
+    }
+    private static Inventory combine(Inventory bag,Inventory known){
+        var combined=new net.minecraft.inventory.SimpleInventory(limit(bag)+Math.min(128,known.size()));
+        for(int i=0;i<limit(bag);i++)combined.setStack(i,bag.getStack(i).copy());
+        for(int i=0;i<Math.min(128,known.size());i++)combined.setStack(limit(bag)+i,known.getStack(i).copy());
+        return combined;
+    }
+    private static List<ItemStack> missing(Inventory bag,Plan plan){
+        var required=new java.util.LinkedHashMap<net.minecraft.item.Item,Integer>();
+        for(ItemStack item:plan.inputs())required.merge(item.getItem(),1,Integer::sum);
+        if(!plan.container().isEmpty())required.merge(plan.container().getItem(),plan.container().getCount(),Integer::sum);
+        var result=new ArrayList<ItemStack>();
+        for(var e:required.entrySet()){
+            ItemStack stack=new ItemStack(e.getKey());
+            int count=e.getValue()+seedReserve(stack)-total(bag,stack);
+            if(count>0)result.add(stack.copyWithCount(count));
+        }
+        return result;
+    }
+    private Plan fromPantry(BoryaEntity who,ServerWorld w,boolean cut,List<BlockPos> positions)throws ReflectiveOperationException{
+        for(BlockPos pos:positions.stream().limit(8).toList()){
+            if(!pantryAllowed(who,w,pos))continue;
+            Inventory known=ChestKnowledge.remembered(who,w,pos);
+            if(known==null)continue;
+            Inventory available=combine(who.bag(),known);
+            Plan candidate=cut?cutting(who,w,available):cooking(who,w,available);
+            if(candidate==null)continue;
+            List<ItemStack> need=missing(who.bag(),candidate);
+            if(need.isEmpty()||!((МешокБори)who.bag()).canFitAll(need))continue;
+            if(need.stream().anyMatch(stack->total(known,stack)<stack.getCount()))continue;
+            pantry=pos.toImmutable();supplies=List.copyOf(need);return candidate;
+        }
+        return null;
+    }
     @Override public boolean claims(BoryaEntity who){
         if(who.tasks().current()==this)return !done;
         if(!installed()||!(who.getWorld() instanceof ServerWorld w)||who.ordered()||who.isSleeping()||who.вОбмороке()
@@ -199,15 +250,18 @@ public final class DelightKitchen implements Task {
             var stations=nearby(who,w);
             if(stations.isEmpty())return false;
             Plan cook=null,cut=null;
+            pantry=null;supplies=List.of();
+            boolean triedCook=false,triedCut=false;
+            var stores=ДеревянныеВещи.складыДома(who,w);
             for(var be:stations){
                 if(stationType(be,"cooking_pot")&&Boolean.TRUE.equals(call(be,"isHeated"))&&empty(call(be,"getInventory"),9)){
-                    if(cook==null)cook=cooking(who,w);
+                    if(!triedCook){triedCook=true;cook=cooking(who,w,who.bag());if(cook==null)cook=fromPantry(who,w,false,stores);}
                     if(cook!=null){select(be,cook,false);return true;}
                 }
             }
             for(var be:stations){
                 if(stationType(be,"cutting_board")&&Boolean.TRUE.equals(call(be,"isEmpty"))){
-                    if(cut==null)cut=cutting(who,w);
+                    if(!triedCut){triedCut=true;cut=cutting(who,w,who.bag());if(cut==null)cut=fromPantry(who,w,true,stores);}
                     if(cut!=null){select(be,cut,true);return true;}
                 }
             }
@@ -216,11 +270,18 @@ public final class DelightKitchen implements Task {
     }
     /** Same native recipe/station selection used by the scheduler and production GameTests. */
     boolean prepareAt(BoryaEntity who,ServerWorld w,BlockPos pos){
+        return prepareAt(who,w,pos,List.of());
+    }
+    boolean prepareAt(BoryaEntity who,ServerWorld w,BlockPos pos,List<BlockPos> stores){
         if(!installed()||!permitted(who,w,pos))return false;
+        pantry=null;supplies=List.of();
         try{
             var be=w.getBlockEntity(pos);Plan selected=null;boolean cut=false;
-            if(stationType(be,"cooking_pot")&&Boolean.TRUE.equals(call(be,"isHeated"))&&empty(call(be,"getInventory"),9))selected=cooking(who,w);
-            else if(stationType(be,"cutting_board")&&Boolean.TRUE.equals(call(be,"isEmpty"))){selected=cutting(who,w);cut=true;}
+            if(stationType(be,"cooking_pot")&&Boolean.TRUE.equals(call(be,"isHeated"))&&empty(call(be,"getInventory"),9)){
+                selected=cooking(who,w,who.bag());if(selected==null)selected=fromPantry(who,w,false,stores);
+            }else if(stationType(be,"cutting_board")&&Boolean.TRUE.equals(call(be,"isEmpty"))){
+                cut=true;selected=cutting(who,w,who.bag());if(selected==null)selected=fromPantry(who,w,true,stores);
+            }
             if(selected==null)return false;
             world=w;select(be,selected,cut);return true;
         }catch(ReflectiveOperationException|RuntimeException|LinkageError failure){warn(failure);return false;}
@@ -228,7 +289,7 @@ public final class DelightKitchen implements Task {
     private void select(BlockEntity be,Plan p,boolean cut){station=be;target=be.getPos().toImmutable();plan=p;cutting=cut;}
     @Override public void begin(BoryaEntity who){
         owner=who.хозяин();revision=who.interactionRevision();done=false;loaded=false;cutDrops.clear();boardInput=ItemStack.EMPTY;
-        started=world.getTime();actionAt=started;approach.begin(who);
+        started=world.getTime();actionAt=started;if(pantry!=null)pantryVisit.начатьДом(who,pantry);else approach.begin(who);
     }
     private boolean valid(BoryaEntity who){
         return station!=null&&target!=null&&who.getWorld()==world&&owner!=null&&owner.equals(who.хозяин())
@@ -314,6 +375,20 @@ public final class DelightKitchen implements Task {
     @Override public void tick(BoryaEntity who){
         if(done||!valid(who)||world.getTime()-started>MAX_WAIT||who.ordered()||who.fleeing()||who.isOnFire()){done=true;return;}
         try{
+            if(pantry!=null){
+                if(!pantryAllowed(who,world,pantry)){done=true;return;}
+                var result=pantryVisit.тикДом(world,who,visit->{
+                    if(!pantryAllowed(who,world,pantry))return;
+                    for(ItemStack need:supplies){
+                        int still=missing(who.bag(),plan).stream().filter(x->same(x,need)).mapToInt(ItemStack::getCount).sum();
+                        if(still>0)visit.moveToBag(who,x->same(x,need),Math.min(still,need.getCount()));
+                    }
+                });
+                if(result==ДоСундука.Итог.ИДЁТ)return;
+                pantryVisit.закрыть(world);pantryVisit.стоп(who);pantry=null;supplies=List.of();
+                if(result!=ДоСундука.Итог.ГОТОВО||!missing(who.bag(),plan).isEmpty()){done=true;return;}
+                approach.begin(who);return;
+            }
             if(cutting&&loaded){
                 if(cutDrops.isEmpty()||world.getTime()-actionAt>20&&!pickup.hasNearby(who,world)&&!pickup.active()){done=true;return;}
                 if(world.getTime()-actionAt>100){done=true;return;}
@@ -354,6 +429,8 @@ public final class DelightKitchen implements Task {
             if(stored.getCount()==1&&same(stored,boardInput))returnBag(who,(ItemStack)call(station,"removeItem"));
         }catch(ReflectiveOperationException|RuntimeException|LinkageError failure){warn(failure);}
         boardInput=ItemStack.EMPTY;
+        if(world!=null)pantryVisit.закрыть(world);
+        pantryVisit.стоп(who);pantry=null;supplies=List.of();
         approach.stop(who);pickup.clear(who);who.clearOffhand(this);cutDrops.clear();
         // An interrupted pot remains a normal owner-owned cooking pot. Never reclaim a stale batch
         // after another task, a restart or a changed owner.

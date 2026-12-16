@@ -133,17 +133,23 @@ public final class DelightGameTests implements FabricGameTest {
         var at=base(c);var w=c.getWorld();var pos=at.east();var owner=ConnectedTestPlayer.create(c);var who=companion(c,owner,at);
         w.setBlockState(pos.down(),Blocks.CAMPFIRE.getDefaultState(),18);
         var be=station(c,owner,pos,"cooking_pot");var task=who.tasks().find(DelightKitchen.class);
-        who.bag().setStack(0,new ItemStack(item("rice"),3));who.bag().setStack(1,new ItemStack(Items.BOWL,2));
-        c.assertTrue(task.prepareAt(who,w,pos),"heated pot recipe not selected");
+        // One ingredient remains in the pantry, one goes into the dish, one stays as seed.
+        var chestPos=at.north();var chest=Blocks.CHEST;
+        c.assertTrue(Placed.duringPlacement(w,owner.getUuid(),()->w.setBlockState(chestPos,chest.getDefaultState(),18)),"pantry placement refused");
+        var stock=(net.minecraft.inventory.Inventory)w.getBlockEntity(chestPos);
+        stock.setStack(0,new ItemStack(item("rice"),3));stock.setStack(1,new ItemStack(Items.BOWL,2));stock.markDirty();
+        who.tasks().chestKnowledge().remember(who,w,chestPos,stock);
+        c.assertTrue(task.prepareAt(who,w,pos,List.of(chestPos)),"heated pot recipe not selected from pantry");
         task.begin(who);
         run(c,who,task,380,()->{
             try{
                 c.assertTrue(count(who,item("cooked_rice"))==1,"native pot did not deliver one cooked rice");
-                c.assertTrue(count(who,item("rice"))==2&&count(who,Items.BOWL)==1,"incorrect native ingredients or container count");
+                c.assertTrue(count(who,item("rice"))==1&&count(who,Items.BOWL)==0,"incorrect native ingredients or container count");
+                c.assertTrue(stock.getStack(0).getCount()==1&&stock.getStack(1).getCount()==1,"pantry overdrawn");
                 for(int i=0;i<9;i++)c.assertTrue(slot(be,i).isEmpty(),"native pot not empty after collection");
                 ItemStack meal=ItemStack.EMPTY;
                 for(int i=0;i<who.bag().size();i++)if(who.bag().getStack(i).isOf(item("cooked_rice"))){meal=who.bag().getStack(i);break;}
-                c.assertTrue(Food.eat(who,meal)>0&&count(who,Items.BOWL)==2,"eating meal did not return bowl");
+                c.assertTrue(Food.eat(who,meal)>0&&count(who,Items.BOWL)==1,"eating meal did not return bowl");
                 c.complete();
             }finally{task.end(who);who.discard();w.getServer().getPlayerManager().remove(owner);}
         });
