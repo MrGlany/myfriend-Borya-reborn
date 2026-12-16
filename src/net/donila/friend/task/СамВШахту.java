@@ -1150,7 +1150,10 @@ implements Task {
             п.шаг = СвояШахта.Шаг.МЕСТО;
             return;
         }
-        if (this.добыча == null && requestedOre(who, мир, ш, п)) return;
+        if (this.добыча == null && requestedResource(who, мир, ш, п)) {
+            this.поЛестнице = false;
+            return;
+        }
         if (this.добывать(who, мир, ш, п)) {
             this.поЛестнице = false;
             return;
@@ -1163,7 +1166,8 @@ implements Task {
         int я = ш.гдеЯ(who);
         этаж = я < 0 ? ш.этажГде(who) : -1;
         int n = this.наЭтаже >= 0 ? this.наЭтаже : этаж;
-        if (этаж >= 0 && this.этаж(who, мир, ш, п, этаж, я)) {
+        // A newly selected floor must also run when Borya is still on its staircase landing.
+        if (n >= 0 && this.этаж(who, мир, ш, п, n, я)) {
             this.поЛестнице = false;
             return;
         }
@@ -1246,6 +1250,11 @@ implements Task {
     }
 
     private boolean вПещеру(BoryaEntity who, ServerWorld мир, СвояШахта ш, СвояШахта.Поход п) {
+        var order = who.заказДобычи();
+        Block requested = ЗаказДобычи.resolve(order.блок());
+        // Common stone can be mined directly from the existing staircase; no ore scouting detour.
+        if (order.matchesTrip(п) && order.активен() && requested != null
+                && !net.donila.friend.net.MineRequests.isOre(requested)) return false;
         BlockPos я = who.getBlockPos();
         if (я.equals(this.окноСмотрел) || !needsLayer(who, п, СвояШахта.пояс(я.getY())) || !ш.место(я) || !Where.подЗемлёй(мир, я)) {
             return false;
@@ -1300,8 +1309,10 @@ implements Task {
         if (в.путь.isEmpty()) {
             McFriend.LOGGER.info("Боря: своя шахта — вернулся из пещеры в свой ход {}; руды {} из {}", new Object[]{в.окно.toShortString(), п.всего(), п.норма});
             this.вылазка = null;
-            this.осмотрелНа = -2;
-            this.осмотрелТут = null;
+            this.стоять(who);
+            this.осмотрелНа = ш.гдеЯ(who);
+            this.осмотрелТут = я.toImmutable();
+            this.дело(who);
             return;
         }
         if (в.назад) {
@@ -1974,12 +1985,12 @@ implements Task {
         McFriend.LOGGER.info("Боря: своя шахта — выкопал {} в {} (пояс {}: {} из {}{}); всего {} из {}", new Object[]{какая.метка, б.toShortString(), n + 1, п.добыто[n], п.доля[n], вСчёт ? "" : ", сверх счёта", п.всего(), п.норма});
     }
 
-    /** Extra exposed ore faces use the existing expedition and its mining animation. */
-    private boolean requestedOre(BoryaEntity who, ServerWorld world, СвояШахта shaft, СвояШахта.Поход trip) {
+    /** Exposed requested resources share the expedition and its mining animation. */
+    private boolean requestedResource(BoryaEntity who, ServerWorld world, СвояШахта shaft, СвояШахта.Поход trip) {
         var order = who.заказДобычи();
         Block block = ЗаказДобычи.resolve(order.блок());
         if (block == null || !order.requested(trip, block)
-                || !net.donila.friend.net.MineRequests.isOre(block) || !Where.подЗемлёй(world, who.getBlockPos())) {
+                || !Поесть.belowOwnMineEntrance(who, world)) {
             requestTarget = null;
             return false;
         }
@@ -2004,6 +2015,7 @@ implements Task {
             return false;
         }
         BlockState state = world.getBlockState(target);
+        this.что = "добывает по заказу";
         this.стоять(who);
         if (!target.equals(this.бью) || !state.equals(strikingState)) {
             this.новыйУдар(who, world, target);
@@ -2019,11 +2031,11 @@ implements Task {
         }
         if (!this.удар(who, world, target, state)) return true;
         requestTarget = null;
-        if (!OrderHarvest.harvest(who, world, order.хозяин(), target, state, order.хозяин())) {
+        if (!OrderHarvest.harvestRequested(who, world, target, state)) {
             requestScanAt = who.age + 80;
             return false;
         }
-        order.добыл(1);
+        McFriend.LOGGER.info("Боря: заказ — {}: {}/{}", order.блок(), order.добыто(), order.надо());
         shaft.recordExcavated(world, target);
         who.кирка().exposedOreFace();
         var ore = ПодЗемлёй.руда(state);
@@ -2033,8 +2045,10 @@ implements Task {
     }
 
     private static boolean orderFace(BoryaEntity who, ServerWorld world, СвояШахта shaft, BlockPos pos, Block block) {
-        if (pos.getY() < who.getBlockPos().getY() || shaft.пол(pos)
-                || !BehaviorMining.canChange(world, pos) || !world.getBlockState(pos).isOf(block)) return false;
+        if (pos.getY() < who.getBlockPos().getY() || shaft.пол(pos) || shaft.место(pos)
+                || shaft.место(pos.up()) || !BehaviorMining.canChange(world, pos)
+                || !ЗаказДобычи.matchesSource(block, world.getBlockState(pos).getBlock())
+                || !Кирка.открыт(world,pos)) return false;
         for (Direction side : Direction.values()) {
             BlockPos neighbor = pos.offset(side);
             if (!BehaviorMining.canChange(world, neighbor) || !world.getFluidState(neighbor).isEmpty()) return false;
@@ -2059,9 +2073,8 @@ implements Task {
         }
         boolean взять = СамВШахту.блокДляСтройки(s) && Burrow.блоков(who) < 128 && !Лишнее.забит(who);
         var order = who.заказДобычи();
-        boolean ordered = order.requested(who.свояШахта().поход(), s.getBlock())
-                && OrderHarvest.harvest(who, мир, order.хозяин(), где, s, order.хозяин());
-        if (ordered) order.добыл(1);
+        boolean ordered = OrderHarvest.harvestRequested(who, мир, где, s);
+        if (ordered) McFriend.LOGGER.info("Боря: заказ — {}: {}/{}", order.блок(), order.добыто(), order.надо());
         else if (!BehaviorMining.digExpected(who, мир, где, s, взять)) return;
         who.свояШахта().recordExcavated(мир, где);
         who.кирка().exposedOreFace();

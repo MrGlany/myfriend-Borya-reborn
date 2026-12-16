@@ -98,7 +98,11 @@ final class HarvestTransaction {
         if (ownOre && recipient == null) {
             return physical(who,world,pos,expected,loot,drops,chargeTool,false);
         }
-        if (recipient != null && who.заказДобычи().expedition() && loot.isEmpty()) return false;
+        var order = who.заказДобычи();
+        if (recipient != null && order.expedition()
+                && recipient.equals(order.хозяин()) && order.requested(who.свояШахта().поход(), expected.getBlock())
+                && !order.acceptsLoot(expected.getBlock(), loot)) return false;
+        if (recipient != null && order.expedition() && loot.isEmpty()) return false;
         PendingReturns pending = who.снаряжение().returns();
         if (!pending.hasRoom(loot.size())) return false;
         List<PendingReturns.Entry> reserved = new ArrayList<>(loot.size());

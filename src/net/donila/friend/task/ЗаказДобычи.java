@@ -24,7 +24,23 @@ public final class ЗаказДобычи {
         return trip != null && expedition() && expeditionStart == trip.начат && хозяин != null && хозяин.equals(trip.чей);
     }
     public boolean requested(СвояШахта.Поход trip, Block block) {
-        return активен && matchesTrip(trip) && resolve(блок) == block;
+        return активен && matchesTrip(trip) && matchesSource(resolve(блок), block);
+    }
+
+    /** These two output blocks are normally obtained by mining their natural source. */
+    static boolean matchesSource(Block requested, Block source) {
+        return requested != null && (requested == source
+                || requested == net.minecraft.block.Blocks.COBBLESTONE && source == net.minecraft.block.Blocks.STONE
+                || requested == net.minecraft.block.Blocks.COBBLED_DEEPSLATE && source == net.minecraft.block.Blocks.DEEPSLATE);
+    }
+
+    boolean acceptsLoot(Block source, java.util.List<net.minecraft.item.ItemStack> loot) {
+        Block target = resolve(блок);
+        if (!matchesSource(target, source) || loot.isEmpty()) return false;
+        // A silk-touch pick must not credit intact stone as cobblestone.
+        if (target == net.minecraft.block.Blocks.COBBLESTONE || target == net.minecraft.block.Blocks.COBBLED_DEEPSLATE)
+            return loot.stream().anyMatch(stack -> stack.isOf(target.asItem()));
+        return true;
     }
     public void bindExpedition(long start) { if (активен) expeditionStart = start; }
     public void finish() { revision++; активен = false; }

@@ -32,6 +32,15 @@ final class OrderHarvest {
         return harvestNatural(who, world, pos, expected, recipient);
     }
 
+    /** A requested expedition advances only after the actual source loot is committed. */
+    static boolean harvestRequested(BoryaEntity who, ServerWorld world, BlockPos pos, BlockState state) {
+        var order=who.заказДобычи();
+        if (!order.requested(who.свояШахта().поход(),state.getBlock())
+                || !harvest(who,world,order.хозяин(),pos,state,order.хозяин())) return false;
+        order.добыл(1);
+        return true;
+    }
+
     /** Tree work uses the actual eye-to-log reach, including logs above the head. */
     static boolean harvestTree(BoryaEntity who,ServerWorld world,UUID owner,BlockPos pos,BlockState expected) {
         if(!eligible(who,world,owner,pos,expected)||!net.donila.friend.wood.Trees.бревно(expected)

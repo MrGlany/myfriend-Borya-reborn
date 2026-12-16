@@ -40,6 +40,42 @@ public final class MineRequestGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="requestCobblestone")
+    public void cobblestoneFromNaturalStone(TestContext context) {
+        var world=context.getWorld();
+        var at=context.getAbsolutePos(new BlockPos(1,1,1));
+        var target=context.getAbsolutePos(new BlockPos(2,1,1));
+        var who=ModEntities.BORYA.create(world);
+        context.assertTrue(who!=null,"missing companion");
+        var owner=ConnectedTestPlayer.createWithGameMode(context);
+        try {
+            who.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+0.5,0,0);
+            owner.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+1.5,0,0);
+            who.хозяин(owner.getUuid());
+            context.assertTrue(world.spawnEntity(who),"companion spawn rejected");
+            var trip=who.свояШахта().начать(owner.getUuid(),world.getTime(),8,false);
+            var order=who.заказДобычи();
+            order.начать(owner.getUuid(),"minecraft:cobblestone",2);
+            order.bindExpedition(trip.начат);
+            context.assertTrue(order.requested(trip,Blocks.STONE) && !order.requested(trip,Blocks.DEEPSLATE),"wrong natural source");
+            context.assertTrue(ЗаказДобычи.matchesSource(Blocks.COBBLED_DEEPSLATE,Blocks.DEEPSLATE),"deepslate alias missing");
+            context.assertFalse(order.acceptsLoot(Blocks.STONE,java.util.List.of(new net.minecraft.item.ItemStack(Items.STONE))),"silk touch credited as cobble");
+            who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND,new net.minecraft.item.ItemStack(Items.IRON_PICKAXE));
+            var state=Blocks.STONE.getDefaultState();
+            world.setBlockState(target,state,3);
+            context.assertTrue(OrderHarvest.harvestRequested(who,world,target,state),"stone did not fulfill cobble request");
+            context.assertTrue(order.добыто()==1 && world.getBlockState(target).isAir(),"progress not linked to physical break");
+            var loot=who.снаряжение().returns().snapshot();
+            context.assertTrue(loot.stream().filter(e->owner.getUuid().equals(e.recipient()) && e.stack().isOf(Items.COBBLESTONE)).mapToInt(e->e.stack().getCount()).sum()==1,"real cobblestone missing");
+            context.assertFalse(OrderHarvest.harvestRequested(who,world,target,state),"duplicate break credited");
+            context.assertTrue(order.добыто()==1,"duplicate progress");
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(owner);
+        }
+    }
+
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="requestPriority")
     public void explicitTripOutranksChoresButNotSurvival(TestContext context) {
         var who=ModEntities.BORYA.create(context.getWorld());
