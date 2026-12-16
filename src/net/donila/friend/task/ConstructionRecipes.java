@@ -116,7 +116,7 @@ final class ConstructionRecipes {
         return net.donila.friend.box.Box.count(bag,stack->plain(stack,item));
     }
 
-    private static boolean table(BoryaEntity who, ServerWorld world) {
+    static boolean table(BoryaEntity who, ServerWorld world) {
         if (count(who.bag(),Items.CRAFTING_TABLE)>0) return true;
         for (var pos:net.minecraft.util.math.BlockPos.iterateOutwards(who.getBlockPos(),3,2,3)) {
             if (net.donila.friend.net.WorldAccess.available(world,pos)
@@ -220,3 +220,4 @@ final class ConstructionRecipes {
         return true;
     }
 }
+

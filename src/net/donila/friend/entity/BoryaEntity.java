@@ -326,6 +326,8 @@ Speaks {
     private final ЗапасЖелеза запасЖелеза = new ЗапасЖелеза();
     private final Роща роща = new Роща();
     private final net.donila.friend.build.Стройки стройки = new net.donila.friend.build.Стройки();
+    private final net.donila.friend.task.CraftOrder craftOrder = new net.donila.friend.task.CraftOrder();
+    public net.donila.friend.task.CraftOrder craftOrder(){return craftOrder;}
     private final net.donila.friend.task.ЗаказДобычи заказДобычи = new net.donila.friend.task.ЗаказДобычи();
     private boolean дерётся;
     private boolean бросили;
@@ -3764,6 +3766,7 @@ Speaks {
         this.стройки.load(nbt);
         this.стройки.bindDimension(this.getWorld().getRegistryKey().getValue().toString());
         this.заказДобычи.load(nbt);
+        this.craftOrder.load(nbt);
         this.запасДерева.прочитать(nbt, this.getWorld().getTime());
         this.запасЖелеза.прочитать(nbt);
         this.роща.прочитать(nbt, this.getWorld().getTime());
@@ -3867,6 +3870,7 @@ Speaks {
         this.tasks.find(net.donila.friend.task.CraterRepair.class).save(nbt);
         this.стройки.save(nbt);
         this.заказДобычи.save(nbt);
+        this.craftOrder.save(nbt);
         this.запасДерева.сохранить(nbt);
         this.запасЖелеза.сохранить(nbt);
         this.роща.сохранить(nbt);

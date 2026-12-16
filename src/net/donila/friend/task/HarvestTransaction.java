@@ -103,11 +103,13 @@ final class HarvestTransaction {
                 && recipient.equals(order.хозяин()) && order.requested(who.свояШахта().поход(), expected.getBlock())
                 && !order.acceptsLoot(expected.getBlock(), loot)) return false;
         if (recipient != null && order.expedition() && loot.isEmpty()) return false;
+        boolean retain = recipient != null && order.craftSupply() && order.requested(who.свояШахта().поход(),expected.getBlock());
+        UUID actualRecipient = retain ? null : recipient;
         PendingReturns pending = who.снаряжение().returns();
         if (!pending.hasRoom(loot.size())) return false;
         List<PendingReturns.Entry> reserved = new ArrayList<>(loot.size());
         for (ItemStack stack : loot) {
-            var entry = ownOre ? pending.acceptOreLoot(stack, who.age) : pending.acceptOrderLoot(stack, recipient, who.age);
+            var entry = ownOre ? pending.acceptOreLoot(stack, who.age) : pending.acceptOrderLoot(stack, actualRecipient, who.age);
             if (entry == null) {
                 reserved.forEach(pending::discard);
                 return false;
@@ -121,7 +123,7 @@ final class HarvestTransaction {
             if (!broken) reserved.forEach(pending::discard);
         }
         if (!broken) return false;
-        if (recipient == null) reserved.forEach(entry -> pending.stowReserved(who, entry));
+        if (actualRecipient == null) reserved.forEach(entry -> pending.stowReserved(who, entry));
         if (drops) expected.onStacksDropped(world, pos, tool, true);
         if (chargeTool && tool.isDamageable() && expected.getHardness(world, pos) > 0) {
             tool.damage(tool.getItem() instanceof SwordItem ? 2 : 1, who, EquipmentSlot.MAINHAND);
@@ -129,3 +131,4 @@ final class HarvestTransaction {
         return true;
     }
 }
+

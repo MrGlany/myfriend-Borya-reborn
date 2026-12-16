@@ -185,4 +185,30 @@ public final class MineRequestGameTests implements FabricGameTest {
             world.getServer().getPlayerManager().remove(owner);
         }
     }
+
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="craftRequest")
+    public void craftRequestAndRecipeChain(TestContext context) {
+        var world=context.getWorld();
+        var who=ModEntities.BORYA.create(world);
+        context.assertTrue(who!=null,"missing companion");
+        var owner=UUID.randomUUID();
+        var order=who.craftOrder();
+        context.assertTrue(order.start(owner,Items.STICK,8),"order rejected");
+        context.assertFalse(order.start(UUID.randomUUID(),Items.DIAMOND,1),"active order overwritten");
+        order.credit(4);
+        var root=new NbtCompound();order.save(root);
+        var loaded=new CraftOrder();loaded.load(root);
+        context.assertTrue(loaded.active()&&loaded.done()==4&&loaded.item()==Items.STICK&&owner.equals(loaded.owner()),"order NBT lost");
+        who.bag().setStack(0,new net.minecraft.item.ItemStack(Items.OAK_LOG,1));
+        var exhausted=new java.util.HashSet<net.minecraft.item.Item>(java.util.List.of(Items.STICK,Items.OAK_PLANKS));
+        var step=new CraftRecipePlanner(world,who.bag(),exhausted,java.util.Set.of(),java.util.Set.of(),true,true,true).next(Items.STICK,4);
+        context.assertTrue(step.kind()==CraftRecipePlanner.Kind.CRAFT&&step.item()==Items.OAK_PLANKS,"missing intermediate recipe");
+        context.assertTrue(CraftRecipePlanner.craft(who,world,step),"real plank recipe failed");
+        step=new CraftRecipePlanner(world,who.bag(),exhausted,java.util.Set.of(),java.util.Set.of(),true,true,true).next(Items.STICK,4);
+        context.assertTrue(step.kind()==CraftRecipePlanner.Kind.CRAFT&&step.item()==Items.STICK,"stick recipe not planned");
+        context.assertTrue(CraftRecipePlanner.craft(who,world,step)&&ConstructionRecipes.count(who.bag(),Items.STICK)==4,"actual recipe yield incorrect");
+        loaded.cancel();context.assertFalse(loaded.active(),"cancel did not stop order");
+        context.complete();
+    }
 }
+

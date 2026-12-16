@@ -11,6 +11,9 @@ import net.minecraft.nbt.NbtCompound;
 public final class ЗаказДобычи {
     private boolean активен;
     private boolean waitingForPickaxe;
+    private boolean craftSupply;
+    public boolean craftSupply(){return craftSupply;}
+    public void retainForCraft(){if(активен)craftSupply=true;}
     private String блок = "";
     private int надо;
     private int добыто;
@@ -25,7 +28,7 @@ public final class ЗаказДобычи {
         return trip != null && expedition() && expeditionStart == trip.начат && хозяин != null && хозяин.equals(trip.чей);
     }
     public boolean requested(СвояШахта.Поход trip, Block block) {
-        return активен && matchesTrip(trip) && matchesSource(resolve(блок), block);
+        return активен && matchesTrip(trip) && matchesOrderSource(block);
     }
 
     /** These two output blocks are normally obtained by mining their natural source. */
@@ -35,9 +38,18 @@ public final class ЗаказДобычи {
                 || requested == net.minecraft.block.Blocks.COBBLED_DEEPSLATE && source == net.minecraft.block.Blocks.DEEPSLATE);
     }
 
+    boolean matchesOrderSource(Block source) {
+        Block target=resolve(блок);
+        if(matchesSource(target,source))return true;
+        if(!craftSupply||target==null)return false;
+        String path=Registries.BLOCK.getId(target).getPath();
+        var id=Registries.BLOCK.getId(source);
+        return "minecraft".equals(id.getNamespace())&&"minecraft".equals(Registries.BLOCK.getId(target).getNamespace())
+            &&path.endsWith("_ore")&&id.getPath().equals("deepslate_"+path);
+    }
     boolean acceptsLoot(Block source, java.util.List<net.minecraft.item.ItemStack> loot) {
         Block target = resolve(блок);
-        if (!matchesSource(target, source) || loot.isEmpty()) return false;
+        if (!matchesOrderSource(source) || loot.isEmpty()) return false;
         // A silk-touch pick must not credit intact stone as cobblestone.
         if (target == net.minecraft.block.Blocks.COBBLESTONE || target == net.minecraft.block.Blocks.COBBLED_DEEPSLATE)
             return loot.stream().anyMatch(stack -> stack.isOf(target.asItem()));
@@ -82,6 +94,7 @@ public final class ЗаказДобычи {
         revision++;
         this.expeditionStart = -1;
         this.waitingForPickaxe = false;
+        this.craftSupply = false;
         this.активен = true;
         this.хозяин = хозяин;
         this.блок = блок;
@@ -93,6 +106,7 @@ public final class ЗаказДобычи {
         revision++;
         this.активен = false;
         this.waitingForPickaxe = false;
+        this.craftSupply = false;
         this.expeditionStart = -1;
         this.блок = "";
         this.надо = 0;
@@ -128,6 +142,7 @@ public final class ЗаказДобычи {
         NbtCompound т = new NbtCompound();
         т.putBoolean("активен", this.активен);
         т.putBoolean("WaitingForPickaxe", waitingForPickaxe);
+        т.putBoolean("CraftSupply", craftSupply);
         if (expedition()) т.putLong("ExpeditionStart", expeditionStart);
         т.putString("блок", this.блок);
         т.putInt("надо", this.надо);
@@ -157,7 +172,9 @@ public final class ЗаказДобычи {
         }
         expeditionStart = т.contains("ExpeditionStart", net.minecraft.nbt.NbtElement.LONG_TYPE) ? Math.max(-1, т.getLong("ExpeditionStart")) : -1;
         добыто = Math.max(0, Math.min(надо, добыто));
+        craftSupply = т.getBoolean("CraftSupply");
         waitingForPickaxe = т.getBoolean("WaitingForPickaxe") && добыто < надо;
         активен = активен && !waitingForPickaxe && добыто < надо;
     }
 }
+

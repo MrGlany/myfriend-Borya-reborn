@@ -113,7 +113,7 @@ public final class MineRequests {
         if(!player.canModifyBlocks() || !catalog(block) || packet.count<1 || packet.count>128) {
             say(player,"mcfriend.requests.invalid");return snapshot(player,who);
         }
-        if(order.активен() || order.waitingForPickaxe() || trip!=null || who.стройки().первый()!=null || who.ordered()) {
+        if(who.craftOrder().active() || order.активен() || order.waitingForPickaxe() || trip!=null || who.стройки().первый()!=null || who.ordered()) {
             say(player,"mcfriend.requests.busy");return snapshot(player,who);
         }
         WorldSkills.под(player.getUuid());
@@ -128,3 +128,4 @@ public final class MineRequests {
         return snapshot(player,who);
     }
 }
+

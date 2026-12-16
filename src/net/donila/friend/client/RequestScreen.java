@@ -5,6 +5,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import net.donila.friend.net.MineRequests;
+import net.donila.friend.net.CraftRequests;
+import net.donila.friend.task.CraftOrder;
+import net.minecraft.item.Item;
+import net.minecraft.item.Items;
 import net.donila.friend.task.ЗаказДобычи;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -26,11 +30,13 @@ public final class RequestScreen extends Screen {
     private static final int ROWS=5;
     private static final int[] QUICK_STEPS={-64,-32,-16,16,32,64};
     private final ClientSession session;
-    private final List<Block> catalog=new ArrayList<>();
-    private List<Block> results=List.of();
+    private final List<Item> catalog=new ArrayList<>();
+    private List<Item> results=List.of();
     private TextFieldWidget search;
     private TextFieldWidget quantity;
-    private Block selected;
+    private Item selected;
+    private boolean crafting;
+    private CraftRequests.Snapshot craftSnapshot;
     private int left,top,w,h,page,ticks,lastQuery=-100,lastAction=-100;
     private float open=0;
     private MineRequests.Snapshot snapshot;
@@ -41,8 +47,18 @@ public final class RequestScreen extends Screen {
     private RequestScreen(MinecraftClient client) {
         super(Text.translatable("mcfriend.requests.title"));
         session=new ClientSession(client.player,client.world,client.getNetworkHandler());
-        for(Block block:Registries.BLOCK) if(MineRequests.catalog(block)) catalog.add(block);
+        refill();
+    }
+    private void refill(){
+        catalog.clear();
+        if(crafting){for(Item item:Registries.ITEM)if(item!=Items.AIR)catalog.add(item);}
+        else for(Block block:Registries.BLOCK)if(MineRequests.catalog(block))catalog.add(block.asItem());
         catalog.sort(Comparator.comparing(b->b.getName().getString().toLowerCase(Locale.ROOT)));
+    }
+    private void switchTab(boolean next){
+        if(crafting==next||next&&!ClientPlayNetworking.canSend(CraftRequests.Request.TYPE))return;
+        crafting=next;selected=null;snapshot=null;craftSnapshot=null;waiting=false;lastQuery=-100;lastAction=-100;page=0;
+        refill();filter(search.getText());send(MineRequests.QUERY);
     }
     static void register() {
         KeyBinding key=KeyBindingHelper.registerKeyBinding(new KeyBinding("key.mcfriend.requests",
@@ -59,11 +75,19 @@ public final class RequestScreen extends Screen {
         });
         ClientPlayNetworking.registerGlobalReceiver(MineRequests.Snapshot.TYPE,(packet,context)->
                 context.client().execute(()->{
-                    if(context.client().currentScreen instanceof RequestScreen screen && screen.live()) {
+                    if(context.client().currentScreen instanceof RequestScreen screen && screen.live() && !screen.crafting) {
                         screen.snapshot=packet;
                         screen.waiting=false;
                     }
                 }));
+        ClientPlayNetworking.registerGlobalReceiver(CraftRequests.Snapshot.TYPE,(packet,context)->
+            context.client().execute(()->{
+                if(context.client().currentScreen instanceof RequestScreen screen && screen.live()&&screen.crafting){
+                    screen.craftSnapshot=packet;
+                    screen.snapshot=new MineRequests.Snapshot(packet.status(),packet.item(),packet.got(),packet.count(),packet.near());
+                    screen.waiting=false;
+                }
+            }));
     }
     private boolean live() {
         return client!=null && client.currentScreen==this && session.live(client.player,client.world,client.getNetworkHandler());
@@ -92,15 +116,16 @@ public final class RequestScreen extends Screen {
     private void filter(String value) {
         String q=value.trim().toLowerCase(Locale.ROOT);
         results=catalog.stream().filter(b->q.isEmpty() || b.getName().getString().toLowerCase(Locale.ROOT).contains(q)
-                || Registries.BLOCK.getId(b).toString().toLowerCase(Locale.ROOT).contains(q)).toList();
+                || Registries.ITEM.getId(b).toString().toLowerCase(Locale.ROOT).contains(q)).toList();
     }
     private void send(int action) {
-        if(!live() || !ClientPlayNetworking.canSend(MineRequests.Request.TYPE)) return;
+        if(!live() || (crafting?!ClientPlayNetworking.canSend(CraftRequests.Request.TYPE):!ClientPlayNetworking.canSend(MineRequests.Request.TYPE))) return;
         if(action==MineRequests.QUERY ? ticks-lastQuery<20 : ticks-lastAction<10) return;
-        String id=selected==null?"":Registries.BLOCK.getId(selected).toString();
+        String id=selected==null?"":crafting?Registries.ITEM.getId(selected).toString():Registries.BLOCK.getId(Block.getBlockFromItem(selected)).toString();
         int count=quantityValue();
         if(action==MineRequests.START && count<0) return;
-        ClientPlayNetworking.send(new MineRequests.Request(action,id,action==MineRequests.START?count:0));
+        if(crafting)ClientPlayNetworking.send(new CraftRequests.Request(action,id,action==MineRequests.START?count:0));
+        else ClientPlayNetworking.send(new MineRequests.Request(action,id,action==MineRequests.START?count:0));
         if(action==MineRequests.QUERY) lastQuery=ticks;
         else {lastAction=ticks;waiting=true;}
     }
@@ -157,11 +182,12 @@ public final class RequestScreen extends Screen {
         g.drawBorder(left+7,top+46,w-14,h-54,0xFFAD8A5E);
         label(g,title,left+w/2,top+12,w-28,GOLD,true);
         button(g,tr("mine"),left+10,top+27,w/2-13,17,true,mx,my);
-        button(g,tr("craft"),left+w/2+2,top+27,w/2-12,17,false,mx,my);
+        g.fill(crafting?left+w/2+4:left+12,top+42,crafting?right-12:left+w/2-5,top+44,GOLD);
+        button(g,tr("craft"),left+w/2+2,top+27,w/2-12,17,true,mx,my);
         int start=page*ROWS;
         int rh=rowH();
         for(int i=0;i<ROWS&&start+i<results.size();i++){
-            Block b=results.get(start+i);int y=top+76+i*rh;
+            Item b=results.get(start+i);int y=top+76+i*rh;
             boolean chosen=b==selected,hover=hit(mx,my,left+11,y,middle-left-18,rh-2);
             g.fill(left+11,y,middle-6,y+rh-2,chosen?0xFF66543B:hover?0xFF39494C:0xFF2D383B);
             g.drawBorder(left+11,y,middle-left-17,rh-2,chosen?0xFFDAB077:0xFF576266);
@@ -181,7 +207,7 @@ public final class RequestScreen extends Screen {
                 var m=g.getMatrices();m.push();m.translate(cx,qy-59,0);
                 float s=1.2f+.4f*open;m.scale(s,s,1);g.drawItem(new ItemStack(selected),-8,0);m.pop();
                 label(g,selected.getName(),cx,qy-29,rw,GOLD,true);
-                label(g,Text.literal(Registries.BLOCK.getId(selected).toString()),cx,qy-19,rw,0xFFC8B6A0,true);
+                label(g,Text.literal(Registries.ITEM.getId(selected).toString()),cx,qy-19,rw,0xFFC8B6A0,true);
             } else label(g,tr("select"),cx,qy-32,rw,PAPER,true);
         } else if(selected!=null){
             int iy=Math.max(top+49,qy-34);
@@ -196,40 +222,47 @@ public final class RequestScreen extends Screen {
             button(g,Text.literal(step>0?"+"+step:Integer.toString(step)),quickX(i),quickY(),quickWidth(),17,canAdjust(step),mx,my);
         }
         if(quantityValue()<0) label(g,tr("quantity_range"),cx,qy+40,rw,0xFFFFA280,true);
-        else if(snapshot==null || snapshot.count()==0) label(g,tr("drops"),cx,qy+40,rw,0xFFBEB09E,true);
+        else if(snapshot==null || snapshot.count()==0) label(g,crafting?Text.translatable("mcfriend.craft.hint"):tr("drops"),cx,qy+40,rw,0xFFBEB09E,true);
         int sy=bottom-63;
         if(snapshot!=null && snapshot.count()>0 && h>=230){
-            Block active=ЗаказДобычи.resolve(snapshot.block());
-            if(active!=null) label(g,active.getName(),cx,sy-10,rw,GOLD,true);
+            Item active=crafting?CraftOrder.resolve(snapshot.block()):ЗаказДобычи.resolve(snapshot.block())==null?Items.AIR:ЗаказДобычи.resolve(snapshot.block()).asItem();
+            if(active!=Items.AIR) label(g,active.getName(),cx,sy-10,rw,GOLD,true);
         }
         Text status=snapshot==null?tr("wait"):switch(snapshot.status()){
             case MineRequests.ABSENT->tr("unavailable");
             case MineRequests.WORKING->tr("active",snapshot.got(),snapshot.count());
             case MineRequests.RETURNING->tr("returning",snapshot.got(),snapshot.count());
-            case MineRequests.FINISHED->tr("finished",snapshot.got(),snapshot.count());
+            case MineRequests.FINISHED->crafting?Text.translatable("mcfriend.craft.finished",snapshot.got(),snapshot.count()):tr("finished",snapshot.got(),snapshot.count());
             case MineRequests.PAUSED->tr("paused_pickaxe",snapshot.got(),snapshot.count());
             default->snapshot.near()?tr("none"):tr("near");
         };
+        if(crafting&&craftSnapshot!=null&&snapshot.status()==MineRequests.WORKING){
+            var current=CraftOrder.resolve(craftSnapshot.current());
+            status=Text.translatable("mcfriend.craft.phase."+craftSnapshot.phase(),current.getName(),craftSnapshot.missing());
+            if(h>=230)label(g,Text.translatable("mcfriend.craft.progress",snapshot.got(),snapshot.count()),cx,sy-20,rw,PAPER,true);
+        }
         label(g,status,cx,sy,rw,PAPER,true);
         if(snapshot!=null&&snapshot.count()>0){
             int bx=middle+7,bw=right-middle-21;
             g.fill(bx,sy+11,bx+bw,sy+15,0xFF211A16);
             g.fill(bx,sy+11,bx+(int)(bw*Math.min(1f,snapshot.got()/(float)snapshot.count())),sy+15,0xFFD4A565);
         }
-        button(g,tr(busy()?"cancel":"submit"),middle+6,bottom-31,right-middle-20,16,busy()? !waiting && (snapshot.status()==MineRequests.WORKING||snapshot.status()==MineRequests.PAUSED):ready(),mx,my);
+        button(g,busy()?tr("cancel"):crafting?Text.translatable("mcfriend.craft.submit"):tr("submit"),middle+6,bottom-31,right-middle-20,16,busy()? !waiting && (snapshot.status()==MineRequests.WORKING||snapshot.status()==MineRequests.PAUSED):ready(),mx,my);
         // Screen.render also renders the background (including the blur pass).
         // The custom ledger has already drawn it before its panels; draw only its widget here.
         search.render(g,mx,my,delta);
         quantity.render(g,mx,my,delta);
         for(int i=0;i<ROWS&&start+i<results.size();i++)if(hit(mx,my,left+11,top+76+i*rh,middle-left-18,rh-2)){
-            Block b=results.get(start+i);
-            g.drawTooltip(textRenderer,List.of(b.getName(),Text.literal(Registries.BLOCK.getId(b).toString())),mx,my);
+            Item b=results.get(start+i);
+            g.drawTooltip(textRenderer,List.of(b.getName(),Text.literal(Registries.ITEM.getId(b).toString())),mx,my);
             break;
         }
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button!=0||!live())return super.mouseClicked(x,y,button);
         int middle=split(),right=left+w,bottom=top+h;
+        if(hit(x,y,left+10,top+27,w/2-13,17)){switchTab(false);return true;}
+        if(hit(x,y,left+w/2+2,top+27,w/2-12,17)){switchTab(true);return true;}
         for(int i=0;i<ROWS&&page*ROWS+i<results.size();i++)if(hit(x,y,left+11,top+76+i*rowH(),middle-left-18,rowH()-2)){
             selected=results.get(page*ROWS+i);open=0;return true;
         }
@@ -255,3 +288,4 @@ public final class RequestScreen extends Screen {
         return super.mouseScrolled(x,y,horizontal,vertical);
     }
 }
+

@@ -954,7 +954,21 @@
   "key.mcfriend.requests": "Borya's requests",
   "mcfriend.requests.title": "Borya's requests",
   "mcfriend.requests.mine": "Mining",
-  "mcfriend.requests.craft": "Crafting · later",
+  "mcfriend.requests.craft": "Crafting",
+  "mcfriend.craft.phase.pickaxe": "Waiting for a new pickaxe",
+  "mcfriend.craft.phase.ask": "Needs from player: %1$s ×%2$s",
+  "mcfriend.craft.phase.mining": "Mining: %1$s ×%2$s",
+  "mcfriend.craft.phase.gather": "Gathering: %1$s ×%2$s",
+  "mcfriend.craft.phase.smelt": "Smelting: %1$s",
+  "mcfriend.craft.phase.craft": "Crafting: %1$s",
+  "mcfriend.craft.phase.stock": "Searching storage: %1$s ×%2$s",
+  "mcfriend.craft.phase.search": "Planning the recipe",
+  "mcfriend.craft.finished": "Ready for delivery: %1$s / %2$s",
+  "mcfriend.craft.progress": "Ready: %1$s / %2$s",
+  "mcfriend.craft.ask": "Borya: I need %1$s ×%2$s, can you give me some?",
+  "mcfriend.craft.accept": "Borya: I’ll try to make %1$s ×%2$s.",
+  "mcfriend.craft.submit": "Request crafting",
+  "mcfriend.craft.hint": "Craft or obtain an item",
   "mcfriend.requests.search": "Search name or mod",
   "mcfriend.requests.quantity": "Blocks: %s",
   "mcfriend.requests.drops": "Drops depend on the pickaxe and block",
@@ -984,3 +998,4 @@
   "mcfriend.requests.paused_pickaxe": "Waiting for pickaxe: %s / %s",
   "mcfriend.requests.resume": "Borya: got a pickaxe! %s blocks left."
 }
+

@@ -2048,7 +2048,7 @@ implements Task {
     private static boolean orderFace(BoryaEntity who, ServerWorld world, СвояШахта shaft, BlockPos pos, Block block) {
         if (pos.getY() < who.getBlockPos().getY() || shaft.пол(pos) || shaft.место(pos)
                 || shaft.место(pos.up()) || !BehaviorMining.canChange(world, pos)
-                || !ЗаказДобычи.matchesSource(block, world.getBlockState(pos).getBlock())
+                || !who.заказДобычи().matchesOrderSource(world.getBlockState(pos).getBlock())
                 || !Кирка.открыт(world,pos)) return false;
         for (Direction side : Direction.values()) {
             BlockPos neighbor = pos.offset(side);

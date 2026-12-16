@@ -97,7 +97,7 @@ public final class СтройкаКоманда {
             игрок.sendMessage(Text.translatable("mcfriend.command.build.level_required"),false);
             return 0;
         }
-        if (боря.стройки().первый() != null) {
+        if (боря.craftOrder().active() || боря.стройки().первый() != null) {
             игрок.sendMessage(Text.translatable("mcfriend.command.build.busy"),false);
             return 0;
         }

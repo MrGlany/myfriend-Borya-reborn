@@ -954,7 +954,21 @@
   "key.mcfriend.requests": "Поручения Бори",
   "mcfriend.requests.title": "Поручения Бори",
   "mcfriend.requests.mine": "Добыча",
-  "mcfriend.requests.craft": "Изготовление · позже",
+  "mcfriend.requests.craft": "Изготовление",
+  "mcfriend.craft.phase.pickaxe": "Ждёт новую кирку",
+  "mcfriend.craft.phase.ask": "Нужно от игрока: %1$s ×%2$s",
+  "mcfriend.craft.phase.mining": "В шахте: %1$s ×%2$s",
+  "mcfriend.craft.phase.gather": "Добывает: %1$s ×%2$s",
+  "mcfriend.craft.phase.smelt": "Переплавляет: %1$s",
+  "mcfriend.craft.phase.craft": "Изготавливает: %1$s",
+  "mcfriend.craft.phase.stock": "Ищет в сундуках: %1$s ×%2$s",
+  "mcfriend.craft.phase.search": "Планирует изготовление",
+  "mcfriend.craft.finished": "Готово к передаче: %1$s / %2$s",
+  "mcfriend.craft.progress": "Готово: %1$s / %2$s",
+  "mcfriend.craft.ask": "Боря: мне не хватает %1$s ×%2$s, сможешь дать?",
+  "mcfriend.craft.accept": "Боря: попробую изготовить %1$s ×%2$s.",
+  "mcfriend.craft.submit": "Заказать изготовление",
+  "mcfriend.craft.hint": "Изготовить или добыть предмет",
   "mcfriend.requests.search": "Поиск по названию или моду",
   "mcfriend.requests.quantity": "Блоков: %s",
   "mcfriend.requests.drops": "Дроп зависит от кирки и блока",
@@ -984,3 +998,4 @@
   "mcfriend.requests.paused_pickaxe": "Ждёт кирку: %s / %s",
   "mcfriend.requests.resume": "Боря: кирка есть! Осталось добыть %s блоков."
 }
+

@@ -183,7 +183,7 @@ final class ConstructionMaterialSearch {
         }
     }
 
-    private static boolean supported(Item item) {
+    static boolean supported(Item item) {
         return item==Items.DIRT || item==Items.COBBLESTONE || WoodPalette.forLog(item)!=null
                 || item==Items.WHEAT_SEEDS || item==Items.COAL || item==Items.WATER_BUCKET
                 || item==Items.SAND || item==Items.RAW_IRON || item==Items.POPPY || item==Items.CORNFLOWER || item==Items.WHITE_WOOL;
@@ -336,10 +336,14 @@ final class ConstructionMaterialSearch {
     }
 
     Result tick(BoryaEntity who, ServerWorld world, BlockPos center, java.util.UUID owner, Item item) {
+        return tick(who,world,center,owner,item,true);
+    }
+    Result tick(BoryaEntity who, ServerWorld world, BlockPos center, java.util.UUID owner, Item item,boolean requireSkill) {
+        if(who.getWorld()!=world||!java.util.Objects.equals(owner,who.хозяин()))return Result.MISSING;
         if(finishPendingDrops(who,world))return Result.WORKING;
         if(target==null&&!finishWood(who,world))return Result.WORKING;
         if(pendingDrops&&target==null)return Result.WORKING;
-        if (!BuildSkills.procurement(who) || !supported(item)
+        if ((requireSkill&&!BuildSkills.procurement(who)) || !supported(item)
                 || ConstructionToolRules.missingForRaw(who,item)!=null
                 || !world.getGameRules().getBoolean(net.minecraft.world.GameRules.DO_TILE_DROPS)
                 || item==Items.WATER_BUCKET && ConstructionRecipes.count(who.bag(),Items.BUCKET)==0
@@ -458,3 +462,4 @@ final class ConstructionMaterialSearch {
         return Result.WORKING;
     }
 }
+

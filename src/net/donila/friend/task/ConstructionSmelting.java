@@ -21,7 +21,7 @@ final class ConstructionSmelting {
     private final FarmApproach approach=new FarmApproach(1200);
     private BlockPos target;
     private FurnaceVisit visit;
-    private Проект order;
+    private Object order;
     private ServerWorld dimension;
     private Item source, result;
     private int outputCount;
@@ -59,10 +59,13 @@ final class ConstructionSmelting {
     }
     boolean active(){return cooking;}
     void suspend(BoryaEntity who){approach.stop(who);suspended=true;if(!cooking){target=null;visit=null;}}
-    private void reset(BoryaEntity who){approach.stop(who);target=null;visit=null;order=null;dimension=null;cooking=false;suspended=false;}
+    void reset(BoryaEntity who){approach.stop(who);target=null;visit=null;order=null;dimension=null;cooking=false;suspended=false;}
     boolean resume(BoryaEntity who,ServerWorld world,Проект project) {
+        return resume(who,world,project,project.хозяин(),true);
+    }
+    boolean resume(BoryaEntity who,ServerWorld world,Object project,java.util.UUID owner,boolean requireSkill) {
         if(!cooking)return false;
-        if(order!=project||dimension!=world||!BuildSkills.procurement(who)||!java.util.Objects.equals(project.хозяин(),who.хозяин())
+        if(order!=project||dimension!=world||(requireSkill&&!BuildSkills.procurement(who))||!java.util.Objects.equals(owner,who.хозяин())
                 ||world.getTime()>deadline){reset(who);return false;}
         if(suspended){approach.begin(who);suspended=false;}
         var furnace=visit.resolve(who,false);
@@ -87,15 +90,17 @@ final class ConstructionSmelting {
         return true;
     }
     boolean tick(BoryaEntity who,ServerWorld world,Проект project,Item output) {
-        if(cooking)return resume(who,world,project);
-        Item raw=input(who,output);
-        if(raw==null||!BuildSkills.procurement(who)||ConstructionRecipes.count(who.bag(),raw)==0)return false;
+        return tick(who,world,project,project.хозяин(),project.место(),input(who,output),output,true);
+    }
+    boolean tick(BoryaEntity who,ServerWorld world,Object project,java.util.UUID owner,BlockPos center,Item raw,Item output,boolean requireSkill) {
+        if(cooking)return resume(who,world,project,owner,requireSkill);
+        if(raw==null||(requireSkill&&!BuildSkills.procurement(who))||!java.util.Objects.equals(owner,who.хозяин())||ConstructionRecipes.count(who.bag(),raw)==0)return false;
         if(order!=project||dimension!=world||result!=output){reset(who);order=project;dimension=world;result=output;}
         if(target==null){
             target=find(who,world);
             if(target==null&&ConstructionRecipes.count(who.bag(),Items.FURNACE)>0) {
                 for(var p:BlockPos.iterateOutwards(who.getBlockPos(),12,3,12)) {
-                    if(Math.abs(p.getX()-project.место().getX())<=6&&Math.abs(p.getZ()-project.место().getZ())<=6)continue;
+                    if(Math.abs(p.getX()-center.getX())<=6&&Math.abs(p.getZ()-center.getZ())<=6)continue;
                     if(!WorldAccess.available(world,p)||!WorldAccess.available(world,p.down())||!noHoppers(world,p)
                             ||!ДеревянныеВещи.можноПоставить(world,who,p)||!world.getOtherEntities(who,new net.minecraft.util.math.Box(p)).isEmpty())continue;
                     target=p.toImmutable();break;
@@ -115,7 +120,7 @@ final class ConstructionSmelting {
             if(furnace!=null)who.tasks().chestKnowledge().furnaceBusy(who,world,target);
             reset(who);return true;
         }
-        var batch=loadBatch(who,world,furnace,raw,output);
+        var batch=loadBatch(who,world,furnace,raw,output,requireSkill);
         if(batch==null){reset(who);return false;}
         source=raw;outputCount=batch.count();cooking=true;deadline=world.getTime()+Math.max(1200,batch.cookTime()+600);
         approach.begin(who);return true;
@@ -124,7 +129,10 @@ final class ConstructionSmelting {
     record Batch(int count,int cookTime) {}
     /** Exact recipe and inventory transaction, shared with the real-furnace GameTest. */
     static Batch loadBatch(BoryaEntity who,ServerWorld world,AbstractFurnaceBlockEntity furnace,Item raw,Item output) {
-        if(!BuildSkills.procurement(who)||who.getWorld()!=world||furnace==null||furnace.isRemoved()
+        return loadBatch(who,world,furnace,raw,output,true);
+    }
+    private static Batch loadBatch(BoryaEntity who,ServerWorld world,AbstractFurnaceBlockEntity furnace,Item raw,Item output,boolean requireSkill) {
+        if((requireSkill&&!BuildSkills.procurement(who))||who.getWorld()!=world||furnace==null||furnace.isRemoved()
                 ||!noHoppers(world,furnace.getPos())||!furnace.isEmpty())return null;
         var check=FurnaceVisit.open(world,furnace.getPos(),false);
         if(check==null||check.resolve(who,true)!=furnace)return null;
@@ -155,3 +163,4 @@ final class ConstructionSmelting {
         return new Batch(actual.getCount(),cook);
     }
 }
+

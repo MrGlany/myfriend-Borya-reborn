@@ -140,6 +140,7 @@ implements ModInitializer {
         BoryaCommand.register();
         net.donila.friend.build.СтройкаКоманда.register();
         net.donila.friend.net.MineRequests.register();
+        net.donila.friend.net.CraftRequests.register();
         BugReport.register();
         Lines.load();
         PayloadTypeRegistry.playS2C().register(PathReport.TYPE, PathReport.CODEC);
@@ -284,4 +285,5 @@ implements ModInitializer {
         }
     }
 }
+
 
