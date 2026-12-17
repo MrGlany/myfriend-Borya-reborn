@@ -55,6 +55,83 @@ public final class AcceptanceGameTests implements FabricGameTest {
         c.getWorld().getServer().getPlayerManager().remove(p);
     }
 
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "shovelSlotProfile")
+    public void shovelSlotDoesNotDependOnViewerSkillProfile(TestContext c) {
+        var low=java.util.UUID.randomUUID();
+        var high=java.util.UUID.randomUUID();
+        var bag=new net.donila.friend.entity.МешокБори();
+        var stone=new ItemStack(Items.STONE_SHOVEL);
+        var iron=new ItemStack(Items.IRON_SHOVEL);
+        int slot=net.donila.friend.entity.МешокБори.ЛОПАТА;
+        net.donila.friend.skills.WorldSkills.под(low);
+        try {
+            c.assertFalse(net.donila.friend.entity.МешокБори.поСилам(iron),"untrained profile can use iron shovel");
+            c.assertTrue(bag.isValid(slot,iron),"viewer profile blocks shovel slot");
+            bag.setStack(slot,iron.copy());
+            c.assertTrue(bag.getStack(slot).isOf(Items.IRON_SHOVEL),"synced shovel moved to storage");
+            bag.setStack(0,stone.copy());
+            net.donila.friend.skills.WorldSkills.под(high);
+            try {
+                net.donila.friend.skills.OpenSkills.открыть("borya","и2");
+                c.assertTrue(net.donila.friend.entity.МешокБори.поСилам(stone),"trained owner cannot use stone shovel");
+                bag.прибрать();
+                c.assertTrue(bag.getStack(slot).isOf(Items.STONE_SHOVEL),"usable shovel not preferred");
+                c.assertTrue(bag.getStack(net.donila.friend.entity.МешокБори.ЗАПАС_ЛОПАТА).isOf(Items.IRON_SHOVEL),"reserved shovel lost");
+            } finally { net.donila.friend.skills.WorldSkills.назад(); }
+            c.assertFalse(net.donila.friend.entity.МешокБори.поСилам(stone),"owner profile leaked");
+            c.assertTrue(bag.isValid(slot,stone),"remote viewer cannot accept synchronized stone shovel");
+            c.complete();
+        } finally { net.donila.friend.skills.WorldSkills.назад(); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "gardenPreservesExpedition")
+    public void requestedMineExpeditionDefersPendingGardenRepair(TestContext c) {
+        var pos=base(c).up(8);var world=c.getWorld();
+        floor(c,pos,-2,2,-2,2);
+        var who=companion(c,pos);var owner=player(c,pos.north());
+        float rain=world.getRainGradient(1);
+        try {
+            world.setRainGradient(0);
+            who.хозяин(owner.getUuid());
+            var bed=pos.east().down();
+            var repair=who.tasks().find(GardenRepair.class);
+            world.setBlockState(bed,Blocks.FARMLAND.getDefaultState(),18);
+            repair.beforeLanding(world,bed,Blocks.CARROTS);
+            world.setBlockState(bed,Blocks.DIRT.getDefaultState(),18);
+            repair.afterLanding(world,bed);
+            c.assertTrue(repair.claims(who),"repair fixture was not eligible");
+            repair.begin(who);
+            who.свояШахта().начать(owner.getUuid(),world.getTime(),24,false);
+            c.assertTrue(repair.done(who),"ongoing repair did not release mine order");
+            repair.end(who);
+            for(int i=0;i<10;i++)c.assertFalse(repair.claims(who),"repair interrupted pending mine expedition");
+            c.assertTrue(repair.pending(world,bed),"repair forgotten during expedition");
+            who.свояШахта().кончить(false);
+            c.assertTrue(repair.claims(who),"repair did not resume after expedition");
+            c.complete();
+        } finally { world.setRainGradient(rain);who.discard();removePlayer(c,owner); }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "blueprintSoftPlant")
+    public void blueprintCanPlaceThroughGrassButNotSolidBlocks(TestContext c) {
+        var target=base(c).up(8);var world=c.getWorld();
+        var who=companion(c,target.up(2));
+        try {
+            world.setBlockState(target.down(),Blocks.DIRT.getDefaultState(),18);
+            world.setBlockState(target,Blocks.SHORT_GRASS.getDefaultState(),18);
+            var element=new net.donila.friend.build.Чертёж.Элемент(0,1,0,Blocks.OAK_PLANKS.getDefaultState(),Items.OAK_PLANKS);
+            var eye=net.minecraft.util.math.Vec3d.ofCenter(target.up(2));
+            c.assertTrue(BlueprintWork.aim(who,world,eye,target,element)!=null," grass prevented blueprint aim");
+            world.setBlockState(target.up(),Blocks.GLASS.getDefaultState(),18);
+            c.assertTrue(BlueprintWork.aim(who,world,eye,target,element)==null,"solid glass was ignored");
+            world.setBlockState(target.up(),Blocks.AIR.getDefaultState(),18);
+            who.bag().setStack(0,new ItemStack(Items.OAK_PLANKS));
+            c.assertTrue(Строит.placeElement(world,target,element,who.bag()),"plant replacement failed");
+            c.assertTrue(world.getBlockState(target).isOf(Blocks.OAK_PLANKS)&&who.bag().getStack(0).isEmpty(),"placement not paid");
+            c.complete();
+        } finally { who.discard(); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "dungeonExactLoot")
     public void dungeonTransfersActualStacksOnlyToRequester(TestContext c) {
         var source=new net.minecraft.inventory.SimpleInventory(3);

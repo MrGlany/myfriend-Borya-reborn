@@ -22,7 +22,19 @@ final class BlueprintWork {
     record Aim(BlockPos support,Direction face,Vec3d point,boolean repair) {}
 
     private static BlockHitResult ray(BoryaEntity who,ServerWorld world,Vec3d eye,Vec3d end) {
-        return world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.OUTLINE,RaycastContext.FluidHandling.NONE,who));
+        // Grass occupies an outline but has no physical obstruction. The paid
+        // placement transaction already replaces soft plants in the target cell.
+        // Keep real outlines of glass, fences and protected/player blocks.
+        return world.raycast(new RaycastContext(eye,end,RaycastContext.ShapeType.OUTLINE,RaycastContext.FluidHandling.NONE,who) {
+            @Override public net.minecraft.util.shape.VoxelShape getBlockShape(net.minecraft.block.BlockState state,
+                    net.minecraft.world.BlockView view, BlockPos pos) {
+                if (state.isReplaceable() && state.getFluidState().isEmpty()
+                        && state.getCollisionShape(view,pos).isEmpty()
+                        && !state.hasBlockEntity() && !Placed.of(world).есть(pos))
+                    return net.minecraft.util.shape.VoxelShapes.empty();
+                return super.getBlockShape(state,view,pos);
+            }
+        });
     }
 
     static Aim aim(BoryaEntity who,ServerWorld world,Vec3d eye,BlockPos pos,Чертёж.Элемент element) {
@@ -98,3 +110,4 @@ final class BlueprintWork {
         return true;
     }
 }
+

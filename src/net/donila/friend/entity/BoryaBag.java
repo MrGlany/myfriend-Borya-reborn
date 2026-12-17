@@ -124,7 +124,15 @@ extends ScreenHandler {
 
     @Override
     public void onSlotClick(int slot, int button, net.minecraft.screen.slot.SlotActionType action, PlayerEntity player) {
-        if (canUse(player)) super.onSlotClick(slot, button, action, player);
+        if (!canUse(player)) return;
+        if (чей == null || openingWorld.isClient) {
+            super.onSlotClick(slot, button, action, player);
+            return;
+        }
+        // Screen clicks run outside the companion's usual mob tick.
+        net.donila.friend.skills.WorldSkills.под(чей.хозяин());
+        try { super.onSlotClick(slot, button, action, player); }
+        finally { net.donila.friend.skills.WorldSkills.назад(); }
     }
 
     public ItemStack quickMove(PlayerEntity player, int slot) {

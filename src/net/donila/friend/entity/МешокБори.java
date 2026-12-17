@@ -101,7 +101,9 @@ extends SimpleInventory {
             return 28;
         }
         if (s.isIn(ItemTags.SHOVELS)) {
-            return МешокБори.лопатаНеПоСилам(s) ? -1 : 29;
+            // Slot identity must not depend on the client/server selected skill profile.
+            // Actual tool use and ranking still check поСилам.
+            return ЛОПАТА;
         }
         if (s.isIn(ItemTags.HOES)) {
             return 30;

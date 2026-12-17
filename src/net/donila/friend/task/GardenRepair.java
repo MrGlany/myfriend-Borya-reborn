@@ -135,7 +135,7 @@ public final class GardenRepair implements Task, Мастерит {
                 && who.meters().value(net.donila.friend.meter.Meters.СЫТОСТЬ) >= 2.0 && !Weather.rainInArea(who);
     }
     @Override public int rank(BoryaEntity who) {
-        if (world == null || who.getWorld() != world || beds.isEmpty() || world.getTime() < nextTry
+        if (who.свояШахта().вПоходе() || world == null || who.getWorld() != world || beds.isEmpty() || world.getTime() < nextTry
                 || !safeToDelaySleep(who)) return rank();
         if (who.tasks().current() == this && localRepair) return LOCAL_REPAIR_RANK;
         return beds.keySet().stream().anyMatch(pos -> who.squaredDistanceTo(Vec3d.ofCenter(pos)) <= LOCAL_REPAIR_DISTANCE_SQ)
@@ -151,7 +151,7 @@ public final class GardenRepair implements Task, Мастерит {
     @Override public boolean claims(BoryaEntity who) {
         // Preserve the explicit build's stock search cursor and route. A
         // remembered bed is still pending and may be repaired after the order.
-        if(who.tasks().current() instanceof Строит || who.tasks().current() instanceof Поесть
+        if(who.свояШахта().вПоходе() || who.tasks().current() instanceof Строит || who.tasks().current() instanceof Поесть
                 || who.tasks().current() instanceof КБлоку)return false;
         if (!(who.getWorld() instanceof ServerWorld current) || who.isSleeping() || who.вОбмороке() || Weather.rainInArea(who)) return false;
         prepare(current);
@@ -369,7 +369,7 @@ public final class GardenRepair implements Task, Мастерит {
         nextTry = world.getTime() + RETRY;
         finished = true;
     }
-    @Override public boolean done(BoryaEntity who) { return finished || !who.isAlive() || who.isSleeping() || who.вОбмороке() || who.вПутиДомой() || who.ordered() || who.getWorld() != world || Weather.rainInArea(who); }
+    @Override public boolean done(BoryaEntity who) { return finished || who.свояШахта().вПоходе() || !who.isAlive() || who.isSleeping() || who.вОбмороке() || who.вПутиДомой() || who.ordered() || who.getWorld() != world || Weather.rainInArea(who); }
     @Override public void end(BoryaEntity who) {
         approach.stop(who);
         seeds.suspend(who);
