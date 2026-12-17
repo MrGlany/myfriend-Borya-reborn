@@ -2798,4 +2798,54 @@ public final class AcceptanceGameTests implements FabricGameTest {
             c.complete();
         } finally { original.discard(); reloaded.discard(); }
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "sharedOreReservation")
+    public void onePlayerStrikeDoesNotBlacklistBothCompanionsVein(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(8);
+        floor(c,pos,-3,6,-3,3);
+        var p=player(c,pos.north(3));
+        var other=player(c,pos.south(3));
+        var first=companion(c,pos);
+        var second=companion(c,pos.west());
+        var ore=pos.east(2);
+        var adjacent=pos.east(3);
+        try {
+            first.хозяин(p.getUuid());
+            second.хозяин(other.getUuid());
+            world.setBlockState(ore,Blocks.IRON_ORE.getDefaultState(),18);
+            world.setBlockState(adjacent,Blocks.IRON_ORE.getDefaultState(),18);
+            for (var who : java.util.List.of(first,second)) {
+                c.assertTrue(who.кирка().начать(world,who,ore),"vein fixture");
+                who.подЗемлёй().тыЛомаешь(who,ore);
+                c.assertTrue(who.подЗемлёй().тыЛомалЖилу(ore),"struck block was not reserved");
+                c.assertFalse(who.подЗемлёй().тыЛомалЖилу(adjacent),"other block was reserved");
+                c.assertTrue(adjacent.equals(who.кирка().следующий(world,who,ore)),
+                        "free exposed ore ignored after nearby player strike");
+            }
+            c.complete();
+        } finally {first.discard();second.discard();removePlayer(c,other);removePlayer(c,p);}
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "blueprintSiteClearance")
+    public void blueprintClearanceDistinguishesNaturalAndProtectedBlocks(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(8);
+        floor(c,pos,-3,4,-3,3);
+        for (var block : java.util.List.of(Blocks.DIRT,Blocks.GRASS_BLOCK,Blocks.SHORT_GRASS,Blocks.OAK_LEAVES,Blocks.DEAD_BUSH)) {
+            world.setBlockState(pos,block.getDefaultState(),18);
+            c.assertTrue(Строит.siteObstruction(world,pos,Blocks.OAK_PLANKS.getDefaultState()),
+                    "natural obstruction rejected: "+block);
+        }
+        for (var block : java.util.List.of(Blocks.CHEST,Blocks.IRON_ORE,Blocks.OAK_LOG,Blocks.FARMLAND,Blocks.WATER)) {
+            world.setBlockState(pos,block.getDefaultState(),18);
+            c.assertFalse(Строит.siteObstruction(world,pos,Blocks.OAK_PLANKS.getDefaultState()),
+                    "valuable or protected obstruction accepted: "+block);
+        }
+        world.setBlockState(pos,Blocks.DIRT.getDefaultState(),18);
+        c.assertFalse(Строит.siteObstruction(world,pos,Blocks.FARMLAND.getDefaultState()),"soil for crops cleared");
+        net.donila.friend.home.Placed.of(world).отметить(pos);
+        c.assertFalse(Строит.siteObstruction(world,pos,Blocks.OAK_PLANKS.getDefaultState()),"player-placed dirt cleared");
+        c.complete();
+    }
 }

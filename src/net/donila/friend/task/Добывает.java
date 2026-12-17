@@ -181,7 +181,7 @@ implements Task {
                 World world = who.getWorld();
                 if (!(world instanceof ServerWorld)) break block9;
                 мир = (ServerWorld)world;
-                if ((ПодЗемлёй.свободен(who) || who.рудуПросили() && !who.isSleeping()
+                if (((who.tasks().безДела() || who.рудуПросили()) && !who.isSleeping()
                         && !who.вОбмороке() && !who.ordered() && !who.неДоРазговоров())
                         && !who.isTouchingWater() && !who.hasVehicle()) break block10;
             }
@@ -194,7 +194,7 @@ implements Task {
         if (who.заказДобычи().активен()) {
             return false;
         }
-        if (!MineProgress.первоеКопаниеМожно()) {
+        if (!who.рудуПросили() && !MineProgress.первоеКопаниеМожно()) {
             if (who.age % 200 == 0) {
                 McFriend.LOGGER.info("Боря: добыча — первый раз жду, пока ты не вернёшься в игру из окна шахты");
             }
@@ -304,20 +304,15 @@ implements Task {
             this.кончил = true;
             return;
         }
-        if (жила.блоки.stream().anyMatch(б -> who.подЗемлёй().тыЛомалЖилу((BlockPos)б))) {
-            McFriend.LOGGER.info("Боря: добыча — ты ломаешь эту жилу, ухожу");
-            к.бросить(мир, "ты её ломаешь");
-            this.кончил = true;
-            return;
-        }
         if (!Кирка.естьЧем(who, жила.руда())) {
             McFriend.LOGGER.info("Боря: добыча — кирки нет, жилу бросаю");
             к.бросить(мир, "кирки нет");
             this.кончил = true;
             return;
         }
-        if (this.цель == null || !Кирка.matchesVein(мир, this.цель, жила)
+        if (this.цель == null || who.подЗемлёй().тыЛомалЖилу(this.цель) || !Кирка.matchesVein(мир, this.цель, жила)
                 || !striking(мир) && !FollowMovement.oreTargetAllowed(who, this.цель)) {
+            if (this.бью != null) мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
             this.цель = к.следующий(мир, who, this.цель);
             this.место = null;
             this.строя = false;

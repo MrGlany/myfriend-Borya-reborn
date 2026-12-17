@@ -878,6 +878,7 @@
   "mcfriend.skill_text.friend.perk_5": "Подаренный цветок повышает уважение вдвое сильнее.",
   "mcfriend.status.building": "Строит",
   "mcfriend.status.build_tilling": "Вспахивает грядки",
+  "mcfriend.status.build_clear": "Расчищает площадку",
   "mcfriend.status.build_reporting": "Идёт сообщить о проблеме",
   "mcfriend.status.build_search": "Ищет материалы для стройки",
   "mcfriend.status.build_gather": "Добывает материалы",

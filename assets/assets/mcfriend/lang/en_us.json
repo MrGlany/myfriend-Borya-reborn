@@ -878,6 +878,7 @@
   "mcfriend.skill_text.friend.perk_5": "Gifted flowers increase respect twice as much.",
   "mcfriend.status.building": "Building",
   "mcfriend.status.build_tilling": "Tilling farmland",
+  "mcfriend.status.build_clear": "Clearing construction site",
   "mcfriend.status.build_reporting": "Coming to explain a problem",
   "mcfriend.status.build_search": "Searching for building materials",
   "mcfriend.status.build_gather": "Gathering materials",

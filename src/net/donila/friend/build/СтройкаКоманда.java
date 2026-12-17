@@ -173,6 +173,11 @@ public final class СтройкаКоманда {
                     || !мир.getBlockState(где.down()).isSideSolidFullSquare(мир,где.down(),Direction.UP))) return false;
             BlockState состояние = мир.getBlockState(где);
             if (состояние.hasBlockEntity() || net.donila.friend.home.Placed.of(мир).есть(где)) return false;
+            if (расчистка(состояние)) {
+                if (!net.donila.friend.net.WorldAccess.explicit(мир, игрок.getUuid(), где,
+                        net.donila.friend.net.WorldAccess.Action.BREAK)) return false;
+                continue;
+            }
             if (состояние.isAir() || состояние.isReplaceable()) {
                 continue;
             }
@@ -184,6 +189,18 @@ public final class СтройкаКоманда {
             return false;
         }
         return true;
+    }
+
+    /** Only modest natural obstructions within approved blueprint cells. */
+    public static boolean расчистка(BlockState s) {
+        return s.getFluidState().isEmpty() && net.donila.friend.net.WorldAccess.ordinaryBlock(s)
+                && (s.isOf(Blocks.DIRT) || s.isOf(Blocks.GRASS_BLOCK) || s.isOf(Blocks.COARSE_DIRT)
+                || s.isOf(Blocks.PODZOL) || s.isOf(Blocks.MYCELIUM) || s.isOf(Blocks.DIRT_PATH)
+                || s.isOf(Blocks.SAND) || s.isOf(Blocks.RED_SAND) || s.isOf(Blocks.GRAVEL)
+                || s.isOf(Blocks.CLAY) || s.isOf(Blocks.SNOW_BLOCK) || s.isOf(Blocks.SNOW)
+                || s.isOf(Blocks.MOSS_BLOCK) || s.isOf(Blocks.SHORT_GRASS) || s.isOf(Blocks.FERN)
+                || s.isOf(Blocks.DEAD_BUSH) || s.isOf(Blocks.VINE)
+                || s.isIn(net.minecraft.registry.tag.BlockTags.LEAVES));
     }
 
     public static boolean природное(BlockState состояние) {

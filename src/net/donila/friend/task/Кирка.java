@@ -704,6 +704,8 @@ public final class Кирка {
                 || !Кирка.поНавыку(мир.getBlockState(this.нашёл))
                 || this.сам() && !orderAllows(who, мир.getBlockState(this.нашёл))
                 || this.неТрогать.containsKey(this.нашёл)
+                || who.подЗемлёй().тыЛомалЖилу(this.нашёл)
+                || !net.donila.friend.net.WorldAccess.autonomous(who, мир, this.нашёл, net.donila.friend.net.WorldAccess.Action.BREAK)
                 || !FollowMovement.oreTargetAllowed(who, this.нашёл)
                 || this.сам() && this.нашёл.getSquaredDistance(this.самОт) > 256.0)) this.нашёл = null;
         if (cached) {
@@ -765,6 +767,7 @@ public final class Кирка {
         int неВижу = 0;
         int неБерёт = 0;
         int лаваВода = 0;
+        int занято = 0;
         for (BlockPos б2 : годные) {
             BlockState s = мир.getBlockState(б2);
             if (!Кирка.естьЧем(who, s)) {
@@ -775,7 +778,8 @@ public final class Кирка {
                 ++неВижу;
                 continue;
             }
-            if (who.подЗемлёй().тыЛомалЖилу(б2) || Кирка.подИгроком(мир, б2) || Placed.of(мир).есть(б2)) continue;
+            if (who.подЗемлёй().тыЛомалЖилу(б2) || Кирка.подИгроком(мир, б2) || Placed.of(мир).есть(б2)
+                    || !net.donila.friend.net.WorldAccess.autonomous(who, мир, б2, net.donila.friend.net.WorldAccess.Action.BREAK)) { ++занято; continue; }
             Решение р = Кирка.решитьЖилу(мир, who, б2);
             if (р != Решение.ДОБУДЕТ) {
                 ++лаваВода;
@@ -784,7 +788,7 @@ public final class Кирка {
             }
             return б2;
         }
-        if (full && сам && !годные.isEmpty() && !(итог = годные.size() + " бл, не вижу " + неВижу + ", у лавы или воды " + лаваВода + ", кирка не берёт " + неБерёт).equals(this.самЛог) && who.age - this.самЛогВ >= 200) {
+        if (full && сам && !годные.isEmpty() && !(итог = годные.size() + " бл, не вижу " + неВижу + ", у лавы или воды " + лаваВода + ", кирка не берёт " + неБерёт + ", занято/защищено " + занято).equals(this.самЛог) && who.age - this.самЛогВ >= 200) {
             this.самЛог = итог;
             this.самЛогВ = who.age;
             McFriend.LOGGER.info("Боря: добыча — руда не дальше {} бл от моего хода: {}; не беру; я в {}, смотрю от {}", new Object[]{16, итог, who.getBlockPos().toShortString(), this.самОт.toShortString()});
@@ -835,6 +839,8 @@ public final class Кирка {
         for (BlockPos б : this.жила.блоки) {
             if (!FollowMovement.oreTargetAllowed(escortOwner, б, leashSq) || !Кирка.matchesVein(мир, б, this.жила)
                     || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б)
+                    || who.подЗемлёй().тыЛомалЖилу(б)
+                    || !net.donila.friend.net.WorldAccess.autonomous(who, мир, б, net.donila.friend.net.WorldAccess.Action.BREAK)
                     || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null
                     || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
             boolean открыт = Кирка.открыт(мир, б);

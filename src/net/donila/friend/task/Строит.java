@@ -37,6 +37,8 @@ public final class Строит implements Task {
     private final ConstructionSmelting smelting = new ConstructionSmelting();
     private final FarmApproach workAim = new FarmApproach(600);
     private BlockPos workCell;
+    private final FarmApproach clearAim = new FarmApproach(600);
+    private BlockPos clearCell;
     private final ДоСундука stockVisit = new ДоСундука();
     private final SophisticatedStock modStock = new SophisticatedStock();
     private boolean visitingStock;
@@ -114,6 +116,7 @@ public final class Строит implements Task {
         if(reportOrder!=null)reportAim.begin(who);
         phase("building",Items.OAK_PLANKS);
         woodPrepared=false;woodShortage=Integer.MAX_VALUE;
+        clearCell=null; clearAim.begin(who);
         workCell=null; workAim.begin(who); visitingStock=false; visitingModStock=false; stockItem=null; triedStock.clear(); exhaustedStock.clear();
         this.refreshHomeAt = -1L;
         this.homeStores = List.of();
@@ -135,6 +138,8 @@ public final class Строит implements Task {
         reportAim.stop(who);
         if(reportOrder!=who.стройки().первый()) { reportOrder=null;reportTool=null; }
         workAim.stop(who); workCell=null; who.clearOffhand(this);
+        clearAim.stop(who); clearCell=null;
+        if(who.getWorld() instanceof ServerWorld clearWorld) Burrow.clearDig(who,clearWorld,clearAim);
         if(visitingStock) stopStock(who);
         supply.stop(who); smelting.suspend(who);
         this.homeStores = List.of();
@@ -218,6 +223,7 @@ public final class Строит implements Task {
         boolean soilReady=farmland && GardenRepair.needsTilling(мир.getBlockState(где).getBlock());
         boolean fenceRepair=э.состояние().getBlock() instanceof net.minecraft.block.FenceBlock
                 && мир.getBlockState(где).isOf(э.состояние().getBlock());
+        if (!soilReady && !prepareSite(who,мир,проект,где,э)) return;
         if(farmland&&!workAim.finishBlueprint(who,мир))return;
         if(farmland && !hoeReady(who,мир,проект)) { who.clearOffhand(this); return; }
         // Fetch materials before walking to the target, so two routes do not compete.
@@ -286,6 +292,81 @@ public final class Строит implements Task {
         }
         if(!farmland) проект.шаг(проект.шаг() + 1);
         else { workAim.stop(who); workCell=null; }
+    }
+
+    /** Work only at blueprint cells; never tunnel through surrounding terrain. */
+    static boolean siteObstruction(ServerWorld world, BlockPos pos, BlockState expected) {
+        if (!BehaviorMining.canChange(world,pos) || Placed.of(world).есть(pos)) return false;
+        BlockState actual = world.getBlockState(pos);
+        return !matches(actual,expected)
+                && !(expected.isOf(Blocks.FARMLAND) && GardenRepair.needsTilling(actual.getBlock()))
+                && СтройкаКоманда.расчистка(actual);
+    }
+
+    private boolean prepareSite(BoryaEntity who, ServerWorld world, Проект project, BlockPos pos, Чертёж.Элемент element) {
+        BlockPos target = siteObstruction(world,pos,element.состояние()) ? pos : null;
+        if (element.состояние().getBlock() instanceof DoorBlock
+                && element.состояние().get(DoorBlock.HALF)==DoubleBlockHalf.LOWER
+                && siteObstruction(world,pos.up(),element.состояние().with(DoorBlock.HALF,DoubleBlockHalf.UPPER)))
+            target=pos.up();
+        if (target==null) {
+            // Clear surrounding blueprint cells above the foundation first when they
+            // could block the approach. Do not remove supporting ground outside it.
+            double nearest=Double.MAX_VALUE;
+            for (Чертёж.Элемент next : project.elements()) {
+                if (next.y()<=0) continue;
+                BlockPos candidate=project.место().add(next.смещение());
+                if (candidate.getSquaredDistance(pos)>4 || !siteObstruction(world,candidate,next.состояние())) continue;
+                double distance=candidate.equals(clearCell) ? -1 : Vec3d.ofCenter(candidate).squaredDistanceTo(who.getPos());
+                if (distance<nearest) { nearest=distance; target=candidate; }
+            }
+        }
+        if (target==null) {
+            if(clearCell!=null) {
+                Burrow.clearDig(who,world,clearAim); clearAim.stop(who); clearCell=null;
+                workCell=null;
+            }
+            return true;
+        }
+        if (!workAim.finishBlueprint(who,world)) return false;
+        if (!target.equals(clearCell)) {
+            workAim.stop(who); workCell=null; releaseRoute(who);
+            Burrow.clearDig(who,world,clearAim); clearAim.begin(who); clearCell=target.toImmutable();
+        }
+        who.clearOffhand(this);
+        who.пешком(true); who.строить(false); who.копатьЗаБлоками(false);
+        phase("build_clear",Items.WOODEN_SHOVEL);
+        var access=net.donila.friend.net.WorldAccess.Action.BREAK;
+        if (!net.donila.friend.net.WorldAccess.explicit(world,project.хозяин(),target,access)
+                || !net.donila.friend.net.WorldAccess.autonomous(who,world,target,access)) {
+            unavailable(who,world,project); return false;
+        }
+        var avoid=new net.minecraft.util.math.Box(target).stretch(0,1,0);
+        if (clearAim.expired(who)) {
+            Burrow.clearDig(who,world,clearAim); clearAim.stop(who); clearCell=null;
+            if(!project.retryRoute()) failProject(who,world,project,"mcfriend.build.failure.approach");
+            else pause(who);
+            return false;
+        }
+        if (!clearAim.readyOutside(who,world,Vec3d.ofCenter(target),target,avoid)) return false;
+        // Never pull a block out from under another player/entity, or trigger a
+        // falling block directly above an occupied work spot.
+        if (!world.getOtherEntities(who,avoid,e -> e instanceof net.minecraft.entity.LivingEntity && e.isAlive()).isEmpty()
+                || world.getBlockState(target.up()).getBlock() instanceof net.minecraft.block.FallingBlock
+                || world.getBlockState(target.up()).hasBlockEntity()
+                || Placed.of(world).есть(target.up())
+                || world.getBlockState(target.up()).getBlock() instanceof net.minecraft.block.CropBlock) return false;
+        var before=world.getBlockState(target);
+        if (!СтройкаКоманда.расчистка(before) || Placed.of(world).есть(target)) return false;
+        if (Burrow.выкопать(who,world,target,clearAim,true)) {
+            var tool=who.getMainHandStack();
+            if(tool.isDamageable() && before.getHardness(world,target)>0)
+                tool.damage(tool.getItem() instanceof net.minecraft.item.SwordItem ? 2 : 1,
+                        who,net.minecraft.entity.EquipmentSlot.MAINHAND);
+            clearAim.stop(who); clearCell=null; stalledTicks=0;
+            net.donila.friend.McFriend.LOGGER.info("Боря: стройка — расчистил площадку в {}",target.toShortString());
+        }
+        return false;
     }
 
     private boolean selectWood(BoryaEntity who,ServerWorld world,Проект project) {
