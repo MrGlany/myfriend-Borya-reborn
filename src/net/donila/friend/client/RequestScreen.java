@@ -202,7 +202,7 @@ public final class RequestScreen extends Screen {
         int cx=(middle+right-8)/2,rw=right-middle-17;
         int qy=quantityY();
         if(h>=230){
-            label(g,tr("catalog"),cx,top+54,rw,GOLD,true);
+            label(g,crafting?Text.translatable("mcfriend.craft.catalog"):tr("catalog"),cx,top+54,rw,GOLD,true);
             if(selected!=null){
                 var m=g.getMatrices();m.push();m.translate(cx,qy-59,0);
                 float s=1.2f+.4f*open;m.scale(s,s,1);g.drawItem(new ItemStack(selected),-8,0);m.pop();
@@ -214,7 +214,7 @@ public final class RequestScreen extends Screen {
             g.drawItem(new ItemStack(selected),middle+7,iy);
             label(g,selected.getName(),middle+26,iy+4,rw-21,GOLD,false);
         } else label(g,tr("select"),cx,top+54,rw,PAPER,true);
-        label(g,tr("quantity_label"),cx,qy-9,rw,PAPER,true);
+        label(g,crafting?Text.translatable("mcfriend.craft.quantity_label"):tr("quantity_label"),cx,qy-9,rw,PAPER,true);
         button(g,Text.literal("-1"),cx-48,qy,21,17,canAdjust(-1),mx,my);
         button(g,Text.literal("+1"),cx+27,qy,21,17,canAdjust(1),mx,my);
         for(int i=0;i<QUICK_STEPS.length;i++){
@@ -288,4 +288,5 @@ public final class RequestScreen extends Screen {
         return super.mouseScrolled(x,y,horizontal,vertical);
     }
 }
+
 

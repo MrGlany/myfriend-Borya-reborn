@@ -35,7 +35,7 @@ public final class CraftWork implements Task {
     private CraftRecipePlanner.Step step;
     private int revision=-1,nextTick,waitUntil,baseline,stockGoal;
     private boolean visiting,modVisit,mining;
-    private BlockPos center;
+    private BlockPos center,stockPosition;
     private ServerWorld dimension;
     private Item waitingItem=Items.AIR,toolGoal=Items.AIR;
     private int waitingCount;
@@ -60,6 +60,9 @@ public final class CraftWork implements Task {
         }
     }
     @Override public void end(BoryaEntity who){
+        if(visiting&&step!=null&&stockPosition!=null){
+            var tried=visited.get(step.item());if(tried!=null)tried.remove(stockPosition);
+        }
         closeStock(who);supply.stop(who);smelting.suspend(who);
         if(!mining&&!smelting.active())step=null;
     }
@@ -79,6 +82,18 @@ public final class CraftWork implements Task {
         if(item==Items.REDSTONE)return Blocks.REDSTONE_ORE;
         if(item==Items.COBBLESTONE)return Blocks.COBBLESTONE;
         if(item==Items.COBBLED_DEEPSLATE)return Blocks.COBBLED_DEEPSLATE;
+        // Common modded raw-metal convention, restricted to real registered mineable ores.
+        // The expedition still uses actual loot and only a real bag increase counts as supply.
+        var id=Registries.ITEM.getId(item);
+        if(id.getPath().startsWith("raw_")){
+            String metal=id.getPath().substring(4);
+            for(String path:java.util.List.of(metal+"_ore","ore_"+metal,"deepslate_"+metal+"_ore")){
+                var oreId=net.minecraft.util.Identifier.of(id.getNamespace(),path);
+                if(!Registries.BLOCK.containsId(oreId))continue;
+                Block ore=Registries.BLOCK.get(oreId);
+                if(MineRequests.catalog(ore)&&MineRequests.isOre(ore))return ore;
+            }
+        }
         // Exact stone-like block sources only; ores drop different items without silk touch.
         var block=Block.getBlockFromItem(item);
         return MineRequests.catalog(block)&&!MineRequests.isOre(block)?block:null;
@@ -123,6 +138,7 @@ public final class CraftWork implements Task {
                 if(!startStock(who,world,step.item())){exhausted.add(step.item());step=null;}
             }
             case CRAFT -> {
+                if(!who.снаряжение().returns().hasRoom()){nextTick=who.age+20;return;}
                 if((step.width()>2||step.height()>2)&&!ConstructionRecipes.table(who,world)){step=null;break;}
                 if(CraftRecipePlanner.craft(who,world,step)){who.swingHand(Hand.MAIN_HAND);nextTick=who.age+8;}
                 else rejected.add(new CraftRecipePlanner.IdentifierKey(step.recipe().id()));
@@ -157,7 +173,8 @@ public final class CraftWork implements Task {
                 unavailable.add(raw);step=null;
             }
             case ASK -> ask(who,world,step.item(),step.amount());
-            case BLOCKED -> blocked(who,world,step.item());
+            case BLOCKED -> blocked(who,world,step.item(),false);
+            case UNSUPPORTED -> blocked(who,world,step.item(),true);
         }
         nextTick=Math.max(nextTick,who.age+2);
     }
@@ -178,14 +195,14 @@ public final class CraftWork implements Task {
         var tried=visited.computeIfAbsent(item,k->new HashSet<>());
         var homes=ДеревянныеВещи.сундукиДома(who,world);
         var candidates=new LinkedHashSet<>(ChestKnowledge.candidates(who,world,homes,s->ConstructionRecipes.plain(s,item)));
-        candidates.addAll(homes);
+        // Fresh observations of an empty/nonmatching chest need not be revisited for every ingredient.
         for(var pos:candidates){
             if(!tried.add(pos)||net.donila.friend.box.Box.autonomousAt(who,world,pos)==null)continue;
-            chest.начать(who,pos);modVisit=false;visiting=true;return true;
+            chest.начать(who,pos);stockPosition=pos;modVisit=false;visiting=true;return true;
         }
         for(var pos:SophisticatedStock.nearHome(who,world)){
-            if(!tried.add(pos)||!modStock.begin(who,world,pos))continue;
-            modVisit=true;visiting=true;return true;
+            if(!tried.add(pos)||!ChestKnowledge.possible(who,world,pos,s->ConstructionRecipes.plain(s,item))||!modStock.begin(who,world,pos))continue;
+            stockPosition=pos;modVisit=true;visiting=true;return true;
         }
         return false;
     }
@@ -199,7 +216,7 @@ public final class CraftWork implements Task {
         if(!visiting)return;
         if(modVisit)modStock.stop(who);
         else{chest.стоп(who);if(who.getWorld() instanceof ServerWorld world)chest.закрыть(world);}
-        visiting=false;modVisit=false;
+        visiting=false;modVisit=false;stockPosition=null;
     }
     private boolean startMine(BoryaEntity who,ServerWorld world,Block source,int amount){
         var order=who.заказДобычи();
@@ -214,15 +231,15 @@ public final class CraftWork implements Task {
             mining=true;who.craftOrder().phase("mining",step.item(),amount);return true;
         }finally{WorldSkills.назад();}
     }
-    private void blocked(BoryaEntity who,ServerWorld world,Item item){
+    private void blocked(BoryaEntity who,ServerWorld world,Item item,boolean unsupported){
         waitingItem=Items.AIR;waitingCount=1;waitUntil=who.age+600;
-        who.craftOrder().phase("blocked",item,0);
+        who.craftOrder().phase(unsupported?"unsupported":"blocked",item,0);
         var owner=world.getPlayerByUuid(who.craftOrder().owner());
-        if(owner!=null)owner.sendMessage(Text.translatable("mcfriend.craft.blocked",new ItemStack(item).getName()),false);
+        if(owner!=null)owner.sendMessage(Text.translatable(unsupported?"mcfriend.craft.unsupported":"mcfriend.craft.blocked",new ItemStack(item).getName()),false);
         step=null;
     }
     private void ask(BoryaEntity who,ServerWorld world,Item item,int amount){
-        if(item==who.craftOrder().item()){blocked(who,world,item);return;}
+        if(item==who.craftOrder().item()){blocked(who,world,item,false);return;}
         waitingItem=item;waitingCount=count(who,item)+Math.max(1,amount);waitUntil=who.age+600;
         who.craftOrder().phase("ask",item,amount);
         var owner=world.getPlayerByUuid(who.craftOrder().owner());
@@ -230,3 +247,4 @@ public final class CraftWork implements Task {
         step=null;
     }
 }
+

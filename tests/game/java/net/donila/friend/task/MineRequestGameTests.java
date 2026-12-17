@@ -211,6 +211,31 @@ public final class MineRequestGameTests implements FabricGameTest {
         context.complete();
     }
 
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="craftGraph")
+    public void manufacturePistonThroughLiveRecipes(TestContext context) {
+        var world=context.getWorld();
+        var who=ModEntities.BORYA.create(world);
+        context.assertTrue(who!=null,"missing companion");
+        who.bag().setStack(0,new net.minecraft.item.ItemStack(Items.OAK_LOG,2));
+        who.bag().setStack(1,new net.minecraft.item.ItemStack(Items.COBBLESTONE,4));
+        who.bag().setStack(2,new net.minecraft.item.ItemStack(Items.IRON_INGOT,1));
+        who.bag().setStack(3,new net.minecraft.item.ItemStack(Items.REDSTONE,1));
+        var exhausted=new java.util.HashSet<net.minecraft.item.Item>();
+        for(var item:net.minecraft.registry.Registries.ITEM)exhausted.add(item);
+        for(int i=0;i<8&&ConstructionRecipes.count(who.bag(),Items.PISTON)==0;i++){
+            var step=new CraftRecipePlanner(world,who.bag(),exhausted,java.util.Set.of(),java.util.Set.of(),true,true,true).next(Items.PISTON,1);
+            context.assertTrue(step.kind()==CraftRecipePlanner.Kind.CRAFT,"available piston chain stopped at "+step.kind()+" "+step.item());
+            context.assertTrue(CraftRecipePlanner.craft(who,world,step),"real piston chain recipe did not match");
+        }
+        context.assertTrue(ConstructionRecipes.count(who.bag(),Items.PISTON)==1,"piston was not produced");
+        context.assertTrue(ConstructionRecipes.count(who.bag(),Items.COBBLESTONE)==0,"incorrect ingredient consumption");
+        // With uninspected supplies the next action is a real stock search, not a
+        // request for the final product or an exhausted recursive recipe budget.
+        var stock=new CraftRecipePlanner(world,who.bag(),java.util.Set.of(Items.PISTON),java.util.Set.of(),java.util.Set.of(),true,true,true).next(Items.PISTON,2);
+        context.assertTrue(stock.kind()==CraftRecipePlanner.Kind.STOCK&&stock.item()!=Items.PISTON,"missing ingredient did not schedule stock search");
+        context.complete();
+    }
+
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="craftSupplyMining")
     public void manufactureKeepsActualMiningLoot(TestContext context) {
         var world=context.getWorld();
@@ -242,3 +267,4 @@ public final class MineRequestGameTests implements FabricGameTest {
         }
     }
 }
+

@@ -956,6 +956,8 @@
   "mcfriend.requests.mine": "Mining",
   "mcfriend.requests.craft": "Crafting",
   "mcfriend.craft.phase.pickaxe": "Waiting for a new pickaxe",
+  "mcfriend.craft.phase.unsupported": "No supported recipe: %1$s",
+  "mcfriend.craft.unsupported": "I don’t know a supported crafting table or furnace recipe for %1$s.",
   "mcfriend.craft.phase.blocked": "Could not resolve recipe: %1$s",
   "mcfriend.craft.blocked": "Borya: I cannot find a way to make %1$s yet. I will try again.",
   "mcfriend.craft.phase.ask": "Needs from player: %1$s ×%2$s",
@@ -970,6 +972,8 @@
   "mcfriend.craft.ask": "Borya: I need %1$s ×%2$s, can you give me some?",
   "mcfriend.craft.accept": "Borya: I’ll try to make %1$s ×%2$s.",
   "mcfriend.craft.submit": "Request crafting",
+  "mcfriend.craft.catalog": "Items",
+  "mcfriend.craft.quantity_label": "Item count",
   "mcfriend.craft.hint": "Craft or obtain an item",
   "mcfriend.requests.search": "Search name or mod",
   "mcfriend.requests.quantity": "Blocks: %s",
@@ -1000,4 +1004,5 @@
   "mcfriend.requests.paused_pickaxe": "Waiting for pickaxe: %s / %s",
   "mcfriend.requests.resume": "Borya: got a pickaxe! %s blocks left."
 }
+
 
