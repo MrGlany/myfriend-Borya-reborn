@@ -14,6 +14,7 @@ public final class КБлоку implements Task {
     private BlockPos цель;
     private int начал;
     private static final int HOLD_TICKS = 400;
+    private static final double OWNER_LEFT_SQ = 8.0 * 8.0;
     private int arrived;
     private net.minecraft.world.World sessionWorld;
     private long revision;
@@ -83,7 +84,7 @@ public final class КБлоку implements Task {
     private boolean ownerLeft(BoryaEntity who) {
         if (arrived < 0 || !who.switched("ходить за мной")) return false;
         var owner = FollowMovement.target(who);
-        return owner == null || ownerAtArrival != null && owner.squaredDistanceTo(who) > FollowMovement.MINE_NEAR_SQ
+        return owner == null || ownerAtArrival != null && owner.squaredDistanceTo(who) > OWNER_LEFT_SQ
                 && owner.getPos().squaredDistanceTo(ownerAtArrival) > 16.0;
     }
 
