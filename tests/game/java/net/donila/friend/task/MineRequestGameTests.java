@@ -59,7 +59,9 @@ public final class MineRequestGameTests implements FabricGameTest {
             context.assertTrue(cover.equals(Кирка.заслон(world,who,hidden)),"natural blocker not selected");
             context.assertTrue(hidden.equals(who.кирка().следующий(world,who,first)),"known covered vein remainder ignored");
             world.setBlockState(cover,Blocks.CHEST.getDefaultState(),3);
-            context.assertTrue(who.кирка().следующий(world,who,first)==null,"unsafe cover selected");
+            context.assertFalse(cover.equals(Кирка.заслон(world,who,hidden)),"chest selected as a blocker");
+            for(var d:net.minecraft.util.math.Direction.values())world.setBlockState(hidden.offset(d),Blocks.CHEST.getDefaultState(),3);
+            context.assertTrue(who.кирка().следующий(world,who,first)==null,"vein selected without safe cover");
             context.complete();
         } finally { who.discard(); }
     }
