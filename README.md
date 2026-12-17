@@ -13,7 +13,7 @@
 [![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-598B4C?style=for-the-badge)](https://www.minecraft.net/)
 [![Fabric](https://img.shields.io/badge/Loader-Fabric-B49B68?style=for-the-badge)](https://fabricmc.net/)
 ![Java 21](https://img.shields.io/badge/Java-21-D7A94D?style=for-the-badge)
-[![Release 1.5.19](https://img.shields.io/badge/1.5.19-Release-598B4C?style=for-the-badge)](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.19)
+[![Release 1.5.20](https://img.shields.io/badge/1.5.20-Release-598B4C?style=for-the-badge)](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
 [![License](https://img.shields.io/badge/License-Non--commercial-444444?style=for-the-badge)](docs/AUTHOR_PERMISSION.md)
 
 <br>
@@ -22,7 +22,7 @@
 [![Сборки](https://img.shields.io/badge/GitHub-Actions-52555E?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/actions)
 [![Чат сообщества](https://img.shields.io/badge/Telegram-%D0%A7%D0%B0%D1%82-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+L-PEC9wceIY1MGIy)
 
-[**Скачать 1.5.19 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.19/myfriend-Borya-reborn-1.5.19-fabric-1.21.1.jar) · [**Что нового**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.19)
+[**Скачать 1.5.20 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) · [**Что нового**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
 
 **[Что нового](#whats-new)** · **[Возможности](#features)** · **[Установка](#install)** · **[Управление](#controls)** · **[Разработка](#development)** · **[English](README.en.md)**
 
@@ -40,20 +40,14 @@
 
 <a id="whats-new"></a>
 
-## ✨ Что нового в 1.5.19
+## ✨ Что нового в 1.5.20
 
-Первый обычный релиз после Public Beta 1: путешествия, строительство, возвращение Бори и живые анимации.
+- Поручения на добычу и изготовление (G / П), планирование рецептов и автономное снабжение.
+- Самостоятельная шахта, расчистка стройки, ремонт стен и умная сортировка запасов.
+- Lootr, Sophisticated Storage / Backpacks, Farmer’s Delight, Jade и WTHIT.
+- Исправления мультиплеера, грядок, инструментов, анимаций и 24 реакции на мяту.
 
-| Главное | Что изменилось |
-|:--|:--|
-| 🏗️ Строительство | Меню J (О), три чертежа, предпросмотр в мире, автономное снабжение, реальные материалы и временные опоры. |
-| 🔥 Нижний мир | Навык путешествия в Ад, настоящие порталы, реакции на мобов и окружение. |
-| 🌿 Кошачья мята | Выращиваемая культура, угощения, отдельная анимация еды, возможность вернуть ушедшего Борю и восстановить доверие. |
-| 🎨 Навыки | Четыре страницы основной ветки и новые анимированные тематические окна других веток. |
-| 🧭 Навигация | Естественные выходы из пещер, возвращение по поверхности, переправы и метка Бори при опасности. |
-| 🐾 ИИ и баланс | Улучшены рабочие действия, ремонт грядок, снабжение, сон, сохранения и RU/EN интерфейс. Очки сада начисляются в 2,5 раза медленнее. |
-
-[**Полный список изменений и ограничений**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.19) · [**Скачать JAR**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.19/myfriend-Borya-reborn-1.5.19-fabric-1.21.1.jar)
+[**Полный список изменений и ограничений**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) · [**Скачать JAR**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
 
 > [!NOTE]
 > Обычный релиз GitHub; перед установкой сделай резервную копию мира. Часть ручной приёмки и проверки совместимости с модпаками продолжается.
@@ -155,11 +149,11 @@
 </div>
 
 > [!IMPORTANT]
-> Актуальная публичная сборка — [1.5.19](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.19). Перед установкой сделай резервную копию мира. Сборки из Actions могут содержать экспериментальные изменения.
+> Актуальная публичная сборка — [1.5.20](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20). Перед установкой сделай резервную копию мира. Сборки из Actions могут содержать экспериментальные изменения.
 
 1. Установи [Fabric Loader](https://fabricmc.net/use/installer/) для Minecraft **1.21.1**.
 2. Установи Fabric API для той же версии Minecraft.
-3. [Скачай JAR релиза](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.19/myfriend-Borya-reborn-1.5.19-fabric-1.21.1.jar) из Assets опубликованного выпуска.
+3. [Скачай JAR релиза](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) из Assets опубликованного выпуска.
 4. Закрой игру и помести JAR в папку `mods`. Удали прежний JAR McFriend, если он там есть.
 5. Перед обновлением существующего мира сделай резервную копию.
 
@@ -250,9 +244,9 @@ cd myfriend-Borya-reborn
 bash gradlew build
 ```
 
-**Важно:** при обновлении на 1.5.19 обновляй клиент и сервер одновременно: изменены сетевые данные и интерфейсы.
+**Важно:** при обновлении на 1.5.20 обновляй клиент и сервер одновременно: изменены сетевые данные и интерфейсы.
 
-Готовый мод: `build/libs/myfriend-Borya-reborn-1.5.19-fabric-1.21.1.jar`. Исходники (`-sources.jar`) в папку mods не устанавливаются.
+Готовый мод: `build/libs/myfriend-Borya-reborn-1.5.20-fabric-1.21.1.jar`. Исходники (`-sources.jar`) в папку mods не устанавливаются.
 
 ```bash
 python3 tools/check_code.py

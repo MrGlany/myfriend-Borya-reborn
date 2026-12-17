@@ -103,6 +103,64 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
+  # One explicitly authorized regular release. Ordinary builds remain read-only.
+  publish-v1-5-20:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository == 'MrGlany/myfriend-Borya-reborn' && github.event.head_commit.message == 'Release v1.5.20 final validation'
+    needs: fabric
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: myfriend-Borya-reborn-1.5.20-fabric-1.21.1-${{ github.run_number }}
+          path: build/release-input
+      - name: Verify tested release bytes and metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fx "commit=$GITHUB_SHA" build/release-input/BUILD.txt
+          grep -Fx "version=1.5.20" build/release-input/BUILD.txt
+          grep -Fx "minecraft=1.21.1" build/release-input/BUILD.txt
+          grep -Fx "build=$GITHUB_RUN_NUMBER" build/release-input/BUILD.txt
+          (cd build/release-input && sha256sum -c SHA256SUMS)
+          filename=myfriend-Borya-reborn-1.5.20-fabric-1.21.1-$GITHUB_RUN_NUMBER.jar
+          mkdir -p build/release-assets
+          cp "build/release-input/$filename" "build/release-assets/$filename"
+          cmp "build/release-input/$filename" "build/release-assets/$filename"
+          python3 -c 'import json,sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; m=json.loads(z.read("fabric.mod.json")); assert m["id"]=="mcfriend" and m["version"]=="1.5.20" and m["depends"]["minecraft"]=="1.21.1"' "build/release-assets/$filename"
+          (cd build/release-assets && sha256sum "$filename" > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - name: Publish regular GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=v1.5.20
+          filename=myfriend-Borya-reborn-1.5.20-fabric-1.21.1-$GITHUB_RUN_NUMBER.jar
+          # Never overwrite an existing release or tag.
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh release create "$tag" "build/release-assets/$filename" build/release-assets/SHA256SUMS \
+            --target "$GITHUB_SHA" --title "MyFriend Borya Reborn 1.5.20" \
+            --notes-file docs/releases/v1.5.20.md --latest
+          gh api "repos/$GH_REPO/releases/tags/$tag" > build/release-info.json
+          jq -e --arg tag "$tag" --arg filename "$filename" '.tag_name==$tag and .draft==false and .prerelease==false and ([.assets[].name]|sort)==([$filename,"SHA256SUMS"]|sort)' build/release-info.json
+          gh api "repos/$GH_REPO/releases/latest" --jq .tag_name | grep -Fx "$tag"
+          gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha | grep -Fx "$GITHUB_SHA"
+          mkdir -p build/release-verified
+          gh release download "$tag" --dir build/release-verified --pattern "$filename" --pattern SHA256SUMS
+          (cd build/release-verified && sha256sum -c SHA256SUMS)
+          cmp "build/release-assets/$filename" "build/release-verified/$filename"
+
   cleanup-dev-runs:
     # Only explicitly marked temporary development runs may prune history.
     # Manual workflows and ordinary push runs must never be deleted by this job.
