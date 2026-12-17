@@ -497,10 +497,20 @@ public final class Кирка {
                 && ПодЗемлёй.sameOre(жила.образец, мир.getBlockState(б));
     }
 
+    /** Partial collision is meaningful for slabs/stairs, not the narrow
+     * boundary of storage or protected work blocks. */
+    private static boolean проходДляЛуча(World world, BlockPos pos) {
+        BlockState state=world.getBlockState(pos);
+        return !state.hasBlockEntity()
+                && !state.isIn(net.donila.friend.net.WorldAccess.PROTECTED_WORK_BLOCKS)
+                && !Block.isShapeFullCube(state.getCollisionShape(world,pos));
+    }
+
     static boolean открыт(ServerWorld мир, BlockPos б) {
         for (Direction d : Direction.values()) {
             BlockPos перед = б.offset(d);
-            if (!BehaviorMining.canChange(мир, перед) || Block.isShapeFullCube(мир.getBlockState(перед).getCollisionShape((BlockView)мир, перед)) || !мир.getFluidState(перед).isEmpty()) continue;
+            if (!BehaviorMining.canChange(мир, перед) || !проходДляЛуча(мир,перед)
+                    || !мир.getFluidState(перед).isEmpty()) continue;
             return true;
         }
         return false;
@@ -546,7 +556,7 @@ public final class Кирка {
         for (Direction d : Direction.values()) {
             BlockPos перед = б.offset(d);
             if (!мир.isChunkLoaded(перед.getX() >> 4, перед.getZ() >> 4)
-                    || Block.isShapeFullCube(мир.getBlockState(перед).getCollisionShape(мир, перед))) continue;
+                    || !проходДляЛуча(мир,перед)) continue;
             Vec3d normal = new Vec3d(d.getOffsetX(),d.getOffsetY(),d.getOffsetZ());
             Vec3d face = Vec3d.ofCenter(б).add(normal.multiply(.45));
             if (глаза.subtract(face).dotProduct(normal)<=0) continue;
