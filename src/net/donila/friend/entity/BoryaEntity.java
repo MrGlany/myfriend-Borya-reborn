@@ -712,6 +712,8 @@ Speaks {
     }
     void reunionSay(String key) { localizedShortLine(key, 6, true); }
 
+    private final CatnipEnjoyLines catnipEnjoyLines = new CatnipEnjoyLines();
+
     /** A pleasant treat, not the player's nausea effect. Called after actual consumption. */
     public void catnipEnjoyed() {
         if (!(getWorld() instanceof ServerWorld world)) return;
@@ -719,13 +721,7 @@ Speaks {
         if (energy != null) energy.add(1.0);
         world.spawnParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY()+1.0, getZ(), 8, 0.35, 0.45, 0.35, 0.02);
         if (!злится()) {
-            String key = switch (getRandom().nextInt(4)) {
-                case 0 -> "mcfriend.catnip.enjoy.0";
-                case 1 -> "mcfriend.catnip.enjoy.1";
-                case 2 -> "mcfriend.catnip.enjoy.2";
-                default -> "mcfriend.catnip.enjoy.3";
-            };
-            localizedShortLine(key, 9, false);
+            localizedShortLine(catnipEnjoyLines.next(getRandom()::nextInt), 9, false);
         }
     }
 

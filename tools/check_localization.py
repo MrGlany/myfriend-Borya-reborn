@@ -33,4 +33,9 @@ for path in (root / "src").rglob("*.java"):
         assert key in ru, f"{path}: missing {key}"
 for i in range(1, 7):
     assert not re.search(r"[А-Яа-яЁё]", en[f"mcfriend.ask.mine.{i}"])
+# Catnip shuffle-bag variants must exist and be distinct in both languages.
+for dictionary in (ru, en):
+    catnip = [dictionary[f"mcfriend.catnip.enjoy.{i}"] for i in range(24)]
+    assert len(set(catnip)) == 24 and all(s.strip() for s in catnip), "duplicate/empty catnip reaction"
+    assert len([key for key in dictionary if key.startswith("mcfriend.catnip.enjoy.")]) == 24
 print(f"Localization: {len(ru)} matching RU/EN keys")
