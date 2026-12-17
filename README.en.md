@@ -22,7 +22,7 @@ Borya is more than a pet. He learns from you, makes a home, gathers resources, b
 [![Builds](https://img.shields.io/badge/GitHub-Actions-52555E?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/actions)
 [![Community chat](https://img.shields.io/badge/Telegram-Community%20chat-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+L-PEC9wceIY1MGIy)
 
-[**Download 1.5.20 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) · [**What's new**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
+[**Download 1.5.20 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.20/myfriend-Borya-reborn-1.5.20-fabric-1.21.1-452.jar) · [**What's new**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
 
 **[What's new](#whats-new)** · **[Features](#features)** · **[Installation](#install)** · **[Controls](#controls)** · **[Development](#development)** · **[Русский](README.md)**
 
@@ -47,7 +47,7 @@ Borya is more than a pet. He learns from you, makes a home, gathers resources, b
 - Lootr, Sophisticated Storage / Backpacks, Farmer’s Delight, Jade and WTHIT.
 - Multiplayer, farmland, tool and animation fixes; 24 catnip reactions.
 
-[**Full changelog and limitations**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) · [**Download JAR**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
+[**Full changelog and limitations**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) · [**Download JAR**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.20/myfriend-Borya-reborn-1.5.20-fabric-1.21.1-452.jar)
 
 > [!NOTE]
 > Regular GitHub release; back up your world. Manual acceptance and modpack compatibility testing continue.
@@ -137,7 +137,7 @@ Each owner has their own Borya and skill profile. The `ownerOnly` setting restri
 > The current public build is [1.5.20](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20). Back up your world before installation. Development artifacts may contain experimental changes.
 
 1. Install [Fabric Loader](https://fabricmc.net/use/installer/) and Fabric API for Minecraft 1.21.1.
-2. [Download the release JAR](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) from the release Assets.
+2. [Download the release JAR](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.20/myfriend-Borya-reborn-1.5.20-fabric-1.21.1-452.jar) from the release Assets.
 3. Close Minecraft, remove any previous McFriend JAR and place the replacement in `mods/`.
 4. Back up existing worlds before updating.
 

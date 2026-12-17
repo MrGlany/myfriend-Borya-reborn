@@ -22,7 +22,7 @@
 [![Сборки](https://img.shields.io/badge/GitHub-Actions-52555E?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/actions)
 [![Чат сообщества](https://img.shields.io/badge/Telegram-%D0%A7%D0%B0%D1%82-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+L-PEC9wceIY1MGIy)
 
-[**Скачать 1.5.20 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) · [**Что нового**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
+[**Скачать 1.5.20 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.20/myfriend-Borya-reborn-1.5.20-fabric-1.21.1-452.jar) · [**Что нового**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
 
 **[Что нового](#whats-new)** · **[Возможности](#features)** · **[Установка](#install)** · **[Управление](#controls)** · **[Разработка](#development)** · **[English](README.en.md)**
 
@@ -47,7 +47,7 @@
 - Lootr, Sophisticated Storage / Backpacks, Farmer’s Delight, Jade и WTHIT.
 - Исправления мультиплеера, грядок, инструментов, анимаций и 24 реакции на мяту.
 
-[**Полный список изменений и ограничений**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) · [**Скачать JAR**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
+[**Полный список изменений и ограничений**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) · [**Скачать JAR**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.20/myfriend-Borya-reborn-1.5.20-fabric-1.21.1-452.jar)
 
 > [!NOTE]
 > Обычный релиз GitHub; перед установкой сделай резервную копию мира. Часть ручной приёмки и проверки совместимости с модпаками продолжается.
@@ -153,7 +153,7 @@
 
 1. Установи [Fabric Loader](https://fabricmc.net/use/installer/) для Minecraft **1.21.1**.
 2. Установи Fabric API для той же версии Minecraft.
-3. [Скачай JAR релиза](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20) из Assets опубликованного выпуска.
+3. [Скачай JAR релиза](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.20/myfriend-Borya-reborn-1.5.20-fabric-1.21.1-452.jar) из Assets опубликованного выпуска.
 4. Закрой игру и помести JAR в папку `mods`. Удали прежний JAR McFriend, если он там есть.
 5. Перед обновлением существующего мира сделай резервную копию.
 
