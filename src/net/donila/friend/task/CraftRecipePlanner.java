@@ -25,7 +25,7 @@ import net.donila.friend.entity.BoryaEntity;
 /** The live recipe registry is the source of truth. Bounded tree search chooses
  * a next operation; the bag is re-read after every operation, not a fictional ledger. */
 final class CraftRecipePlanner {
-    enum Kind { STOCK, CRAFT, SMELT, GATHER, ASK }
+    enum Kind { STOCK, CRAFT, SMELT, GATHER, ASK, BLOCKED }
     record Step(Kind kind, Item item, int amount, RecipeEntry<CraftingRecipe> recipe, List<Item> grid, int width, int height, Item raw) {}
     record Choice(int cost, Step step) {}
     private record Pattern(RecipeEntry<CraftingRecipe> craft, Item output, List<Ingredient> ingredients, int width,int height, boolean smelt) {}
@@ -57,10 +57,10 @@ final class CraftRecipePlanner {
     private void add(Pattern p){recipes.computeIfAbsent(p.output,k->new ArrayList<>()).add(p);}
     private static Step basic(Kind kind,Item item,int amount){return new Step(kind,item,amount,null,List.of(),0,0,Items.AIR);}
     private int have(Item item){return counts.getOrDefault(item,0);}
-    Step next(Item target,int amount){return choose(target,amount,new HashSet<>(),0).step;}
+    Step next(Item target,int amount){Choice c=choose(target,amount,new HashSet<>(),0); return c.step.kind()==Kind.ASK&&c.step.item()==target ? basic(Kind.BLOCKED,target,amount) : c.step;}
     private Choice choose(Item item,int amount,Set<Item> path,int depth){
         int need=Math.max(1,amount-have(item));
-        if(depth>=12||--budget<0||!path.add(item))return new Choice(20000,basic(Kind.ASK,item,need));
+        if(depth>=12||--budget<0||!path.add(item))return new Choice(20000,basic(Kind.BLOCKED,item,need));
         Choice best=null;
         if(CraftWork.canGather(item)&&!unavailable.contains(item))best=new Choice(12,basic(Kind.GATHER,item,need));
         for(Pattern pattern:recipes.getOrDefault(item,List.of())){
@@ -110,8 +110,8 @@ final class CraftRecipePlanner {
             if(best==null||cost<best.cost)best=new Choice(cost,step);
         }
         path.remove(item);
-        if(best==null)best=new Choice(1000,basic(Kind.ASK,item,need));
-        if(!stocks.contains(item))return new Choice(best.cost,basic(Kind.STOCK,item,need));
+        if(best==null)best=budget<=0 ? new Choice(20000,basic(Kind.BLOCKED,item,need)) : new Choice(1000,basic(Kind.ASK,item,need));
+        if(!stocks.contains(item))return new Choice(Math.min(best.cost, 8),basic(Kind.STOCK,item,need));
         return best;
     }
     static boolean craft(BoryaEntity who, ServerWorld world,Step step){

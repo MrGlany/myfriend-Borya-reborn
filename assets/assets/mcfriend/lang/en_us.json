@@ -956,6 +956,8 @@
   "mcfriend.requests.mine": "Mining",
   "mcfriend.requests.craft": "Crafting",
   "mcfriend.craft.phase.pickaxe": "Waiting for a new pickaxe",
+  "mcfriend.craft.phase.blocked": "Could not resolve recipe: %1$s",
+  "mcfriend.craft.blocked": "Borya: I cannot find a way to make %1$s yet. I will try again.",
   "mcfriend.craft.phase.ask": "Needs from player: %1$s ×%2$s",
   "mcfriend.craft.phase.mining": "Mining: %1$s ×%2$s",
   "mcfriend.craft.phase.gather": "Gathering: %1$s ×%2$s",

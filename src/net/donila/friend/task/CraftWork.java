@@ -157,6 +157,7 @@ public final class CraftWork implements Task {
                 unavailable.add(raw);step=null;
             }
             case ASK -> ask(who,world,step.item(),step.amount());
+            case BLOCKED -> blocked(who,world,step.item());
         }
         nextTick=Math.max(nextTick,who.age+2);
     }
@@ -213,7 +214,15 @@ public final class CraftWork implements Task {
             mining=true;who.craftOrder().phase("mining",step.item(),amount);return true;
         }finally{WorldSkills.назад();}
     }
+    private void blocked(BoryaEntity who,ServerWorld world,Item item){
+        waitingItem=Items.AIR;waitingCount=1;waitUntil=who.age+600;
+        who.craftOrder().phase("blocked",item,0);
+        var owner=world.getPlayerByUuid(who.craftOrder().owner());
+        if(owner!=null)owner.sendMessage(Text.translatable("mcfriend.craft.blocked",new ItemStack(item).getName()),false);
+        step=null;
+    }
     private void ask(BoryaEntity who,ServerWorld world,Item item,int amount){
+        if(item==who.craftOrder().item()){blocked(who,world,item);return;}
         waitingItem=item;waitingCount=count(who,item)+Math.max(1,amount);waitUntil=who.age+600;
         who.craftOrder().phase("ask",item,amount);
         var owner=world.getPlayerByUuid(who.craftOrder().owner());

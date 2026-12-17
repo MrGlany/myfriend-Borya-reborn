@@ -956,6 +956,8 @@
   "mcfriend.requests.mine": "Добыча",
   "mcfriend.requests.craft": "Изготовление",
   "mcfriend.craft.phase.pickaxe": "Ждёт новую кирку",
+  "mcfriend.craft.phase.blocked": "Не удалось подобрать рецепт: %1$s",
+  "mcfriend.craft.blocked": "Боря: пока не получается подобрать способ изготовления %1$s. Попробую ещё раз.",
   "mcfriend.craft.phase.ask": "Нужно от игрока: %1$s ×%2$s",
   "mcfriend.craft.phase.mining": "В шахте: %1$s ×%2$s",
   "mcfriend.craft.phase.gather": "Добывает: %1$s ×%2$s",
