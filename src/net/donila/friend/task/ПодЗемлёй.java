@@ -1216,26 +1216,7 @@ public final class ПодЗемлёй {
     }
 
     static boolean видит(World мир, BoryaEntity who, BlockPos руда) {
-        Vec3d глаза = who.getEyePos();
-        double[] offsets = {0, -.28, .28};
-        for (Direction d : Direction.values()) {
-            BlockPos перед = руда.offset(d);
-            BlockState что = мир.getBlockState(перед);
-            Vec3d normal = new Vec3d(d.getOffsetX(), d.getOffsetY(), d.getOffsetZ());
-            Vec3d face = Vec3d.ofCenter(руда).add(normal.multiply(.5));
-            Vec3d delta = глаза.subtract(face);
-            if (!что.getCollisionShape(мир, перед).isEmpty()
-                    || delta.dotProduct(normal) <= 0 || delta.lengthSquared() > 256) continue;
-            Vec3d u = d.getAxis() == Direction.Axis.X ? new Vec3d(0, 0, 1) : new Vec3d(1, 0, 0);
-            Vec3d v = d.getAxis() == Direction.Axis.Y ? new Vec3d(0, 0, 1) : new Vec3d(0, 1, 0);
-            for (double x : offsets) for (double y : offsets) {
-                Vec3d point = face.add(normal.multiply(.05)).add(u.multiply(x)).add(v.multiply(y));
-                if (мир.raycast(new RaycastContext(глаза, point, RaycastContext.ShapeType.COLLIDER,
-                        RaycastContext.FluidHandling.NONE, who)).getType() == HitResult.Type.MISS
-                        && !ПодЗемлёй.лаваНаЛуче(мир, глаза, point)) return true;
-            }
-        }
-        return false;
+        return Кирка.видимаяГрань(мир,who,who.getEyePos(),руда,16.0);
     }
 
     static boolean лаваНаЛуче(World мир, Vec3d от, Vec3d до) {

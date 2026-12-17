@@ -209,10 +209,13 @@ public final class AcceptanceGameTests implements FabricGameTest {
             who.закончитьРуду();
             owner.refreshPositionAndAngles(pos.getX()+30.5,pos.getY(),pos.getZ()+0.5,0,0);
             c.assertTrue(FollowMovement.mayStartOre(who),"new ore stopped inside 40 blocks");
+            c.assertFalse(FollowMovement.mayResumeOre(who,true),"distance-return loop inside outer radius");
+            c.assertTrue(FollowMovement.mayResumeOre(who,false),"ordinary start blocked by return hysteresis");
             c.assertFalse(FollowMovement.mustLeaveOre(who,true),"safe current strike interrupted");
             c.assertFalse(FollowMovement.mustLeaveOre(who,false),"new strike blocked inside 40 blocks");
             who.попроситьРуду();
             c.assertTrue(FollowMovement.mayStartOre(who),"explicit nearby ore request ignored");
+            c.assertTrue(FollowMovement.mayResumeOre(who,true),"explicit request did not override return hysteresis");
             owner.refreshPositionAndAngles(pos.getX()+41.5,pos.getY(),pos.getZ()+0.5,0,0);
             c.assertTrue(FollowMovement.mustLeaveOre(who,true),"explicit request exceeded escort leash");
             owner.refreshPositionAndAngles(pos.getX()+3.5,pos.getY(),pos.getZ()+0.5,0,0);
@@ -2847,5 +2850,75 @@ public final class AcceptanceGameTests implements FabricGameTest {
         net.donila.friend.home.Placed.of(world).отметить(pos);
         c.assertFalse(Строит.siteObstruction(world,pos,Blocks.OAK_PLANKS.getDefaultState()),"player-placed dirt cleared");
         c.complete();
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "orePartialFaceAndPhysicalStrike")
+    public void visibleOreThroughPartialBlockIsActuallyMined(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(8);
+        floor(c,pos,-3,4,-3,3);
+        var owner=player(c,pos.north(3));
+        var who=companion(c,pos);
+        var ore=pos.east(2).up();
+        var slab=ore.west();
+        var k=who.кирка();
+        who.хозяин(owner.getUuid());
+        net.donila.friend.skills.WorldSkills.под(owner.getUuid());
+        try {
+            for(String skill:java.util.List.of("к1","к2","к3"))
+                net.donila.friend.skills.OpenSkills.открыть("mine",skill);
+            net.donila.friend.skills.OpenSkills.открыть("borya","шахта");
+            who.age=200;
+            who.setStackInHand(net.minecraft.util.Hand.MAIN_HAND,new ItemStack(Items.IRON_PICKAXE));
+            for(var side:net.minecraft.util.math.Direction.values())
+                world.setBlockState(ore.offset(side),Blocks.STONE.getDefaultState(),18);
+            world.setBlockState(ore,Blocks.IRON_ORE.getDefaultState(),18);
+            c.assertFalse(ПодЗемлёй.видит(world,who,ore),"opaque enclosure exposed ore");
+            c.assertFalse(Кирка.дотянется(world,who,who.getEyePos(),ore),"strike through opaque wall");
+            world.setBlockState(slab,Blocks.STONE_SLAB.getDefaultState(),18);
+            c.assertTrue(ПодЗемлёй.видит(world,who,ore),"visible upper face behind slab not detected");
+            c.assertTrue(Кирка.дотянется(world,who,who.getEyePos(),ore),"visible face and strike disagree");
+            c.assertTrue(Кирка.открыт(world,ore),"exposed partial face rejected");
+            c.assertTrue(k.начать(world,who,ore) && ore.equals(k.следующий(world,who,null)),"visible entrance lost");
+            var task=who.tasks().find(Добывает.class);
+            task.begin(who);
+            for(int i=0;i<100 && world.getBlockState(ore).isOf(Blocks.IRON_ORE);i++){
+                who.age++; who.setOnGround(true); task.tick(who);
+            }
+            c.assertTrue(world.getBlockState(ore).isAir() && k.жила!=null && k.жила.добыто==1,
+                    "physical mining did not break/count visible ore");
+            c.assertTrue(world.getBlockState(slab).isOf(Blocks.STONE_SLAB),"unnecessary obstacle destruction");
+            task.end(who);
+            c.complete();
+        } finally {
+            net.donila.friend.skills.WorldSkills.назад();
+            who.discard();removePlayer(c,owner);
+        }
+    }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, tickLimit = 120, batchId = "oreUnfinishedRetry")
+    public void unfinishedVeinIsRetriedWithoutLongBlacklist(TestContext c) {
+        var world=c.getWorld();
+        var pos=base(c).up(8);
+        floor(c,pos,-3,4,-3,3);
+        var owner=player(c,pos.north(3));
+        var who=companion(c,pos);
+        who.хозяин(owner.getUuid());
+        var ore=pos.east(2);
+        var k=who.кирка();
+        world.setBlockState(ore,Blocks.IRON_ORE.getDefaultState(),18);
+        c.assertTrue(k.начать(world,who,ore),"vein fixture");
+        k.отложить(ore);
+        c.assertTrue(k.следующий(world,who,null)==null && k.осталось(world)==1,"unreachable block was counted as mined");
+        c.assertTrue(k.жила.причинаПаузы.contains("не найден подход=1"),"failure reason absent");
+        k.докопал(world);
+        c.assertTrue(k.жила==null && world.getBlockState(ore).isOf(Blocks.IRON_ORE),"pause mutated ore");
+        c.assertTrue(k.начать(world,who,ore) && k.следующий(world,who,null)==null,"immediate retry loop");
+        c.runAtTick(65,()->{
+            try {
+                c.assertTrue(ore.equals(k.следующий(world,who,null)),"temporarily unavailable vein stayed blacklisted");
+                c.complete();
+            }finally{who.discard();removePlayer(c,owner);}
+        });
     }
 }

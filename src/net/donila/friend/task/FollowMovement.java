@@ -37,6 +37,13 @@ final class FollowMovement {
                 || ownerDistanceSq(who) <= MINE_LIMIT_SQ);
     }
 
+    /** After a distance-triggered return, resume only inside the inner
+     * radius; ordinary starts and explicit ore requests still use 40. */
+    static boolean mayResumeOre(BoryaEntity who, boolean returning) {
+        return mayStartOre(who) && (!returning || !escortMining(who)
+                || who.рудуПросили() || ownerDistanceSq(who)<=MINE_NEAR_SQ);
+    }
+
     static double oreTargetLimitSq(BoryaEntity who) {
         return !escortMining(who) ? Double.POSITIVE_INFINITY
                 : MINE_LIMIT_SQ;

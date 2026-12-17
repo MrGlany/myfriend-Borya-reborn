@@ -500,7 +500,7 @@ public final class Кирка {
     static boolean открыт(ServerWorld мир, BlockPos б) {
         for (Direction d : Direction.values()) {
             BlockPos перед = б.offset(d);
-            if (!BehaviorMining.canChange(мир, перед) || !мир.getBlockState(перед).getCollisionShape((BlockView)мир, перед).isEmpty() || !мир.getFluidState(перед).isEmpty()) continue;
+            if (!BehaviorMining.canChange(мир, перед) || Block.isShapeFullCube(мир.getBlockState(перед).getCollisionShape((BlockView)мир, перед)) || !мир.getFluidState(перед).isEmpty()) continue;
             return true;
         }
         return false;
@@ -529,23 +529,36 @@ public final class Кирка {
     }
 
     static boolean дотянется(ServerWorld мир, BoryaEntity who, Vec3d глаза, BlockPos б, double рука) {
-        Box box = new Box(б);
-        if (box.squaredMagnitude(глаза) > рука * рука) {
-            return false;
-        }
+        return видимаяГрань(мир,who,глаза,б,рука,false);
+    }
+
+    /** One physical face-ray test for both perception and striking. Partial
+     * obstacles (slabs, stairs, fences) are handled by the actual ray. */
+    static boolean видимаяГрань(World мир, BoryaEntity who, Vec3d глаза, BlockPos б, double reach) {
+        return видимаяГрань(мир,who,глаза,б,reach,true);
+    }
+
+    private static boolean видимаяГрань(World мир, BoryaEntity who, Vec3d глаза, BlockPos б, double reach, boolean checkLava) {
+        if (!мир.isChunkLoaded(б.getX() >> 4, б.getZ() >> 4)
+                || new Box(б).squaredMagnitude(глаза) > reach * reach) return false;
+        var shapeType=мир.getBlockState(б).getCollisionShape(мир,б).isEmpty()
+                ? RaycastContext.ShapeType.OUTLINE : RaycastContext.ShapeType.COLLIDER;
         for (Direction d : Direction.values()) {
             BlockPos перед = б.offset(d);
-            if (!мир.getBlockState(перед).getCollisionShape((BlockView)мир, перед).isEmpty()) continue;
-            Vec3d нормаль = new Vec3d((double)d.getOffsetX(), (double)d.getOffsetY(), (double)d.getOffsetZ());
-            Vec3d у = d.getAxis() == Direction.Axis.Y ? new Vec3d(1.0, 0.0, 0.0) : new Vec3d(0.0, 1.0, 0.0);
-            Vec3d в = d.getAxis() == Direction.Axis.Z ? new Vec3d(1.0, 0.0, 0.0) : new Vec3d(0.0, 0.0, 1.0);
-            for (double а : ТОЧКИ_ГРАНИ) {
-                for (double бб : ТОЧКИ_ГРАНИ) {
-                    BlockHitResult луч;
-                    Vec3d точка = Vec3d.ofCenter((Vec3i)б).add(нормаль.multiply(0.45)).add(у.multiply(а)).add(в.multiply(бб));
-                    if (глаза.subtract(точка).dotProduct(нормаль) <= 0.0 || (луч = мир.raycast(new RaycastContext(глаза, точка, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, (Entity)who))).getType() != HitResult.Type.MISS && !луч.getBlockPos().equals(б)) continue;
-                    return true;
-                }
+            if (!мир.isChunkLoaded(перед.getX() >> 4, перед.getZ() >> 4)
+                    || Block.isShapeFullCube(мир.getBlockState(перед).getCollisionShape(мир, перед))) continue;
+            Vec3d normal = new Vec3d(d.getOffsetX(),d.getOffsetY(),d.getOffsetZ());
+            Vec3d face = Vec3d.ofCenter(б).add(normal.multiply(.45));
+            if (глаза.subtract(face).dotProduct(normal)<=0) continue;
+            Vec3d u = d.getAxis() == Direction.Axis.X ? new Vec3d(0,0,1) : new Vec3d(1,0,0);
+            Vec3d v = d.getAxis() == Direction.Axis.Y ? new Vec3d(0,0,1) : new Vec3d(0,1,0);
+            for (double x : ТОЧКИ_ГРАНИ) for (double y : ТОЧКИ_ГРАНИ) {
+                Vec3d point=face.add(u.multiply(x)).add(v.multiply(y));
+                if (глаза.squaredDistanceTo(point)>reach*reach) continue;
+                var hit=мир.raycast(new RaycastContext(глаза,point,shapeType,
+                        RaycastContext.FluidHandling.NONE,who));
+                if (hit.getType()!=HitResult.Type.MISS && hit.getBlockPos().equals(б)
+                        && (!checkLava || !ПодЗемлёй.лаваНаЛуче(мир,глаза,point))) return true;
             }
         }
         return false;
@@ -700,14 +713,13 @@ public final class Кирка {
         }
         boolean sameContext = oreScanWorld == мир && oreScanAutonomous == this.сам();
         boolean cached = sameContext && who.age >= this.искалВ && who.age - this.искалВ < 20;
-        if (cached && this.нашёл != null && (!BehaviorMining.canChange(мир, this.нашёл)
+        if (cached && this.нашёл != null && (!доступен(мир,who,this.нашёл)
                 || !Кирка.поНавыку(мир.getBlockState(this.нашёл))
-                || this.сам() && !orderAllows(who, мир.getBlockState(this.нашёл))
-                || this.неТрогать.containsKey(this.нашёл)
-                || who.подЗемлёй().тыЛомалЖилу(this.нашёл)
-                || !net.donila.friend.net.WorldAccess.autonomous(who, мир, this.нашёл, net.donila.friend.net.WorldAccess.Action.BREAK)
-                || !FollowMovement.oreTargetAllowed(who, this.нашёл)
-                || this.сам() && this.нашёл.getSquaredDistance(this.самОт) > 256.0)) this.нашёл = null;
+                || !Кирка.естьЧем(who,мир.getBlockState(this.нашёл))
+                || this.сам() && (!orderAllows(who, мир.getBlockState(this.нашёл))
+                    || this.нашёл.getSquaredDistance(this.самОт) > 256.0)
+                || !Кирка.открыт(мир,this.нашёл)
+                || Кирка.решитьЖилу(мир,who,this.нашёл)!=Решение.ДОБУДЕТ)) this.нашёл = null;
         if (cached) {
             if (this.сам() && (oreExposure || oreScanPosition == null || !here.equals(oreScanPosition))) {
                 oreExposure = false;
@@ -778,8 +790,7 @@ public final class Кирка {
                 ++неВижу;
                 continue;
             }
-            if (who.подЗемлёй().тыЛомалЖилу(б2) || Кирка.подИгроком(мир, б2) || Placed.of(мир).есть(б2)
-                    || !net.donila.friend.net.WorldAccess.autonomous(who, мир, б2, net.donila.friend.net.WorldAccess.Action.BREAK)) { ++занято; continue; }
+            if (!доступен(мир,who,б2) || !Кирка.открыт(мир,б2)) { ++занято; continue; }
             Решение р = Кирка.решитьЖилу(мир, who, б2);
             if (р != Решение.ДОБУДЕТ) {
                 ++лаваВода;
@@ -818,6 +829,7 @@ public final class Кирка {
             return false;
         }
         this.жила = new Жила(ПодЗемлёй.жила((World)мир, начало, какая), какая, s);
+        this.жила.вход = начало.toImmutable();
         this.мои.addAll(this.жила.блоки);
         this.плохиеМеста.clear();
         this.отложены.clear();
@@ -827,30 +839,56 @@ public final class Кирка {
         return true;
     }
 
+    private boolean заблокирован(ServerWorld world, BlockPos pos) {
+        Long until=this.неТрогать.get(pos);
+        if(until==null)return false;
+        if(until<=world.getTime()){this.неТрогать.remove(pos);return false;}
+        return true;
+    }
+
+    private boolean доступен(ServerWorld world, BoryaEntity who, BlockPos pos) {
+        return BehaviorMining.canChange(world,pos) && !заблокирован(world,pos)
+                && FollowMovement.oreTargetAllowed(who,pos)
+                && !Кирка.подИгроком(world,pos) && !who.подЗемлёй().тыЛомалЖилу(pos)
+                && !Placed.of(world).есть(pos)
+                && net.donila.friend.net.WorldAccess.autonomous(who,world,pos,
+                    net.donila.friend.net.WorldAccess.Action.BREAK);
+    }
+
+    /** Recheck changing rights, players and fluids before a strike or approach. */
+    boolean рабочаяЦель(ServerWorld world, BoryaEntity who, BlockPos pos) {
+        return Кирка.matchesVein(world,pos,this.жила) && доступен(world,who,pos)
+                && Кирка.решитьЖилу(world,who,pos)==Решение.ДОБУДЕТ;
+    }
+
     BlockPos следующий(ServerWorld мир, BoryaEntity who, BlockPos прошлая) {
-        if (this.жила == null) {
-            return null;
-        }
-        double leashSq = FollowMovement.oreTargetLimitSq(who);
-        PlayerEntity escortOwner = Double.isInfinite(leashSq) ? null : FollowMovement.target(who);
+        if (this.жила == null) return null;
         Vec3d глаза = who.getEyePos();
         BlockPos лучшая = null;
         double ближе = Double.MAX_VALUE;
+        int unavailable=0, fluids=0, deferred=0, covered=0;
+        this.жила.причинаПаузы=null;
         for (BlockPos б : this.жила.блоки) {
-            if (!FollowMovement.oreTargetAllowed(escortOwner, б, leashSq) || !Кирка.matchesVein(мир, б, this.жила)
-                    || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б)
-                    || who.подЗемлёй().тыЛомалЖилу(б)
-                    || !net.donila.friend.net.WorldAccess.autonomous(who, мир, б, net.donila.friend.net.WorldAccess.Action.BREAK)
-                    || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null
-                    || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
+            if (!Кирка.matchesVein(мир,б,this.жила)) continue;
+            if (!доступен(мир,who,б)) {++unavailable;continue;}
+            if (Кирка.решитьЖилу(мир,who,б)!=Решение.ДОБУДЕТ) {++fluids;continue;}
+            if (this.отложен(б)) {++deferred;continue;}
             boolean открыт = Кирка.открыт(мир, б);
-            if (!открыт && (this.жила.добыто == 0 || Кирка.заслон(мир, who, б) == null)) continue;
+            if (!открыт && (this.жила.добыто == 0 || Кирка.заслон(мир, who, б) == null)) {++covered;continue;}
+            // Do not discard the actual observed entrance to an unworked vein
+            // in favour of a nearer block exposed only on the far side.
+            if (this.жила.добыто==0 && б.equals(this.жила.вход)
+                    && Кирка.видимаяГрань(мир,who,глаза,б,16.0)) return б;
             double д = oreScore(глаза, who.getY(), б, мир.getBlockState(б))
-                    + (открыт ? 0 : 100);
+                    + (открыт ? 0 : 100)
+                    + (Кирка.дотянется(мир,who,глаза,б) ? 0 : 16)
+                    + (открыт && !Кирка.видимаяГрань(мир,who,глаза,б,16.0) ? 32 : 0);
             if (д >= ближе) continue;
             лучшая = б;
             ближе = д;
         }
+        if (лучшая==null) this.жила.причинаПаузы="занято/защищено/вне зоны="+unavailable
+                +", жидкость="+fluids+", не найден подход="+deferred+", закрыто="+covered;
         return лучшая;
     }
 
@@ -902,15 +940,30 @@ public final class Кирка {
         this.жила = null;
     }
 
-    void докопал(ServerWorld мир) {
-        if (this.жила != null) {
-            for (BlockPos б : this.отложены.keySet()) {
-                if (!Кирка.matchesVein(мир, б, this.жила)) continue;
-                this.недостать(мир, б);
+    /** Finishes only the current attempt. Any untouched blocks can be
+     * rediscovered after a short cooldown rather than being lost for minutes. */
+    void паузаЖилы(ServerWorld мир, String причина) {
+        if (this.жила==null) return;
+        int остаток=осталось(мир);
+        if (остаток==0) {
+            McFriend.LOGGER.info("Боря: добыча — жила кончилась, добыл блоков {}",this.жила.добыто);
+        } else {
+            long until=мир.getTime()+60L;
+            for (BlockPos б : this.жила.блоки) {
+                if (Кирка.matchesVein(мир,б,this.жила))
+                    this.неТрогать.merge(б.toImmutable(),until,Math::max);
             }
+            McFriend.LOGGER.info("Боря: добыча — жилу приостановил ({}), добыл {}, осталось {}, перепроверю позже",
+                    причина,this.жила.добыто,остаток);
         }
         this.отложены.clear();
-        this.жила = null;
+        this.жила=null;
+        clearOreScan();
+    }
+
+    void докопал(ServerWorld мир) {
+        паузаЖилы(мир,this.жила!=null && this.жила.причинаПаузы!=null
+                ? this.жила.причинаПаузы : "нет доступной безопасной цели или сменилось место");
     }
 
     void недостать(ServerWorld мир, BlockPos б) {
@@ -1000,9 +1053,9 @@ public final class Кирка {
         return лучший;
     }
 
-    private static boolean годнаПомеха(ServerWorld мир, BoryaEntity who, BlockPos к, Vec3d глаза) {
+    static boolean годнаПомеха(ServerWorld мир, BoryaEntity who, BlockPos к, Vec3d глаза) {
         BlockState s = мир.getBlockState(к);
-        if (!BehaviorMining.canChange(мир, к) || Кирка.подИгроком(мир, к) || ПодЗемлёй.руда(s) != null || !Terrain.natural(s) || s.getHardness((BlockView)мир, к) < 0.0f || new Box(к).squaredMagnitude(глаза) > 20.25 || who.свояШахта().пол(к) || к.equals(who.getBlockPos().down()) || Placed.of(мир).есть(к) || мир.getBlockState(к.up()).getBlock() instanceof FallingBlock) {
+        if (!BehaviorMining.canChange(мир, к) || !net.donila.friend.net.WorldAccess.autonomous(who,мир,к,net.donila.friend.net.WorldAccess.Action.BREAK) || Кирка.подИгроком(мир, к) || ПодЗемлёй.руда(s) != null || !Terrain.natural(s) || s.getHardness((BlockView)мир, к) < 0.0f || new Box(к).squaredMagnitude(глаза) > 20.25 || who.свояШахта().пол(к) || к.equals(who.getBlockPos().down()) || Placed.of(мир).есть(к) || мир.getBlockState(к.up()).getBlock() instanceof FallingBlock) {
             return false;
         }
         for (Direction d : Direction.values()) {
@@ -1335,6 +1388,8 @@ public final class Кирка {
         final Set<BlockPos> блоки;
         final ПодЗемлёй.Руда какая;
         final BlockState образец;
+        BlockPos вход;
+        String причинаПаузы;
         int тиков;
         int безТебя;
         int добыто;

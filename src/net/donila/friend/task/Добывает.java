@@ -85,6 +85,10 @@ implements Task {
     private static final List<Первая> ПЕРВЫЕ;
     private Шаг шаг = Шаг.ИДЁТ;
     private boolean кончил;
+    private boolean returningToOwner;
+    private BlockPos blocker;
+    private int blockerSince;
+    private int unsuitableSince=-1;
     private BlockPos цель;
     private BlockPos место;
     private int кЦелиС;
@@ -171,7 +175,8 @@ implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         if (who.ведётДомойИзШахты() || !who.кирка().сам() && who.вПутиДомой()
-                || who.идтиК() != null || !FollowMovement.mayStartOre(who)) return false;
+                || who.идтиК() != null || !FollowMovement.mayResumeOre(who,returningToOwner)) return false;
+        returningToOwner=false;
         ServerWorld мир;
         block10: {
             block9: {
@@ -202,7 +207,7 @@ implements Task {
         }
         Кирка к = who.кирка();
         if (к.жила != null && !к.докопать(мир, who)) {
-            к.бросить(мир, "докапывать нельзя");
+            к.паузаЖилы(мир, "временно нельзя докапывать");
         }
         if (к.жила != null) {
             return true;
@@ -213,6 +218,7 @@ implements Task {
     @Override
     public void begin(BoryaEntity who) {
         this.кончил = false;
+        this.blocker=null; this.unsuitableSince=-1;
         dropSweep.clear(who);
         beforePickup = Map.of();
         this.шаг = Шаг.ИДЁТ;
@@ -293,28 +299,33 @@ implements Task {
                 Remark.сказать(who, Lines.ШАХТА_УСТАЛ, null);
             }
             McFriend.LOGGER.info("Боря: добыча — устал посреди жилы, бросаю");
-            к.бросить(мир, "устал");
+            к.паузаЖилы(мир, "устал");
             this.кончил = true;
             return;
         }
         int n = сам ? 0 : (жила.безТебя = Кирка.ты(мир, who, 40.0) == null ? жила.безТебя + 1 : 0);
         if (жила.безТебя > 600) {
             McFriend.LOGGER.info("Боря: добыча — ты дальше {} бл, без тебя копаю уже 30 с, хватит; осталось блоков {}", 40, к.осталось(мир));
-            к.бросить(мир, "ты ушёл, 30 секунд");
+            к.паузаЖилы(мир, "ты ушёл, 30 секунд");
             this.кончил = true;
             return;
         }
         if (!Кирка.естьЧем(who, жила.руда())) {
             McFriend.LOGGER.info("Боря: добыча — кирки нет, жилу бросаю");
-            к.бросить(мир, "кирки нет");
+            к.паузаЖилы(мир, "кирки нет");
             this.кончил = true;
             return;
         }
-        if (this.цель == null || who.подЗемлёй().тыЛомалЖилу(this.цель) || !Кирка.matchesVein(мир, this.цель, жила)
-                || !striking(мир) && !FollowMovement.oreTargetAllowed(who, this.цель)) {
+        if (this.цель == null || !к.рабочаяЦель(мир,who,this.цель)) {
             if (this.бью != null) мир.setBlockBreakingInfo(who.getId(), this.бью, -1);
+            Burrow.clearDig(who,мир,this); blocker=null; unsuitableSince=-1;
+            if (this.trip>=0 && who.trip()==this.trip) who.stop();
+            this.trip=-1;
             this.цель = к.следующий(мир, who, this.цель);
             this.место = null;
+            this.местоДля = null;
+            this.кМесту = null;
+            this.сРуки = null;
             this.строя = false;
             this.помех = 0;
             this.кЦелиС = who.age;
@@ -324,9 +335,9 @@ implements Task {
             this.былТут.clear();
             this.заслон = null;
             this.послалКуда = null;
+            this.послалВ=-1073741824;
             this.бью = null;
             if (this.цель == null) {
-                McFriend.LOGGER.info("Боря: добыча — жила кончилась, добыл блоков {}", жила.добыто);
                 к.докопал(мир);
                 this.кончил = true;
                 return;
@@ -375,7 +386,7 @@ implements Task {
                 Box box = new Box(this.заслон);
                 if (box.squaredMagnitude(who.getEyePos()) <= 20.25) {
                     this.кЦелиС = who.age;
-                    if (Burrow.выкопать(who, мир, this.заслон, this)) {
+                    if (clearOreBlocker(who,мир,к,this.заслон)) {
                         ++this.помех;
                         McFriend.LOGGER.info("Боря: добыча — руду {} с моей стороны закрывал блок {}: выбил его ({} из {})", new Object[]{б.toShortString(), this.заслон.toShortString(), this.помех, 4});
                         this.заслон = null;
@@ -394,7 +405,7 @@ implements Task {
                 this.trip = -1;
             }
             this.кЦелиС = who.age;
-            if (Burrow.выкопать(who, мир, помеха, this)) {
+            if (clearOreBlocker(who,мир,к,помеха)) {
                 ++this.помех;
                 this.место = null;
                 this.строя = false;
@@ -413,7 +424,7 @@ implements Task {
         }
         if (who.age - this.кЦелиС > 240) {
             McFriend.LOGGER.info("Боря: добыча — до {} не добраться за {} с, этот блок пока не трогаю", б.toShortString(), 12);
-            к.недостать(мир, б);
+            к.отложить(б);
             this.цель = null;
             return;
         }
@@ -551,6 +562,26 @@ implements Task {
         }
     }
 
+    /** A protected or unbreakable obstruction must not keep resetting the
+     * approach timeout. Preserve the existing four-block clearance budget. */
+    private boolean clearOreBlocker(BoryaEntity who, ServerWorld world, Кирка k, BlockPos pos) {
+        if (!pos.equals(blocker)) {
+            Burrow.clearDig(who,world,this);
+            blocker=pos.toImmutable(); blockerSince=who.age;
+        }
+        if (!Кирка.годнаПомеха(world,who,pos,who.getEyePos()) || who.age-blockerSince>=ДОЙТИ) {
+            Burrow.clearDig(who,world,this); blocker=null; this.заслон=null;
+            if (!world.getBlockState(pos).isAir()) {
+                McFriend.LOGGER.info("Боря: добыча — помеха {} недоступна, попробую другой блок жилы",pos.toShortString());
+                k.отложить(this.цель); this.цель=null;
+            }
+            return false;
+        }
+        if (!Burrow.выкопать(who,world,pos,this)) return false;
+        blocker=null;
+        return true;
+    }
+
     private static Стоя стоя(ServerWorld мир, BoryaEntity who) {
         if (!who.isOnGround()) {
             BlockPos под = who.getBlockPos();
@@ -578,7 +609,7 @@ implements Task {
             return;
         }
         if (Кирка.подИгроком(мир, б)) {
-            к.недостать(мир, б);
+            к.отложить(б);
             this.цель = null;
             return;
         }
@@ -608,8 +639,14 @@ implements Task {
         if (!(кирка = who.getMainHandStack()).isSuitableFor(s)) {
             мир.setBlockBreakingInfo(who.getId(), б, -1);
             this.бью = null;
+            if(unsuitableSince<0)unsuitableSince=who.age;
+            if(who.age-unsuitableSince>=40){
+                к.отложить(б); this.цель=null; unsuitableSince=-1;
+                McFriend.LOGGER.info("Боря: добыча — не смог взять подходящую кирку для {}",б.toShortString());
+            }
             return;
         }
+        unsuitableSince=-1;
         Vec3d середина = Vec3d.ofCenter((Vec3i)б);
         Gaze.глазами(who, середина);
         Gaze.at(who, середина);
@@ -741,6 +778,13 @@ implements Task {
 
     @Override
     public void end(BoryaEntity who) {
+        if (FollowMovement.escortMining(who)
+                && FollowMovement.ownerDistanceSq(who)>FollowMovement.MINE_LIMIT_SQ) {
+            returningToOwner=true;
+            McFriend.LOGGER.info("Боря: добыча — возвращаюсь к хозяину, возобновлю после сближения");
+        }
+        if (who.getWorld() instanceof ServerWorld clearWorld) Burrow.clearDig(who,clearWorld,this);
+        blocker=null; unsuitableSince=-1;
         if (this.кончил || !who.кирка().сам() && who.getWorld() instanceof ServerWorld w
                 && FollowMovement.mustLeaveOre(who, striking(w) || dropSweep.active())) who.закончитьРуду();
         dropSweep.clear(who);
