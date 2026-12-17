@@ -98,7 +98,7 @@ public final class ПодЗемлёй {
     private final Map<Руда, Long> назвалВ = new EnumMap<Руда, Long>(Руда.class);
     private final Set<Руда> называл = EnumSet.noneOf(Руда.class);
     private final Set<BlockPos> названные = new HashSet<BlockPos>();
-    private final Set<BlockPos> тыЛомал = new HashSet<BlockPos>();
+    private final Map<BlockPos,Long> тыЛомал = new HashMap<>();
     static final int ЖИЛА_ДАЛЬ = 8;
     static final int ЖИЛА_БЛОКОВ = 64;
     static final long ЛАВА_РАЗ_В = 1200L;
@@ -267,7 +267,7 @@ public final class ПодЗемлёй {
                     }
                     if ((какая = ПодЗемлёй.руда(мир.getBlockState(где))) != null) {
                         Set<BlockPos> жила = ПодЗемлёй.жила(мир, где, какая);
-                        for (BoryaEntity боря : сервер.getNonSpectatingEntities(BoryaEntity.class, new Box(где).expand(18.0))) {
+                        for (BoryaEntity боря : сервер.getNonSpectatingEntities(BoryaEntity.class, new Box(где).expand(40.0))) {
                             боря.подЗемлёй().тыЛомаешь(боря, где, жила);
                         }
                     }
@@ -293,7 +293,8 @@ public final class ПодЗемлёй {
     }
 
     void тыЛомаешь(BoryaEntity who, BlockPos где, Set<BlockPos> жила) {
-        this.тыЛомал.addAll(жила);
+        long until = who.getWorld().getTime() + 200L;
+        for (BlockPos pos : жила) this.тыЛомал.put(pos.toImmutable(), until);
         Показ п = this.ждёт;
         if (п != null && !п.нужно().contains("много") && жила.stream().anyMatch(б -> б.getSquaredDistance((Vec3i)п.где()) <= 9.0)) {
             this.ждёт = null;
@@ -322,7 +323,7 @@ public final class ПодЗемлёй {
     }
 
     boolean тыЛомалЖилу(BlockPos где) {
-        return this.тыЛомал.stream().anyMatch(н -> н.getSquaredDistance((Vec3i)где) <= 9.0);
+        return this.тыЛомал.containsKey(где);
     }
 
     static Set<BlockPos> жила(World мир, BlockPos где, Руда какая) {
@@ -429,7 +430,7 @@ public final class ПодЗемлёй {
             this.ждёт = null;
         }
         this.названные.removeIf(к -> к.getSquaredDistance((Vec3i)who.getBlockPos()) > 4096.0);
-        this.тыЛомал.removeIf(к -> к.getSquaredDistance((Vec3i)who.getBlockPos()) > 4096.0);
+        this.тыЛомал.entrySet().removeIf(e -> e.getValue() <= мир.getTime() || e.getKey().getSquaredDistance((Vec3i)who.getBlockPos()) > 4096.0);
         if (this.ждёт != null || this.встреча != null || who.постройки().естьВстреча() || !ПодЗемлёй.свободен(who) || !Теснота.подЗемлёй((World)мир, who.getBlockPos())) {
             return;
         }
@@ -468,7 +469,7 @@ public final class ПодЗемлёй {
             жилы.add(р3);
         }
         жилы.removeIf(ж -> this.названные.stream().anyMatch(н -> н.getSquaredDistance((Vec3i)ж) <= 9.0));
-        жилы.removeIf(ж -> this.тыЛомал.stream().anyMatch(н -> н.getSquaredDistance((Vec3i)ж) <= 9.0));
+        жилы.removeIf(this::тыЛомалЖилу);
         PlayerEntity тыВШахте = Кирка.ты(мир, who, 64.0);
         HashMap<BlockPos, Кирка.Решение> решено = new HashMap<>();
         жилы.removeIf(ж -> {
@@ -1334,4 +1335,5 @@ public final class ПодЗемлёй {
 
     }
 }
+
 

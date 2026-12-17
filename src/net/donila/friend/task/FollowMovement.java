@@ -11,11 +11,20 @@ final class FollowMovement {
         return Threat.companionPlayer(who, -1.0);
     }
 
-    static final double MINE_NEAR_SQ = 8.0 * 8.0;
-    static final double MINE_LIMIT_SQ = 16.0 * 16.0;
+    static final double MINE_NEAR_SQ = 25.0 * 25.0;
+    static final double MINE_LIMIT_SQ = 40.0 * 40.0;
 
     static boolean escortMining(BoryaEntity who) {
-        return who.switched("ходить за мной") && !who.свояШахта().вПоходе() && !who.кирка().сам();
+        return !who.свояШахта().вПоходе() && !who.кирка().сам();
+    }
+
+    /** Only learned underground companions use the wider spacing. A recall,
+     * emergency crossing or surface follow retains the ordinary close policy. */
+    static boolean mineSpacing(BoryaEntity who, PlayerEntity owner) {
+        return owner != null && !who.отозванКСебе() && escortMining(who) && Кирка.умеет()
+                && !who.isTouchingWater() && !owner.isTouchingWater()
+                && Теснота.подЗемлёй(who.getWorld(), who.getBlockPos())
+                && Теснота.подЗемлёй(who.getWorld(), owner.getBlockPos());
     }
 
     static double ownerDistanceSq(BoryaEntity who) {
@@ -25,12 +34,12 @@ final class FollowMovement {
 
     static boolean mayStartOre(BoryaEntity who) {
         return !who.отозванКСебе() && (!escortMining(who)
-                || ownerDistanceSq(who) <= (who.рудуПросили() ? MINE_LIMIT_SQ : MINE_NEAR_SQ));
+                || ownerDistanceSq(who) <= MINE_LIMIT_SQ);
     }
 
     static double oreTargetLimitSq(BoryaEntity who) {
         return !escortMining(who) ? Double.POSITIVE_INFINITY
-                : who.рудуПросили() ? MINE_LIMIT_SQ : MINE_NEAR_SQ;
+                : MINE_LIMIT_SQ;
     }
 
     static boolean oreTargetAllowed(PlayerEntity owner, net.minecraft.util.math.BlockPos pos, double limitSq) {
@@ -46,7 +55,7 @@ final class FollowMovement {
         if (who.отозванКСебе()) return true;
         if (!escortMining(who)) return false;
         double distance = ownerDistanceSq(who);
-        return distance > MINE_LIMIT_SQ || (!who.рудуПросили() && !striking && distance > MINE_NEAR_SQ);
+        return distance > MINE_LIMIT_SQ;
     }
 
     static boolean followTask(BoryaEntity who) {
@@ -64,3 +73,4 @@ final class FollowMovement {
                 && followTask(who);
     }
 }
+

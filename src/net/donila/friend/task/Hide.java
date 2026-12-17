@@ -50,7 +50,7 @@ implements Task {
     public int rank(BoryaEntity who) {
         // Ordinary outdoor work must yield to shelter, but emergencies, combat,
         // urgent sleep and critical hunger still use their original priorities.
-        return Weather.rainInArea(who) && Поесть.сытость(who) >= 2.0 ? RAIN_RANK : RANK;
+        return !сухо(who) && Weather.rainInArea(who) && Поесть.сытость(who) >= 2.0 ? RAIN_RANK : RANK;
     }
 
     @Override
@@ -89,7 +89,7 @@ implements Task {
     @Override
     public boolean claims(BoryaEntity who) {
         Weather погода = who.погода();
-        if (!погода.снаружиДождь() || who.ordered()) {
+        if (!погода.снаружиДождь() || who.ordered() || Hide.сухо(who)) {
             return false;
         }
         if (who.вПутиДомой()) {
@@ -102,10 +102,7 @@ implements Task {
         if (м == null || м.вид() == Shelter.Вид.ТУТ || Hide.дошёл(who, м.где())) {
             return false;
         }
-        boolean дом = м.вид() == Shelter.Вид.ДОМ || м.вид() == Shelter.Вид.ДОМ_У_ПЕЧКИ;
-        BlockPos спрятался = who.укрытие().спрятался();
-        boolean неТам = спрятался == null || Math.sqrt(спрятался.getSquaredDistance((Vec3i)м.где())) > 1.5;
-        return !Hide.сухо(who) || дом && (неТам || Math.sqrt(who.getBlockPos().getSquaredDistance((Vec3i)м.где())) > 4.5);
+        return true;
     }
 
     @Override
@@ -150,6 +147,13 @@ implements Task {
             }
             if (Hide.сухо(who)) this.дошёлСюда(who);
             else this.неДошёл(who, "укрытие перестало защищать от дождя");
+            return;
+        }
+        // A roof encountered en route already solves the weather problem.
+        if (Hide.сухо(who)) {
+            if (this.идёт(who)) who.stop();
+            who.укрытие().спрятался(who.getBlockPos());
+            this.кончил = true;
             return;
         }
         if (!this.идёт(who)) {
@@ -221,4 +225,5 @@ implements Task {
         Diary.класс(СПРЯТАЛСЯ, Diary.Класс.ВПЕЧАТЛЕНИЯ);
     }
 }
+
 

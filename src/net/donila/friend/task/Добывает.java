@@ -34,7 +34,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.inventory.Inventory;
 import net.minecraft.inventory.SimpleInventory;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemConvertible;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 import net.minecraft.particle.BlockStateParticleEffect;
@@ -70,18 +69,14 @@ implements Task {
     static final int ДОЙТИ = 240;
     static final int ПЕРЕПОСЛАТЬ = 20;
     static final int ВЗМАХ = 6;
-    static final double[] УДАЧА = new double[]{0.0, 0.25, 0.3333333333333333, 0.5, 0.65};
+    static final double[] УДАЧА = new double[]{0.0, 0.25, 0.3333333333333333, 0.5, 0.65, 0.80};
 
     /** Прокачка «Находки»: иногда Боря приносит из шахты не только руду. */
     public static void находка(BoryaEntity who, ServerWorld мир, BlockPos б) {
         if (!MineProgress.взят("находки") || who.getRandom().nextDouble() >= 0.06) {
             return;
         }
-        ItemStack что = switch (who.getRandom().nextInt(3)) {
-            case 0 -> MiningFinds.enchantedBook(мир, who.getRandom());
-            case 1 -> new ItemStack((ItemConvertible)Items.GOLDEN_APPLE);
-            default -> new ItemStack((ItemConvertible)Items.MUSIC_DISC_CAT);
-        };
+        ItemStack что = MiningFinds.reward(мир, who.getRandom());
         if (!MiningFinds.collect(who, мир, б, что)) return;
         Remark.сказать(who, Lines.НАХОДКА, "находки");
         McFriend.LOGGER.info("Боря: находка — {} в {}", что.getName().getString(), б.toShortString());
@@ -302,9 +297,9 @@ implements Task {
             this.кончил = true;
             return;
         }
-        int n = сам ? 0 : (жила.безТебя = Кирка.ты(мир, who, 24.0) == null ? жила.безТебя + 1 : 0);
+        int n = сам ? 0 : (жила.безТебя = Кирка.ты(мир, who, 40.0) == null ? жила.безТебя + 1 : 0);
         if (жила.безТебя > 600) {
-            McFriend.LOGGER.info("Боря: добыча — ты дальше {} бл, без тебя копаю уже 30 с, хватит; осталось блоков {}", 24, к.осталось(мир));
+            McFriend.LOGGER.info("Боря: добыча — ты дальше {} бл, без тебя копаю уже 30 с, хватит; осталось блоков {}", 40, к.осталось(мир));
             к.бросить(мир, "ты ушёл, 30 секунд");
             this.кончил = true;
             return;
@@ -376,6 +371,10 @@ implements Task {
             return;
         }
         this.бью = null;
+        if (this.заслон == null && !Кирка.открыт(мир, б) && к.жила != null && к.жила.добыто > 0
+                && this.помех < ПОМЕХ && who.isOnGround()) {
+            this.заслон = Кирка.заслон(мир, who, б);
+        }
         if (this.заслон != null) {
             if (who.isOnGround()) {
                 Box box = new Box(this.заслон);
@@ -792,4 +791,5 @@ implements Task {
     private record Стоя(Vec3d глаза, BlockPos опора) {
     }
 }
+
 

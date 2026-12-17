@@ -13,6 +13,83 @@ import net.minecraft.test.TestContext;
 import net.minecraft.util.math.BlockPos;
 
 public final class MineRequestGameTests implements FabricGameTest {
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="mineFeedback")
+    public void mineSpacingOrePriorityAndFinds(TestContext context) {
+        var world=context.getWorld();
+        var at=context.getAbsolutePos(new BlockPos(1,1,1));
+        var owner=ConnectedTestPlayer.createWithGameMode(context);
+        var who=ModEntities.BORYA.create(world);
+        context.assertTrue(who!=null,"missing companion");
+        try {
+            owner.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+0.5,0,0);
+            who.хозяин(owner.getUuid());
+            who.refreshPositionAndAngles(at.getX()+30.5,at.getY(),at.getZ()+0.5,0,0);
+            context.assertTrue(FollowMovement.oreTargetAllowed(owner,at.east(39),FollowMovement.MINE_LIMIT_SQ)
+                    && !FollowMovement.oreTargetAllowed(owner,at.east(41),FollowMovement.MINE_LIMIT_SQ),"mine target leash not 40");
+            context.assertTrue(FollowMovement.MINE_NEAR_SQ==625.0,"return threshold not 25");
+            var eyes=net.minecraft.util.math.Vec3d.ofCenter(at.up());
+            context.assertTrue(Кирка.oreScore(eyes,at.getY(),at.east(),Blocks.IRON_ORE.getDefaultState())
+                    <Кирка.oreScore(eyes,at.getY(),at.up(3),Blocks.COPPER_ORE.getDefaultState()),"ceiling copper outranks near iron");
+            for(int n=0;n<64;n++){
+                var loot=MiningFinds.reward(world,who.getRandom());
+                context.assertTrue(loot.isOf(Items.ENCHANTED_BOOK)||loot.isOf(Items.GOLDEN_APPLE),"junk mining reward");
+            }
+            context.complete();
+        } finally { who.discard(); world.getServer().getPlayerManager().remove(owner); }
+    }
+
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="mineCoveredVein")
+    public void mineContinuesKnownVeinBehindNaturalCover(TestContext context) {
+        var world=context.getWorld();
+        var at=context.getAbsolutePos(new BlockPos(1,1,1));
+        var who=ModEntities.BORYA.create(world);
+        context.assertTrue(who!=null,"missing companion");
+        try {
+            who.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+0.5,0,0);
+            who.кирка().самОт=at;
+            var first=at.east();var hidden=at.east(3);var cover=at.east(2);
+            world.setBlockState(first,Blocks.IRON_ORE.getDefaultState(),3);
+            for(var d:net.minecraft.util.math.Direction.values())world.setBlockState(hidden.offset(d),Blocks.STONE.getDefaultState(),3);
+            world.setBlockState(hidden,Blocks.IRON_ORE.getDefaultState(),3);
+            context.assertTrue(who.кирка().начать(world,who,first),"known vein not started");
+            context.assertFalse(Кирка.открыт(world,hidden),"fixture exposed ore");
+            context.assertTrue(first.equals(who.кирка().следующий(world,who,null)),"covered ore chosen before exposed vein");
+            world.setBlockState(first,Blocks.AIR.getDefaultState(),3);
+            who.кирка().жила.добыто=1;
+            context.assertTrue(cover.equals(Кирка.заслон(world,who,hidden)),"natural blocker not selected");
+            context.assertTrue(hidden.equals(who.кирка().следующий(world,who,first)),"known covered vein remainder ignored");
+            world.setBlockState(cover,Blocks.CHEST.getDefaultState(),3);
+            context.assertTrue(who.кирка().следующий(world,who,first)==null,"unsafe cover selected");
+            context.complete();
+        } finally { who.discard(); }
+    }
+
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="mineDryRoof")
+    public void alreadyDryCompanionDoesNotSeekHomeFurnace(TestContext context) {
+        var world=context.getWorld();
+        var at=context.getAbsolutePos(new BlockPos(2,1,2));
+        var who=ModEntities.BORYA.create(world);
+        context.assertTrue(who!=null,"missing companion");
+        try {
+            who.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+0.5,0,0);
+            var id=UUID.randomUUID();who.хозяин(id);
+            who.дом().поставить(new net.donila.friend.home.HomeMemory.Дом(at.getX()+0.5,at.getZ()+0.5,at.getY(),at.getY()+3,
+                    new float[]{at.getX()-2,at.getX()+3,at.getX()+3,at.getX()-2},
+                    new float[]{at.getZ()-2,at.getZ()-2,at.getZ()+3,at.getZ()+3},
+                    net.donila.friend.home.HomeGuess.Ступень.ДОМ,1.0,true,world.getTime(),id));
+            world.setBlockState(at.up(3),Blocks.STONE.getDefaultState(),3);
+            world.setBlockState(at.east().down(),Blocks.STONE.getDefaultState(),3);
+            world.setBlockState(at.east().up(3),Blocks.STONE.getDefaultState(),3);
+            world.setBlockState(at.east(2),Blocks.FURNACE.getDefaultState(),3);
+            context.assertTrue(Hide.сухо(who),"roof fixture not dry");
+            who.укрытие().искать(who);
+            context.assertTrue(who.укрытие().место()!=null && who.укрытие().место().вид()==Shelter.Вид.ТУТ
+                    && at.equals(who.укрытие().место().где()),"already dry companion planned furnace route");
+            context.assertFalse(new Hide().claims(who),"dry companion claimed hide");
+            context.complete();
+        } finally { who.discard(); }
+    }
+
     @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="requestLedger")
     public void requestTripAndCatalog(TestContext context) {
         UUID owner=UUID.randomUUID();

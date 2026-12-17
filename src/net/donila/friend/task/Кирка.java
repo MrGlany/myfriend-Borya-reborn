@@ -96,7 +96,6 @@ public final class Кирка {
     private final Map<BlockPos, Long> неТрогать = new HashMap<BlockPos, Long>();
     final Set<BlockPos> мои = new HashSet<BlockPos>();
     final Set<Long> плохиеМеста = new HashSet<Long>();
-    private final List<ТыСломал> тыСломал = new ArrayList<ТыСломал>();
     private int искалВ = -1073741824;
     private BlockPos нашёл;
     private BlockPos oreScanPosition;
@@ -139,7 +138,7 @@ public final class Кирка {
     static boolean вместе(ServerWorld мир, BoryaEntity who, PlayerEntity ты) {
         return who.getWorld() == мир && Threat.present(who, ты) && !ты.isSpectator()
                 && (who.хозяин() == null || who.хозяин().equals(ты.getUuid()))
-                && (double)who.distanceTo((Entity)ты) <= 20.0 && Where.вШахте(мир, who.getBlockPos()) && Where.вШахте(мир, ты.getBlockPos());
+                && (double)who.distanceTo((Entity)ты) <= 40.0 && Where.вШахте(мир, who.getBlockPos()) && Where.вШахте(мир, ты.getBlockPos());
     }
 
     public static boolean умеет() {
@@ -213,8 +212,7 @@ public final class Кирка {
                 return;
             }
             boolean руда = Кирка.рудаЛюбая(что);
-            for (BoryaEntity боря : сервер.getNonSpectatingEntities(BoryaEntity.class, ты.getBoundingBox().expand(24.0))) {
-                боря.кирка().тыСломалБлок(сервер, где);
+            for (BoryaEntity боря : сервер.getNonSpectatingEntities(BoryaEntity.class, ты.getBoundingBox().expand(40.0))) {
                 if (!руда) continue;
                 боря.кирка().тыДобыл(сервер, боря, ты, где, что);
             }
@@ -411,31 +409,20 @@ public final class Кирка {
 
     static Решение вместоПоказа(ServerWorld мир, BoryaEntity who, PlayerEntity ты, BlockPos б) {
         BlockState s = мир.getBlockState(б);
-        if (!Кирка.поНавыку(s) || !Кирка.естьЧем(who, s) || Tiredness.устал(who) || ты == null || Vec3d.ofCenter((Vec3i)б).distanceTo(ты.getPos()) > 24.0) {
+        if (!Кирка.поНавыку(s) || !Кирка.естьЧем(who, s) || Tiredness.устал(who) || ты == null || Vec3d.ofCenter((Vec3i)б).distanceTo(ты.getPos()) > 40.0) {
             return null;
         }
         return Кирка.решитьЖилу(мир, who, б);
     }
 
     static Решение решитьЖилу(ServerWorld мир, BoryaEntity who, BlockPos б) {
-        BlockPos к2;
-        Boolean л;
         ПодЗемлёй.Руда какая = ПодЗемлёй.руда(мир.getBlockState(б));
         if (какая == null) {
             return Решение.МОЛЧА;
         }
-        Set<BlockPos> жила = ПодЗемлёй.жила((World)мир, б, какая);
-        Boolean лава = null;
-        Iterator<BlockPos> iterator = жила.iterator();
-        while (iterator.hasNext() && ((л = Кирка.лаваУ(мир, who, к2 = iterator.next())) == null || !(лава = Boolean.valueOf(л != false || лава != null && лава != false)).booleanValue())) {
-        }
-        if (лава != null) {
-            return лава != false ? Решение.ЛАВА_У : Решение.ЛАВА_ЗА;
-        }
-        for (BlockPos к3 : жила) {
-            if (!Кирка.водаУ(мир, к3)) continue;
-            return Решение.МОЛЧА;
-        }
+        Boolean лава = Кирка.лаваУ(мир, who, б);
+        if (лава != null) return лава ? Решение.ЛАВА_У : Решение.ЛАВА_ЗА;
+        if (Кирка.водаУ(мир, б)) return Решение.МОЛЧА;
         return Решение.ДОБУДЕТ;
     }
 
@@ -751,7 +738,6 @@ public final class Кирка {
         long сейчас = мир.getTime();
         this.неТрогать.values().removeIf(до -> до <= сейчас);
         this.снятьЗапретыПоМесту();
-        this.тыСломал.removeIf(т -> сейчас < т.когда() || сейчас - т.когда() > 100L);
         Vec3d глаза = who.getEyePos();
         double leashSq = FollowMovement.oreTargetLimitSq(who);
         PlayerEntity escortOwner = Double.isInfinite(leashSq) ? null : FollowMovement.target(who);
@@ -765,7 +751,7 @@ public final class Кирка {
                     к.set(центр.getX() + dx, центр.getY() + dy, центр.getZ() + dz);
                     if (!BehaviorMining.canChange(мир, к)) continue;
                     BlockState s = мир.getBlockState((BlockPos)к);
-                    if (!Кирка.поНавыку(s) || сам && !orderAllows(who,s) || this.неТрогать.containsKey(к) || (сам ? к.getSquaredDistance((Vec3i)this.самОт) > 256.0 : Vec3d.ofCenter((Vec3i)к).distanceTo(ты.getPos()) > 24.0)
+                    if (!Кирка.поНавыку(s) || сам && !orderAllows(who,s) || this.неТрогать.containsKey(к) || (сам ? к.getSquaredDistance((Vec3i)this.самОт) > 256.0 : Vec3d.ofCenter((Vec3i)к).distanceTo(ты.getPos()) > 40.0)
                             || !FollowMovement.oreTargetAllowed(escortOwner, к, leashSq)) continue;
                     годные.add(к.toImmutable());
                 }
@@ -773,18 +759,13 @@ public final class Кирка {
         }
         // In one's own mine, rare finds are worth a short detour rather than
         // letting a nearby coal seam or continuous staircase hide diamonds.
-        Comparator<BlockPos> distance = Comparator.comparingDouble(б -> Vec3d.ofCenter(б).squaredDistanceTo(глаза));
+        Comparator<BlockPos> distance = Comparator.comparingDouble(б -> oreScore(глаза, who.getY(), б, мир.getBlockState(б)));
         if (сам) годные.sort(Comparator.<BlockPos>comparingInt(б -> rareOre(мир.getBlockState(б)) ? 0 : 1).thenComparing(distance));
         else годные.sort(distance);
-        HashSet<BlockPos> мимо = new HashSet<BlockPos>();
         int неВижу = 0;
         int неБерёт = 0;
         int лаваВода = 0;
         for (BlockPos б2 : годные) {
-            if (мимо.contains(б2)) {
-                ++лаваВода;
-                continue;
-            }
             BlockState s = мир.getBlockState(б2);
             if (!Кирка.естьЧем(who, s)) {
                 ++неБерёт;
@@ -794,10 +775,9 @@ public final class Кирка {
                 ++неВижу;
                 continue;
             }
-            if (who.подЗемлёй().тыЛомалЖилу(б2) || Кирка.подИгроком(мир, б2) || Placed.of(мир).есть(б2) || this.тыВскрылНедавно(б2)) continue;
+            if (who.подЗемлёй().тыЛомалЖилу(б2) || Кирка.подИгроком(мир, б2) || Placed.of(мир).есть(б2)) continue;
             Решение р = Кирка.решитьЖилу(мир, who, б2);
             if (р != Решение.ДОБУДЕТ) {
-                мимо.addAll(ПодЗемлёй.жила((World)мир, б2, ПодЗемлёй.руда(s)));
                 ++лаваВода;
                 if (сам || р != Решение.ЛАВА_У && р != Решение.ЛАВА_ЗА || !who.подЗемлёй().лаваПоказ(мир, who, б2, р)) continue;
                 return null;
@@ -812,24 +792,19 @@ public final class Кирка {
         return null;
     }
 
+    /** Lower cost favours near, low-access-cost ore and useful iron over copper.
+     * The eye-height penalty avoids climbing a ceiling for marginally nearer copper. */
+    static double oreScore(Vec3d eyes, double feetY, BlockPos pos, BlockState state) {
+        double vertical = Math.max(0, pos.getY() - feetY - 1.0);
+        var kind = ПодЗемлёй.руда(state);
+        double material = kind == ПодЗемлёй.Руда.МЕДЬ ? 12.0
+                : kind == ПодЗемлёй.Руда.ЖЕЛЕЗО ? -4.0 : 0.0;
+        return new Box(pos).squaredMagnitude(eyes) + vertical * vertical * 4 + material;
+    }
+
     private static boolean rareOre(BlockState state) {
         var kind = ПодЗемлёй.руда(state);
         return kind == ПодЗемлёй.Руда.АЛМАЗ || kind == ПодЗемлёй.Руда.ИЗУМРУД;
-    }
-
-    private boolean тыВскрылНедавно(BlockPos б) {
-        for (ТыСломал т : this.тыСломал) {
-            if (!(т.где().getSquaredDistance((Vec3i)б) <= 3.0)) continue;
-            return true;
-        }
-        return false;
-    }
-
-    void тыСломалБлок(ServerWorld мир, BlockPos где) {
-        this.тыСломал.add(new ТыСломал(где.toImmutable(), мир.getTime()));
-        while (this.тыСломал.size() > 32) {
-            this.тыСломал.remove(0);
-        }
     }
 
     boolean начать(ServerWorld мир, BoryaEntity who, BlockPos начало) {
@@ -858,8 +833,15 @@ public final class Кирка {
         BlockPos лучшая = null;
         double ближе = Double.MAX_VALUE;
         for (BlockPos б : this.жила.блоки) {
-            double д = Vec3d.ofCenter((Vec3i)б).squaredDistanceTo(глаза);
-            if (д >= ближе || !FollowMovement.oreTargetAllowed(escortOwner, б, leashSq) || !Кирка.matchesVein(мир, б, this.жила) || !Кирка.открыт(мир, б) || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б) || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
+            if (!FollowMovement.oreTargetAllowed(escortOwner, б, leashSq) || !Кирка.matchesVein(мир, б, this.жила)
+                    || this.неТрогать.containsKey(б) || Кирка.подИгроком(мир, б)
+                    || Placed.of(мир).есть(б) || Кирка.лаваУ(мир, who, б) != null
+                    || Кирка.водаУ(мир, б) || this.отложен(б)) continue;
+            boolean открыт = Кирка.открыт(мир, б);
+            if (!открыт && (this.жила.добыто == 0 || Кирка.заслон(мир, who, б) == null)) continue;
+            double д = oreScore(глаза, who.getY(), б, мир.getBlockState(б))
+                    + (открыт ? 0 : 100);
+            if (д >= ближе) continue;
             лучшая = б;
             ближе = д;
         }
@@ -881,7 +863,7 @@ public final class Кирка {
     boolean докопать(ServerWorld мир, BoryaEntity who) {
         return this.жила != null && (this.сам() || !who.вПутиДомой()
                 && Теснота.подЗемлёй(мир, who.getBlockPos())
-                && Кирка.ты(мир, who, 24.0) != null)
+                && Кирка.ты(мир, who, 40.0) != null)
                 && who.getHealth() > who.getMaxHealth() / 2.0f && !Tiredness.устал(who)
                 && Кирка.естьЧем(who, this.жила.образец) && this.осталось(мир) > 0 && this.жила.безТебя <= 600;
     }
@@ -1014,7 +996,7 @@ public final class Кирка {
 
     private static boolean годнаПомеха(ServerWorld мир, BoryaEntity who, BlockPos к, Vec3d глаза) {
         BlockState s = мир.getBlockState(к);
-        if (!Terrain.natural(s) || s.getHardness((BlockView)мир, к) < 0.0f || new Box(к).squaredMagnitude(глаза) > 20.25 || who.свояШахта().пол(к) || к.equals(who.getBlockPos().down()) || Placed.of(мир).есть(к) || мир.getBlockState(к.up()).getBlock() instanceof FallingBlock) {
+        if (!BehaviorMining.canChange(мир, к) || Кирка.подИгроком(мир, к) || ПодЗемлёй.руда(s) != null || !Terrain.natural(s) || s.getHardness((BlockView)мир, к) < 0.0f || new Box(к).squaredMagnitude(глаза) > 20.25 || who.свояШахта().пол(к) || к.equals(who.getBlockPos().down()) || Placed.of(мир).есть(к) || мир.getBlockState(к.up()).getBlock() instanceof FallingBlock) {
             return false;
         }
         for (Direction d : Direction.values()) {
@@ -1288,7 +1270,6 @@ public final class Кирка {
         NbtCompound к;
         clearOwnerRequests();
         this.своя.clear();
-        this.тыСломал.clear();
         this.мои.clear();
         this.плохиеМеста.clear();
         this.нашёл = null;
@@ -1344,9 +1325,6 @@ public final class Кирка {
 
     }
 
-    private record ТыСломал(BlockPos где, long когда) {
-    }
-
     static final class Жила {
         final Set<BlockPos> блоки;
         final ПодЗемлёй.Руда какая;
@@ -1366,4 +1344,5 @@ public final class Кирка {
         }
     }
 }
+
 

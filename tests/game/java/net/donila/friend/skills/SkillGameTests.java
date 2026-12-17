@@ -7,6 +7,19 @@ import net.minecraft.test.GameTest;
 import net.minecraft.test.TestContext;
 
 public final class SkillGameTests implements FabricGameTest {
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="mineLuckBonus")
+    public void generalLuckAddsFifthIndependentTier(TestContext context) {
+        WorldSkills.под(UUID.randomUUID());
+        try {
+            OpenSkills.открыть("borya","шахта");
+            for(int level=1;level<=4;level++)OpenSkills.открыть("mine","удача"+level);
+            context.assertTrue(MineProgress.удача()==4,"mine IV should be independently available");
+            OpenSkills.открыть("borya",BoryaSkills.УДАЧА);
+            context.assertTrue(MineProgress.удача()==5,"general luck bonus capped at IV");
+            context.complete();
+        } finally { WorldSkills.назад(); }
+    }
+
     @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "profiles")
     public void completedGardenClearsSurplusAndMigratesOldWallet(TestContext c) {
         UUID owner = UUID.randomUUID();
@@ -346,3 +359,4 @@ public final class SkillGameTests implements FabricGameTest {
         } finally { WorldSkills.назад(); protectedOne.discard(); ordinary.discard(); }
     }
 }
+

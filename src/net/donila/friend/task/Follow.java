@@ -406,6 +406,10 @@ implements Task {
         if (who.свояШахта().вПоходе()) {
             return false;
         }
+        if (FollowMovement.mineSpacing(who, this.player)) {
+            double threshold = who.tasks().current() == this ? FollowMovement.MINE_NEAR_SQ : FollowMovement.MINE_LIMIT_SQ;
+            return !Sleep.пораСпать(who) && who.squaredDistanceTo(this.player) > threshold;
+        }
         if (this.заТобой(who)) {
             if (Блоки.копаетРядомСТобой(who) && !Блоки.тыУшёл(who)) {
                 return false;
@@ -465,6 +469,9 @@ implements Task {
         if (who.ведётДомойИзШахты() || !validPlayer(who) || who.стройки().первый() != null || who.заказДобычи().активен()) return true;
         if (who.шахта().нельзяЗаТобой()) {
             return true;
+        }
+        if (FollowMovement.mineSpacing(who, this.player)) {
+            return Sleep.пораСпать(who) || who.squaredDistanceTo(this.player) <= FollowMovement.MINE_NEAR_SQ;
         }
         if (this.заТобой(who)) {
             if (Sleep.пораСпать(who)) return true;
@@ -590,7 +597,7 @@ implements Task {
         if (!who.netherExpedition() && !this.догнать && Wood.помочьПоКнопке(who)) {
             return;
         }
-        if (who.netherExpedition() || !this.вперёдВТоннеле(who)) {
+        if (who.netherExpedition() || FollowMovement.mineSpacing(who, this.player) || !this.вперёдВТоннеле(who)) {
             this.ноги(who);
         }
         this.заметить(who);
@@ -648,7 +655,7 @@ implements Task {
     }
 
     private boolean отстал(BoryaEntity who) {
-        if (this.догнать || !who.switched("ходить за мной") || !Tiredness.шагом(who) || (double)who.distanceTo((Entity)this.player) <= 20.0 || who.шахта().заперта() || who.заМнойДалеко()) {
+        if (this.догнать || !who.switched("ходить за мной") || !Tiredness.шагом(who) || (double)who.distanceTo((Entity)this.player) <= (FollowMovement.mineSpacing(who, this.player) ? 40.0 : 20.0) || who.шахта().заперта() || who.заМнойДалеко()) {
             this.отсталС = -1L;
             return false;
         }
@@ -941,6 +948,7 @@ implements Task {
     }
 
     private boolean рядом(BoryaEntity who, double away) {
+        if (FollowMovement.mineSpacing(who, this.player)) return away * away <= FollowMovement.MINE_NEAR_SQ;
         double d = this.вТоннеле(who) ? 3.5 : (this.подЗемлёй ? 7.0 : 4.5);
         if (away > d) {
             return false;
@@ -1056,4 +1064,5 @@ implements Task {
         }
     }
 }
+
 

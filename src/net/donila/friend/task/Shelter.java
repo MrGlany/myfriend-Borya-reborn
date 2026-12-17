@@ -122,6 +122,10 @@ public final class Shelter {
         long сейчас = who.getWorld().getTime();
         this.плохие.values().removeIf(до -> до <= сейчас);
         this.неудачи.addAll(this.плохие.keySet());
+        if (Shelter.сухоТут(who)) {
+            this.нашёл(who, new Место(who.getBlockPos(), Вид.ТУТ, 0.0, 0));
+            return;
+        }
         this.вДоме = Shelter.вДоме(who);
         if (this.вДоме != null && this.уНеудачи(this.вДоме.где())) {
             this.вДоме = null;
@@ -129,10 +133,6 @@ public final class Shelter {
         if (this.вДоме != null) {
             this.пробовать(who, this.вДоме);
             this.шаг = Шаг.ДОМ;
-            return;
-        }
-        if (Shelter.сухоТут(who)) {
-            this.нашёл(who, new Место(who.getBlockPos(), Вид.ТУТ, 0.0, 0));
             return;
         }
         this.шаг = Шаг.КОЛЬЦА;
@@ -172,7 +172,12 @@ public final class Shelter {
         if (this.спрятался == null && who.погода().вУкрытии()) {
             this.спрятался = who.getBlockPos();
         }
-        if (who.tasks().current() instanceof Hide) {
+        if (who.tasks().current() instanceof Hide) return;
+        if (Shelter.сухоТут(who)) {
+            if (this.шаг != Шаг.НАШЁЛ || this.нашёл == null || this.нашёл.вид() != Вид.ТУТ) {
+                this.бросить();
+                this.нашёл(who, new Место(who.getBlockPos(), Вид.ТУТ, 0.0, 0));
+            }
             return;
         }
         long сейчас = мир.getTime();
@@ -633,4 +638,5 @@ public final class Shelter {
         }
     }
 }
+
 

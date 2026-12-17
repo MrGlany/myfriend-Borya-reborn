@@ -343,7 +343,8 @@ public final class MineProgress {
         if (BoryaSkills.есть(BoryaSkills.УДАЧА)) {
             ++ур;
         }
-        return Math.min(4, ур);
+        return Math.min(5, ур);
     }
 }
+
 

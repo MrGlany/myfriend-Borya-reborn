@@ -29,6 +29,10 @@ final class MiningFinds {
         return true;
     }
 
+    static ItemStack reward(ServerWorld world, Random random) {
+        return random.nextBoolean() ? enchantedBook(world, random) : new ItemStack(Items.GOLDEN_APPLE);
+    }
+
     static ItemStack enchantedBook(ServerWorld world, Random random) {
         var registry = world.getRegistryManager().get(RegistryKeys.ENCHANTMENT);
         int start = random.nextInt(USEFUL.size());
@@ -43,3 +47,4 @@ final class MiningFinds {
         return new ItemStack(Items.GOLDEN_APPLE);
     }
 }
+
