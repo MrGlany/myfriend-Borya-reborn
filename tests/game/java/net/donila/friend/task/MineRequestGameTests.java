@@ -345,5 +345,51 @@ public final class MineRequestGameTests implements FabricGameTest {
             who.discard();world.getServer().getPlayerManager().remove(owner);
         }
     }
+
+    @GameTest(templateName=FabricGameTest.EMPTY_STRUCTURE,batchId="auditOwnerOrders")
+    public void foreignOwnerOrdersDoNotSurviveOwnershipChange(TestContext context) {
+        var world=context.getWorld();
+        var at=context.getAbsolutePos(new BlockPos(1,1,1));
+        var first=ConnectedTestPlayer.createWithGameMode(context);
+        var second=ConnectedTestPlayer.createWithGameMode(context);
+        var who=ModEntities.BORYA.create(world);
+        context.assertTrue(who!=null,"missing companion");
+        try {
+            who.refreshPositionAndAngles(at.getX()+0.5,at.getY(),at.getZ()+0.5,0,0);
+            who.хозяин(first.getUuid());
+            var trip=who.свояШахта().начать(first.getUuid(),world.getTime(),8,false);
+            var mining=who.заказДобычи();
+            mining.начать(first.getUuid(),"minecraft:stone",4);
+            mining.bindExpedition(trip.начат);
+            var craft=who.craftOrder();
+            context.assertTrue(craft.start(first.getUuid(),Items.STICK,8),"craft order rejected");
+            who.хозяин(second.getUuid());
+            context.assertFalse(mining.активен()||mining.waitingForPickaxe()||mining.expedition(),
+                    "foreign mining order survived owner change");
+            context.assertFalse(craft.active(),"foreign craft order survived owner change");
+            context.assertTrue(who.свояШахта().поход()==null,"foreign shaft trip survived owner change");
+            context.assertTrue(craft.start(second.getUuid(),Items.STICK,2),"new owner cannot start crafting");
+            mining.начать(second.getUuid(),"minecraft:stone",2);
+            context.assertTrue(mining.активен(),"new owner cannot start mining order");
+
+            var saved=new NbtCompound();
+            who.writeCustomDataToNbt(saved);
+            saved.putUuid("Хозяин",first.getUuid());
+            var restored=ModEntities.BORYA.create(world);
+            context.assertTrue(restored!=null,"missing restored companion");
+            try {
+                restored.readCustomDataFromNbt(saved);
+                context.assertTrue(first.getUuid().equals(restored.хозяин()),"owner not loaded");
+                context.assertFalse(restored.craftOrder().active(),"foreign craft order survived reload");
+                context.assertFalse(restored.заказДобычи().активен()||restored.заказДобычи().waitingForPickaxe(),
+                        "foreign mining order survived reload");
+            } finally { restored.discard(); }
+            context.complete();
+        } finally {
+            who.discard();
+            world.getServer().getPlayerManager().remove(first);
+            world.getServer().getPlayerManager().remove(second);
+        }
+    }
 }
 

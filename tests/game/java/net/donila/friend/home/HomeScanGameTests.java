@@ -155,4 +155,34 @@ public final class HomeScanGameTests implements FabricGameTest {
             world.getServer().getPlayerManager().remove(owner);
         }
     }
+
+    @GameTest(templateName = FabricGameTest.EMPTY_STRUCTURE, batchId = "auditStockNbt")
+    public void stockPermissionNbtListsAreBounded(TestContext context) {
+        int limit = 16384;
+        java.util.UUID owner = java.util.UUID.randomUUID();
+        var root = new net.minecraft.nbt.NbtCompound();
+        var stock = new net.minecraft.nbt.NbtList();
+        for (int i = 0; i < limit + 8; i++) {
+            var entry = new net.minecraft.nbt.NbtCompound();
+            entry.putLong("pos", BlockPos.asLong(i, 64, 0));
+            entry.putUuid("owner", owner);
+            stock.add(entry);
+        }
+        long[] denied = new long[limit + 8];
+        java.util.Arrays.fill(denied, BlockPos.asLong(0, 100, 100));
+        denied[limit - 1] = BlockPos.asLong(limit - 1, 64, 0);
+        denied[limit + 2] = BlockPos.asLong(0, 64, 0);
+        root.put("stockOwnersV1", stock);
+        root.put("stockDeniedV1", new net.minecraft.nbt.NbtLongArray(denied));
+        Placed placed = Placed.load(root, null);
+        context.assertTrue(owner.equals(placed.stockOwner(new BlockPos(0, 64, 0))), "valid stock owner lost");
+        context.assertTrue(placed.stockPermitted(new BlockPos(0, 64, 0), owner),
+                "denial beyond stored list limit was applied");
+        context.assertTrue(owner.equals(placed.stockOwner(new BlockPos(limit - 1, 64, 0)))
+                && !placed.stockPermitted(new BlockPos(limit - 1, 64, 0), owner),
+                "last bounded stock entry lost");
+        context.assertTrue(placed.stockOwner(new BlockPos(limit, 64, 0)) == null,
+                "oversized stock owner list was not bounded");
+        context.complete();
+    }
 }

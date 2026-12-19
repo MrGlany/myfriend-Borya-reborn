@@ -40,6 +40,7 @@ extends PersistentState {
             ThreadLocal.withInitial(ArrayDeque::new);
     private final Map<Long, Placement> recentActors = new LinkedHashMap<>();
     private static final int IDENTITY_LIMIT = 8192;
+    private static final int STOCK_LIMIT = 16384;
     private final Map<Long, UUID> identities = new LinkedHashMap<>();
     // Authoritative placement data, not a time-limited cache. Deleted with the block.
     private final Map<Long, UUID> containerOwners = new LinkedHashMap<>();
@@ -373,15 +374,24 @@ extends PersistentState {
             }
         }
         NbtList owners = tag.getList("containerOwnersV1", NbtElement.COMPOUND_TYPE);
-        for (int i = 0; i < owners.size(); i++) {
+        for (int i = 0; i < Math.min(STOCK_LIMIT, owners.size()); i++) {
             NbtCompound entry = owners.getCompound(i);
             if (entry.contains("pos", NbtElement.LONG_TYPE) && entry.containsUuid("owner")) {
                 отметки.containerOwners.put(entry.getLong("pos"), entry.getUuid("owner"));
             }
         }
         NbtList stock=tag.getList("stockOwnersV1",NbtElement.COMPOUND_TYPE);
-        for(int i=0;i<stock.size();i++){NbtCompound e=stock.getCompound(i);if(e.contains("pos",NbtElement.LONG_TYPE)&&e.containsUuid("owner"))отметки.stockOwners.put(e.getLong("pos"),e.getUuid("owner"));}
-        for(long pos:tag.getLongArray("stockDeniedV1"))if(отметки.stockOwners.containsKey(pos)||отметки.containerOwners.containsKey(pos))отметки.stockDenied.add(pos);
+        for(int i=0;i<Math.min(STOCK_LIMIT,stock.size());i++){
+            NbtCompound e=stock.getCompound(i);
+            if(e.contains("pos",NbtElement.LONG_TYPE)&&e.containsUuid("owner"))
+                отметки.stockOwners.put(e.getLong("pos"),e.getUuid("owner"));
+        }
+        long[] denied=tag.getLongArray("stockDeniedV1");
+        for(int i=0;i<Math.min(STOCK_LIMIT,denied.length);i++){
+            long pos=denied[i];
+            if(отметки.stockOwners.containsKey(pos)||отметки.containerOwners.containsKey(pos))
+                отметки.stockDenied.add(pos);
+        }
         return отметки;
     }
 }

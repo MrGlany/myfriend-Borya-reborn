@@ -609,7 +609,8 @@ Speaks {
     }
 
     public void хозяин(UUID кто) {
-        if (!java.util.Objects.equals(this.хозяин, кто)) {
+        boolean changed = !java.util.Objects.equals(this.хозяин, кто);
+        if (changed) {
             ownerLanguage = "ru_ru";
             foodRequest.clearIfForeign(кто);
             requests.clear();
@@ -626,6 +627,21 @@ Speaks {
             sneakGreeting.reset(this);
         }
         this.хозяин = кто;
+        if (changed) discardForeignOwnerWork();
+    }
+
+    /** Active orders and a private shaft belong to one owner; never let old work block a new owner. */
+    private void discardForeignOwnerWork() {
+        if (this.craftOrder.active() && !java.util.Objects.equals(this.craftOrder.owner(), this.хозяин))
+            this.craftOrder.cancel();
+        if ((this.заказДобычи.активен() || this.заказДобычи.waitingForPickaxe())
+                && !java.util.Objects.equals(this.заказДобычи.хозяин(), this.хозяин)) {
+            this.заказДобычи.finish();
+            this.заказДобычи.detachExpedition();
+        }
+        if (this.свояШахта.поход() != null
+                && (this.хозяин == null || !java.util.Objects.equals(this.свояШахта.поход().чей, this.хозяин)))
+            this.свояШахта.кончить(false);
     }
 
     /** Language belongs to the owner, never to the most recent server login. */
@@ -3803,6 +3819,7 @@ Speaks {
         this.твоихСмертей = nbt.contains("ТвоихСмертей") ? nbt.getInt("ТвоихСмертей") : -1;
         this.шахта.load(nbt);
         this.свояШахта.load(nbt, this.getWorld().getTime());
+        discardForeignOwnerWork();
         this.разлука.load(nbt);
         this.долгийБег.load(nbt);
         this.подЗемлёй.load(nbt);
