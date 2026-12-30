@@ -20,7 +20,6 @@
 
 [![Релизы](https://img.shields.io/badge/GitHub-%D0%A0%D0%B5%D0%BB%D0%B8%D0%B7%D1%8B-D4A64A?style=for-the-badge&logo=github&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/releases)
 [![Сборки](https://img.shields.io/badge/GitHub-Actions-52555E?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/actions)
-[![Чат сообщества](https://img.shields.io/badge/Telegram-%D0%A7%D0%B0%D1%82-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+L-PEC9wceIY1MGIy)
 
 [**Скачать 1.5.20 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.20/myfriend-Borya-reborn-1.5.20-fabric-1.21.1-452.jar) · [**Что нового**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
 
@@ -329,6 +328,6 @@ python3 tools/check_code.py
 
 🐾 **MyFriend Borya Reborn** · Community fork
 
-[Релизы](https://github.com/MrGlany/myfriend-Borya-reborn/releases) · [Обсуждение ошибок](https://github.com/MrGlany/myfriend-Borya-reborn/issues) · [Telegram](https://t.me/+L-PEC9wceIY1MGIy) · [Upstream](https://github.com/Serj-Kir/mcfriend-remake) · [English](README.en.md)
+[Релизы](https://github.com/MrGlany/myfriend-Borya-reborn/releases) · [Обсуждение ошибок](https://github.com/MrGlany/myfriend-Borya-reborn/issues) · [Upstream](https://github.com/Serj-Kir/mcfriend-remake) · [English](README.en.md)
 
 </div>
