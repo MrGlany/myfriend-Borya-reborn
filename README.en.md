@@ -20,7 +20,6 @@ Borya is more than a pet. He learns from you, makes a home, gathers resources, b
 
 [![Releases](https://img.shields.io/badge/GitHub-Releases-D4A64A?style=for-the-badge&logo=github&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/releases)
 [![Builds](https://img.shields.io/badge/GitHub-Actions-52555E?style=for-the-badge&logo=githubactions&logoColor=white)](https://github.com/MrGlany/myfriend-Borya-reborn/actions)
-[![Community chat](https://img.shields.io/badge/Telegram-Community%20chat-229ED9?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+L-PEC9wceIY1MGIy)
 
 [**Download 1.5.20 (.jar)**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/download/v1.5.20/myfriend-Borya-reborn-1.5.20-fabric-1.21.1-452.jar) · [**What's new**](https://github.com/MrGlany/myfriend-Borya-reborn/releases/tag/v1.5.20)
 
@@ -233,10 +232,6 @@ See the [original technical documentation](https://github.com/MrGlany/myfriend-B
 
 ---
 
-## 💬 Community
-
-Join the [Telegram chat](https://t.me/+L-PEC9wceIY1MGIy) to discuss Borya, share screenshots, suggest improvements and talk about beta testing.
-
 ## 🐛 Reporting bugs
 
 Open an [issue in this fork](https://github.com/MrGlany/myfriend-Borya-reborn/issues/new). Include the mod version, Minecraft version, loader, reproduction steps and relevant `logs/latest.log` or `config/mcfriend-last-bugreport.md` after removing personal data and secrets. 
@@ -284,6 +279,6 @@ The original license remains **All Rights Reserved**. The inherited [author perm
 
 🐾 **MyFriend Borya Reborn** · Community fork
 
-[Releases](https://github.com/MrGlany/myfriend-Borya-reborn/releases) · [Issues](https://github.com/MrGlany/myfriend-Borya-reborn/issues) · [Telegram](https://t.me/+L-PEC9wceIY1MGIy) · [Upstream](https://github.com/Serj-Kir/mcfriend-remake) · [Русский](README.md)
+[Releases](https://github.com/MrGlany/myfriend-Borya-reborn/releases) · [Issues](https://github.com/MrGlany/myfriend-Borya-reborn/issues) · [Upstream](https://github.com/Serj-Kir/mcfriend-remake) · [Русский](README.md)
 
 </div>
